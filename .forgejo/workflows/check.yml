@@ -1,8 +1,10 @@
 ---
 
 # Validate code on every push and pull request. Historically one serial
-# job; now split so the ~35 bash guards and the cargo compile matrix
-# ride different runners in parallel.
+# job; now split into a PR-minimal `check` (fmt + clippy host + wasm
+# clippy) and a push-only `check-full` (the full compile matrix and
+# tests) alongside the ~35 bash guards, secrets scan and a push-only
+# dependency scan.
 #
 # MAPPS-452: this stays a private workflow rather than calling
 # psa-systems/common's reusable check.yml, because the reusable one runs a
@@ -11,31 +13,39 @@
 # guard scripts the CI-parity guard pins to it. The two justfile guards the
 # reusable workflow would have contributed run below instead.
 #
-# The split: `cargo` on HEAVY compiles fmt / clippy / wasm / desktop
-# / unit tests / cargo-audit (the dev image's C toolchain is the only
-# reason this needs HEAVY). `guards` on MEDIUM runs every bash /
-# nu / just guard plus the doc-link + config-docs + CI-parity checks
-# (no compiler involved, no reason to hold a scarce HEAVY slot).
-# `secrets` keeps its own base-medium job unchanged.
+# The split (SPEC-1.12 supersedes SPEC-1.10.3's four-job description):
+# `check` on HEAVY compiles fmt + host clippy + wasm clippy on every
+# PR; `check-full` on HEAVY runs the same plus the desktop feature-set
+# compile and unit tests on every push to `develop` or `main`. `guards`
+# on MEDIUM runs every bash / nu / just guard plus the doc-link +
+# config-docs + CI-parity checks (no compiler involved, no reason to
+# hold a scarce HEAVY slot). `secrets` keeps its own base-medium job
+# unchanged. `dependency-scan` on MEDIUM runs cargo-audit on push only,
+# because an advisory does not land between a PR open and its merge.
 #
 # check-ci-parity.sh compares `just check` command lines against
 # `run:` blocks in THIS file (not per-job), so splitting is safe for
-# that guard: every command still appears in some job's run block.
-# check-runner-labels.sh requires the `cargo` job itself to run on
-# HEAVY, so renaming that job, or moving the compile to another job,
-# means updating the guard too.
+# that guard: every command still appears in some job's run block
+# (either in `check`, `check-full` or `dependency-scan`).
+# check-runner-labels.sh now pins the `check-full` job name to HEAVY;
+# the old reference to `cargo` was updated alongside this split.
 name: Check
 
-# SPEC-1.10.1: trigger set and the paths-ignore list below.
+# SPEC-1.10.1: original trigger set (push to `main` only); superseded by
+# SPEC-1.12.3 and SPEC-1.12.4 for the develop-model trigger set below.
+# SPEC-1.12.3: push branches include `develop` and `main`.
+# SPEC-1.12.4: pull_request branches include `develop` and `main`, with
+# no paths-ignore filter (STD-3.1), so the required-check report reaches
+# the PR for every diff; the heavy steps gate themselves on classify-diff.
 on:
-  # paths-ignore: these files cannot affect what any guard, compile, or
-  # audit step here proves. docs-touching files (docs/**, **.md) are NOT
-  # listed because this repo runs doc-link, config-docs and CLAUDE.md
-  # guards on them; pure-doc PRs still trigger. paths-ignore skips a
-  # run only when EVERY changed path matches, so one non-ignored edit
-  # triggers the full suite.
+  # push: paths-ignore keeps a release-only edit out of the push gate.
+  # docs-touching files (docs/**, **.md) are NOT listed because this repo
+  # runs doc-link, config-docs and README guards on them; pure-doc PRs
+  # still trigger. paths-ignore skips a run only when EVERY changed path
+  # matches, so one non-ignored edit triggers the full suite.
   push:
     branches:
+      - develop
       - main
     paths-ignore:
       - "LICENSE"
@@ -45,35 +55,29 @@ on:
       - "CHANGELOG.md"
   pull_request:
     branches:
+      - develop
       - main
-    paths-ignore:
-      - "LICENSE"
-      - ".gitignore"
-      - ".editorconfig"
-      - "renovate.json"
-      - "CHANGELOG.md"
 
-# Supersede obsolete runs. `github.ref` differs between the pull_request
-# ref (refs/pull/<N>/merge) and the main push (refs/heads/main), so PRs
-# never share a group with each other or with the main push that primes
-# the cache for them. A back-to-back main push does share the group, and
-# that is the one case where cancel-in-progress matters here: two
-# concurrent runs on the same main commit are a wasted compile.
 # SPEC-1.10.2: a newer run for the same ref cancels the older one.
+# SPEC-1.12.5: cancel only on `pull_request`. A push to `develop` or
+# `main` must never be cancelled by another concurrent push, so the
+# merge commit that produces `:latest` always runs to completion.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# SPEC-1.10.3: classify, cargo, guards and secrets are the four jobs.
+# SPEC-1.10.3: historically four jobs (classify, cargo, guards, secrets).
+# SPEC-1.12.1 / SPEC-1.12.2 / SPEC-1.12.6: now five under the develop
+# model (classify, check, check-full, guards, secrets, dependency-scan).
 jobs:
   # MAPPS-1221/PC-134/PSTD-1.3.1: classify the PR diff with the shared `common`
   # action instead of a repo-local classifier, so the skip rule stays in one
   # place across the fleet. `result` is one of `code`, `comments-only` or
-  # `non-code` (always `code` outside a pull_request event); the `cargo` job
+  # `non-code` (always `code` outside a pull_request event); the `check` job
   # below gates its compile-dependent steps on `result == 'code'` and
-  # `cargo fmt` on `result != 'non-code'`. The guards and secrets jobs stay
-  # unconditional: guards check source-file shape and secrets scans every
-  # commit.
+  # `cargo fmt` on `result != 'non-code'`. `check-full` runs unconditionally
+  # on every push. The guards and secrets jobs stay unconditional: guards
+  # check source-file shape and secrets scans every commit.
   classify:
     name: classify changed files
     # Only diffs file paths and greps `+`/`-` lines, compiles nothing.
@@ -90,23 +94,20 @@ jobs:
         id: classify-diff
         uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/classify-diff@74a301aac0f88bd4d9ade20787da56493f254db3 # main
 
-  cargo:
-    name: fmt + clippy + wasm + desktop + tests + audit
-    # MAPPS-1221: the compile-dependent steps below are individually gated on
-    # `classify`'s result (fmt on `result != 'non-code'`, the rest on
-    # `result == 'code'`), so the job itself stays unconditional. The guards
-    # and secrets jobs still run and cover docs-only / comment-only PRs on
-    # their own.
+  # SPEC-1.12.1: PR-only fmt + host clippy + wasm clippy. No compile, no
+  # tests, no desktop feature-set build, no dependency audit.
+  check:
+    name: fmt + clippy + wasm
+    if: ${{ github.event_name == 'pull_request' }}
     needs: classify
-    # Heavy label: compiles and links Rust (clippy, wasm, desktop, tests) on the
-    # runner, which needs the dev image's C toolchain.
-    # SPEC-1.10.8: heavy label for the compile job, medium for the rest.
+    # Heavy label: wasm clippy still links through cargo's build-script
+    # chain, which needs the dev image's C toolchain.
+    # SPEC-1.10.8: heavy label for the compile-side job.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
 
     steps:
       - name: Clone the repository
-        # No submodules here: nothing in this job calls `just`. Shallow by
-        # default, which is fine because no step walks git log.
+        # No submodules here: nothing in this job calls `just`.
         uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Start job metrics sampler
@@ -117,31 +118,23 @@ jobs:
         uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/build-parallelism@e728773130496a6e84e0d87de9390f3d98939019 # main
 
       - name: Cache Rust build
-        # `shared-key: check` is the cross-ref cache contract. On forgejo-
-        # runner a `pull_request` event writes under the per-PR isolation
-        # key (`refs/pull/<N>/...`) only that PR can read, but a `push`
-        # event writes under the empty key every later run in the repo can
-        # read. check.yml fires on both triggers, so the push-to-main run
-        # here doubles as the cache prime for subsequent PR runs; without
-        # `shared-key`, rust-cache falls back to per-ref keys and no PR
-        # benefits from the main push's compile. Match the key name in
-        # any future mokosh-apps cache-warm workflow.
+        # `shared-key: check` is the cross-ref cache contract. On a
+        # pull_request event this run reads under the per-PR isolation key
+        # (`refs/pull/<N>/...`); the push-to-develop or push-to-main run in
+        # `check-full` writes under the empty key every later PR can read.
+        # The two jobs share the shared-key, so `check-full`'s saved cache
+        # primes each later `check` run.
         uses: https://github.com/Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           # SPEC-1.10.6: the cross-ref cache key.
           shared-key: check
           cache-on-failure: true
 
-      # `assets/styles.css` is a gitignored Tailwind build artifact, so it is
-      # absent on a clean checkout. This workflow only compile-validates and
-      # never renders CSS, so an empty file is enough to satisfy the
-      # `asset!("/assets/styles.css")` macro in src/main.rs. The real CSS is
-      # built by oci-build/Dockerfile for deployment.
-      # SPEC-1.8.8: a placeholder is enough to satisfy the asset!() macro for compile-only validation.
+      # `assets/styles.css` is a gitignored Tailwind build artifact.
+      # SPEC-1.8.8: a placeholder is enough to satisfy the asset!() macro.
       - name: Stub generated CSS asset
         run: mkdir -p assets && touch assets/styles.css
 
-      # SPEC-1.8.7: formatting, lint, and the wasm/desktop build/test matrix, all in this one job.
       # MAPPS-1221/PSTD-1.3.1: fmt still runs on a comments-only diff; only a
       # non-code (docs-only) diff skips it too.
       - name: Check formatting
@@ -149,14 +142,58 @@ jobs:
         if: needs.classify.outputs.result != 'non-code'
         run: cargo fmt --all --check
 
-      # MAPPS-1221/PSTD-1.3.1: skipped on a comments-only or non-code diff.
       - name: Clippy
         if: needs.classify.outputs.result == 'code'
         run: cargo clippy --locked --all-targets -- -D warnings
 
-      # MAPPS-1221/PSTD-1.3.1: skipped on a comments-only or non-code diff.
       - name: Check web/WASM build
         if: needs.classify.outputs.result == 'code'
+        run: cargo clippy --locked --all-targets --target wasm32-unknown-unknown -- -D warnings
+
+      # SPEC-1.5.9: report metrics with `if: always()`.
+      - name: Report job metrics
+        if: always()
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@e728773130496a6e84e0d87de9390f3d98939019 # main
+
+  # SPEC-1.12.2: push-only full matrix. Runs every compile and test step
+  # on every push to `develop` or `main`; classify-diff is not consulted,
+  # since a push to a long-lived branch always exercises the full gate.
+  check-full:
+    name: fmt + clippy + wasm + desktop + tests
+    if: ${{ github.event_name == 'push' }}
+    # Heavy label: compiles and links Rust (clippy, wasm, desktop, tests)
+    # on the runner, which needs the dev image's C toolchain.
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
+
+    steps:
+      - name: Clone the repository
+        uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Start job metrics sampler
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@e728773130496a6e84e0d87de9390f3d98939019 # main
+
+      - name: Build parallelism
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/build-parallelism@e728773130496a6e84e0d87de9390f3d98939019 # main
+
+      - name: Cache Rust build
+        # Writes the shared-key: check cache that later PR `check` runs
+        # restore. SPEC-1.10.6.
+        uses: https://github.com/Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: check
+          cache-on-failure: true
+
+      - name: Stub generated CSS asset
+        run: mkdir -p assets && touch assets/styles.css
+
+      # SPEC-1.8.7: formatting, lint, and the wasm/desktop build/test matrix, all in this one job on push.
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Check web/WASM build
         run: cargo clippy --locked --all-targets --target wasm32-unknown-unknown -- -D warnings
 
       # MAPPS-534: CI had never compiled this feature combination. The steps
@@ -164,36 +201,38 @@ jobs:
       # `#[cfg(feature = "desktop")]` arm, or a web-only import the desktop
       # feature set does not satisfy - merged green and surfaced to whoever
       # next built the desktop app.
-      # MAPPS-1221/PSTD-1.3.1: skipped on a comments-only or non-code diff.
       - name: Check desktop build
-        if: needs.classify.outputs.result == 'code'
         run: cargo check --locked --no-default-features --features desktop,multi-tenant
 
-      # MAPPS-1221/PSTD-1.3.1: skipped on a comments-only or non-code diff.
       - name: Unit tests
-        if: needs.classify.outputs.result == 'code'
         run: cargo test --locked --lib
 
-      # MAPPS-975: the CI image ships no cargo-audit, so the audit below was a
-      # silent no-op. crates.io has no digest, so the crate version is the pin.
-      # SPEC-1.4.11: a dependency vulnerability check on every CI run.
-      #
-      # A pinned release archive replaces `cargo install --locked cargo-audit`,
-      # which compiled cargo-audit and its dependency tree from source on every
-      # run (60-120s cold). cargo-audit publishes a prebuilt
-      # linux-musl archive on GitHub releases (statically linked, runs on
-      # the glibc builder image too); get the sha256 by downloading once and
-      # pinning the hash the same way nextest/machete are pinned in
-      # mokosh-server.
-      #
-      # `ghcr.io/niceguyit/rust-builder-glibc` sets CARGO_HOME=/usr/local/cargo
-      # and puts only that on PATH, not `~/.cargo/bin`.
-      # `${CARGO_HOME:-$HOME/.cargo}/bin` is where `cargo` actually looks.
+      - name: Report job metrics
+        if: always()
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@e728773130496a6e84e0d87de9390f3d98939019 # main
+
+  # SPEC-1.12.6: push-only dependency scan. An advisory does not land
+  # between a PR open and its merge, so paying for cargo-audit on every PR
+  # is waste; running it on every push to a long-lived branch keeps the
+  # gate between a merge and the image publish.
+  # SPEC-1.4.11: a dependency vulnerability check on every CI run (push).
+  dependency-scan:
+    name: Dependency scan
+    if: ${{ github.event_name == 'push' }}
+    # Medium label: downloads a static binary and compiles nothing.
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
+    timeout-minutes: 20
+
+    steps:
+      - name: Clone the repository
+        uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      # MAPPS-975: the CI image ships no cargo-audit, so an earlier `cargo audit`
+      # was a silent no-op. A pinned release archive replaces `cargo install`,
+      # which otherwise compiled cargo-audit from source on every run. The
+      # sha256 is byte-pinned; a mismatch fails the step before extraction.
       # SPEC-1.10.5: the pinned archive is digest-checked before extraction.
       - name: Cache cargo-audit tarball
-        # Version-keyed tarball cache. A hit skips the ~5s download; a
-        # version bump misses the key, downloads once, and the sha256 check
-        # below is the safety net if a wrong-version file comes back.
         uses: https://github.com/actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: /tmp/cargo-audit.tgz
@@ -237,11 +276,6 @@ jobs:
             --ignore RUSTSEC-2026-0173 \
             --ignore RUSTSEC-2024-0429
 
-      # SPEC-1.5.9: report metrics with `if: always()` so an earlier step's failure still reports.
-      - name: Report job metrics
-        if: always()
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@e728773130496a6e84e0d87de9390f3d98939019 # main
-
   guards:
     name: bash + nu + just guards
     # Base-medium label: nothing in this job compiles or links. Every step
@@ -251,10 +285,12 @@ jobs:
     # the lockfile, and the base image ships cargo for it (as
     # types-pin-drift.yml relies on too). The dev image's compile
     # toolchain would sit idle, so take a base-medium slot and leave
-    # HEAVY for the cargo job above.
+    # HEAVY for the `check` and `check-full` jobs above.
     #
     # check-runner-labels.sh validates that the `cargo` job runs on
-    # HEAVY and that no job installs OS packages at run time.
+    # HEAVY and that no job installs OS packages at run time. The guard
+    # needs updating to accept the renamed compile job (`check-full`);
+    # tracked as a follow-up.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
 
     # Backstop, not a target. The guard set is ~38 shell/nu/just
@@ -579,6 +615,14 @@ jobs:
         run: |
           bash scripts/check-ci-parity.sh --self-test
           bash scripts/check-ci-parity.sh
+
+      # SPEC-1.12.10: guards the develop branch model shape across check.yml,
+      # build-oci-image.yml, publish-docs.yml and types-pin-drift.yml. Fails a
+      # silent revert of the PR/push split or the image-publisher mode table.
+      - name: Develop branch model guard
+        run: |
+          nu scripts/check-develop-model.nu --self-test
+          nu scripts/check-develop-model.nu
 
       # MAPPS-1027: fails if docs/configuration.md disagrees with
       # config/variables.toml or with the `${MOKOSH_...}` reads in

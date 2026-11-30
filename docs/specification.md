@@ -497,6 +497,68 @@ format owned by this scope is the operator-facing configuration catalog:
   its commits, and every `packageRules` entry must carry a `description`
   stating why the package is grouped or restricted.
 
+### 1.12 Develop branch model
+
+Mokosh-apps adopts the develop branch model (mirrors storefront SF-1046, bunyip
+SPEC-3.40 and mokosh-server SPEC-10.49): every change merges into `develop` by
+pull request, a person merges `develop` into `main` on their own cadence, and
+CI splits by trigger so a pull request runs only a fast minimal gate while a
+push to either long-lived branch runs the full gate. A push to `develop`
+publishes `mokosh-apps:latest` via `build-oci-image.yml`; a push to `main` runs
+the same full build gate but the image publisher dry-runs, so `:latest` has one
+owner (`develop`) and cannot flip on `main`. Tag pushes `v*` publish `:vX.Y.Z`
+unchanged.
+
+MAPPS-452 keeps `check.yml` as a private workflow (not calling common's
+reusable `check.yml`), so the split stays inline: the composite action's
+`fmt_and_clippy_only` input is not used here.
+
+SPEC-1.12 supersedes the trigger-list text of SPEC-1.10.1 and the four-job list
+of SPEC-1.10.3. Implementing sites carry both the older SPEC-1.10.x citation
+and the new SPEC-1.12.x citation.
+
+- **SPEC-1.12.1**: The `check` job must run only on `pull_request`. It must
+  run fmt check and clippy inline for the host target and for the wasm32
+  target; it must not compile the desktop feature set, run tests, or build the
+  docker image.
+- **SPEC-1.12.2**: The `check-full` job must run only on `push`. It must run
+  every step the pre-split `cargo` job ran: fmt, host clippy, wasm clippy, the
+  desktop feature-set compile, unit tests, and cargo-audit.
+- **SPEC-1.12.3**: The check workflow's `push:` trigger must list exactly
+  `develop` and `main`. The existing `paths-ignore` list (`LICENSE`,
+  `.gitignore`, `.editorconfig`, `renovate.json`, `CHANGELOG.md`) is preserved
+  for push, since these files cannot affect any guard, compile or audit the
+  workflow runs.
+- **SPEC-1.12.4**: The check workflow's `pull_request:` trigger must list
+  exactly `develop` and `main` and must NOT carry a `paths-ignore` list
+  (STD-3.1), so the required-check report reaches the PR for every diff. The
+  `classify-diff` step inside the `check` job skips the heavy compile legs
+  when the diff is non-code.
+- **SPEC-1.12.5**: The check workflow's `concurrency` must cancel only on
+  `pull_request`. A push to `develop` or `main` must never be cancelled by
+  another concurrent push.
+- **SPEC-1.12.6**: The check workflow must declare a `dependency-scan` job
+  that runs only on `push`, on `vars.RUNS_ON_OPENSUSE_MEDIUM`, and executes
+  `cargo audit --file Cargo.lock` against a pinned-SHA cargo-audit binary.
+- **SPEC-1.12.7**: `build-oci-image.yml` must trigger on `push` to `develop`
+  and `main`, on `tags: v*`, and on `workflow_dispatch`. It must resolve the
+  publish mode as: `workflow_dispatch` is `dry-run`, a `tag` push is
+  `release`, a push to `develop` is `latest`, a push to `main` is `dry-run`.
+  `dry_run` is true for a dispatch whose input is not `false` and for every
+  push to `main`. Any other trigger must fail the resolver.
+- **SPEC-1.12.8**: `publish-docs.yml` must trigger on `push` to `develop` and
+  `main`. Both branches publish to the same docs target in this section's
+  intended state; routing `develop` to a separate staging docs target is
+  deferred.
+- **SPEC-1.12.9**: `types-pin-drift.yml` must trigger on `develop` and `main`
+  wherever it triggers on `main` today. Scheduled or `workflow_dispatch`
+  triggers are unchanged.
+- **SPEC-1.12.10**: `scripts/check-develop-model.nu` must read the workflow
+  files above and fail when the trigger set, the PR vs push split, the
+  concurrency rule or the image-publisher mode table drifts from SPEC-1.12.
+  It must run from the Check workflow's `guards` job and be a dependency of
+  `just check`.
+
 ## 2. Repository check scripts
 
 Scope: every file under `scripts/`: the 37 `check-*.sh` lint/invariant scripts
