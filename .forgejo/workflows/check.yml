@@ -16,12 +16,16 @@
 # The split (SPEC-1.12 supersedes SPEC-1.10.3's four-job description):
 # `check` on HEAVY compiles fmt + host clippy + wasm clippy on every
 # PR; `check-full` on HEAVY runs the same plus the desktop feature-set
-# compile and unit tests on every push to `develop` or `main`. `guards`
-# on MEDIUM runs every bash / nu / just guard plus the doc-link +
-# config-docs + CI-parity checks (no compiler involved, no reason to
-# hold a scarce HEAVY slot). `secrets` keeps its own base-medium job
-# unchanged. `dependency-scan` on MEDIUM runs cargo-audit on push only,
-# because an advisory does not land between a PR open and its merge.
+# compile and unit tests on every push to `develop` only (MAPPS-1313).
+# A push to `main` arrives from a `develop` merge whose commits already
+# passed `check-full` on the `develop` push, so re-running on `main`
+# just burns a HEAVY runner. `guards` on MEDIUM runs every bash / nu /
+# just guard plus the doc-link + config-docs + CI-parity checks on
+# every push and PR (no compiler involved, no reason to hold a scarce
+# HEAVY slot). `secrets` keeps its own base-medium job unchanged, also
+# on every push and PR. `dependency-scan` on MEDIUM runs cargo-audit
+# on push to `develop` only; a later advisory against an unchanged
+# Cargo.lock is caught by a separate scheduled audit, not here.
 #
 # check-ci-parity.sh compares `just check` command lines against
 # `run:` blocks in THIS file (not per-job), so splitting is safe for
@@ -155,12 +159,14 @@ jobs:
         if: always()
         uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@e728773130496a6e84e0d87de9390f3d98939019 # main
 
-  # SPEC-1.12.2: push-only full matrix. Runs every compile and test step
-  # on every push to `develop` or `main`; classify-diff is not consulted,
-  # since a push to a long-lived branch always exercises the full gate.
+  # SPEC-1.12.2: push-only full matrix, gated on `develop` only. A push to
+  # `main` arrives from a `develop` merge whose commits already passed this
+  # gate on the `develop` push, so re-running the full matrix on `main`
+  # just burns a HEAVY runner (MAPPS-1313). classify-diff is not consulted:
+  # a push to `develop` always exercises the full gate.
   check-full:
     name: fmt + clippy + wasm + desktop + tests
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     # Heavy label: compiles and links Rust (clippy, wasm, desktop, tests)
     # on the runner, which needs the dev image's C toolchain.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
@@ -211,14 +217,15 @@ jobs:
         if: always()
         uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@e728773130496a6e84e0d87de9390f3d98939019 # main
 
-  # SPEC-1.12.6: push-only dependency scan. An advisory does not land
-  # between a PR open and its merge, so paying for cargo-audit on every PR
-  # is waste; running it on every push to a long-lived branch keeps the
-  # gate between a merge and the image publish.
-  # SPEC-1.4.11: a dependency vulnerability check on every CI run (push).
+  # SPEC-1.12.6: dependency scan, gated on push to `develop`. A push to
+  # `main` carries the same Cargo.lock that `develop` just scanned, so
+  # re-running on `main` is pure duplication (MAPPS-1313). A later
+  # advisory against an unchanged lock is caught by a separate scheduled
+  # audit workflow, not by this job.
+  # SPEC-1.4.11: a dependency vulnerability check on every push to develop.
   dependency-scan:
     name: Dependency scan
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     # Medium label: downloads a static binary and compiles nothing.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
     timeout-minutes: 20

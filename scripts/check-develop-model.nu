@@ -64,6 +64,17 @@ def run-check-yml [body: string]: nothing -> list<string> {
     if not (line-starts-with-head $body "dependency-scan") {
         $failures = ($failures | append "check.yml: push-only job `dependency-scan:` is missing \(SPEC-1.12.6\)")
     }
+    # MAPPS-1313: check-full and dependency-scan gate on push to develop only,
+    # not on every push. Each must carry the `github.ref == 'refs/heads/develop'`
+    # guard alongside the `push` event guard.
+    for job in [check-full dependency-scan] {
+        let guard = $"github.event_name == 'push' && github.ref == 'refs/heads/develop'"
+        if not ($body | str contains $guard) {
+            $failures = ($failures | append $"check.yml: `($job)` must carry `if: ${{ ($guard) }}` \(SPEC-1.12.2 / SPEC-1.12.6, MAPPS-1313\)")
+            # One miss covers either job; no need to re-report per job.
+            break
+        }
+    }
     if not ($body | str contains "cancel-in-progress: ${{ github.event_name == 'pull_request' }}") {
         $failures = ($failures | append "check.yml: concurrency must cancel-in-progress only on pull_request \(SPEC-1.12.5\)")
     }
@@ -73,20 +84,26 @@ def run-check-yml [body: string]: nothing -> list<string> {
 def run-image-build-yml [body: string]: nothing -> list<string> {
     mut failures = []
 
-    for branch in [develop main] {
-        if not (line-is-branch-entry $body $branch) {
-            $failures = ($failures | append $"build-oci-image.yml: push.branches must include ($branch) \(SPEC-1.12.7\)")
-        }
+    # SPEC-1.12.7 (MAPPS-1313 inversion): push.branches must include main and
+    # must NOT include develop. The OCI image is cut from main; develop gates
+    # code only.
+    if not (line-is-branch-entry $body "main") {
+        $failures = ($failures | append "build-oci-image.yml: push.branches must include main \(SPEC-1.12.7\)")
+    }
+    if (line-is-branch-entry $body "develop") {
+        $failures = ($failures | append "build-oci-image.yml: push.branches must NOT include develop \(SPEC-1.12.7, MAPPS-1313 inversion\)")
     }
     for marker in [
-        '$ref_name == "develop"'
-        '"latest"'
         '$ref_name == "main"'
-        '"dry-run"'
+        '"latest"'
     ] {
         if not ($body | str contains $marker) {
             $failures = ($failures | append $"build-oci-image.yml: mode resolver must carry marker `($marker)` \(SPEC-1.12.7\)")
         }
+    }
+    # The retired develop-dry-run disjunct in the dry_run derivation must be gone.
+    if ($body | str contains '$ref_name == "develop"') {
+        $failures = ($failures | append "build-oci-image.yml: mode resolver still references `$ref_name == \"develop\"`; the inverted develop-model trims this (MAPPS-1313)")
     }
     $failures
 }

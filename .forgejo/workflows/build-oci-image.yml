@@ -3,27 +3,30 @@
 # Build OCI image and push to Forgejo Container Registry.
 #
 # Develop branch model (SPEC-1.12.7, supersedes the trigger/mode text of
-# SPEC-1.10.10 for the develop model): a push to `develop` publishes
-# `mokosh-apps:latest` (that is what staging runs); a push to `main`
-# builds and dry-runs, so `:latest` has one owner (`develop`) and cannot
-# flip on `main`. A tag push `v*` still publishes `:vX.Y.Z`. A manual
-# dispatch dry-runs unless `dry_run: false` on `develop`, `main` or a
-# `v*` tag. Secondary staging branches may still appear in the
-# `on.push.branches:` allow-list; those resolve the `branch` train and
-# publish a branch-derived tag.
+# SPEC-1.10.10 for the develop model): a push to `main` publishes
+# `mokosh-apps:latest`. Under the inversion that follows MAPPS-1313, the
+# OCI image is cut from `main`, not `develop`: `develop` is staging for
+# code gating (check-full, dependency scan, etc.) while `main` is what
+# the published image tracks. Push to `develop` no longer triggers this
+# workflow: the develop-to-main merge is where `:latest` moves. A tag
+# push `v*` still publishes `:vX.Y.Z`. A manual dispatch dry-runs unless
+# `dry_run: false` on `main` or a `v*` tag. Secondary staging branches
+# may still appear in the `on.push.branches:` allow-list; those resolve
+# the `branch` train and publish a branch-derived tag.
 name: Build OCI container
 
 on:
   push:
     branches:
-      - "develop"
       - "main"
       # Branch publish allow-list (MAPPS-421). Add a secondary branch here and
       # a push to it publishes ONLY a tag derived from the branch name, so
       # staging can run a feature branch while `:latest` stays owned by
-      # `develop`. `develop` and `main` are the long-lived publishing branches
-      # handled directly above (SPEC-1.12.7, SPEC-1.10.10); every OTHER branch
-      # listed here publishes under the `branch` train. The list is otherwise
+      # `main`. `main` is the long-lived publishing branch handled directly
+      # above (SPEC-1.12.7, SPEC-1.10.10); every OTHER branch listed here
+      # publishes under the `branch` train. `develop` is deliberately NOT
+      # listed: under the "image from main, not develop" direction the
+      # develop push gates code only, not the image. The list is otherwise
       # empty.
     tags:
       - "v*"
@@ -154,15 +157,13 @@ jobs:
         shell: nu {0}
         run: |
           # Derive the publish mode from the trigger, never from git describe.
-          # Under the develop branch model (SPEC-1.12.7):
+          # Under the develop branch model (SPEC-1.12.7, MAPPS-1313):
           #   workflow_dispatch -> dry-run
           #   tag ref           -> release  (push :vX.Y.Z only)
-          #   push develop      -> latest   (push :latest only, staging owner)
-          #   push main         -> dry-run  (full gate, nothing moved; :latest has one owner)
+          #   push main         -> latest   (push :latest only, image owner)
           #   push anything else-> branch   (allow-listed secondary branch, MAPPS-421)
-          # A release commit fires BOTH the main-push and the tag-push events;
-          # resolving disjoint tags per trigger is what stops the two runs from
-          # racing to overwrite the same :latest tag (governance GOV-13).
+          # `develop` is NOT a push trigger for this workflow: the develop
+          # push gates code only, and :latest moves on develop->main merge.
           let event = "${{ github.event_name }}"
           let ref_type = "${{ github.ref_type }}"
           let ref_name = "${{ github.ref_name }}"
@@ -171,30 +172,25 @@ jobs:
             "dry-run"
           } else if $ref_type == "tag" {
             "release"
-          } else if $ref_name == "develop" {
-            "latest"
           } else if $ref_name == "main" {
-            "dry-run"
+            "latest"
           } else {
             # Only the secondary branches in the `on: push: branches:` allow-list
             # above can reach this arm; any other branch never triggers the workflow.
             "branch"
           }
-          # SPEC-1.12.7: dry_run is true when a dispatch opts in OR on any push
-          # to main (full gate runs, image is NOT published).
-          let dry_run = (
-            ($event == "workflow_dispatch" and "${{ inputs.dry_run }}" != "false")
-            or ($event == "push" and $ref_name == "main")
-          )
+          # SPEC-1.12.7: dry_run is true only when a dispatch opts in. A push
+          # to main publishes `:latest`; `develop` no longer triggers at all.
+          let dry_run = ($event == "workflow_dispatch" and "${{ inputs.dry_run }}" != "false")
           # A manual run resolves the latest (or simulated release) train, so
           # letting one publish for real from a feature branch would write
           # :latest from unmerged code. Refuse it loudly: publish a branch by
           # pushing the branch, which resolves the branch train instead.
           # SPEC-1.8.10, SPEC-1.12.7: refuse a non-dry-run manual run that would
-          # publish :latest from unmerged code. Only `develop`, `main` or a `v*`
-          # tag are allowed; `main` can only ever dry-run under the develop model.
-          if $event == "workflow_dispatch" and (not $dry_run) and $ref_type != "tag" and $ref_name not-in ["develop" "main"] {
-            error make { msg: $"A workflow_dispatch with dry_run=false is only allowed on develop, main or a v* tag, not on '($ref_name)': it would publish :latest from unmerged code. Push the branch instead to publish its branch tag." }
+          # publish :latest from unmerged code. Only `main` or a `v*` tag are
+          # allowed under the develop model.
+          if $event == "workflow_dispatch" and (not $dry_run) and $ref_type != "tag" and $ref_name != "main" {
+            error make { msg: $"A workflow_dispatch with dry_run=false is only allowed on main or a v* tag, not on '($ref_name)': it would publish :latest from unmerged code. Push the branch instead to publish its branch tag." }
           }
           let r = (^nu oci-build/get-tags.nu --mode $mode --ref-name $ref_name --simulate-tag $simulate_tag --json | from json)
           $"mode=($r.mode)\n" | save --append $env.GITHUB_OUTPUT
@@ -290,8 +286,7 @@ jobs:
       - name: Mirror image to public registry
         # MAPPS-421: a branch tag is a staging-only artifact, so it is never
         # mirrored. The public owner carries develop (as :latest) and release
-        # tags only; main dry-runs so the dry_run gate inside this step keeps
-        # it from touching the public registry.
+        # tags only; `main` no longer triggers this workflow (MAPPS-1313).
         if: vars.PSA_SYSTEMS_PUBLIC_PACKAGE_OWNER != '' && steps.resolve.outputs.train != 'branch'
         shell: nu {0}
         run: |
