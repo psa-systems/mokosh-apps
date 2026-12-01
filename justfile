@@ -18,37 +18,13 @@ app := "mokosh-apps"
 pre_commit_mode := "docker"
 dev_image := "ghcr.io/niceguyit/rust-builder-glibc:v1.2.0-rust1.98.1-trixie"
 
-# MAPPS-824: `pre_commit_prepare` is the only host-side hook common.just's
-# shared `pre-commit`/`pre-push` dispatch exposes before its cargo legs run,
-# so it is where this repo's 30+ check-* guard scripts run too, not just
-# css-build (src/main.rs embeds assets/styles.css via asset!(), and that
-# file is gitignored, so Tailwind still has to run on the host before any
-# cargo step in the container). Without this the pre-push hook passed on a
-# change CI then rejected on any of the guards. See pre-commit-guards below.
-pre_commit_prepare := "pre-commit-guards"
-
-# MAPPS-1119: the guards above run on `just pre-push`, not on a fmt-only
-# commit; see docs/recipes.md.
-pre_commit_prepare_fmt := ""
-
-# Mirrors check-clippy and check.yml. The shared default is --all-features,
-# which would turn on `desktop` (linking the system webview) alongside
-# `multi-tenant`, which this repo does not compile anywhere else.
-clippy_args := "--all-targets -- -D warnings"
-
-# The clippy pass above is this repo's host-target typecheck, so the container
-# compile step would only repeat it; the wasm pass is the one CI adds on top.
-pre_commit_compile := "false"
-wasm_check := "true"
-
-# Run the wasm leg through clippy with `-D warnings`, same as `just
-# check-web` and the CI wasm step, so a wasm lint fails at commit
-# time rather than being caught in CI.
-wasm_check_step := "clippy"
-wasm_check_args := "--all-targets -- -D warnings"
-
-# Mirrors check.yml's `cargo test --lib`: the tests live on the library target.
-test_args := "--lib"
+# common's hook rework retired the compiling steps and the wasm pass from
+# pre-push. The variables that drove them (pre_commit_prepare,
+# pre_commit_prepare_fmt, clippy_args, pre_commit_compile, wasm_check,
+# wasm_check_step, wasm_check_args, test_args) are no longer read; CI's
+# check.yml invokes its own cargo steps. The SPEC ids tied to those
+# variables are marked retired in docs/specification.md. pre-commit-guards
+# stays as a standalone recipe (MAPPS-824): developers run it by hand.
 
 # SPEC-1.11.1: package.json carries the same semver as the crate, so the release bumps both.
 release_version_files := "package.json"
@@ -65,6 +41,12 @@ dev_extra_volumes := "dev-mokosh-apps-target"
 em_dash_paths := "src docs"
 em_dash_en_dash := "true"
 
+# check.yml pins the secrets-scan composite action by a 40-character commit
+# SHA, which Nosey Parker's Generic Secret rule flags; the CI job already
+# suppresses this exact finding via noseyparker_findings_exclude, so the
+# local commit-msg hook's staged-content scan does the same.
+secrets_noseyparker_findings_exclude := "5ea6a266e38a359ff88be14c9235d517260ad043"
+
 # SPEC-1.8.13: shared recipes from the common submodule.
 import 'common/common.just'
 
@@ -78,7 +60,7 @@ default:
 # desktop, clippy, fmt, and the rest of the project's linting/consistency
 # checks).
 [group: 'check']
-check: check-justfile check-ci-parity check-doc-links check-web check-desktop check-clippy check-fmt check-theme-tokens check-theme-storage-key check-scrollbars check-refresh-token-storage check-defined-colors check-runner-labels check-nu-interpolation check-cancel-routes check-auth-error-prose check-confirm-destructive check-delete-result check-class-omissions check-kit-adoption check-ellipsis-glyph check-em-dash check-empty-state check-status-banner check-no-demo-rows check-email-affordance check-dev-sso-scheme check-sort-keys check-per-page-cap check-types-pin check-prose-layer check-field-value-binding check-hooks-before-return check-admin-gate check-confirmed-toggle check-page-width check-fetch-error-logging check-loading-recipe check-company-id-copy check-card-headings check-config-docs
+check: check-justfile check-ci-parity check-doc-links check-web check-desktop check-clippy check-fmt check-theme-tokens check-theme-storage-key check-scrollbars check-refresh-token-storage check-defined-colors check-runner-labels check-nu-interpolation check-cancel-routes check-auth-error-prose check-confirm-destructive check-delete-result check-class-omissions check-kit-adoption check-ellipsis-glyph check-em-dash check-empty-state check-status-banner check-no-demo-rows check-email-affordance check-dev-sso-scheme check-sort-keys check-per-page-cap check-types-pin check-prose-layer check-field-value-binding check-hooks-before-return check-admin-gate check-confirmed-toggle check-page-width check-fetch-error-logging check-loading-recipe check-company-id-copy check-card-headings check-config-docs check-develop-model
 
 # MAPPS-682: clippy, not check, and `-D warnings`, so the browser target fails
 # on a finding instead of printing it. Mirrors check-clippy and check.yml.
@@ -301,6 +283,12 @@ check-doc-links:
 check-ci-parity:
     bash scripts/check-ci-parity.sh --self-test
     bash scripts/check-ci-parity.sh
+
+# SPEC-1.12.10: guards the develop branch model shape across check.yml, build-oci-image.yml, publish-docs.yml and types-pin-drift.yml. Fails a silent revert of the PR/push split or the image-publisher mode table. --self-test first.
+[group: 'check']
+check-develop-model:
+    nu scripts/check-develop-model.nu --self-test
+    nu scripts/check-develop-model.nu
 
 # MAPPS-1027: fails if docs/configuration.md disagrees with config/variables.toml or with the actual `${MOKOSH_...}` reads in oci-build/entrypoint.sh. --self-test first, so a guard that stopped guarding fails loudly.
 # SPEC-1.2.1: generated docs must derive from config/variables.toml, checked for drift here.

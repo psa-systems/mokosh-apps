@@ -28,16 +28,17 @@ run_guard() {
     return 2
   fi
 
-  # SPEC-2.5.4 (1/2): the Rust-build job in check.yml, `cargo`, must request
-  # the heavy runner label. Scoped to that job: a grep of the whole file
-  # passed as long as the string appeared anywhere, in any job (MAPPS-1224).
-  heavy="$(job_runs_on "$workflow" cargo)"
+  # SPEC-2.5.4 (1/2): the Rust-build job in check.yml, `check-full`, must
+  # request the heavy runner label. SPEC-1.12.2 renamed the compile job
+  # from `cargo` to `check-full` when the develop-model split landed; the
+  # scope stays the same.
+  heavy="$(job_runs_on "$workflow" check-full)"
   if [ -z "$heavy" ]; then
-    echo "runner-label guard: CANNOT EVALUATE ($workflow has no \`cargo\` job with a runs-on)"
+    echo "runner-label guard: CANNOT EVALUATE ($workflow has no \`check-full\` job with a runs-on)"
     return 2
   fi
   if ! printf '%s' "$heavy" | grep -qF 'vars.RUNS_ON_OPENSUSE_HEAVY'; then
-    echo "runner-label guard: FAIL ($workflow job \`cargo\` must run on RUNS_ON_OPENSUSE_HEAVY: $heavy)"
+    echo "runner-label guard: FAIL ($workflow job \`check-full\` must run on RUNS_ON_OPENSUSE_HEAVY: $heavy)"
     status=1
   fi
 
@@ -59,7 +60,7 @@ if [ "${1:-}" = "--self-test" ]; then
   trap 'rm -rf "$fixtures"' EXIT
   status=0
 
-  # <case> <expected exit> <cargo job's label> <another job's label>
+  # <case> <expected exit> <check-full job's label> <another job's label>
   check_case() {
     rm -f "$fixtures"/*.yml
     cat > "$fixtures/check.yml" <<EOF
@@ -69,7 +70,7 @@ on:
 jobs:
   guards:
     runs-on: \${{ vars.$4 }}
-  cargo:
+  check-full:
     runs-on: \${{ vars.$3 }}
 EOF
     run_guard "$fixtures" >/dev/null
@@ -81,15 +82,15 @@ EOF
       status=1
     fi
   }
-  check_case "cargo on heavy" 0 RUNS_ON_OPENSUSE_HEAVY RUNS_ON_OPENSUSE_MEDIUM
+  check_case "check-full on heavy" 0 RUNS_ON_OPENSUSE_HEAVY RUNS_ON_OPENSUSE_MEDIUM
   check_case "heavy only on another job" 1 RUNS_ON_OPENSUSE_MEDIUM RUNS_ON_OPENSUSE_HEAVY
 
-  sed -i 's/^  cargo:/  compile:/' "$fixtures/check.yml"
+  sed -i 's/^  check-full:/  compile:/' "$fixtures/check.yml"
   run_guard "$fixtures" >/dev/null
   if [ "$?" -eq 2 ]; then
-    echo "runner-label guard: self-test case ok (no cargo job)"
+    echo "runner-label guard: self-test case ok (no check-full job)"
   else
-    echo "runner-label guard: SELF-TEST FAIL (no cargo job: expected exit 2)"
+    echo "runner-label guard: SELF-TEST FAIL (no check-full job: expected exit 2)"
     status=1
   fi
   rm -f "$fixtures/check.yml"
