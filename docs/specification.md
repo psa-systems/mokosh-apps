@@ -502,16 +502,17 @@ format owned by this scope is the operator-facing configuration catalog:
 Mokosh-apps adopts the develop branch model (mirrors storefront SF-1046, bunyip
 SPEC-3.40 and mokosh-server SPEC-10.49): every change merges into `develop` by
 pull request, a person merges `develop` into `main` on their own cadence, and
-CI splits by trigger. A pull request runs only a fast minimal gate. A push to
-`develop` runs the FULL code gate (classify, check-full, dependency scan,
-guards, secrets) but does NOT publish an image. A push to `main` runs only the
-LIGHTWEIGHT code gate (`classify`, `guards`, `secrets`, `publish-docs`) AND
-publishes `mokosh-apps:latest` via `build-oci-image.yml`: the OCI image is
-cut from `main`, not `develop` (MAPPS-1313 inversion). `develop` gates code;
-`main` owns the image. The develop-to-main merge carries the same commits
-`develop` already passed, so re-running the heavy code jobs on `main` would
-be pure waste; the only thing `main` adds is the image publish. Tag pushes
-`v*` publish `:vX.Y.Z` unchanged.
+CI splits by trigger and by PR target. A PR into `develop` runs only the fast
+minimal gate (`check` fmt + clippy, `classify`, `guards`, `secrets`) plus
+`dependency-scan`, so merging to develop stays quick. A PR into `main` (the
+develop-to-main promotion PR) adds `check-full` on top of the same jobs, so
+the full compile + test matrix blocks the merge pre-emptively. Push events
+run nothing heavy: `push` to `develop` and `push` to `main` fire only the
+workflow-level lightweight jobs (`classify`, `guards`, `secrets`,
+`publish-docs`). A `push` to `main` additionally fires `build-oci-image.yml`,
+which publishes `mokosh-apps:latest`: the OCI image is cut from `main`, not
+`develop`. `develop` gates code quickly; the develop-to-main PR gates heavy
+code; `main` owns the image. Tag pushes `v*` publish `:vX.Y.Z` unchanged.
 
 MAPPS-452 keeps `check.yml` as a private workflow (not calling common's
 reusable `check.yml`), so the split stays inline: the composite action's
@@ -525,13 +526,14 @@ and the new SPEC-1.12.x citation.
   run fmt check and clippy inline for the host target and for the wasm32
   target; it must not compile the desktop feature set, run tests, or build the
   docker image.
-- **SPEC-1.12.2**: The `check-full` job must run only on `push` to `develop`
-  (`if: github.event_name == 'push' && github.ref == 'refs/heads/develop'`).
+- **SPEC-1.12.2**: The `check-full` job must run only on a pull request
+  whose base branch is `main`
+  (`if: github.event_name == 'pull_request' && github.base_ref == 'main'`).
   It must run every step the pre-split `cargo` job ran: fmt, host clippy,
-  wasm clippy, the desktop feature-set compile, and unit tests. A push to
-  `main` must NOT run this job: the develop-to-main merge carries the same
-  commits `develop` already passed, so re-running `check-full` on `main` is
-  pure waste (MAPPS-1313).
+  wasm clippy, the desktop feature-set compile, and unit tests. A PR into
+  `develop` must NOT run this job, so merging to develop stays quick; the
+  develop-to-main promotion PR is where the full suite blocks the merge
+  pre-emptively. Push events must not run this job at all (MAPPS-1313).
 - **SPEC-1.12.3**: The check workflow's `push:` trigger must list exactly
   `develop` and `main`. The existing `paths-ignore` list (`LICENSE`,
   `.gitignore`, `.editorconfig`, `renovate.json`, `CHANGELOG.md`) is preserved
@@ -546,12 +548,12 @@ and the new SPEC-1.12.x citation.
   `pull_request`. A push to `develop` or `main` must never be cancelled by
   another concurrent push.
 - **SPEC-1.12.6**: The check workflow must declare a `dependency-scan` job
-  that runs only on `push` to `develop`
-  (`if: github.event_name == 'push' && github.ref == 'refs/heads/develop'`),
-  on `vars.RUNS_ON_OPENSUSE_MEDIUM`, and executes `cargo audit --file
-  Cargo.lock` against a pinned-SHA cargo-audit binary. A push to `main`
-  carries the same `Cargo.lock` `develop` just scanned (MAPPS-1313); a later
-  advisory against an unchanged lock is caught by a separate scheduled audit.
+  that runs on every pull request
+  (`if: github.event_name == 'pull_request'`), on
+  `vars.RUNS_ON_OPENSUSE_MEDIUM`, and executes `cargo audit --file
+  Cargo.lock` against a pinned-SHA cargo-audit binary. A known vulnerability
+  must block the merge regardless of target branch. A later advisory against
+  an unchanged lock is caught by a separate scheduled audit.
 - **SPEC-1.12.7**: `build-oci-image.yml` must trigger on `push` to `main`
   (not `develop`, MAPPS-1313 inversion), on `tags: v*`, and on
   `workflow_dispatch`, plus any secondary branch listed in the MAPPS-421

@@ -14,18 +14,19 @@
 # reusable workflow would have contributed run below instead.
 #
 # The split (SPEC-1.12 supersedes SPEC-1.10.3's four-job description):
-# `check` on HEAVY compiles fmt + host clippy + wasm clippy on every
-# PR; `check-full` on HEAVY runs the same plus the desktop feature-set
-# compile and unit tests on every push to `develop` only (MAPPS-1313).
-# A push to `main` arrives from a `develop` merge whose commits already
-# passed `check-full` on the `develop` push, so re-running on `main`
-# just burns a HEAVY runner. `guards` on MEDIUM runs every bash / nu /
-# just guard plus the doc-link + config-docs + CI-parity checks on
-# every push and PR (no compiler involved, no reason to hold a scarce
+# `check` on HEAVY runs fmt + host clippy + wasm clippy on every PR, so
+# a PR into `develop` stays fast (lint only). `check-full` on HEAVY
+# runs the same plus the desktop feature-set compile and unit tests
+# only on a PR whose base is `main` (MAPPS-1313): the develop -> main
+# promotion PR is where the full suite blocks the merge. Push events
+# run nothing heavy under this model. `guards` on MEDIUM runs every
+# bash / nu / just guard plus the doc-link + config-docs + CI-parity
+# checks on every push and PR (no compiler, no reason to hold a scarce
 # HEAVY slot). `secrets` keeps its own base-medium job unchanged, also
 # on every push and PR. `dependency-scan` on MEDIUM runs cargo-audit
-# on push to `develop` only; a later advisory against an unchanged
-# Cargo.lock is caught by a separate scheduled audit, not here.
+# on every PR so a known vulnerability blocks the merge regardless of
+# target branch; the scheduled audit catches a later advisory against
+# an unchanged Cargo.lock.
 #
 # check-ci-parity.sh compares `just check` command lines against
 # `run:` blocks in THIS file (not per-job), so splitting is safe for
@@ -163,10 +164,12 @@ jobs:
   # `main` arrives from a `develop` merge whose commits already passed this
   # gate on the `develop` push, so re-running the full matrix on `main`
   # just burns a HEAVY runner (MAPPS-1313). classify-diff is not consulted:
-  # a push to `develop` always exercises the full gate.
+  # a PR targeting `main` runs the full gate pre-merge; nothing runs it
+  # on push to develop. Merging to develop stays fast (lint only); the
+  # develop -> main promotion PR is where the heavy suite blocks merge.
   check-full:
     name: fmt + clippy + wasm + desktop + tests
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
     # Heavy label: compiles and links Rust (clippy, wasm, desktop, tests)
     # on the runner, which needs the dev image's C toolchain.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
@@ -222,10 +225,11 @@ jobs:
   # re-running on `main` is pure duplication (MAPPS-1313). A later
   # advisory against an unchanged lock is caught by a separate scheduled
   # audit workflow, not by this job.
-  # SPEC-1.4.11: a dependency vulnerability check on every push to develop.
+  # SPEC-1.4.11: a dependency vulnerability check on every pull request, so
+  # a known-vulnerable dependency blocks the merge regardless of target branch.
   dependency-scan:
     name: Dependency scan
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+    if: ${{ github.event_name == 'pull_request' }}
     # Medium label: downloads a static binary and compiles nothing.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
     timeout-minutes: 20
