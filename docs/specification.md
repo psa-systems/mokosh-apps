@@ -503,11 +503,15 @@ Mokosh-apps adopts the develop branch model (mirrors storefront SF-1046, bunyip
 SPEC-3.40 and mokosh-server SPEC-10.49): every change merges into `develop` by
 pull request, a person merges `develop` into `main` on their own cadence, and
 CI splits by trigger. A pull request runs only a fast minimal gate. A push to
-`develop` runs the FULL gate and publishes `mokosh-apps:latest`. A push to
-`main` runs only the LIGHTWEIGHT gate (`classify`, `guards`, `secrets`,
-`publish-docs`): the develop-to-main merge carries the same commits `develop`
-already passed, so re-running the heavy jobs on `main` is pure waste
-(MAPPS-1313 trims the trigger set). Tag pushes `v*` publish `:vX.Y.Z` unchanged.
+`develop` runs the FULL code gate (classify, check-full, dependency scan,
+guards, secrets) but does NOT publish an image. A push to `main` runs only the
+LIGHTWEIGHT code gate (`classify`, `guards`, `secrets`, `publish-docs`) AND
+publishes `mokosh-apps:latest` via `build-oci-image.yml`: the OCI image is
+cut from `main`, not `develop` (MAPPS-1313 inversion). `develop` gates code;
+`main` owns the image. The develop-to-main merge carries the same commits
+`develop` already passed, so re-running the heavy code jobs on `main` would
+be pure waste; the only thing `main` adds is the image publish. Tag pushes
+`v*` publish `:vX.Y.Z` unchanged.
 
 MAPPS-452 keeps `check.yml` as a private workflow (not calling common's
 reusable `check.yml`), so the split stays inline: the composite action's
@@ -548,15 +552,17 @@ and the new SPEC-1.12.x citation.
   Cargo.lock` against a pinned-SHA cargo-audit binary. A push to `main`
   carries the same `Cargo.lock` `develop` just scanned (MAPPS-1313); a later
   advisory against an unchanged lock is caught by a separate scheduled audit.
-- **SPEC-1.12.7**: `build-oci-image.yml` must trigger on `push` to `develop`
-  (not `main`, MAPPS-1313), on `tags: v*`, and on `workflow_dispatch`, plus
-  any secondary branch listed in the MAPPS-421 publish allow-list. It must
-  resolve the publish mode as: `workflow_dispatch` is `dry-run`, a `tag`
-  push is `release`, a push to `develop` is `latest`, a push to an
-  allow-listed branch is `branch`. `dry_run` is true only when a dispatch
-  opts in. A push to `main` must not trigger this workflow at all: the
-  develop-to-main merge is a pointer move whose image `develop` already
-  built.
+- **SPEC-1.12.7**: `build-oci-image.yml` must trigger on `push` to `main`
+  (not `develop`, MAPPS-1313 inversion), on `tags: v*`, and on
+  `workflow_dispatch`, plus any secondary branch listed in the MAPPS-421
+  publish allow-list. It must resolve the publish mode as:
+  `workflow_dispatch` is `dry-run`, a `tag` push is `release`, a push to
+  `main` is `latest`, a push to an allow-listed branch is `branch`.
+  `dry_run` is true only when a dispatch opts in. A push to `develop` must
+  not trigger this workflow at all: the develop push gates code only, and
+  the image moves on the develop-to-main merge. A `workflow_dispatch` with
+  `dry_run: false` is allowed only on `main` or a `v*` tag, because it
+  would otherwise publish `:latest` from unmerged code.
 - **SPEC-1.12.8**: `publish-docs.yml` must trigger on `push` to `develop` and
   `main`. Both branches publish to the same docs target in this section's
   intended state; routing `develop` to a separate staging docs target is

@@ -84,26 +84,26 @@ def run-check-yml [body: string]: nothing -> list<string> {
 def run-image-build-yml [body: string]: nothing -> list<string> {
     mut failures = []
 
-    # SPEC-1.12.7 (MAPPS-1313): push.branches must include develop and must
-    # NOT include main. main is a pointer move; its image was built on
-    # develop's push.
-    if not (line-is-branch-entry $body "develop") {
-        $failures = ($failures | append "build-oci-image.yml: push.branches must include develop \(SPEC-1.12.7\)")
+    # SPEC-1.12.7 (MAPPS-1313 inversion): push.branches must include main and
+    # must NOT include develop. The OCI image is cut from main; develop gates
+    # code only.
+    if not (line-is-branch-entry $body "main") {
+        $failures = ($failures | append "build-oci-image.yml: push.branches must include main \(SPEC-1.12.7\)")
     }
-    if (line-is-branch-entry $body "main") {
-        $failures = ($failures | append "build-oci-image.yml: push.branches must NOT include main \(SPEC-1.12.7, MAPPS-1313\)")
+    if (line-is-branch-entry $body "develop") {
+        $failures = ($failures | append "build-oci-image.yml: push.branches must NOT include develop \(SPEC-1.12.7, MAPPS-1313 inversion\)")
     }
     for marker in [
-        '$ref_name == "develop"'
+        '$ref_name == "main"'
         '"latest"'
     ] {
         if not ($body | str contains $marker) {
             $failures = ($failures | append $"build-oci-image.yml: mode resolver must carry marker `($marker)` \(SPEC-1.12.7\)")
         }
     }
-    # The retired main-dry-run disjunct in the dry_run derivation must be gone.
-    if ($body | str contains '$ref_name == "main"') {
-        $failures = ($failures | append "build-oci-image.yml: mode resolver still references `$ref_name == \"main\"`; the develop-model trims this (MAPPS-1313)")
+    # The retired develop-dry-run disjunct in the dry_run derivation must be gone.
+    if ($body | str contains '$ref_name == "develop"') {
+        $failures = ($failures | append "build-oci-image.yml: mode resolver still references `$ref_name == \"develop\"`; the inverted develop-model trims this (MAPPS-1313)")
     }
     $failures
 }
