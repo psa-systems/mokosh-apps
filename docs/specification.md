@@ -564,9 +564,17 @@ and the new SPEC-1.12.x citation.
   `dry_run: false` is allowed only on `main` or a `v*` tag, because it
   would otherwise publish `:latest` from unmerged code.
 - **SPEC-1.12.8**: `publish-docs.yml` must trigger on `push` to `develop` and
-  `main`. Both branches publish to the same docs target in this section's
-  intended state; routing `develop` to a separate staging docs target is
-  deferred.
+  `main`. Both branches publish to the same staging docs target, read from the
+  org variable `DOCS_STAGING_URL`, with the staging docs secret; routing
+  `develop` to a separate staging docs target is deferred. A
+  `workflow_dispatch` with input `target: staging` from `develop` or `main`
+  publishes the same way.
+- **SPEC-1.12.8a**: `publish-docs.yml` must publish to production only from a
+  `v*` tag push or a `workflow_dispatch` with input `target: production` from
+  `main`, reading the URL from the org variable `DOCS_PRODUCTION_URL` and the
+  token from the org secret `DOCS_PSA_SYSTEMS_MOKOSH_APPS`. Any other ref must
+  fail the job before it pushes. Each job must fail before pushing when its URL
+  variable is empty, and `docs/public/sarracenia.toml` must not name a URL.
 - **SPEC-1.12.9**: `types-pin-drift.yml` must trigger on `develop` and `main`
   wherever it triggers on `main` today. Scheduled or `workflow_dispatch`
   triggers are unchanged.
