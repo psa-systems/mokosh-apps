@@ -14,6 +14,7 @@
 //!
 //! What this module owns is the orchestration; the resolver is pure and
 //! tested on strings, the DOM work lives in the platform layer.
+// SPEC-12.7.3: no HTTP endpoint is called here; the comment POST belongs to the composer.
 
 use dioxus::prelude::*;
 
@@ -23,8 +24,50 @@ use crate::pages::knowledge_base::KB_ARTICLE_BODY_ID;
 use crate::platform::anchor_dom::{self, MarkPosition, MarkSpec};
 use crate::utils::anchor::{self, Anchor};
 
+/// The selection hint: nothing selected inside the article.
+const NO_SELECTION_HINT: &str = "Select some of the article text first, then press this.";
+/// The selection hint: the article body could not be read (SPEC-12.5.7).
+const NOT_READY_HINT: &str = "The article text is not ready yet. Try again in a moment.";
+/// The selection hint: a selection exists but cannot be anchored, such as
+/// one that is only spaces or line breaks.
+const UNANCHORABLE_HINT: &str =
+    "That selection cannot be attached to the article. Select a few words of the text instead.";
+
+/// A comment that carries an anchor this client cannot read. `place` skips it,
+/// so it is neither marked nor an orphan; the callers log it so a malformed
+/// anchor is findable rather than silently invisible (SPEC-12.2.4, MAPPS-1226).
+pub fn anchor_unreadable(c: &KbComment) -> bool {
+    c.anchor
+        .as_ref()
+        .is_some_and(|json| Anchor::from_json(json).is_none())
+}
+
+/// The live roots whose anchor cannot be read, by id.
+pub fn unreadable_anchors(roots: &[KbComment]) -> Vec<uuid::Uuid> {
+    roots
+        .iter()
+        .filter(|c| !c.deleted && c.parent_id.is_none() && anchor_unreadable(c))
+        .map(|c| c.id)
+        .collect()
+}
+
+/// Turn the reader's selection into an anchor, or the hint that says why it
+/// could not be. A selection that exists but cannot be anchored gets its own
+/// message and a log of the range, instead of the "select something" hint
+/// that claimed there was no selection at all.
+fn capture_selection(text: &str, range: std::ops::Range<usize>) -> Result<Anchor, &'static str> {
+    Anchor::capture(text, range.clone()).ok_or_else(|| {
+        tracing::warn!(
+            "kb inline comment: selection {range:?} in a {} character body cannot be anchored",
+            text.chars().count()
+        );
+        UNANCHORABLE_HINT
+    })
+}
+
 /// Resolve every anchored, live root against `text`: the fragments to mark,
 /// in document order, and the roots that no longer resolve.
+// SPEC-12.2.4: only live root comments own anchors; unresolved anchors are orphans.
 pub fn place(text: &str, roots: &[KbComment]) -> (Vec<MarkSpec>, Vec<uuid::Uuid>) {
     let mut ranges: Vec<(String, std::ops::Range<usize>)> = Vec::new();
     let mut orphans: Vec<uuid::Uuid> = Vec::new();
@@ -53,9 +96,19 @@ pub fn place(text: &str, roots: &[KbComment]) -> (Vec<MarkSpec>, Vec<uuid::Uuid>
 /// as saved (`before`) and no longer resolve in the unsaved body (`after`).
 /// What the editor warns about on save. A root already orphaned before the
 /// edit is not this edit's doing and is left out.
-pub fn orphaned_by_edit(before: &str, after: &str, roots: &[KbComment]) -> Vec<String> {
-    let before_text = crate::utils::markdown::rendered_text(before);
-    let after_text = crate::utils::markdown::rendered_text(after);
+// SPEC-12.2.5: charge an edit only with anchors it breaks.
+///
+/// `people` is the directory the article page renders mentions with, so the
+/// text compared here is the text the page's anchors were placed in
+/// (MAPPS-1241).
+pub fn orphaned_by_edit(
+    before: &str,
+    after: &str,
+    roots: &[KbComment],
+    people: &[crate::utils::mentions::Mention],
+) -> Vec<String> {
+    let before_text = crate::utils::markdown::rendered_text(before, people);
+    let after_text = crate::utils::markdown::rendered_text(after, people);
     roots
         .iter()
         .filter(|c| !c.deleted && c.parent_id.is_none())
@@ -69,6 +122,7 @@ pub fn orphaned_by_edit(before: &str, after: &str, roots: &[KbComment]) -> Vec<S
 
 /// A stable fingerprint of what the placement depends on, so the effect
 /// re-runs exactly when the body or an anchor changed.
+// SPEC-12.6.5: hash of body plus id, deleted flag and anchor of each root.
 fn placement_key(content: &str, roots: &[KbComment]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -114,17 +168,28 @@ pub fn InlineComments(
             let _ = key;
             let roots = roots_for_effect.clone();
             spawn(async move {
+                // SPEC-12.5.7: no body in the DOM yet means nothing to mark.
                 let Some(text) = anchor_dom::text_of(KB_ARTICLE_BODY_ID).await else {
                     return;
                 };
+                // SPEC-12.6.5: clear, place, apply, then measure, in that order.
                 anchor_dom::clear_highlights(KB_ARTICLE_BODY_ID);
+                // Once per change of body or anchors, not per placement pass:
+                // the editor preview runs `place` on a timer.
+                for id in unreadable_anchors(&roots) {
+                    tracing::warn!(
+                        "kb inline comment {id} has an anchor this client cannot read; not marked"
+                    );
+                }
                 let (specs, orphan_ids) = place(&text, &roots);
                 anchor_dom::apply_highlights(KB_ARTICLE_BODY_ID, &specs);
+                // SPEC-12.21.3: publish orphan ids to the stream.
                 orphans.set(orphan_ids);
                 markers.set(anchor_dom::mark_positions(KB_ARTICLE_BODY_ID).await);
             });
         }));
         let on_open = EventHandler::new(move |ids: Vec<String>| open_at.set(Some(ids)));
+        // SPEC-12.1.14: mark activation opens the passage dialog.
         use_effect(move || anchor_dom::watch_mark_activation(KB_ARTICLE_BODY_ID, on_open));
     }
 
@@ -140,6 +205,7 @@ pub fn InlineComments(
 
     rsx! {
         // The gutter: one marker per passage, at the mark's own height.
+        // SPEC-12.1.14, SPEC-12.21.1: one gutter marker per passage.
         div { class: "pointer-events-none absolute left-0 top-0 h-full w-7", "aria-label": "Inline comment markers",
             for m in markers.read().iter().cloned() {
                 {
@@ -169,28 +235,36 @@ pub fn InlineComments(
                 // The wrapper takes the mousedown: the default action of a
                 // mousedown on a button collapses the selection, and it is
                 // decided after the event has bubbled here.
+                // SPEC-12.4.6: keep the selection alive until it is captured.
                 span { onmousedown: move |e: MouseEvent| e.prevent_default(),
                 Button {
                     variant: ButtonVariant::Secondary,
                     size: ButtonSize::Small,
+                    // SPEC-12.1.15, SPEC-12.4.1: disabled with a reason while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't comment while the server is unreachable".to_string()),
                     onclick: move |_| {
                         spawn(async move {
                             let Some(range) = anchor_dom::selection_in(KB_ARTICLE_BODY_ID).await else {
-                                hint.set("Select some of the article text first, then press this.".to_string());
+                                // SPEC-12.1.15: no live selection.
+                                hint.set(NO_SELECTION_HINT.to_string());
                                 return;
                             };
+                            // SPEC-12.5.7: after a click the reader expects an
+                            // answer, so an unreadable body says so.
                             let Some(text) = anchor_dom::text_of(KB_ARTICLE_BODY_ID).await else {
+                                tracing::warn!("kb inline comment: the article body could not be read after a selection");
+                                hint.set(NOT_READY_HINT.to_string());
                                 return;
                             };
-                            match Anchor::capture(&text, range) {
-                                Some(a) => {
+                            // SPEC-12.21.4: captured selection opens the composer and clears hint and selection.
+                            match capture_selection(&text, range) {
+                                Ok(a) => {
                                     hint.set(String::new());
                                     pending.set(Some(a));
                                     anchor_dom::clear_selection();
                                 }
-                                None => hint.set("Select some of the article text first, then press this.".to_string()),
+                                Err(why) => hint.set(why.to_string()),
                             }
                         });
                     },
@@ -203,6 +277,7 @@ pub fn InlineComments(
             }
 
             // The threads at the activated passage.
+            // SPEC-12.1.14, SPEC-12.21.2: dialog listing the threads at the passage.
             if let Some(ids) = open_at() {
                 div { class: "rounded-md border border-line bg-surface p-3 shadow-sm", role: "dialog", "aria-label": "Comments on this passage",
                     div { class: "flex items-center justify-between",
@@ -212,11 +287,13 @@ pub fn InlineComments(
                         Button { variant: ButtonVariant::Ghost, size: ButtonSize::Small, onclick: move |_| open_at.set(None), "Close" }
                     }
                     if open_ids.is_empty() {
+                        // SPEC-12.5.7: stale ids render a message, not an empty list.
                         p { class: "mt-1 text-xs text-subtle", "These comments are no longer in the list ({ids.len()})." }
                     }
                     ul { class: "mt-2 divide-y divide-line",
                         for c in open_ids.iter() {
                             {
+                                // SPEC-12.1.14: body excerpt capped at 120 characters.
                                 let excerpt: String = c.body.chars().take(120).collect();
                                 let id = c.id;
                                 rsx! {
@@ -229,6 +306,7 @@ pub fn InlineComments(
                                             variant: ButtonVariant::Link,
                                             size: ButtonSize::Small,
                                             onclick: move |_| {
+                                                // SPEC-12.21.2: Open thread focuses the stream row.
                                                 focus_thread.set(Some(id));
                                                 open_at.set(None);
                                                 crate::platform::dom::scroll_into_view(&format!("kb-comment-{id}"), true);
@@ -244,6 +322,7 @@ pub fn InlineComments(
             }
 
             // The composer for a captured passage.
+            // SPEC-12.1.15, SPEC-12.21.4: composer for the captured passage.
             if let Some(a) = pending() {
                 div { class: "rounded-md border border-accent/40 bg-surface-2 p-3",
                     p { class: "text-xs text-muted", "Commenting on:" }
@@ -263,6 +342,7 @@ pub fn InlineComments(
                                 pending.set(None);
                                 on_changed.call(());
                             },
+                            // SPEC-12.9.5: cancel clears only local state.
                             on_cancel: Some(EventHandler::new(move |_: ()| pending.set(None))),
                         }
                     }
@@ -340,13 +420,80 @@ Restart the router. Then call the customer back.
 Then call the customer back.
 ";
         assert_eq!(
-            orphaned_by_edit(before, after, &[kept, broken, already]),
+            orphaned_by_edit(before, after, &[kept, broken, already], &[]),
             vec!["Restart the router".to_string()]
         );
-        assert!(
-            orphaned_by_edit(before, before, &[root("Restart the router", "", "", false)])
-                .is_empty()
+        assert!(orphaned_by_edit(
+            before,
+            before,
+            &[root("Restart the router", "", "", false)],
+            &[]
+        )
+        .is_empty());
+    }
+
+    /// MAPPS-1226: an anchor that does not parse is skipped by `place`, so
+    /// nothing marked it and nothing called it an orphan. It is now named.
+    #[test]
+    fn an_unreadable_anchor_is_named_rather_than_silently_skipped() {
+        let mut broken = root("x", "", "", false);
+        broken.anchor = Some(serde_json::json!({ "type": "Nonsense" }));
+        let fine = root("Restart", "", "", false);
+        let mut unanchored = root("y", "", "", false);
+        unanchored.anchor = None;
+        let mut deleted = broken.clone();
+        deleted.id = uuid::Uuid::new_v4();
+        deleted.deleted = true;
+        let all = [broken.clone(), fine.clone(), unanchored.clone(), deleted];
+        assert!(anchor_unreadable(&broken));
+        assert!(!anchor_unreadable(&fine) && !anchor_unreadable(&unanchored));
+        assert_eq!(unreadable_anchors(&all), vec![broken.id], "live roots only");
+        let (specs, orphans) = place("Restart the router", &all);
+        assert_eq!(specs.len(), 1);
+        assert!(orphans.is_empty(), "still not an orphan: it never resolved");
+        let src = include_str!("kb_inline.rs");
+        let head = &src[..src.find("mod tests").expect("this module")];
+        assert!(head.contains("for id in unreadable_anchors(&roots) {"));
+    }
+
+    /// MAPPS-1226: a selection that exists but cannot be anchored is not told
+    /// to "select some text first".
+    #[test]
+    fn a_selection_that_cannot_be_anchored_says_why() {
+        let text = "Restart   the router";
+        assert!(capture_selection(text, 0..7).is_ok());
+        assert_eq!(
+            capture_selection(text, 7..10).unwrap_err(),
+            UNANCHORABLE_HINT,
+            "spaces only"
         );
+        assert_eq!(
+            capture_selection(text, 5..99).unwrap_err(),
+            UNANCHORABLE_HINT,
+            "past the end"
+        );
+        assert_ne!(UNANCHORABLE_HINT, NO_SELECTION_HINT);
+    }
+
+    /// MAPPS-1226: the click on "Comment on selection" always answers, even
+    /// when the body cannot be read.
+    #[test]
+    fn an_unreadable_body_after_a_click_shows_a_hint() {
+        let src = include_str!("kb_inline.rs");
+        let head = &src[..src.find("mod tests").expect("this module")];
+        let click = &head[head
+            .find("anchor_dom::selection_in(KB_ARTICLE_BODY_ID)")
+            .expect("the click")..];
+        let miss = &click[click
+            .find("anchor_dom::text_of(KB_ARTICLE_BODY_ID).await else {")
+            .expect("the read")..];
+        let miss = &miss[..miss.find("return;").expect("the early return")];
+        assert!(
+            miss.contains("hint.set(NOT_READY_HINT.to_string());"),
+            "{miss}"
+        );
+        assert!(miss.contains("tracing::warn!"));
+        assert!(click.contains("match capture_selection(&text, range)"));
     }
 
     #[test]

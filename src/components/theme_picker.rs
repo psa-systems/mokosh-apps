@@ -19,6 +19,20 @@ use crate::modules::theme::{accents, contrast};
 /// modal. Rendered next to the notification bell in the TopBar. The
 /// button uses the nav-chrome palette directly for now (the chrome is
 /// migrated to surface tokens in the same MAPPS-259 sweep).
+/// A swatch's tooltip. MAPPS-1246: a pair whose ratio cannot be computed
+/// says so; it used to read "contrast 0.0:1", a failed computation shown as a
+/// measured value.
+fn accent_tooltip(name: &str, locked: bool, ratio: Option<f64>) -> String {
+    match (locked, ratio) {
+        (true, Some(r)) => format!("{name} - locked: contrast {r:.1}:1 (needs 4.5:1 for WCAG AA)"),
+        (true, None) => {
+            format!("{name} - locked: its contrast could not be computed (needs 4.5:1 for WCAG AA)")
+        }
+        (false, Some(r)) => format!("{name} (contrast {r:.1}:1)"),
+        (false, None) => format!("{name} (contrast could not be computed)"),
+    }
+}
+
 #[component]
 pub fn ThemePickerButton() -> Element {
     let mut open = use_signal(|| false);
@@ -33,6 +47,7 @@ pub fn ThemePickerButton() -> Element {
             // follow the base mode, so the appearance/settings control read
             // as a different color scheme from the rest of the top bar.
             class: "p-2 rounded-full text-subtle hover:text-content hover:bg-surface-2",
+            // SPEC-5.69.1: dialog-opening trigger with its ARIA state.
             aria_label: "Theme and appearance",
             title: "Appearance",
             // MAPPS-314: announce the dialog-opener semantics. Without
@@ -57,6 +72,7 @@ pub fn ThemePickerButton() -> Element {
 
 #[component]
 pub fn ThemePicker() -> Element {
+    // SPEC-5.69.2: initial state comes from the live theme module.
     let mut base = use_signal(theme::current);
     let mut is_dark = use_signal(theme::current_is_dark);
     let mut accent_id = use_signal(|| theme::current_accent().id.to_string());
@@ -87,6 +103,7 @@ pub fn ThemePicker() -> Element {
                                     key: "{opt.as_str()}",
                                     r#type: "button",
                                     class: "{cls}",
+                                    // SPEC-5.69.3: apply, refresh the dark flag, persist to the account.
                                     onclick: move |_| {
                                         theme::set(opt);
                                         base.set(opt);
@@ -99,6 +116,7 @@ pub fn ThemePicker() -> Element {
                         }
                     }
                 }
+                // SPEC-5.69.4: inert placeholders for palettes that do not exist yet.
                 // Phase-2 named palettes, locked. Owning issue: MAPPS-910.
                 div { class: "flex gap-2 pt-1",
                     for name in ["Sepia", "Midnight", "Forest"] {
@@ -126,7 +144,9 @@ pub fn ThemePicker() -> Element {
                 div { class: "grid grid-cols-7 gap-3",
                     for a in accents::ACCENTS {
                         {
+                            // SPEC-5.69.5: fill follows the resolved mode.
                             let variant = if is_dark() { a.dark } else { a.light };
+                            // SPEC-5.69.6: a failing contrast pair locks the swatch.
                             let locked = !contrast::passes_aa(variant.on_accent, variant.fill);
                             // MAPPS-288: surface the actual contrast ratio on
                             // hover so a curious user (or an accessibility
@@ -135,16 +155,13 @@ pub fn ThemePicker() -> Element {
                             // already prevents picking a failing combination;
                             // this adds the user-visible "what / why" the AC
                             // calls for.
-                            let ratio = contrast::contrast_ratio(variant.on_accent, variant.fill)
-                                .unwrap_or(0.0);
-                            let tooltip = if locked {
-                                format!(
-                                    "{} - locked: contrast {:.1}:1 (needs 4.5:1 for WCAG AA)",
-                                    a.name, ratio
-                                )
-                            } else {
-                                format!("{} (contrast {:.1}:1)", a.name, ratio)
-                            };
+                            // SPEC-5.69.8: the ratio of a colour pair that does not parse.
+                            // SPEC-5.69.7: tooltip and accessible name wording.
+                            let tooltip = accent_tooltip(
+                                a.name,
+                                locked,
+                                contrast::contrast_ratio(variant.on_accent, variant.fill),
+                            );
                             let selected = accent_id() == a.id;
                             let ring = if selected {
                                 "ring-2 ring-offset-2 ring-offset-surface ring-content"
@@ -166,6 +183,7 @@ pub fn ThemePicker() -> Element {
                                     "aria-pressed": "{selected}",
                                     class: "aspect-square w-full rounded-full {ring} {state}",
                                     style: "background-color: {variant.fill}",
+                                    // SPEC-5.69.9: a locked swatch ignores clicks.
                                     onclick: move |_| {
                                         if !locked {
                                             theme::set_accent(a.id);
@@ -182,6 +200,7 @@ pub fn ThemePicker() -> Element {
                 // so this is the one accent under which a primary action
                 // and a destructive one look alike. Said here, where it is
                 // chosen, rather than discovered on a Delete button.
+                // SPEC-5.69.10: warning shown only for the red accent.
                 if accent_id() == "red" {
                     p { class: "text-xs text-subtle",
                         "Red is also the colour of destructive actions, so Save and Delete will look alike with this accent."
@@ -218,10 +237,33 @@ pub fn ThemePicker() -> Element {
                         "Open"
                     }
                 }
+                // SPEC-5.69.11: the footer names the deployment brand.
                 p { class: "text-xs text-subtle",
                     "Saved to your account. Applies across {brand} immediately."
                 }
             }
         }
+    }
+}
+
+/// MAPPS-1246: an uncomputable ratio is not shown as 0.0:1.
+#[cfg(test)]
+mod tooltip_tests {
+    use super::accent_tooltip;
+
+    #[test]
+    fn the_tooltip_says_when_the_ratio_could_not_be_computed() {
+        assert_eq!(
+            accent_tooltip("Teal", false, Some(5.04)),
+            "Teal (contrast 5.0:1)"
+        );
+        assert_eq!(
+            accent_tooltip("Lime", true, Some(2.1)),
+            "Lime - locked: contrast 2.1:1 (needs 4.5:1 for WCAG AA)"
+        );
+        let broken = accent_tooltip("Odd", true, None);
+        assert!(broken.contains("could not be computed"), "{broken}");
+        assert!(!broken.contains("0.0:1"), "{broken}");
+        assert!(accent_tooltip("Odd", false, None).contains("could not be computed"));
     }
 }

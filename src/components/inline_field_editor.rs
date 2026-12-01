@@ -25,6 +25,7 @@ use crate::hooks::fetch::api::ApiError;
 /// `tracing::warn!` for the dev / ops console. `from_envelope` is true
 /// when the message came from `fields[]` and should be trusted verbatim;
 /// only the top-level fallback gets sanitised.
+// SPEC-5.30.13: only top-level (non-envelope) messages are screened.
 fn sanitise_server_message(raw: &str, from_envelope: bool, field: &str) -> String {
     if from_envelope {
         return raw.to_string();
@@ -46,13 +47,21 @@ fn sanitise_server_message(raw: &str, from_envelope: bool, field: &str) -> Strin
     }
 }
 
+/// The value an inline edit saves: invisible characters removed (and exotic
+/// spaces made plain), then trimmed.
+fn clean_draft(raw: &str) -> String {
+    crate::utils::text::strip_invisible(raw).trim().to_string()
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub enum InlineFieldKind {
-    /// Single-line text. Validation: trimmed, non-empty when `required`.
+    /// Single-line text. Validation: trimmed, non-empty unless the editor is
+    /// `optional`. MAPPS-1244: the `required` flag this variant carried was
+    /// never read, so required-ness had two sources that could disagree; the
+    /// `optional` prop is now the only one.
     Text {
         placeholder: String,
         maxlength: Option<i64>,
-        required: bool,
     },
     /// Multi-line text. No length cap at the client; the server rules
     /// the row size.
@@ -111,6 +120,7 @@ pub struct InlineFieldEditorProps {
 /// Select's `(value, label)` pairs so the drawer reads "In Stock" /
 /// "Active", not the raw enum. Any non-Select kind returns None so the
 /// outer `or_else` chain falls through to `value`.
+// SPEC-5.30.1: option label for a stored select value.
 fn select_label_for(kind: &InlineFieldKind, value: Option<&str>) -> Option<String> {
     let InlineFieldKind::Select { options } = kind else {
         return None;
@@ -129,6 +139,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut err = use_signal(String::new);
 
+    // SPEC-5.30.1: display override, select label, stored value, then "-".
     let display_text = props
         .display
         .clone()
@@ -152,6 +163,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
     // the same component tree. Without a registry, falls back to the
     // local `editing` signal and the behaviour is unchanged.
     let open_field = props.open_field;
+    // SPEC-5.30.2: the registry, when present, decides which editor is open.
     let is_editing_now = match open_field {
         Some(sig) => sig.read().as_deref() == Some(is_editing_patch_field.as_str()),
         None => editing(),
@@ -160,20 +172,30 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
     // `use_callback` gives a `Copy` handle so the closure can be cloned
     // into every editor's `onblur`/`onkeydown` without a per-site move.
     let commit = use_callback(move |raw: String| {
+        // SPEC-5.30.7: no second commit while one is in flight.
         if saving() {
             return;
         }
+        // MAPPS-1244: raised HERE, synchronously, before the task is spawned.
+        // It used to be set inside the task, so Enter and the blur that
+        // follows it in the same tick both passed the guard above and sent
+        // two PATCHes.
+        saving.set(true);
         let path = path.clone();
         let patch_field = patch_field.clone();
         spawn(async move {
-            saving.set(true);
             err.set(String::new());
-            let trimmed = raw.trim().to_string();
+            // SPEC-5.30.15: not enforced here, see the tracked defect (draft is trimmed but invisible characters are not stripped).
+            // SPEC-5.30.8: empty is rejected locally unless the field is optional.
+            // MAPPS-1244: invisible characters never reach the PATCH body,
+            // the rule every text-entry surface in `form.rs` applies.
+            let trimmed = clean_draft(&raw);
             if trimmed.is_empty() && !optional {
                 err.set("Required".to_string());
                 saving.set(false);
                 return;
             }
+            // SPEC-5.30.9: empty optional values are sent as null.
             let body_value = if trimmed.is_empty() {
                 serde_json::Value::Null
             } else {
@@ -183,6 +205,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
             match crate::hooks::fetch::api::patch_authed_typed::<serde_json::Value, _>(&path, &body)
                 .await
             {
+                // SPEC-5.30.10
                 Ok(_) => {
                     saving.set(false);
                     editing.set(false);
@@ -197,6 +220,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                         Some(trimmed)
                     });
                 }
+                // SPEC-5.30.11, SPEC-5.30.12: field message, else top-level, else "Save failed".
                 Err(ApiError::Status {
                     message, fields, ..
                 }) => {
@@ -216,6 +240,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                     });
                     saving.set(false);
                 }
+                // SPEC-5.30.11, SPEC-5.30.12: transport and other errors show the user message.
                 Err(e) => {
                     editing.set(true);
                     if let Some(mut sig) = open_field {
@@ -239,6 +264,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
     // entry when this editor is the one closing). `use_callback` gives
     // a `Copy` handle so each event closure can take it without a
     // per-site clone.
+    // SPEC-5.30.6: shared Escape path.
     let close_editor = use_callback(move |()| {
         editing.set(false);
         if let Some(mut sig) = open_field {
@@ -258,7 +284,8 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                 div { class: "flex items-start gap-2",
                     div { class: "flex-1",
                         match kind {
-                            InlineFieldKind::Text { placeholder, maxlength, required: _ } => rsx! {
+                            // SPEC-5.30.3: text control; Enter and blur commit, Escape cancels (SPEC-5.30.4 to SPEC-5.30.6).
+                            InlineFieldKind::Text { placeholder, maxlength } => rsx! {
                                 input {
                                     r#type: "text",
                                     class: "block w-full rounded-md border border-line bg-surface text-content \
@@ -282,6 +309,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                                     autofocus: true,
                                 }
                             },
+                            // SPEC-5.30.3: textarea; Enter inserts a newline, only blur commits.
                             InlineFieldKind::TextArea { placeholder, rows } => rsx! {
                                 textarea {
                                     class: "block w-full rounded-md border border-line bg-surface text-content \
@@ -302,6 +330,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                                     autofocus: true,
                                 }
                             },
+                            // SPEC-5.30.3
                             InlineFieldKind::Date => rsx! {
                                 input {
                                     r#type: "date",
@@ -323,6 +352,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                                     autofocus: true,
                                 }
                             },
+                            // SPEC-5.30.3: select commits on change (SPEC-5.30.5).
                             InlineFieldKind::Select { options } => rsx! {
                                 select {
                                     class: "block w-full rounded-md border border-line bg-surface text-content \
@@ -341,6 +371,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                                         }
                                     },
                                     autofocus: true,
+                                    // SPEC-5.30.9
                                     if optional {
                                         option { value: "", "-" }
                                     }
@@ -356,6 +387,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                             }
                         }
                     }
+                    // SPEC-5.30.14
                     if saving() {
                         span { class: "text-xs text-subtle whitespace-nowrap pt-1.5",
                             "Saving…"
@@ -367,6 +399,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                     r#type: "button",
                     class: "block w-full text-left rounded px-2 py-1 text-sm text-content \
                             hover:bg-surface-2 border border-transparent hover:border-line",
+                    // SPEC-5.30.2
                     onclick: move |_| {
                         draft.set(current.clone());
                         err.set(String::new());
@@ -394,6 +427,53 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
 /// signal with no handle exposed outside a full Dioxus render, and the real
 /// commit path is a network PATCH this test suite has no server to answer, so
 /// the guard that prevents the second call is checked where it lives instead.
+/// MAPPS-1244: one in-flight save, cleaned drafts, one source of
+/// required-ness.
+#[cfg(test)]
+mod mapps_1244_tests {
+    use super::clean_draft;
+
+    #[test]
+    fn invisible_characters_never_reach_the_patch() {
+        assert_eq!(clean_draft("  Acme\u{200B} Ltd\u{FEFF} "), "Acme Ltd");
+        assert_eq!(clean_draft("a\u{00A0}b"), "a b");
+        assert_eq!(
+            clean_draft("\u{200B}"),
+            "",
+            "an invisible-only value is empty, so `Required` applies"
+        );
+    }
+
+    fn code() -> String {
+        let src = include_str!("inline_field_editor.rs");
+        src[..src.find("mod mapps_1244_tests").unwrap()]
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    #[test]
+    fn the_in_flight_guard_is_raised_before_the_task_spawns() {
+        let code = code();
+        let guard = code.find("if saving() { return; }").expect("the guard");
+        let raise = code[guard..].find("saving.set(true);").expect("raised") + guard;
+        let spawn = code[guard..].find("spawn(async move {").expect("the task") + guard;
+        assert!(
+            raise < spawn,
+            "raised synchronously, so Enter + blur in one tick send one PATCH"
+        );
+        assert!(code.contains("let trimmed = clean_draft(&raw);"));
+    }
+
+    #[test]
+    fn text_kind_carries_no_second_required_flag() {
+        let src = include_str!("inline_field_editor.rs");
+        let start = src.find("pub enum InlineFieldKind {").unwrap();
+        let end = start + src[start..].find("\n}").unwrap();
+        assert!(!src[start..end].contains("required: bool"));
+    }
+}
+
 #[cfg(test)]
 mod mapps1054_commit_guard_tests {
     /// `needle` must end with the opening `{` of the block to capture, so the
@@ -495,7 +575,7 @@ mod mapps1054_commit_guard_tests {
         for (kind, needle) in [
             (
                 "Text",
-                "InlineFieldKind::Text { placeholder, maxlength, required: _ } => rsx! {",
+                "InlineFieldKind::Text { placeholder, maxlength } => rsx! {",
             ),
             (
                 "TextArea",
@@ -598,7 +678,6 @@ mod select_label_tests {
         let text = InlineFieldKind::Text {
             placeholder: "n/a".into(),
             maxlength: None,
-            required: false,
         };
         assert_eq!(select_label_for(&text, Some("in_stock")), None);
     }

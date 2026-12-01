@@ -13,7 +13,7 @@
 //! currency accessor is a proposal that no shipping browser has today
 //! (2026). So this reads `navigator.language`, extracts the region tag
 //! (`en-US` → `US`), and looks it up in a hand-maintained region →
-//! currency map covering the top ~30 paying markets. Regions the map
+//! currency map covering 60 paying markets. Regions the map
 //! does not know return `None`, which the caller treats as "no warning"
 //! per the ticket's AC. A missing region is the safe outcome: the
 //! warning exists to head off a support ticket, and painting the wrong
@@ -29,6 +29,7 @@
 /// tag, region not in the map). Web-only; the desktop shell has no
 /// browser locale and returns `None`.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.33.5
 pub fn browser_locale_currency() -> Option<String> {
     use wasm_bindgen::JsValue;
 
@@ -46,6 +47,7 @@ pub fn browser_locale_currency() -> Option<String> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.33.5
 pub fn browser_locale_currency() -> Option<String> {
     None
 }
@@ -53,6 +55,7 @@ pub fn browser_locale_currency() -> Option<String> {
 /// Extract the region subtag from a BCP-47 language tag (`en-US` →
 /// `US`, `zh-Hant-HK` → `HK`) and look it up in [`REGION_CURRENCIES`].
 /// Pure over its input so tests can pin the mapping without a browser.
+// SPEC-3.33.2, SPEC-3.33.4: an unmapped region yields None (no warning), never a guess.
 pub fn currency_for_locale(language_tag: &str) -> Option<&'static str> {
     let region = extract_region(language_tag)?;
     REGION_CURRENCIES
@@ -67,6 +70,7 @@ pub fn currency_for_locale(language_tag: &str) -> Option<&'static str> {
 /// is exactly two ASCII letters, uppercased. Returns `None` for
 /// language-only tags (`en`) and for tags with only script/variant
 /// subtags after the language.
+// SPEC-3.33.1
 fn extract_region(tag: &str) -> Option<String> {
     for part in tag.split('-').skip(1) {
         if part.len() == 2 && part.chars().all(|c| c.is_ascii_alphabetic()) {
@@ -76,11 +80,13 @@ fn extract_region(tag: &str) -> Option<String> {
     None
 }
 
-/// ISO 3166-1 region → ISO 4217 currency. Hand-maintained to cover the
-/// top ~30 paying markets. A region the map does not know falls
-/// through to "no warning", which is the safe outcome (see the module
-/// doc). Sorted by continent then alphabetically so a new row lands
-/// somewhere obvious.
+// SPEC-3.33.3
+/// ISO 3166-1 region → ISO 4217 currency. Hand-maintained to cover 60
+/// paying markets (a test pins the count, so this line cannot drift
+/// again). A region the map does not know falls through to "no warning",
+/// which is the safe outcome (see the module doc). Grouped by region so a
+/// new row lands somewhere obvious; the order inside a group is not
+/// significant, since lookup is a linear scan.
 const REGION_CURRENCIES: &[(&str, &str)] = &[
     // Americas.
     ("US", "USD"),
@@ -152,6 +158,22 @@ const REGION_CURRENCIES: &[(&str, &str)] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MAPPS-1236: the docs said "~30 markets" and "sorted alphabetically"
+    /// over a 60-row table that was neither. The count is pinned here, and a
+    /// region listed twice would make the second row dead.
+    #[test]
+    fn the_table_has_the_documented_size_and_no_duplicate_region() {
+        assert_eq!(REGION_CURRENCIES.len(), 60);
+        let mut regions: Vec<&str> = REGION_CURRENCIES.iter().map(|(r, _)| *r).collect();
+        regions.sort_unstable();
+        regions.dedup();
+        assert_eq!(
+            regions.len(),
+            REGION_CURRENCIES.len(),
+            "a region is listed twice"
+        );
+    }
 
     #[test]
     fn extract_region_handles_common_bcp47_shapes() {

@@ -31,6 +31,7 @@ use crate::pages::settings_contact_sync_import::{estimate, label_help, summary, 
 use crate::Route;
 
 /// The server's group for records in no group at all (`UNGROUPED_ID`).
+// SPEC-8.2.4: shared sentinel, identical to the vCard wizard's own UNGROUPED.
 pub const UNGROUPED: &str = "mokosh:ungrouped";
 
 /// What differs between the two providers this page serves (MAPPS-1124).
@@ -69,6 +70,8 @@ pub const MICROSOFT: Vendor = Vendor {
     testid: "microsoft",
 };
 
+// SPEC-8.4.6: every shared endpoint call below carries `?provider=`, so a
+// Microsoft group import can never be mistaken by the server for a Google one.
 fn preview_path(vendor: Vendor) -> String {
     format!(
         "/integrations/contact-sync/preview?provider={}",
@@ -89,6 +92,8 @@ fn runs_path(vendor: Vendor) -> String {
         vendor.provider
     )
 }
+// SPEC-8.7.6: the preview/selection/runs calls above plus this status read are
+// the full set of endpoints this page calls.
 const STATUS_PATH: &str = "/integrations/contact-sync";
 
 /// One iCloud group as the picker lists it.
@@ -104,6 +109,8 @@ pub struct GroupRow {
 
 /// The groups in the order they are offered: the account's own by name, then the
 /// ungrouped row last.
+// SPEC-8.1.20: renames the ungrouped bucket regardless of the server's own
+// name for it, and always sorts it after the case-insensitively named groups.
 pub fn group_rows(preview: &Preview) -> Vec<GroupRow> {
     let mut rows: Vec<GroupRow> = preview
         .groups
@@ -152,6 +159,7 @@ enum Step {
 #[component]
 pub fn ICloudContactsImportPage() -> Element {
     use_page_title("Import iCloud Contacts");
+    // SPEC-8.4.1: AdminOnlyNotice instead of the body for a non-admin.
     if !crate::pages::settings::use_is_admin() {
         return rsx! { AdminOnlyNotice { title: "Import iCloud Contacts" } };
     }
@@ -162,6 +170,7 @@ pub fn ICloudContactsImportPage() -> Element {
 #[component]
 pub fn MicrosoftContactsImportPage() -> Element {
     use_page_title("Import Microsoft 365 Contacts");
+    // SPEC-8.4.1: AdminOnlyNotice instead of the body for a non-admin.
     if !crate::pages::settings::use_is_admin() {
         return rsx! { AdminOnlyNotice { title: "Import Microsoft 365 Contacts" } };
     }
@@ -182,12 +191,15 @@ fn spawn_guarded_review(
 ) {
     spawn(async move {
         let result = fetch.await;
+        // SPEC-8.10.1: write only if no later `review` call has superseded this one.
         if *generation.peek() == expected {
             exact.set(Some(result));
         }
     });
 }
 
+// SPEC-8.1.19: one component parameterized by `vendor`, rendered by each page
+// above behind its own admin-only gate.
 #[component]
 fn GroupImportBody(vendor: Vendor) -> Element {
     // The saved selection, so changing groups later starts from it.
@@ -208,16 +220,24 @@ fn GroupImportBody(vendor: Vendor) -> Element {
         crate::hooks::fetch::api::post_authed::<Preview, _>(&path, &PreviewBody { group_ids: None })
             .await
             .map_err(|e| {
-                tracing::error!("icloud contact sync preview failed: {e}");
+                // SPEC-8.5.9 / MAPPS-1209: name whichever vendor's preview
+                // failed, not a literal. This body serves both pickers
+                // (MAPPS-1124), so a hardcoded name sends whoever reads the
+                // log for a failed Microsoft 365 import looking at iCloud.
+                // The slug rather than the display name, because it is what
+                // `?provider=` carries and what the server's own lines are
+                // keyed by.
+                tracing::error!("{} contact sync preview failed: {e}", vendor.provider);
                 e
             })
     });
     let mut selected: Signal<Option<BTreeSet<String>>> = use_signal(|| None);
     let mut step = use_signal(|| Step::Choose);
     let mut exact: Signal<Option<Result<Totals, String>>> = use_signal(|| None);
-    // MAPPS-1173: bumped every time `review` is called, so a response that
-    // resolves after a later call has already bumped it is a response for a
-    // superseded selection and gets dropped instead of overwriting `exact`.
+    // SPEC-8.10.1: generation counter bumped every time `review` is called, so
+    // a response that resolves after a later call has already bumped it is a
+    // response for a superseded selection and gets dropped instead of
+    // overwriting `exact`.
     let mut review_generation = use_signal(|| 0u64);
     let mut error = use_signal(String::new);
     let mut starting = use_signal(|| false);
@@ -228,6 +248,8 @@ fn GroupImportBody(vendor: Vendor) -> Element {
     // the render body: writing a signal while rendering re-renders forever.
     use_effect(move || {
         if let Some(Some(o)) = overview.read().as_ref() {
+            // SPEC-8.6.5: seeded at most once; a later overview refresh never
+            // overwrites an in-progress local choice.
             if selected.peek().is_none() {
                 let seeded: BTreeSet<String> = o
                     .connection_for(vendor.provider)
@@ -260,6 +282,7 @@ fn GroupImportBody(vendor: Vendor) -> Element {
             };
             spawn_guarded_review(this_generation, review_generation, exact, fetch);
         }
+        // SPEC-8.3.6: no-op on a build without the `app` feature.
         #[cfg(not(feature = "app"))]
         let _ = ids;
     };
@@ -273,12 +296,15 @@ fn GroupImportBody(vendor: Vendor) -> Element {
                 let body = SelectionBody {
                     group_ids: ids.into_iter().collect(),
                 };
+                // SPEC-8.6.4: the selection write happens before the run-start
+                // call, and a failure here aborts before that call fires.
                 if let Err(e) = crate::hooks::fetch::api::put_authed::<serde_json::Value, _>(
                     &selection_path(vendor),
                     &body,
                 )
                 .await
                 {
+                    // SPEC-8.5.6: selection-save failure.
                     error.set(format!("Could not save the groups: {e}"));
                     starting.set(false);
                     return;
@@ -290,9 +316,14 @@ fn GroupImportBody(vendor: Vendor) -> Element {
                 .await
                 {
                     Ok(_) => {
-                        navigator.push(Route::SettingsICloudContacts {});
+                        if vendor.provider == MICROSOFT.provider {
+                            navigator.push(Route::SettingsMicrosoftContacts {});
+                        } else {
+                            navigator.push(Route::SettingsICloudContacts {});
+                        }
                     }
                     Err(e) => {
+                        // SPEC-8.5.6: run-start failure after a saved selection.
                         error.set(format!(
                             "The groups are saved, but the import did not start: {e}"
                         ));
@@ -300,6 +331,7 @@ fn GroupImportBody(vendor: Vendor) -> Element {
                     }
                 }
             }
+            // SPEC-8.3.6: no-op on a build without the `app` feature.
             #[cfg(not(feature = "app"))]
             {
                 let _ = (ids, navigator);
@@ -346,6 +378,7 @@ fn GroupImportBody(vendor: Vendor) -> Element {
                 p { class: "sr-only", role: "status", "Reading the account's groups" }
             },
             (Some(Err(e)), _) => rsx! {
+                // SPEC-8.5.6: initial group-preview load failure.
                 Card { ErrorBanner { {format!("Could not read the {} account: {e}", vendor.display)} } }
             },
             (Some(Ok(data)), Step::Choose) => {
@@ -383,6 +416,9 @@ fn GroupImportBody(vendor: Vendor) -> Element {
                                             row.member_count.map(|n| format!(" ({n})")).unwrap_or_default()
                                         ),
                                         checked: chosen.contains(&row.id),
+                                        // SPEC-8.6.1: every group checkbox, not
+                                        // just the button that triggered it, is
+                                        // disabled for the duration of a start.
                                         disabled: starting(),
                                         help: label_help(&row.counts),
                                         onchange: move |e: FormEvent| {
@@ -441,6 +477,8 @@ fn GroupImportBody(vendor: Vendor) -> Element {
                             },
                         }
                         div { class: "mt-4 flex flex-wrap gap-3",
+                            // SPEC-8.1.21: Start stays disabled until the
+                            // exact-selection preview has resolved successfully.
                             Button {
                                 disabled: starting() || !can_mutate || !matches!(exact(), Some(Ok(_))),
                                 onclick: move |_| start(chosen_now.clone()),
@@ -570,6 +608,168 @@ mod tests {
         assert_eq!(estimate(&data.records, &none), Totals::default());
         let src = include_str!("settings_contact_sync_group_import.rs");
         assert!(src.contains("Nothing chosen yet, so nothing would be imported."));
+    }
+
+    /// MAPPS-1209: a diagnostic from this shared body names the vendor that
+    /// failed, never a literal.
+    ///
+    /// The same defect class as the case below, and found the same way: this
+    /// body was written against iCloud and parameterized later (MAPPS-1124),
+    /// so the preview failure still said "icloud" and sent whoever read the
+    /// log for a failed Microsoft 365 import looking at the wrong provider.
+    ///
+    /// Scanned over every `tracing::` call rather than asserting on the one
+    /// line that was wrong, because the next diagnostic added here would be
+    /// just as easy to hardcode. A window after the macro name, not a slice
+    /// to the next `);`, since these calls end inside a closure.
+    #[test]
+    fn no_diagnostic_hardcodes_a_vendor() {
+        let src = include_str!("settings_contact_sync_group_import.rs");
+        let head = &src[..src.find("mod tests").expect("this module")];
+        let mut calls = 0;
+        for (at, _) in head.match_indices("tracing::") {
+            let call = &head[at..(at + 240).min(head.len())];
+            calls += 1;
+            for literal in ["icloud", "iCloud", "microsoft", "Microsoft"] {
+                assert!(
+                    !call.contains(literal),
+                    "a diagnostic names {literal} instead of the vendor that failed: {call}"
+                );
+            }
+        }
+        assert!(
+            calls > 0,
+            "the scan matched no diagnostics; needle is stale"
+        );
+        // Formatting-independent: rustfmt is free to put that call on one
+        // line or four, and an assertion that pinned the layout failed the
+        // first time `just fmt` ran.
+        let preview_failure = head
+            .find("contact sync preview failed")
+            .map(|at| &head[at.saturating_sub(80)..(at + 120).min(head.len())])
+            .expect("the preview failure diagnostic");
+        assert!(
+            preview_failure.contains("vendor.provider"),
+            "the preview failure interpolates the vendor: {preview_failure}"
+        );
+    }
+
+    /// MAPPS-1171: a successful import lands the admin on the vendor's OWN
+    /// settings page, not always iCloud's, which is what happened when `start`
+    /// was written once against the iCloud route and never parameterized.
+    #[test]
+    fn starting_an_import_names_both_vendors_own_route() {
+        let src = include_str!("settings_contact_sync_group_import.rs");
+        let start = &src[src.find("let mut start = move").expect("the start closure")
+            ..src
+                .find("let preview_snap")
+                .expect("after the start closure")];
+        assert!(
+            start.contains("vendor.provider == MICROSOFT.provider"),
+            "start must branch on the vendor before pushing a route"
+        );
+        assert!(
+            start.contains("navigator.push(Route::SettingsMicrosoftContacts {})"),
+            "a Microsoft 365 import must land on the Microsoft contacts page"
+        );
+        assert!(
+            start.contains("navigator.push(Route::SettingsICloudContacts {})"),
+            "an iCloud import must land on the iCloud contacts page"
+        );
+    }
+}
+
+/// MAPPS-1173: exercises [`spawn_guarded_review`] against real `Signal`s
+/// inside a bare `VirtualDom`, mirroring `mapps855_debounce_tests` in
+/// `hooks/debounce.rs`.
+#[cfg(feature = "app")]
+#[cfg(not(target_arch = "wasm32"))]
+#[cfg(test)]
+mod mapps1173_review_race_tests {
+    use super::*;
+    use dioxus::dioxus_core::NoOpMutations;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    /// Two `review` calls for different group selections, the first (A)
+    /// slow and the second (B) fast, so B's response arrives first and A's
+    /// arrives after: `exact` must still end up holding B's totals, because
+    /// B is the selection active when the Review step was most recently
+    /// entered.
+    #[tokio::test]
+    async fn a_response_for_a_superseded_selection_is_discarded() {
+        let recorded: Rc<RefCell<Option<Result<Totals, String>>>> = Rc::new(RefCell::new(None));
+
+        let mut dom = VirtualDom::new_with_props(
+            |recorded: Rc<RefCell<Option<Result<Totals, String>>>>| {
+                let mut generation = use_signal(|| 0u64);
+                let exact: Signal<Option<Result<Totals, String>>> = use_signal(|| None);
+
+                let recorded = recorded.clone();
+                use_future(move || {
+                    let recorded = recorded.clone();
+                    async move {
+                        // First `review` call: selection A, a slow response.
+                        let gen_a = {
+                            let mut g = generation.write();
+                            *g += 1;
+                            *g
+                        };
+                        spawn_guarded_review(gen_a, generation, exact, async {
+                            tokio::time::sleep(Duration::from_millis(60)).await;
+                            Ok(Totals {
+                                contacts: 1,
+                                ..Default::default()
+                            })
+                        });
+
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+
+                        // Second `review` call: selection B, whose fast
+                        // response resolves before A's.
+                        let gen_b = {
+                            let mut g = generation.write();
+                            *g += 1;
+                            *g
+                        };
+                        spawn_guarded_review(gen_b, generation, exact, async {
+                            tokio::time::sleep(Duration::from_millis(5)).await;
+                            Ok(Totals {
+                                contacts: 2,
+                                ..Default::default()
+                            })
+                        });
+
+                        tokio::time::sleep(Duration::from_millis(200)).await;
+                        *recorded.borrow_mut() = exact.peek().clone();
+                    }
+                });
+
+                rsx! {}
+            },
+            recorded.clone(),
+        );
+
+        dom.rebuild_in_place();
+        let deadline = tokio::time::Instant::now() + Duration::from_millis(500);
+        while tokio::time::Instant::now() < deadline {
+            tokio::select! {
+                _ = dom.wait_for_work() => {}
+                _ = tokio::time::sleep_until(deadline) => break,
+            }
+            dom.render_immediate(&mut NoOpMutations);
+        }
+
+        let got = recorded.borrow().clone();
+        assert_eq!(
+            got,
+            Some(Ok(Totals {
+                contacts: 2,
+                ..Default::default()
+            })),
+            "a stale response for a superseded selection must not overwrite the later selection's totals, got {got:?}"
+        );
     }
 }
 

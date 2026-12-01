@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct PaginationParams {
     /// Page number (1-indexed)
+    // SPEC-4.75.1: serde defaults apply only on deserialize, not to Default.
     #[serde(default = "default_page")]
     pub page: u32,
     /// Items per page
@@ -34,12 +35,25 @@ impl PaginationParams {
     /// Maximum allowed items per page
     pub const MAX_PER_PAGE: u32 = 100;
 
-    /// Calculate the offset for database queries
+    // SPEC-4.75.3, SPEC-4.75.4: the multiplication is not yet overflow-safe (see defects).
+    /// Calculate the offset for database queries.
+    ///
+    /// Saturating (MAPPS-1242): a huge `page` used to overflow, panicking in a
+    /// debug build and wrapping in release to a small offset that served rows
+    /// from the wrong page. It now pins at `u32::MAX`, past any data, so the
+    /// page comes back empty.
     pub fn offset(&self) -> u32 {
-        (self.page.saturating_sub(1)) * self.per_page()
+        self.page.saturating_sub(1).saturating_mul(self.per_page())
+    }
+
+    /// The page actually served: `0` reads as page 1, which is what
+    /// [`offset`](Self::offset) already does with it.
+    pub fn page(&self) -> u32 {
+        self.page.max(1)
     }
 
     /// Get the per_page value, clamped to MAX_PER_PAGE
+    // SPEC-4.75.2, SPEC-4.75.6: a minimum of 1 also covers the Default value of 0.
     pub fn per_page(&self) -> u32 {
         self.per_page.clamp(1, Self::MAX_PER_PAGE)
     }
@@ -50,6 +64,7 @@ impl PaginationParams {
     }
 
     /// Check if sort direction is ascending
+    // SPEC-4.75.5
     pub fn is_ascending(&self) -> bool {
         self.sort_dir.to_lowercase() == "asc"
     }
@@ -67,15 +82,19 @@ impl PaginationParams {
     pub fn order_by(&self, default_field: &str, allowed_fields: &[&str]) -> String {
         let direction = if self.is_ascending() { "ASC" } else { "DESC" };
 
+        // SPEC-4.76.2, SPEC-4.76.5: the allow-list filter keeps request text out of SQL.
         match self
             .sort
             .as_ref()
             .filter(|f| allowed_fields.contains(&f.as_str()))
         {
+            // SPEC-4.76.1
             Some(field) => format!("{field} {direction}"),
             // A compound or already-directional default is emitted as-is;
             // appending a direction here would corrupt it.
+            // SPEC-4.76.4
             None if default_field.contains([' ', ',']) => default_field.to_string(),
+            // SPEC-4.76.3
             None => format!("{default_field} {direction}"),
         }
     }
@@ -108,9 +127,15 @@ pub struct PaginationMeta {
 }
 
 impl<T> PaginatedResponse<T> {
-    /// Create a new paginated response
+    /// Create a new paginated response.
+    ///
+    /// `per_page` below 1 is clamped to 1 (MAPPS-1242): a 0 divided by zero
+    /// and reported `total_pages` as `u32::MAX` for any non-empty total. The
+    /// page count is integer arithmetic, capped at `u32::MAX`.
     pub fn new(data: Vec<T>, page: u32, per_page: u32, total: u64) -> Self {
-        let total_pages = ((total as f64) / (per_page as f64)).ceil() as u32;
+        // SPEC-4.77.1, SPEC-4.77.2, SPEC-4.77.5: per_page must be >= 1 here.
+        let per_page = per_page.max(1);
+        let total_pages = u32::try_from(total.div_ceil(u64::from(per_page))).unwrap_or(u32::MAX);
 
         Self {
             data,
@@ -119,18 +144,23 @@ impl<T> PaginatedResponse<T> {
                 per_page,
                 total,
                 total_pages,
+                // SPEC-4.77.3
                 has_next: page < total_pages,
                 has_prev: page > 1,
             },
         }
     }
 
-    /// Create from pagination params
+    /// Create from pagination params. The meta reports the page actually
+    /// served (MAPPS-1242): `?page=0` serves page 1, and used to say page 0
+    /// with `has_prev` false.
     pub fn from_params(data: Vec<T>, params: &PaginationParams, total: u64) -> Self {
-        Self::new(data, params.page, params.per_page(), total)
+        // SPEC-4.77.4
+        Self::new(data, params.page(), params.per_page(), total)
     }
 
     /// Map the data items to a new type
+    // SPEC-4.77.6
     pub fn map<U, F>(self, f: F) -> PaginatedResponse<U>
     where
         F: FnMut(T) -> U,
@@ -145,6 +175,42 @@ impl<T> PaginatedResponse<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MAPPS-1242: a huge page saturates past the data instead of wrapping.
+    #[test]
+    fn a_huge_page_offsets_past_the_data_instead_of_wrapping() {
+        let p = PaginationParams {
+            page: u32::MAX,
+            per_page: 100,
+            ..PaginationParams::default()
+        };
+        assert_eq!(p.offset(), u32::MAX);
+    }
+
+    #[test]
+    fn page_zero_is_reported_as_the_page_served() {
+        let p = PaginationParams {
+            page: 0,
+            per_page: 10,
+            ..PaginationParams::default()
+        };
+        assert_eq!(p.offset(), 0);
+        let r = PaginatedResponse::from_params(vec![1], &p, 30);
+        assert_eq!(r.meta.page, 1);
+        assert!(!r.meta.has_prev);
+        assert!(r.meta.has_next);
+    }
+
+    #[test]
+    fn a_zero_per_page_does_not_divide_by_zero() {
+        let r = PaginatedResponse::new(Vec::<u8>::new(), 1, 0, 5);
+        assert_eq!(r.meta.per_page, 1);
+        assert_eq!(r.meta.total_pages, 5);
+        let r = PaginatedResponse::new(Vec::<u8>::new(), 1, 10, 25);
+        assert_eq!(r.meta.total_pages, 3);
+        let r = PaginatedResponse::new(Vec::<u8>::new(), 1, 10, 0);
+        assert_eq!(r.meta.total_pages, 0);
+    }
 
     #[test]
     fn test_pagination_params_defaults() {

@@ -24,6 +24,7 @@
 /// The classes a mark carries, by how many threads cover it: a dotted
 /// underline plus a tint (never colour alone), stepped thicker as anchors
 /// stack. Kept as literals so Tailwind sees them in source.
+// SPEC-3.30.1: literals so Tailwind sees them; never colour alone.
 pub fn mark_class(depth: usize) -> &'static str {
     match depth {
         0 | 1 => "kb-mark cursor-pointer rounded-sm bg-amber-200/60 underline decoration-amber-700 decoration-dotted decoration-2 underline-offset-2 focus:outline-none focus:ring-2 focus:ring-accent dark:bg-amber-500/30 dark:decoration-amber-300",
@@ -49,6 +50,7 @@ pub struct MarkPosition {
     pub top: f64,
 }
 
+// SPEC-3.30.2
 fn aria_label(n: usize) -> String {
     if n == 1 {
         "Inline comment".to_string()
@@ -74,6 +76,7 @@ fn container(id: &str) -> Option<web_sys::Element> {
 
 /// The container's rendered text: what the resolver runs over.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.30.3
 pub async fn text_of(container_id: &str) -> Option<String> {
     container(container_id).and_then(|c| c.text_content())
 }
@@ -81,6 +84,7 @@ pub async fn text_of(container_id: &str) -> Option<String> {
 /// Unwrap every mark in the container and merge the text back, so the
 /// next apply starts from the sanitizer's own text nodes.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.30.6
 pub fn clear_highlights(container_id: &str) {
     let Some(root) = container(container_id) else {
         return;
@@ -104,15 +108,21 @@ pub fn clear_highlights(container_id: &str) {
 /// Wrap each fragment in a `<mark>`. `specs` must be non-overlapping and in
 /// document order, which `utils::anchor::split_overlaps` guarantees.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.30.4, SPEC-3.30.5, SPEC-3.30.13: applied after the sanitizer, so no attribute must survive it.
 pub fn apply_highlights(container_id: &str, specs: &[MarkSpec]) {
     use wasm_bindgen::JsCast;
+    // MAPPS-1236: every early return below leaves the article with fewer
+    // marks than it has comments and nothing else says so, so each one logs.
     let Some(root) = container(container_id) else {
+        tracing::warn!("no #{container_id} to highlight inline comments in");
         return;
     };
     let Some(document) = web_sys::window().and_then(|w| w.document()) else {
+        tracing::error!("no document to highlight inline comments in");
         return;
     };
     let Ok(walker) = document.create_tree_walker_with_what_to_show(&root, SHOW_TEXT) else {
+        tracing::error!("could not walk #{container_id} to highlight inline comments");
         return;
     };
     // Snapshot the text nodes with their char offsets before any cut.
@@ -138,6 +148,10 @@ pub fn apply_highlights(container_id: &str, specs: &[MarkSpec]) {
             if piece_start > current_start {
                 let cut = utf16_len(&current.data(), piece_start - current_start);
                 let Ok(rest) = current.split_text(cut) else {
+                    tracing::error!(
+                        "could not split text to highlight inline comments {:?}",
+                        spec.ids
+                    );
                     return;
                 };
                 current = rest;
@@ -145,9 +159,17 @@ pub fn apply_highlights(container_id: &str, specs: &[MarkSpec]) {
             }
             let cut = utf16_len(&current.data(), piece_end - current_start);
             let Ok(after) = current.split_text(cut) else {
+                tracing::error!(
+                    "could not split text to highlight inline comments {:?}",
+                    spec.ids
+                );
                 return;
             };
             let Ok(mark) = document.create_element("mark") else {
+                tracing::error!(
+                    "could not create the mark for inline comments {:?}",
+                    spec.ids
+                );
                 return;
             };
             let _ = mark.set_attribute("data-comment", &spec.ids.join(","));
@@ -167,6 +189,7 @@ pub fn apply_highlights(container_id: &str, specs: &[MarkSpec]) {
 
 /// UTF-16 units spanned by the first `chars` characters of `s`.
 #[cfg(any(target_arch = "wasm32", test))]
+// SPEC-3.30.5: splitText counts UTF-16 units while offsets are chars.
 fn utf16_len(s: &str, chars: usize) -> u32 {
     s.chars().take(chars).map(|c| c.len_utf16() as u32).sum()
 }
@@ -174,6 +197,7 @@ fn utf16_len(s: &str, chars: usize) -> u32 {
 /// Every mark's owners and its top relative to the container, one entry
 /// per distinct owner set (the first fragment of a stacked anchor).
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.30.7
 pub async fn mark_positions(container_id: &str) -> Vec<MarkPosition> {
     use wasm_bindgen::JsCast;
     let Some(root) = container(container_id) else {
@@ -210,6 +234,7 @@ pub async fn mark_positions(container_id: &str) -> Vec<MarkPosition> {
 /// The reader's current selection inside the container, as a `char` range
 /// into its text; `None` when there is none or it reaches outside.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.30.8
 pub async fn selection_in(container_id: &str) -> Option<std::ops::Range<usize>> {
     let root = container(container_id)?;
     let window = web_sys::window()?;
@@ -235,6 +260,7 @@ pub async fn selection_in(container_id: &str) -> Option<std::ops::Range<usize>> 
 
 /// Drop the reader's selection once it has become a comment.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.30.9
 pub fn clear_selection() {
     if let Some(selection) = web_sys::window().and_then(|w| w.get_selection().ok().flatten()) {
         let _ = selection.remove_all_ranges();
@@ -255,6 +281,7 @@ pub fn watch_mark_activation(
     let Some(root) = container(container_id) else {
         return;
     };
+    // SPEC-3.30.10: the flag keeps a re-run effect from installing a second listener pair.
     if root.get_attribute("data-kb-marks").is_some() {
         return;
     }
@@ -286,8 +313,21 @@ pub fn watch_mark_activation(
             on_open.call(ids);
         }
     }) as Box<dyn FnMut(web_sys::KeyboardEvent)>);
-    let _ = root.add_event_listener_with_callback("click", click.as_ref().unchecked_ref());
-    let _ = root.add_event_listener_with_callback("keydown", key.as_ref().unchecked_ref());
+    // MAPPS-1236: the marker above is set before either listener exists. If
+    // attaching fails, clear it and say so, as `clipboard.rs` does, or every
+    // later install returns early and the marks stay dead for the page's
+    // lifetime with nothing in the console.
+    let attached = root
+        .add_event_listener_with_callback("click", click.as_ref().unchecked_ref())
+        .and_then(|()| {
+            root.add_event_listener_with_callback("keydown", key.as_ref().unchecked_ref())
+        });
+    if let Err(e) = attached {
+        tracing::error!("could not listen for inline comment marks in #{container_id}: {e:?}");
+        let _ = root.remove_event_listener_with_callback("click", click.as_ref().unchecked_ref());
+        let _ = root.remove_attribute("data-kb-marks");
+        return;
+    }
     // Lives for the container's lifetime; the page unmount drops the DOM.
     click.forget();
     key.forget();
@@ -295,6 +335,7 @@ pub fn watch_mark_activation(
 
 /// Bring the first mark owned by `comment_id` into view and focus it.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.30.12
 pub fn focus_mark(container_id: &str, comment_id: &str) {
     use wasm_bindgen::JsCast;
     let Some(root) = container(container_id) else {
@@ -331,6 +372,7 @@ pub fn focus_mark(container_id: &str, comment_id: &str) {
 use super::dom::{in_runtime, js_string};
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.30.3
 pub async fn text_of(container_id: &str) -> Option<String> {
     if !in_runtime() {
         return None;
@@ -347,6 +389,7 @@ pub async fn text_of(container_id: &str) -> Option<String> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.30.6
 pub fn clear_highlights(container_id: &str) {
     if !in_runtime() {
         return;
@@ -361,6 +404,7 @@ pub fn clear_highlights(container_id: &str) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.30.4, SPEC-3.30.5, SPEC-3.30.13
 pub fn apply_highlights(container_id: &str, specs: &[MarkSpec]) {
     if !in_runtime() {
         return;
@@ -376,7 +420,11 @@ pub fn apply_highlights(container_id: &str, specs: &[MarkSpec]) {
             })
             .collect::<Vec<_>>(),
     )
-    .unwrap_or_else(|_| "[]".to_string());
+    .unwrap_or_else(|e| {
+        // MAPPS-1236: `[]` draws no marks at all; say why.
+        tracing::error!("could not serialise the inline comment marks: {e}");
+        "[]".to_string()
+    });
     dioxus::document::eval(&format!(
         "const el = document.getElementById({id}); if (!el) return; \
          const specs = {specs}; \
@@ -405,6 +453,7 @@ pub fn apply_highlights(container_id: &str, specs: &[MarkSpec]) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.30.7
 pub async fn mark_positions(container_id: &str) -> Vec<MarkPosition> {
     if !in_runtime() {
         return Vec::new();
@@ -433,10 +482,14 @@ pub async fn mark_positions(container_id: &str) -> Vec<MarkPosition> {
                 })
                 .collect()
         })
+        // MAPPS-1236: an empty answer hides every margin card, so the reason
+        // has to reach the log.
+        .inspect_err(|e| tracing::warn!("mark positions read failed on the desktop: {e}"))
         .unwrap_or_default()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.30.8
 pub async fn selection_in(container_id: &str) -> Option<std::ops::Range<usize>> {
     if !in_runtime() {
         return None;
@@ -459,6 +512,7 @@ pub async fn selection_in(container_id: &str) -> Option<std::ops::Range<usize>> 
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.30.9
 pub fn clear_selection() {
     if !in_runtime() {
         return;
@@ -471,6 +525,7 @@ pub fn watch_mark_activation(
     container_id: &str,
     on_open: dioxus::prelude::EventHandler<Vec<String>>,
 ) {
+    // SPEC-3.30.10, SPEC-3.30.11
     if !in_runtime() {
         return;
     }
@@ -490,6 +545,7 @@ pub fn watch_mark_activation(
             match eval.recv::<Vec<String>>().await {
                 Ok(ids) => on_open.call(ids),
                 Err(e) => {
+                    // SPEC-3.30.11
                     tracing::error!("stopped listening for inline comment marks: {e}");
                     return;
                 }
@@ -499,6 +555,7 @@ pub fn watch_mark_activation(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.30.12
 pub fn focus_mark(container_id: &str, comment_id: &str) {
     if !in_runtime() {
         return;
@@ -510,6 +567,74 @@ pub fn focus_mark(container_id: &str, comment_id: &str) {
         js_string(container_id),
         js_string(comment_id)
     ));
+}
+
+/// MAPPS-1236: the failure paths that used to be silent. Pinned in source,
+/// since each needs a DOM or a webview to drive.
+#[cfg(test)]
+mod failure_logging_tests {
+    const SRC: &str = include_str!("anchor_dom.rs");
+
+    fn code_only() -> String {
+        let end = SRC.find("mod failure_logging_tests").expect("this module");
+        SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// The body of the first fn whose signature starts with `sig`, up to the
+    /// next `#[cfg(`.
+    fn body_of(code: &str, sig: &str, nth: usize) -> String {
+        let at = code
+            .match_indices(sig)
+            .nth(nth)
+            .unwrap_or_else(|| panic!("{sig} #{nth}"))
+            .0;
+        let rest = &code[at..];
+        let end = rest[1..].find("#[cfg(").map_or(rest.len(), |e| e + 1);
+        rest[..end].to_string()
+    }
+
+    #[test]
+    fn browser_apply_highlights_never_returns_silently() {
+        let body = body_of(&code_only(), "pub fn apply_highlights(", 0);
+        let returns = body.matches("return;").count();
+        assert!(returns >= 6, "{body}");
+        let logged =
+            body.matches("tracing::warn!").count() + body.matches("tracing::error!").count();
+        assert_eq!(logged, returns, "every early return logs: {body}");
+    }
+
+    #[test]
+    fn a_failed_mark_listener_clears_its_marker_and_logs() {
+        let body = body_of(&code_only(), "pub fn watch_mark_activation(", 0);
+        assert!(
+            !body.contains("let _ = root.add_event_listener_with_callback"),
+            "{body}"
+        );
+        assert!(
+            body.contains("let _ = root.remove_attribute(\"data-kb-marks\");"),
+            "{body}"
+        );
+        assert!(
+            body.contains("could not listen for inline comment marks"),
+            "{body}"
+        );
+    }
+
+    #[test]
+    fn desktop_fallbacks_say_why() {
+        let code = code_only();
+        let apply = body_of(&code, "pub fn apply_highlights(", 1);
+        assert!(
+            apply.contains("could not serialise the inline comment marks"),
+            "{apply}"
+        );
+        assert!(!apply.contains("unwrap_or_else(|_| \"[]\""), "{apply}");
+        let positions = body_of(&code, "pub async fn mark_positions(", 1);
+        assert!(
+            positions.contains("mark positions read failed on the desktop"),
+            "{positions}"
+        );
+    }
 }
 
 #[cfg(test)]

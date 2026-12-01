@@ -40,6 +40,7 @@ use dioxus::prelude::*;
 /// `Ready(T::default())`, preserving the previous `unwrap_or_default()`
 /// behavior so those call sites do not regress.
 #[derive(Clone, Debug)]
+// SPEC-4.24.1, SPEC-4.24.11
 pub enum RemoteData<T> {
     /// Request still in flight (resource not yet resolved once).
     Loading,
@@ -52,6 +53,7 @@ pub enum RemoteData<T> {
     Unavailable,
 }
 
+// SPEC-4.24.6
 impl<T> RemoteData<T> {
     /// `true` while the first request is still in flight.
     pub fn is_loading(&self) -> bool {
@@ -102,15 +104,22 @@ impl<T: Default> RemoteData<T> {
 /// - `Some(Err(_))` while unreachable -> `Unavailable` (recovery poll
 ///   will clear it).
 /// - `Some(Err(_))` while reachable -> `Ready(default)`, matching the old
-///   `unwrap_or_default()` so non-outage failures do not regress.
+///   `unwrap_or_default()` so non-outage failures do not regress. The
+///   error is not dropped unseen: [`use_remote_resource`] logs it with its
+///   cause when the fetch completes (MAPPS-1239), once per fetch rather
+///   than here, which runs on every render.
 pub fn classify_remote<T: Default>(
     outcome: Option<Result<T, String>>,
     reachable: bool,
 ) -> RemoteData<T> {
     match outcome {
+        // SPEC-4.24.2
         None => RemoteData::Loading,
+        // SPEC-4.24.3
         Some(Ok(v)) => RemoteData::Ready(v),
+        // SPEC-4.24.4
         Some(Err(_)) if !reachable => RemoteData::Unavailable,
+        // SPEC-4.24.5
         Some(Err(_)) => RemoteData::Ready(T::default()),
     }
 }
@@ -146,6 +155,7 @@ where
     F: FnMut() -> Fut + 'static,
     Fut: std::future::Future<Output = Result<T, String>> + 'static,
 {
+    // SPEC-4.24.7
     let resource = use_resource(move || {
         let fut = fetcher();
         async move {
@@ -153,12 +163,19 @@ where
             // them as dependencies (same placement the hand-rolled
             // resources used for `active_tenant_generation`). A flip of
             // SERVER_REACHABLE back to `true` re-runs this and refetches.
+            // SPEC-4.24.8
             let _reachable = *crate::hooks::fetch::SERVER_REACHABLE.read();
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            // MAPPS-1239: a failure while the server is reachable renders as
+            // the type's default (see `classify_remote`), so a 403 or a
+            // decode error looked like an empty tenant with nothing in the
+            // console. Log the cause here, once per fetch.
             fut.await
+                .inspect_err(|e| tracing::warn!("remote resource failed to load: {e}"))
         }
     });
 
+    // SPEC-4.24.9
     let reachable = *crate::hooks::fetch::SERVER_REACHABLE.read();
     classify_remote(resource.read_unchecked().clone(), reachable)
 }
@@ -173,7 +190,23 @@ where
     F: FnMut() -> Fut + 'static,
     Fut: std::future::Future<Output = Result<T, String>> + 'static,
 {
+    // SPEC-4.24.10
     RemoteData::Ready(T::default())
+}
+
+/// MAPPS-1239: a failed load that renders as the default leaves a trace.
+/// Pinned in source, since `use_remote_resource` needs a runtime.
+#[cfg(test)]
+mod failure_trace_tests {
+    #[test]
+    fn use_remote_resource_logs_a_failed_fetch() {
+        let src = include_str!("remote_data.rs");
+        let code = &src[..src.find("mod failure_trace_tests").expect("this module")];
+        let flat = code.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(flat.contains(
+            "fut.await .inspect_err(|e| tracing::warn!(\"remote resource failed to load: {e}\"))"
+        ), "the fetch result is logged before classification");
+    }
 }
 
 #[cfg(test)]

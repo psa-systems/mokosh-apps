@@ -25,16 +25,22 @@
 /// the UI stays legible on a server that adds a role the SPA has not
 /// learned yet.
 pub fn display_role_label(role: &str) -> String {
+    // SPEC-4.80.6: exact, case-sensitive match.
     match role {
+        // SPEC-4.80.2
         "super_admin" => "Super admin".to_string(),
+        // SPEC-4.80.1
         "admin" => "Owner".to_string(),
         "manager" => "Manager".to_string(),
         "technician" => "Technician".to_string(),
         "dispatcher" => "Dispatcher".to_string(),
         "sales" => "Sales".to_string(),
         "finance" => "Finance".to_string(),
+        // SPEC-4.80.3
         "read_only" | "readonly" => "Read-only".to_string(),
+        // SPEC-4.80.4
         "" => "Unknown".to_string(),
+        // SPEC-4.80.5
         other => {
             // Sentence-case the server string so a new role still renders
             // readably until the match arm catches up. "service_delivery"
@@ -55,7 +61,11 @@ pub fn display_role_label(role: &str) -> String {
                     out.push_str(&word.to_lowercase());
                 }
             }
-            if out.is_empty() {
+            // SPEC-4.80.7
+            // MAPPS-1242: `trim`, because an identifier of only underscores
+            // ("_") leaves just the separators behind, which is not empty and
+            // used to render as a blank label.
+            if out.trim().is_empty() {
                 other.to_string()
             } else {
                 out
@@ -67,6 +77,14 @@ pub fn display_role_label(role: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::display_role_label;
+
+    /// MAPPS-1242: only separators falls back to the identifier.
+    #[test]
+    fn an_identifier_of_only_underscores_falls_back_to_itself() {
+        assert_eq!(display_role_label("_"), "_");
+        assert_eq!(display_role_label("__"), "__");
+        assert_eq!(display_role_label("service_delivery"), "Service delivery");
+    }
 
     #[test]
     fn admin_renders_as_owner_per_pms_588() {

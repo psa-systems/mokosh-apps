@@ -5,7 +5,7 @@
 //! on the container; `oci-build/entrypoint.sh` emits them into
 //! `_mokosh_config.js` and [`crate::modules::runtime_config::get`] reads
 //! them here. Nothing is baked in at build time, so branding a deployment
-//! never needs a rebuild or a fork. See `docs/deployment-branding.md`.
+//! never needs a rebuild or a fork. See `docs/public/branding.md`.
 //!
 //! This module holds the ONLY user-visible spellings of the product name
 //! and the ONLY references to the built-in logo/hero assets. Every render
@@ -40,6 +40,7 @@ const DEFAULT_HERO_WIDTH: u32 = 642;
 const DEFAULT_HERO_HEIGHT: u32 = 760;
 
 /// Pick the operator's value, falling back when it is absent or blank.
+// SPEC-1.3.14: trim and fall back to the built-in default; blank counts as absent.
 fn or_default(configured: Option<String>, fallback: &str) -> String {
     configured
         .map(|v| v.trim().to_string())
@@ -112,6 +113,7 @@ fn hero_alt_for(configured_hero: Option<String>, brand: &str) -> String {
 }
 
 /// Name shown in the tab title, the wordmarks and user-facing copy.
+// SPEC-1.3.14: the only reader of brand_name; every render site calls this helper.
 pub fn product_name() -> String {
     or_default(runtime_config::get("brand_name"), DEFAULT_PRODUCT_NAME)
 }

@@ -46,6 +46,7 @@ enum SlaTab {
 /// SLA management page. Admin-gated; renders the active tab's surface.
 #[component]
 pub fn SlaManagementPage() -> Element {
+    // SPEC-9.37.1
     use_page_title("SLA Management");
     let auth = crate::hooks::use_auth();
     let is_admin = auth
@@ -59,6 +60,9 @@ pub fn SlaManagementPage() -> Element {
     // receives this signal and writes it. This component only reads it.
     let tab = use_signal(|| SlaTab::Policies);
 
+    // SPEC-9.37.2: returns before any tab mounts, so no SLA call is made
+    // SPEC-9.1.17: non-admin renders a permission notice, not tab content.
+    // SPEC-9.4.10: display-only gate; mutating endpoints are server-enforced.
     if !is_admin {
         return rsx! {
             PageHeader { title: "SLA Management" }
@@ -78,6 +82,8 @@ pub fn SlaManagementPage() -> Element {
     // instead of nesting a second AppLayout inside this one.
     let current = *tab.read();
 
+    // SPEC-9.37.3
+    // SPEC-9.1.17: exactly one of the three tabs renders at a time.
     match current {
         SlaTab::Policies => rsx! { SlaPoliciesTab { tab } },
         SlaTab::BusinessHours => rsx! { BusinessHoursTab { tab } },
@@ -105,6 +111,7 @@ fn SlaShell(props: SlaShellProps) -> Element {
     use_page_title("SLA Management");
     let mut tab = props.tab;
     let current = *tab.read();
+    // SPEC-9.37.4
     rsx! {
         PageHeader {
             title: "SLA Management",
@@ -173,14 +180,24 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
     // so a failed load stays distinguishable from an empty policy set and can
     // render `ContentUnavailable`. The `_reachable` read subscribes it so the
     // list auto-refetches on reconnect.
+    // SPEC-9.37.6: tenant generation and reachability reads re-run the load
     let mut policies = use_resource(|| async {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let _reachable = crate::hooks::use_server_reachable();
-        let _token = crate::hooks::fetch::api::current_access_token()?;
-        crate::hooks::fetch::api::get_all_authed::<SlaPolicy>("/sla/policies")
-            .await
-            .inspect_err(|e| tracing::error!("SLA policy load failed: {e}"))
-            .ok()
+        // SPEC-9.5.8: this tab logs its own distinct failure message.
+        #[cfg(feature = "app")]
+        {
+            let _token = crate::hooks::fetch::api::current_access_token()?;
+            // SPEC-9.38.1, SPEC-9.37.5, SPEC-9.37.7
+            crate::hooks::fetch::api::get_all_authed::<SlaPolicy>("/sla/policies")
+                .await
+                .inspect_err(|e| tracing::error!("SLA policy load failed: {e}"))
+                .ok()
+        }
+        #[cfg(not(feature = "app"))]
+        {
+            None::<Vec<SlaPolicy>>
+        }
     });
 
     // Editing state: Some(None-id) => create, Some(Some(id)) => edit.
@@ -203,8 +220,11 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
     // the nav + banner) instead of an empty table. A fetch that fails while the
     // server is still reachable (a 4xx) keeps the inline banner below. Writes
     // are blocked while down; `can_mutate` disables the create control.
+    // SPEC-9.5.8: unreachable server renders the shared unavailable state here.
     let reachable = crate::hooks::use_server_reachable();
+    // SPEC-9.4.11: disables every SLA-mutating control below while unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    // SPEC-9.37.8
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "SLA Management".to_string() }
@@ -217,6 +237,7 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // MAPPS-357: block create while the server is unreachable.
+                    // SPEC-9.37.9, SPEC-9.38.5
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't create a policy while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(PolicyFormState::new())),
@@ -224,6 +245,7 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
                 }
             },
 
+        // SPEC-9.38.3
         if fetch_failed {
             ErrorBanner { class: "mb-3", "Could not load SLA policies. Refresh the page to retry." }
         }
@@ -246,6 +268,7 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
                 if is_loading {
                     TableLoading { columns: 4, rows: 4 }
                 } else if rows.is_empty() {
+                    // SPEC-9.38.2
                     TableEmpty {
                         columns: 4,
                         title: "No SLA policies yet".to_string(),
@@ -260,6 +283,7 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
                                 let policy_id = policy.id.to_string();
                                 let policy_name = policy.name.clone();
                                 let desc = policy.description.clone().unwrap_or_default();
+                                // SPEC-9.38.4
                                 let is_default = policy.is_default;
                                 rsx! {
                                     TableRow { key: "{key}",
@@ -273,6 +297,7 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
                                             }
                                         }
                                         TableCell {
+                                            // SPEC-9.38.6
                                             div { class: "flex space-x-3",
                                                 Button {
                                                     variant: ButtonVariant::Ghost,
@@ -299,7 +324,10 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
         if let Some(state) = editing.read().clone() {
             PolicyFormModal {
                 state,
+                // SPEC-9.9.3: closing without saving discards the modal's
+                // in-progress edits; no draft is retained.
                 onclose: move |_| { editing.set(None); },
+                // SPEC-9.38.7
                 onsaved: move |_| {
                     editing.set(None);
                     policies.restart();
@@ -364,6 +392,7 @@ struct PolicyFormModalProps {
 fn PolicyFormModal(props: PolicyFormModalProps) -> Element {
     let initial = props.state.clone();
     let is_edit = initial.id.is_some();
+    // SPEC-9.39.1
     let modal_title = if is_edit {
         "Edit SLA Policy"
     } else {
@@ -380,27 +409,37 @@ fn PolicyFormModal(props: PolicyFormModalProps) -> Element {
     // Business-hours options for the dropdown. Loaded lazily; the
     // policy still saves with no business hours selected (the field is
     // optional server-side).
+    // SPEC-9.39.3
     let bh_resource = use_resource(|| async {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        let _token = crate::hooks::fetch::api::current_access_token()?;
-        // An empty business-hours dropdown is what a tenant that has defined
-        // none looks like too, so each outcome says which it is.
-        match crate::hooks::fetch::api::get_all_authed::<BusinessHours>("/sla/business-hours").await
+        #[cfg(feature = "app")]
         {
-            Ok(rows) => {
-                if rows.is_empty() {
-                    tracing::info!(
-                        "SLA business-hours option load succeeded and this tenant has none"
-                    );
+            let _token = crate::hooks::fetch::api::current_access_token()?;
+            // An empty business-hours dropdown is what a tenant that has defined
+            // none looks like too, so each outcome says which it is.
+            match crate::hooks::fetch::api::get_all_authed::<BusinessHours>("/sla/business-hours")
+                .await
+            {
+                // SPEC-9.39.4
+                Ok(rows) => {
+                    if rows.is_empty() {
+                        tracing::info!(
+                            "SLA business-hours option load succeeded and this tenant has none"
+                        );
+                    }
+                    Some(rows)
                 }
-                Some(rows)
+                Err(e) => {
+                    tracing::error!(
+                        "SLA business-hours option load failed, the dropdown will be empty: {e}"
+                    );
+                    None
+                }
             }
-            Err(e) => {
-                tracing::error!(
-                    "SLA business-hours option load failed, the dropdown will be empty: {e}"
-                );
-                None
-            }
+        }
+        #[cfg(not(feature = "app"))]
+        {
+            None::<Vec<BusinessHours>>
         }
     });
     let bh_options: Vec<(String, String)> = match &*bh_resource.read_unchecked() {
@@ -416,16 +455,20 @@ fn PolicyFormModal(props: PolicyFormModalProps) -> Element {
 
     let save_id = initial.id.clone();
     let handle_save = move |_| {
+        // SPEC-9.6.8: no-op if a save for this form is already in flight.
         if *saving.read() {
             return;
         }
+        // SPEC-9.1.18: policy name is required before save.
         if name.read().trim().is_empty() {
+            // SPEC-9.39.5
             error.set("Policy name is required.".to_string());
             return;
         }
         saving.set(true);
         error.set(String::new());
 
+        // SPEC-9.39.6
         let req = crate::modules::sla::UpsertSlaPolicyRequest {
             name: name.read().trim().to_string(),
             description: optional_trim(&description.read()),
@@ -451,6 +494,7 @@ fn PolicyFormModal(props: PolicyFormModalProps) -> Element {
                     }
                 };
                 match result {
+                    // SPEC-9.39.7
                     Ok(()) => {
                         crate::hooks::push_toast(
                             crate::components::AlertType::Success,
@@ -470,6 +514,7 @@ fn PolicyFormModal(props: PolicyFormModalProps) -> Element {
 
     // MAPPS-357: block the save while the server is unreachable so a click
     // cannot silently fail (edits are discarded, not queued).
+    // SPEC-9.4.11: disables the save control while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
     let footer = rsx! {
         Button {
@@ -498,6 +543,7 @@ fn PolicyFormModal(props: PolicyFormModalProps) -> Element {
                 if !error.read().is_empty() {
                     ErrorBanner { "{error.read()}" }
                 }
+                // SPEC-9.39.2
                 crate::components::Input {
                     name: "policy_name",
                     label: "Name",
@@ -513,6 +559,8 @@ fn PolicyFormModal(props: PolicyFormModalProps) -> Element {
                     value: description.read().clone(),
                     oninput: move |e: FormEvent| description.set(e.value()),
                 }
+                // SPEC-9.1.18: seeded with "No profile" plus every loaded
+                // business-hours row.
                 crate::components::Select {
                     name: "policy_business_hours",
                     label: "Business Hours",
@@ -569,9 +617,12 @@ fn TargetsModal(props: TargetsModalProps) -> Element {
         let pid = pid_for_targets.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            // SPEC-9.8.1: no-op (returns None) on a build without the `app` feature.
             #[cfg(feature = "app")]
             {
+                // SPEC-9.7.8: targets are fetched from their own dedicated endpoint.
                 let path = format!("/sla/policies/{pid}/targets");
+                // SPEC-9.40.2
                 crate::hooks::fetch::api::get_all_authed::<SlaTarget>(&path)
                     .await
                     .inspect_err(|e| tracing::error!("SLA target load failed for {pid}: {e}"))
@@ -590,6 +641,7 @@ fn TargetsModal(props: TargetsModalProps) -> Element {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         #[cfg(feature = "app")]
         {
+            // SPEC-9.40.2
             crate::hooks::fetch::api::get_all_authed::<TicketPriorityOption>("/tickets/priorities")
                 .await
                 .inspect_err(|e| {
@@ -630,6 +682,7 @@ fn TargetsModal(props: TargetsModalProps) -> Element {
     rsx! {
         crate::components::Modal {
             open: true,
+            // SPEC-9.40.1
             title: "SLA Targets",
             size: crate::components::ModalSize::XLarge,
             onclose: move |_| onclose.call(()),
@@ -641,6 +694,7 @@ fn TargetsModal(props: TargetsModalProps) -> Element {
                     ". Set first-response and resolution hours per priority, then Save the row."
                 }
 
+                // SPEC-9.40.3
                 if load_failed {
                     ErrorBanner { "Could not load targets or priorities. Close and retry." }
                 }
@@ -655,17 +709,24 @@ fn TargetsModal(props: TargetsModalProps) -> Element {
                             TableHeader { "Actions" }
                         }
                     }
+                    // MAPPS-1250: the empty-state text only after a load that
+                    // succeeded; a failure is the banner above, not "none".
                     if loading {
                         TableLoading { columns: 5, rows: 4 }
+                    } else if load_failed {
                     } else if priority_rows.is_empty() {
+                        // SPEC-9.40.5
                         TableEmpty {
                             columns: 5,
                             message: "No ticket priorities defined. Create priorities first.".to_string(),
                         }
                     } else {
+                        // SPEC-9.1.19: one row per tenant priority, prefilled
+                        // from any existing target for that (policy, priority).
                         TableBody {
                             for priority in priority_rows.into_iter() {
                                 {
+                                    // SPEC-9.40.4
                                     let existing_target = existing
                                         .iter()
                                         .find(|t| t.priority_id == priority.id)
@@ -713,6 +774,8 @@ fn TargetRow(props: TargetRowProps) -> Element {
         .and_then(|t| t.resolution_hours)
         .map(|d| d.to_string())
         .unwrap_or_default();
+    // SPEC-9.40.6
+    // SPEC-9.2.11: operational-hours mode defaults to 24x7 when empty/absent.
     let init_ops = existing
         .as_ref()
         .map(|t| t.operational_hours.clone())
@@ -740,11 +803,13 @@ fn TargetRow(props: TargetRowProps) -> Element {
     let save_policy_id = policy_id.clone();
     let save_priority_id = priority_id.clone();
     let handle_save = move |_| {
+        // SPEC-9.6.8: no-op if a save or delete for this row is in flight.
         if *saving.read() || *deleting.read() {
             return;
         }
         // Parse the priority UUID; it always comes from the server list so
         // this should never fail, but guard rather than unwrap.
+        // SPEC-9.40.7
         let Ok(priority_uuid) = uuid::Uuid::parse_str(&save_priority_id) else {
             crate::hooks::push_toast(
                 crate::components::AlertType::Error,
@@ -752,6 +817,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
             );
             return;
         };
+        // SPEC-9.40.8
         let first = match validate_hours(&first_hours.read()) {
             Ok(v) => v,
             Err(msg) => {
@@ -766,6 +832,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
                 return;
             }
         };
+        // SPEC-9.2.11: coerce an empty operational-hours value to 24x7 on save too.
         let ops = {
             let v = operational_hours.read().clone();
             if v.is_empty() {
@@ -785,11 +852,15 @@ fn TargetRow(props: TargetRowProps) -> Element {
         spawn(async move {
             #[cfg(feature = "app")]
             {
+                // SPEC-9.40.9
+                // SPEC-9.7.8: single upsert endpoint keyed on (policy, priority);
+                // the same request both creates and updates the target.
                 // Upsert: the server keys on (policy, priority) so POST
                 // both creates and updates a target for this priority.
                 let path = format!("/sla/policies/{pid}/targets");
                 match crate::hooks::fetch::api::post_authed_typed::<SlaTarget, _>(&path, &req).await
                 {
+                    // SPEC-9.40.10
                     Ok(_) => {
                         crate::hooks::push_toast(
                             crate::components::AlertType::Success,
@@ -809,20 +880,25 @@ fn TargetRow(props: TargetRowProps) -> Element {
     // `on_confirm_delete` below when the user clicks Remove inside the
     // ConfirmDialog. Clone `target_id` for each closure so neither
     // takes ownership of the other's copy.
+    // SPEC-9.6.9: opening the confirmation dialog does not itself delete anything.
     let open_target_id = target_id.clone();
+    // SPEC-9.40.11
     let open_delete_confirm = move |_| {
+        // SPEC-9.6.8: no-op if a save or delete for this row is in flight.
         if open_target_id.is_none() || *saving.read() || *deleting.read() {
             return;
         }
         confirming_delete.set(true);
     };
 
+    // SPEC-9.40.12, SPEC-9.40.13
     let on_confirm_delete = {
         let delete_target_id = target_id.clone();
         move |_: ()| {
             let Some(id) = delete_target_id.clone() else {
                 return;
             };
+            // SPEC-9.6.8: no-op if a delete for this row is already in flight.
             if *deleting.read() {
                 return;
             }
@@ -830,6 +906,8 @@ fn TargetRow(props: TargetRowProps) -> Element {
             spawn(async move {
                 #[cfg(feature = "app")]
                 {
+                    // SPEC-9.9.4: immediate, non-reversible delete; the policy
+                    // reverts to no commitment for this priority until re-set.
                     let path = format!("/sla/targets/{id}");
                     match crate::hooks::fetch::api::delete_authed_typed(&path).await {
                         Ok(()) => {
@@ -842,6 +920,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
                         Err(err) => crate::hooks::push_api_error(&err),
                     }
                 }
+                // SPEC-9.6.9: in-flight state clears only once the request settles.
                 deleting.set(false);
                 confirming_delete.set(false);
             });
@@ -851,6 +930,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
     let has_target = target_id.is_some();
 
     // MAPPS-357: block save / remove while the server is unreachable.
+    // SPEC-9.4.11: disables the row's save/remove controls while unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
     rsx! {
@@ -897,6 +977,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
                         size: crate::components::ButtonSize::Small,
                         loading: *saving.read(),
                         disabled: !can_mutate,
+                        // SPEC-9.40.14
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         onclick: handle_save,
                         "Save"
@@ -907,6 +988,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
                             size: crate::components::ButtonSize::Small,
                             loading: *deleting.read(),
                             disabled: !can_mutate,
+                            // SPEC-9.40.14
                             title: (!can_mutate).then(|| "Can't remove while the server is unreachable".to_string()),
                             onclick: open_delete_confirm,
                             "Remove"
@@ -930,6 +1012,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
                 destructive: true,
                 loading: *deleting.read(),
                 onconfirm: on_confirm_delete,
+                // SPEC-9.40.13
                 oncancel: move |_| {
                     if !*deleting.read() {
                         confirming_delete.set(false);
@@ -958,6 +1041,8 @@ fn BusinessHoursTab(tab: Signal<SlaTab>) -> Element {
         #[cfg(feature = "app")]
         {
             let _token = crate::hooks::fetch::api::current_access_token()?;
+            // SPEC-9.41.1, SPEC-9.37.5, SPEC-9.37.7
+            // SPEC-9.5.8: this tab logs its own distinct failure message.
             crate::hooks::fetch::api::get_all_authed::<BusinessHours>("/sla/business-hours")
                 .await
                 .inspect_err(|e| tracing::error!("SLA business-hours load failed: {e}"))
@@ -974,6 +1059,7 @@ fn BusinessHoursTab(tab: Signal<SlaTab>) -> Element {
     let snap = hours.read_unchecked();
     let is_loading = snap.is_none();
     let fetch_failed = matches!(*snap, Some(None));
+    // SPEC-9.37.6
     let rows: Vec<BusinessHours> = match &*snap {
         Some(Some(rows)) => rows.clone(),
         _ => Vec::new(),
@@ -984,7 +1070,9 @@ fn BusinessHoursTab(tab: Signal<SlaTab>) -> Element {
     // MAPPS-357: outage (failed load while flagged down) -> honest unavailable
     // page, not an empty set. A reachable 4xx keeps the inline banner below.
     // Writes are blocked while down via `can_mutate`.
+    // SPEC-9.5.8: unreachable server renders the shared unavailable state here.
     let reachable = crate::hooks::use_server_reachable();
+    // SPEC-9.4.11: disables every SLA-mutating control below while unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
     if fetch_failed && !reachable {
         return rsx! {
@@ -999,12 +1087,14 @@ fn BusinessHoursTab(tab: Signal<SlaTab>) -> Element {
                     variant: ButtonVariant::Primary,
                     // MAPPS-357: block create while the server is unreachable.
                     disabled: !can_mutate,
+                    // SPEC-9.37.9, SPEC-9.41.3
                     title: (!can_mutate).then(|| "Can't create business hours while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(BusinessHoursFormState::new())),
                     "New Business Hours"
                 }
             },
 
+        // SPEC-9.37.8, SPEC-9.41.2
         if fetch_failed {
             ErrorBanner { class: "mb-3",
                 "Could not load business hours. Refresh the page to retry."
@@ -1029,6 +1119,7 @@ fn BusinessHoursTab(tab: Signal<SlaTab>) -> Element {
                 if is_loading {
                     TableLoading { columns: 4, rows: 3 }
                 } else if rows.is_empty() {
+                    // SPEC-9.41.2
                     TableEmpty {
                         columns: 4,
                         title: "No business-hours sets yet".to_string(),
@@ -1041,6 +1132,7 @@ fn BusinessHoursTab(tab: Signal<SlaTab>) -> Element {
                                 let key = bh.id.to_string();
                                 let bh_for_edit = bh.clone();
                                 let tz = bh.timezone.clone();
+                                // SPEC-9.41.1
                                 let is_default = bh.is_default;
                                 rsx! {
                                     TableRow { key: "{key}",
@@ -1119,6 +1211,7 @@ impl BusinessHoursFormState {
     }
 }
 
+// SPEC-9.41.4
 /// Seed shown in the schedule editor for a new set. Matches the per-day
 /// window shape the server documents (`{"mon": [{"start", "end"}], ...}`).
 const DEFAULT_SCHEDULE_JSON: &str = r#"{
@@ -1140,6 +1233,7 @@ struct BusinessHoursFormModalProps {
 fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
     let initial = props.state.clone();
     let is_edit = initial.id.is_some();
+    // SPEC-9.41.5
     let modal_title = if is_edit {
         "Edit Business Hours"
     } else {
@@ -1161,16 +1255,20 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
 
     let save_id = initial.id.clone();
     let handle_save = move |_| {
+        // SPEC-9.6.8: no-op if a save for this form is already in flight.
         if *saving.read() {
             return;
         }
+        // SPEC-9.41.6: name, then schedule JSON, then timezone
         schedule_err.set(String::new());
+        // SPEC-9.1.20: business hours name is required before save.
         if name.read().trim().is_empty() {
             error.set("Name is required.".to_string());
             return;
         }
         // Parse the schedule blob before sending so a typo surfaces inline on
         // the field rather than as an opaque 422 from the server.
+        // SPEC-9.5.9: a schedule JSON parse failure shows inline and sends no request.
         let schedule = match serde_json::from_str::<serde_json::Value>(schedule_json.read().trim())
         {
             Ok(v) => v,
@@ -1181,6 +1279,9 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
         };
         // Validate the timezone as an IANA name (empty defaults to UTC) so a
         // typo surfaces here instead of as an opaque 422 (MAPPS-240).
+        // SPEC-9.41.7
+        // SPEC-9.5.9: invalid IANA zone shows a dedicated error and sends no
+        // request; an empty zone is accepted and coerced to UTC.
         let timezone_value = {
             let tz = timezone.read().trim().to_string();
             if tz.is_empty() {
@@ -1219,6 +1320,7 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
                     }
                 };
                 match result {
+                    // SPEC-9.41.8
                     Ok(()) => {
                         crate::hooks::push_toast(
                             crate::components::AlertType::Success,
@@ -1231,6 +1333,9 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
                         // PMS-604: a malformed-schedule 422 is keyed onto the
                         // `schedule` field; show it inline. Anything else stays
                         // in the banner.
+                        // SPEC-9.41.9
+                        // SPEC-9.5.10: field-named save error shown inline on
+                        // that field; any other error goes to the page banner.
                         if let Some(msg) = err.field_message("schedule") {
                             schedule_err.set(msg);
                         } else {
@@ -1268,6 +1373,8 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
             size: crate::components::ModalSize::Large,
             onclose: move |_| onclose.call(()),
             footer,
+            // SPEC-9.4.11: save control above is disabled while the server is
+            // unreachable (see `can_mutate`).
             div { class: "space-y-4",
                 if !error.read().is_empty() {
                     ErrorBanner { "{error.read()}" }
@@ -1289,6 +1396,7 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
                         oninput: move |e: FormEvent| timezone.set(e.value()),
                     }
                 }
+                // SPEC-9.1.20: schedule is offered as a JSON text area.
                 crate::components::Textarea {
                     name: "bh_schedule",
                     label: "Schedule (JSON)",
@@ -1296,6 +1404,7 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
                     help: "Per-day windows, e.g. {{\"mon\": [{{\"start\": \"09:00\", \"end\": \"17:00\"}}]}}.",
                     error: schedule_err.read().clone(),
                     value: schedule_json.read().clone(),
+                    // SPEC-9.41.10
                     oninput: clear_on_edit(schedule_json, schedule_err),
                 }
                 crate::components::Checkbox {
@@ -1330,6 +1439,8 @@ fn HolidayCalendarsTab(tab: Signal<SlaTab>) -> Element {
         #[cfg(feature = "app")]
         {
             let _token = crate::hooks::fetch::api::current_access_token()?;
+            // SPEC-9.42.1, SPEC-9.37.5, SPEC-9.37.7
+            // SPEC-9.5.8: this tab logs its own distinct failure message.
             crate::hooks::fetch::api::get_all_authed::<HolidayCalendar>("/sla/holiday-calendars")
                 .await
                 .inspect_err(|e| tracing::error!("SLA holiday calendar load failed: {e}"))
@@ -1346,6 +1457,7 @@ fn HolidayCalendarsTab(tab: Signal<SlaTab>) -> Element {
     let snap = calendars.read_unchecked();
     let is_loading = snap.is_none();
     let fetch_failed = matches!(*snap, Some(None));
+    // SPEC-9.37.6
     let rows: Vec<HolidayCalendar> = match &*snap {
         Some(Some(rows)) => rows.clone(),
         _ => Vec::new(),
@@ -1356,7 +1468,9 @@ fn HolidayCalendarsTab(tab: Signal<SlaTab>) -> Element {
     // MAPPS-357: outage (failed load while flagged down) -> honest unavailable
     // page, not an empty set. A reachable 4xx keeps the inline banner below.
     // Writes are blocked while down via `can_mutate`.
+    // SPEC-9.5.8: unreachable server renders the shared unavailable state here.
     let reachable = crate::hooks::use_server_reachable();
+    // SPEC-9.4.11: disables every SLA-mutating control below while unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
     if fetch_failed && !reachable {
         return rsx! {
@@ -1371,12 +1485,14 @@ fn HolidayCalendarsTab(tab: Signal<SlaTab>) -> Element {
                     variant: ButtonVariant::Primary,
                     // MAPPS-357: block create while the server is unreachable.
                     disabled: !can_mutate,
+                    // SPEC-9.37.9, SPEC-9.42.3
                     title: (!can_mutate).then(|| "Can't create a holiday calendar while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(HolidayFormState::new())),
                     "New Holiday Calendar"
                 }
             },
 
+        // SPEC-9.37.8, SPEC-9.42.2
         if fetch_failed {
             ErrorBanner { class: "mb-3",
                 "Could not load holiday calendars. Refresh the page to retry."
@@ -1400,6 +1516,7 @@ fn HolidayCalendarsTab(tab: Signal<SlaTab>) -> Element {
                 if is_loading {
                     TableLoading { columns: 3, rows: 3 }
                 } else if rows.is_empty() {
+                    // SPEC-9.42.2
                     TableEmpty {
                         columns: 3,
                         title: "No holiday calendars yet".to_string(),
@@ -1411,13 +1528,14 @@ fn HolidayCalendarsTab(tab: Signal<SlaTab>) -> Element {
                             {
                                 let key = cal.id.to_string();
                                 let cal_for_edit = cal.clone();
-                                let count = holiday_count(&cal.holidays);
+                                // SPEC-9.42.1
+                                let count = holiday_count_label(&cal.id.to_string(), &cal.holidays);
                                 rsx! {
                                     TableRow { key: "{key}",
                                         TableCell {
                                             span { class: "font-medium text-content", "{cal.name}" }
                                         }
-                                        TableCell { class: "text-muted", "{count} dates" }
+                                        TableCell { class: "text-muted", "{count}" }
                                         TableCell {
                                             Button {
                                                 variant: ButtonVariant::Ghost,
@@ -1474,6 +1592,7 @@ impl HolidayFormState {
     }
 }
 
+// SPEC-9.42.4
 /// Seed shown in the holidays editor for a new calendar. Matches the
 /// `{date, name}` entry shape the server documents.
 const DEFAULT_HOLIDAYS_JSON: &str = r#"[
@@ -1491,6 +1610,7 @@ struct HolidayFormModalProps {
 fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
     let initial = props.state.clone();
     let is_edit = initial.id.is_some();
+    // SPEC-9.42.5
     let modal_title = if is_edit {
         "Edit Holiday Calendar"
     } else {
@@ -1510,10 +1630,13 @@ fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
 
     let save_id = initial.id.clone();
     let handle_save = move |_| {
+        // SPEC-9.6.8: no-op if a save for this form is already in flight.
         if *saving.read() {
             return;
         }
+        // SPEC-9.42.6
         holidays_err.set(String::new());
+        // SPEC-9.1.20: holiday calendar name is required before save.
         if name.read().trim().is_empty() {
             error.set("Name is required.".to_string());
             return;
@@ -1553,6 +1676,7 @@ fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
                     }
                 };
                 match result {
+                    // SPEC-9.42.7
                     Ok(()) => {
                         crate::hooks::push_toast(
                             crate::components::AlertType::Success,
@@ -1565,6 +1689,9 @@ fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
                         // PMS-604: a malformed-holidays 422 is keyed onto the
                         // `holidays` field; show it inline. Anything else stays
                         // in the banner.
+                        // SPEC-9.42.8
+                        // SPEC-9.5.10: field-named save error shown inline on
+                        // that field; any other error goes to the page banner.
                         if let Some(msg) = err.field_message("holidays") {
                             holidays_err.set(msg);
                         } else {
@@ -1578,6 +1705,7 @@ fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
     };
 
     // MAPPS-357: block the save while the server is unreachable.
+    // SPEC-9.4.11: disables the save control while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
     let footer = rsx! {
         Button {
@@ -1614,6 +1742,7 @@ fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
                     value: name.read().clone(),
                     oninput: move |e: FormEvent| name.set(e.value()),
                 }
+                // SPEC-9.1.20: holidays list is offered as a JSON text area.
                 crate::components::Textarea {
                     name: "hol_holidays",
                     label: "Holidays (JSON)",
@@ -1621,6 +1750,7 @@ fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
                     help: "List of {{date, name}} entries, e.g. [{{\"date\": \"2026-01-01\", \"name\": \"New Year's Day\"}}].",
                     error: holidays_err.read().clone(),
                     value: holidays_json.read().clone(),
+                    // SPEC-9.42.9
                     oninput: clear_on_edit(holidays_json, holidays_err),
                 }
             }
@@ -1633,6 +1763,7 @@ fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
 // =========================================================================
 
 /// Trim and map empty to `None` for optional string request fields.
+// SPEC-9.43.5
 fn optional_trim(value: &str) -> Option<String> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
@@ -1642,14 +1773,18 @@ fn optional_trim(value: &str) -> Option<String> {
     }
 }
 
-/// Parse an hours input into an optional `Decimal`. Empty or unparseable
-/// input becomes `None` (server treats a missing target hour as "no
-/// commitment for this dimension").
+// SPEC-9.43.2
+/// Parse an hours input into an optional `Decimal`: `None` for empty or
+/// unparseable input. It does not decide what `None` means; the caller
+/// [`validate_hours`] does, treating an empty value as "no commitment" and
+/// rejecting an unparseable one with a message (MAPPS-1250: this doc said
+/// unparseable input was sent as "no commitment", which it never is).
 fn parse_hours(value: &str) -> Option<rust_decimal::Decimal> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
         return None;
     }
+    // SPEC-9.2.10: accepts a plain decimal or an H:MM duration.
     // Accept H:MM as well as a plain decimal (PMS-340). For H:MM, reuse the
     // shared minute parser (so validation matches the Log Time field) and
     // convert to exact Decimal hours; a plain decimal keeps its exact value.
@@ -1665,9 +1800,11 @@ fn parse_hours(value: &str) -> Option<rust_decimal::Decimal> {
 /// non-negative, otherwise an error message is returned so the save is
 /// rejected with visible feedback instead of silently dropping the input or
 /// storing a negative target (MAPPS-239).
+// SPEC-9.43.1, SPEC-9.43.3, SPEC-9.43.4
 fn validate_hours(value: &str) -> Result<Option<rust_decimal::Decimal>, &'static str> {
     // MAPPS-582: the H:MM / decimal parsers are ASCII-only.
     let value = crate::utils::text::clean_strict(value);
+    // SPEC-9.2.10: an empty value means "no commitment", not zero.
     if value.is_empty() {
         return Ok(None);
     }
@@ -1682,6 +1819,7 @@ fn validate_hours(value: &str) -> Result<Option<rust_decimal::Decimal>, &'static
 
 /// Pretty-print a JSON value for an editor textarea. Falls back to the
 /// compact form if pretty-printing somehow fails.
+// SPEC-9.41.4
 fn pretty_json(value: &serde_json::Value) -> String {
     if value.is_null() {
         return String::new();
@@ -1689,8 +1827,69 @@ fn pretty_json(value: &serde_json::Value) -> String {
     serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string())
 }
 
-/// Count entries in a holidays JSON blob for the list summary. Non-array
-/// shapes report 0 so a malformed value never panics the row.
-fn holiday_count(value: &serde_json::Value) -> usize {
-    value.as_array().map(|a| a.len()).unwrap_or(0)
+// SPEC-9.43.6
+/// Count entries in a holidays JSON blob for the list summary, or `None` when
+/// the value is not an array. Never panics the row.
+fn holiday_count(value: &serde_json::Value) -> Option<usize> {
+    value.as_array().map(Vec::len)
+}
+
+/// The list cell for a calendar's holidays (MAPPS-1250). A malformed value
+/// used to read "0 dates", the same as an empty calendar; it now reads
+/// "Unreadable holidays" and is logged with the calendar id.
+fn holiday_count_label(calendar_id: &str, value: &serde_json::Value) -> String {
+    match holiday_count(value) {
+        Some(n) => format!("{n} dates"),
+        None => {
+            // Once per calendar per page load: this runs on every render.
+            thread_local! {
+                static WARNED: std::cell::RefCell<std::collections::HashSet<String>> =
+                    std::cell::RefCell::new(std::collections::HashSet::new());
+            }
+            if WARNED.with(|w| w.borrow_mut().insert(calendar_id.to_string())) {
+                tracing::warn!("holiday calendar {calendar_id} has a holidays value that is not a list: {value}");
+            }
+            "Unreadable holidays".to_string()
+        }
+    }
+}
+
+/// MAPPS-1250: a malformed calendar is not an empty one, a failed priority
+/// load is not "no priorities", and `parse_hours` says what it does.
+#[cfg(test)]
+mod mapps_1250_tests {
+    use super::{holiday_count, holiday_count_label, validate_hours};
+    use serde_json::json;
+
+    #[test]
+    fn a_malformed_holidays_value_reads_as_unreadable() {
+        assert_eq!(holiday_count(&json!([])), Some(0));
+        assert_eq!(holiday_count(&json!(["2026-12-25"])), Some(1));
+        assert_eq!(holiday_count(&json!({"a": 1})), None);
+        assert_eq!(holiday_count_label("c1", &json!([])), "0 dates");
+        assert_eq!(
+            holiday_count_label("c1", &json!("x")),
+            "Unreadable holidays"
+        );
+    }
+
+    #[test]
+    fn unparseable_hours_are_rejected_not_sent_as_no_commitment() {
+        assert_eq!(validate_hours(""), Ok(None));
+        assert!(validate_hours("soon").is_err());
+        let src = include_str!("sla.rs");
+        let code = &src[..src.find("mod mapps_1250_tests").unwrap()];
+        assert!(!code.contains(concat!(
+            "Empty or unparseable",
+            "\n/// input becomes `None` (server treats"
+        )));
+    }
+
+    #[test]
+    fn a_failed_priority_load_does_not_also_say_none_exist() {
+        let src = include_str!("sla.rs");
+        let code = &src[..src.find("mod mapps_1250_tests").unwrap()];
+        let flat = code.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(flat.contains("} else if load_failed { } else if priority_rows.is_empty() {"));
+    }
 }

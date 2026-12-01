@@ -18,6 +18,12 @@
 //! mirrored in the form so it reads as a field error rather than a 400.
 //! [`credit_note_math`] holds the arithmetic as pure functions, because the
 //! host-side `cargo test --lib` has no browser to drive the form with.
+//!
+//! MAPPS-1179: the create form also collects a `product_id` per line, but
+//! only when the invoice is delegated to QuickBooks (`requires_product_id`),
+//! because that provider's dispatch resolves each credited line to an
+//! `ItemRef` it refuses the call without (PMS-1546). Every other credit
+//! note's form is unchanged.
 
 use dioxus::prelude::*;
 use rust_decimal::Decimal;
@@ -26,14 +32,16 @@ use std::str::FromStr;
 
 use crate::components::{
     credit_note_status_badge, use_page_title, Badge, Button, ButtonSize, ButtonVariant, Card,
-    DataTable, ErrorBanner, Modal, ModalSize, PageHeader, Select, SelectOption, Table, TableBody,
-    TableCell, TableEmpty, TableHead, TableHeader, TableLoading, TableRow,
+    DataTable, ErrorBanner, Modal, ModalSize, PageHeader, PickedProduct, ProductPicker, Select,
+    SelectOption, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableLoading,
+    TableRow,
 };
 use crate::utils::money::format_money_str;
 use crate::utils::{FormGuard, Paginated, Rule};
 use crate::Route;
 
 /// Rows per page for the list.
+// SPEC-10.35.10
 const PER_PAGE: usize = 25;
 
 /// `CreditNoteResponse`. `lines` is `Some` on `GET /credit-notes/{id}` and
@@ -43,6 +51,15 @@ pub(crate) struct RemoteCreditNote {
     pub(crate) id: uuid::Uuid,
     #[serde(default)]
     pub(crate) credit_note_number: String,
+    /// MAPPS-1180: the provider that issued this credit note, when the
+    /// tenant delegated invoicing (MAPPS-1099), mirroring
+    /// `InvoiceDetail::external_provider`. `None` is "Mokosh issued it".
+    #[serde(default)]
+    pub(crate) external_provider: Option<String>,
+    /// The number the CUSTOMER has, same convention as
+    /// `InvoiceDetail::external_number`.
+    #[serde(default)]
+    pub(crate) external_number: Option<String>,
     #[serde(default)]
     pub(crate) company_id: Option<uuid::Uuid>,
     #[serde(default)]
@@ -84,6 +101,11 @@ pub(crate) struct RemoteCreditNoteLine {
     pub(crate) unit_price: String,
     #[serde(default)]
     pub(crate) total: String,
+    /// MAPPS-1179: the catalog product this line credits, when one named
+    /// it. Required by the server only on the QuickBooks-delegated path
+    /// (PMS-1546); `None` on every other credit note.
+    #[serde(default)]
+    pub(crate) product_id: Option<uuid::Uuid>,
 }
 
 /// The slice of `InvoiceResponse` the credit-note detail needs: enough to say
@@ -104,16 +126,17 @@ struct RemoteInvoiceBalance {
     balance_due: String,
 }
 
-/// Fetch the credit notes raised against one invoice. Best-effort: an empty
-/// list on error, so the invoice page still renders without them.
-pub(crate) async fn load_invoice_credit_notes(invoice_id: &str) -> Vec<RemoteCreditNote> {
+// SPEC-10.36.6
+/// Fetch the credit notes raised against one invoice, or `None` when the read
+/// failed. MAPPS-1230: an empty list on error let the invoice page say "No
+/// credit notes" about an invoice whose notes it never read; the caller now
+/// renders the failure.
+pub(crate) async fn load_invoice_credit_notes(invoice_id: &str) -> Option<Vec<RemoteCreditNote>> {
     let path = format!("/credit-notes?invoice_id={invoice_id}");
     crate::hooks::fetch::api::get_all_authed::<RemoteCreditNote>(&path)
         .await
-        .unwrap_or_else(|e| {
-            tracing::warn!("credit note load failed for invoice {invoice_id}: {e}");
-            Vec::new()
-        })
+        .inspect_err(|e| tracing::error!("credit note load failed for invoice {invoice_id}: {e}"))
+        .ok()
 }
 
 // ============================================================================
@@ -137,6 +160,7 @@ pub(crate) mod credit_note_math {
         invoice_total: &str,
         amount_credited: &str,
     ) -> Option<Decimal> {
+        // SPEC-10.36.1
         let total = Decimal::from_str(invoice_total.trim()).ok()?;
         let credited = Decimal::from_str(amount_credited.trim()).ok()?;
         Some((total - credited).max(Decimal::ZERO))
@@ -147,6 +171,7 @@ pub(crate) mod credit_note_math {
     /// whole is the credit, so a negative or zero line inside it is a charge
     /// hidden in a credit.
     pub(crate) fn line_amount(quantity: &str, unit_price: &str) -> Option<Decimal> {
+        // SPEC-10.36.2
         let qty = Decimal::from_str(quantity.trim()).ok()?;
         let price = Decimal::from_str(unit_price.trim()).ok()?;
         if qty <= Decimal::ZERO || price <= Decimal::ZERO {
@@ -158,12 +183,14 @@ pub(crate) mod credit_note_math {
     /// Subtotal over lines that parse. A line that does not parse contributes
     /// nothing here and is reported on its own field by the form.
     pub(crate) fn subtotal(lines: &[(String, String)]) -> Decimal {
+        // SPEC-10.36.3
         lines.iter().filter_map(|(q, p)| line_amount(q, p)).sum()
     }
 
     /// The tax field: blank is zero, anything else must parse and not be
     /// negative. `Err` carries the message the field shows.
     pub(crate) fn tax(raw: &str) -> Result<Decimal, String> {
+        // SPEC-10.36.4
         let trimmed = raw.trim();
         if trimmed.is_empty() {
             return Ok(Decimal::ZERO);
@@ -179,6 +206,7 @@ pub(crate) mod credit_note_math {
     /// document-level rules the server has beyond the per-field ones: a
     /// credit note must credit something, and not more than is left.
     pub(crate) fn document_error(total: Decimal, remaining: Decimal) -> Option<String> {
+        // SPEC-10.36.5
         if total <= Decimal::ZERO {
             return Some("A credit note must credit something: add at least one line with a positive amount.".to_string());
         }
@@ -209,6 +237,7 @@ pub fn CreditNoteListPage() -> Element {
         .map(|u| u.role.can_manage_billing())
         .unwrap_or(false);
 
+    // SPEC-10.35.1
     use_page_title("Credit Notes");
     if !has_finance {
         return rsx! { crate::pages::billing::NoFinancePermission { title: "Credit Notes" } };
@@ -222,6 +251,7 @@ fn CreditNoteListBody() -> Element {
     let mut status_filter = use_signal(String::new);
     let mut page = use_signal(|| 1usize);
 
+    // SPEC-10.35.3
     let status_options = vec![
         SelectOption::new("", "All Statuses"),
         SelectOption::new("issued", "Issued"),
@@ -239,7 +269,13 @@ fn CreditNoteListBody() -> Element {
             // MAPPS-357: subscribe to reachability so the list auto-refetches
             // the instant the server comes back.
             let _reachable = crate::hooks::use_server_reachable();
-            let token = crate::hooks::fetch::api::current_access_token()?;
+            // SPEC-10.35.2: a missing token returns None here with no log.
+            // MAPPS-1230: a missing token is a load failure with a log line,
+            // like every other one in this list.
+            let Some(token) = crate::hooks::fetch::api::current_access_token() else {
+                tracing::error!("credit note list load failed: no access token");
+                return None;
+            };
             let mut path = format!("/credit-notes?page={current_page}&per_page={PER_PAGE}");
             if !status.is_empty() {
                 path.push_str(&format!("&status={status}"));
@@ -259,6 +295,7 @@ fn CreditNoteListBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
+    // SPEC-10.35.9
     // MAPPS-357: a failed load while the server is flagged down is an outage,
     // not an empty list.
     let reachable = crate::hooks::use_server_reachable();
@@ -273,6 +310,7 @@ fn CreditNoteListBody() -> Element {
     rsx! {
         PageHeader {
             title: "Credit Notes",
+            // SPEC-10.35.4
             subtitle: "Corrections issued against sent invoices",
             actions: rsx! {
                 Link {
@@ -318,6 +356,7 @@ fn CreditNoteListBody() -> Element {
             Table {
                 TableHead {
                     TableRow {
+                        // SPEC-10.35.5
                         TableHeader { "Number" }
                         TableHeader { "Invoice" }
                         TableHeader { "Date" }
@@ -327,6 +366,7 @@ fn CreditNoteListBody() -> Element {
                     }
                 }
                 if is_loading {
+                    // SPEC-10.35.8
                     TableLoading { columns: 6, rows: 5 }
                 } else if rows.is_empty() {
                     if filtered {
@@ -368,6 +408,7 @@ fn CreditNoteRow(note: RemoteCreditNote) -> Element {
     let invoice_id = note.invoice_id.map(|i| i.to_string());
     let invoice_number = note.invoice_number.clone().unwrap_or_default();
     let date = note.issue_date.clone().unwrap_or_default();
+    // SPEC-10.35.6
     let reason = one_line(&note.reason, 80);
     let total = format_money_str(&note.total);
 
@@ -387,6 +428,7 @@ fn CreditNoteRow(note: RemoteCreditNote) -> Element {
                     Link {
                         to: Route::InvoiceDetail { id: iid },
                         class: "text-accent hover:opacity-90",
+                        // SPEC-10.35.7
                         // Stop the row navigation so the click lands on the
                         // invoice rather than the credit note.
                         onclick: move |e: MouseEvent| e.stop_propagation(),
@@ -428,6 +470,7 @@ fn format_voided_at(raw: &str) -> String {
 /// statement MSP-voice shape without a Dioxus render. Each is one statement;
 /// no "stays on record and cannot be reinstated" assertion restates the
 /// badge's own meaning. See `docs/copy-style.md`.
+// SPEC-10.36.7
 pub(crate) const VOID_CONFIRM_MESSAGE: &str =
     "Void this credit note? The invoice's balance due goes back up by the credited amount.";
 pub(crate) const VOID_BUTTON_TOOLTIP: &str =
@@ -440,13 +483,15 @@ pub(crate) const ISSUED_LOCKED_NOTE: &str =
 /// The first line of a reason, cut to `max` characters for a table cell. The
 /// full text is on the cell's `title` and on the detail page.
 fn one_line(text: &str, max: usize) -> String {
+    // SPEC-10.35.6
     let first = text.lines().next().unwrap_or("").trim();
     if first.chars().count() <= max {
         return first.to_string();
     }
     let cut: String = first.chars().take(max).collect();
-    // PMS-1335: ASCII only in customer-facing copy; the ellipsis
-    // character becomes three dots.
+    // PMS-1335: this cut-off reason is truncated data, ended with three
+    // ASCII dots. It is not a rule for UI copy, which uses the U+2026 glyph
+    // the ellipsis guard enforces (MAPPS-445).
     format!("{}...", cut.trim_end())
 }
 
@@ -470,6 +515,7 @@ pub fn CreditNoteDetailPage(props: CreditNoteDetailPageProps) -> Element {
         .as_ref()
         .map(|u| u.role.can_manage_billing())
         .unwrap_or(false);
+    // SPEC-10.37.1
     use_page_title("Credit Note");
     if !has_finance {
         return rsx! { crate::pages::billing::NoFinancePermission { title: "Credit Note" } };
@@ -505,6 +551,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
 
     // The corrected invoice, fetched once the note says which one. Restarted
     // alongside the note after a void, so the balance on this page moves.
+    // SPEC-10.37.2
     let mut invoice_resource = use_resource(move || {
         // Read note_resource here, inside this resource's own closure, so
         // Dioxus's dependency tracker attaches this resource's subscription
@@ -537,16 +584,28 @@ fn CreditNoteDetailBody(id: String) -> Element {
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
 
+    // SPEC-10.37.3
     let header_title = match &note {
         Some(n) => format!("Credit Note {}", n.credit_note_number),
         None => "Credit Note".to_string(),
     };
     use_page_title(&header_title);
+    // MAPPS-1180: issued by a provider rather than by Mokosh, same
+    // convention as the invoice detail page.
+    let delegated_by = note
+        .as_ref()
+        .and_then(|n| n.external_provider.clone())
+        .filter(|p| !p.trim().is_empty());
+    let external_number = note
+        .as_ref()
+        .and_then(|n| n.external_number.clone())
+        .filter(|n| !n.trim().is_empty());
 
     let status = note.as_ref().map(|n| n.status.clone()).unwrap_or_default();
     // MAPPS-936: parse against the shared `CreditNoteStatus` vocabulary; an
     // unknown value falls to "not issued", so a mismatched client / server
     // version does not flip "void" into "issued".
+    // SPEC-10.37.5
     let is_issued = matches!(
         mokosh_types::billing::CreditNoteStatus::from_str(&status),
         Some(mokosh_types::billing::CreditNoteStatus::Issued)
@@ -559,6 +618,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
         }
         busy.set(true);
         action_error.set(String::new());
+        // SPEC-10.37.8
         let path = format!("/credit-notes/{id_for_void}/void");
         spawn(async move {
             #[cfg(feature = "app")]
@@ -594,6 +654,9 @@ fn CreditNoteDetailBody(id: String) -> Element {
 
     let act_err = action_error.read().clone();
     let invoice_snap = invoice_resource.read_unchecked();
+    // MAPPS-1230: with an invoice to load, `Some(None)` is a failed read; it
+    // used to read "Loading the invoice" for good.
+    let invoice_failed = matches!(&*invoice_snap, Some(None));
     let invoice = match &*invoice_snap {
         Some(Some(inv)) => Some(inv.clone()),
         _ => None,
@@ -602,6 +665,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
     rsx! {
         crate::components::ConfirmDialog {
             open: confirming_void(),
+            // SPEC-10.37.7
             title: "Void credit note".to_string(),
             // PMS-1335: one short question. The side-effect ("balance due
             // goes back up") is the point and stays; the "kept on record
@@ -621,6 +685,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
         }
         PageHeader {
             title: "{header_title}",
+            subtitle: crate::pages::billing::issued_elsewhere_line(delegated_by.as_deref(), external_number.as_deref()),
             breadcrumbs: rsx! {
                 crate::components::Breadcrumbs {
                     items: crate::components::detail_breadcrumbs("Credit Notes", Route::CreditNoteList {}, &header_title),
@@ -632,6 +697,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
                 // document as issued.
                 if let Some(n) = note.as_ref() {
                     crate::components::DownloadButton {
+                        // SPEC-10.37.4
                         path: format!("/credit-notes/{id}/pdf"),
                         fallback_name: format!("{}.pdf", n.credit_note_number),
                         what: "the credit note PDF".to_string(),
@@ -665,6 +731,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
         if let Some(n) = note.as_ref() {
             div {
                 class: "mb-3 text-xs text-muted bg-surface-2 border border-line rounded-md px-3 py-2",
+                // SPEC-10.37.6
                 // PMS-1335: one statement per state in the MSP's voice.
                 // "Kept on record" and "cannot be reinstated" are
                 // explanatory assertions the style doc removes; the
@@ -686,6 +753,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
 
         match &*snap {
             None => rsx! { crate::components::DetailSkeleton {} },
+            // SPEC-10.37.9
             Some(None) => rsx! {
                 Card {
                     div { class: "py-8 text-center",
@@ -709,6 +777,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
                 let tax_amount = format_money_str(&n.tax_amount);
                 let total = format_money_str(&n.total);
                 let company_id = n.company_id.map(|c| c.to_string());
+                // SPEC-10.37.13
                 let company_name = n
                     .company_name
                     .clone()
@@ -723,6 +792,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
                     div { class: "grid grid-cols-1 @5xl:grid-cols-3 gap-6",
                         div { class: "@5xl:col-span-2",
                             Card {
+                                // SPEC-10.37.10
                                 div { class: "flex justify-between mb-8",
                                     div {
                                         // card-heading-allow: the printed document's own title, not the card's label
@@ -818,6 +888,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
                                         span { class: "text-muted", "Total credited" }
                                         span { class: "text-lg font-bold", "{total}" }
                                     }
+                                    // SPEC-10.37.11
                                     if !voided_at.is_empty() {
                                         div { class: "flex justify-between",
                                             span { class: "text-muted", "Voided" }
@@ -827,6 +898,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
                                 }
                             }
 
+                            // SPEC-10.37.12: a failed invoice load also shows "Loading".
                             // The invoice's balance, on this page, so a void
                             // is seen to do something.
                             Card { title: "Invoice",
@@ -868,6 +940,8 @@ fn CreditNoteDetailBody(id: String) -> Element {
                                     }
                                 } else if invoice_id.is_empty() {
                                     p { class: "text-sm text-muted", "This credit note is not linked to an invoice." }
+                                } else if invoice_failed {
+                                    p { class: "text-sm text-red-600 dark:text-red-400", "Could not load the invoice." }
                                 } else {
                                     p { class: "text-sm text-muted", "Loading the invoice\u{2026}" }
                                 }
@@ -907,14 +981,54 @@ fn CreditNoteDetailBody(id: String) -> Element {
 // Create
 // ============================================================================
 
+/// Whether every line of the credit note being created must name a
+/// product: true only when the invoice is delegated to QuickBooks, which
+/// resolves each credited line to an `ItemRef` it refuses the call
+/// without (PMS-1546, `invoice_issuer_dispatch.rs`'s
+/// `issue_credit_note_in_provider`). A Mokosh-local or Xero-delegated
+/// invoice needs none, so its form stays exactly as it was.
+fn requires_product_id(invoice_provider: &str) -> bool {
+    // SPEC-10.36.8
+    invoice_provider.trim() == "quickbooks"
+}
+
+/// One line's JSON for the `POST /credit-notes` body. Pulled out of the
+/// save handler so the QuickBooks-delegated path is exercised without a
+/// browser, the way `bills.rs`'s `category_id` tests exercise its line
+/// body.
+fn credit_line_json(
+    description: &str,
+    quantity: &str,
+    unit_price: &str,
+    product_id: Option<&str>,
+    sort_order: i32,
+) -> serde_json::Value {
+    // SPEC-10.36.9
+    serde_json::json!({
+        "line_type": "service",
+        "product_id": product_id,
+        "description": description,
+        "quantity": quantity,
+        "unit_price": unit_price,
+        "sort_order": sort_order,
+    })
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 struct CreditLine {
     description: String,
     quantity: String,
     unit_price: String,
+    /// MAPPS-1179: the catalog product this line credits, and its name
+    /// for the picker's chip. Collected only when `requires_product_id`
+    /// says the invoice is QuickBooks-delegated (PMS-1546); `None`
+    /// otherwise, same as every other credit note's lines.
+    product_id: Option<String>,
+    product_name: String,
     description_err: String,
     quantity_err: String,
     unit_price_err: String,
+    product_err: String,
 }
 
 #[derive(Props, Clone, PartialEq)]
@@ -925,6 +1039,12 @@ pub struct CreditNoteFormModalProps {
     /// The invoice's decimal strings, as the server sent them.
     pub invoice_total: String,
     pub amount_credited: String,
+    /// MAPPS-1179: the invoice's `external_provider` ("quickbooks",
+    /// "xero", or empty for Mokosh-issued). Gates the product picker: a
+    /// QuickBooks-delegated invoice's lines must each name a product
+    /// (PMS-1546); every other invoice's form is unchanged.
+    #[props(default)]
+    pub invoice_provider: String,
     pub onclose: EventHandler<()>,
     /// Fires with the new credit note's id.
     pub oncreated: EventHandler<String>,
@@ -939,6 +1059,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
     let mut issue_date = use_signal(String::new);
     let mut tax_amount = use_signal(String::new);
     let mut notes = use_signal(String::new);
+    // SPEC-10.38.2
     let mut lines = use_signal(|| vec![CreditLine::default()]);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
@@ -961,12 +1082,18 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
     let live_subtotal = credit_note_math::subtotal(&line_pairs);
     let live_tax = credit_note_math::tax(&tax_amount.read()).unwrap_or(Decimal::ZERO);
     let live_total = live_subtotal + live_tax;
+    // SPEC-10.38.3
     let remaining_label = remaining
         .map(crate::utils::money::format_money)
         .unwrap_or_else(|| "unknown".to_string());
     let over_cap = remaining.map(|r| live_total > r).unwrap_or(false);
+    // MAPPS-1179: gates the product picker and its required-ness. Mirrors
+    // the server's own conditional requirement (PMS-1546) so a
+    // Mokosh-local or Xero-delegated invoice's form is unchanged.
+    let requires_product = requires_product_id(&props.invoice_provider);
 
     let invoice_id = props.invoice_id.clone();
+    // SPEC-10.38.10
     let handle_save = move |_| {
         if *saving.read() {
             return;
@@ -975,6 +1102,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
 
         let mut guard = FormGuard::new();
         let reason_v = reason.read().trim().to_string();
+        // SPEC-10.38.4
         reason_err.set(guard.field(
             "credit_note_reason",
             &reason_v,
@@ -983,6 +1111,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
         ));
 
         let tax_v = tax_amount.read().trim().to_string();
+        // SPEC-10.38.5
         let tax = match credit_note_math::tax(&tax_v) {
             Ok(t) => {
                 tax_err.set(String::new());
@@ -1023,23 +1152,46 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
                 &unit_price,
                 "Unit price",
             );
+            let product_id = line.product_id.clone();
+            // MAPPS-1179: only a QuickBooks-delegated invoice refuses a
+            // line with no product (PMS-1546); every other line is
+            // unchanged. `note_invalid(None)` because the picker has no
+            // per-index DOM id to focus, same as the empty-lines check
+            // below.
+            // SPEC-10.38.6
+            let product_err = if requires_product
+                && product_id
+                    .as_deref()
+                    .map(str::trim)
+                    .unwrap_or("")
+                    .is_empty()
+            {
+                guard.note_invalid(None);
+                "Choose the product this line credits: QuickBooks requires one on every \
+                 credit-note line."
+                    .to_string()
+            } else {
+                String::new()
+            };
             {
                 let mut w = lines.write();
                 w[idx].description_err = description_err;
                 w[idx].quantity_err = quantity_err;
                 w[idx].unit_price_err = unit_price_err;
+                w[idx].product_err = product_err;
             }
             if let Some(amount) = credit_note_math::line_amount(&quantity, &unit_price) {
                 subtotal += amount;
             }
-            lines_json.push(serde_json::json!({
-                "line_type": "service",
-                "description": description,
-                "quantity": quantity,
-                "unit_price": unit_price,
-                "sort_order": idx as i32,
-            }));
+            lines_json.push(credit_line_json(
+                &description,
+                &quantity,
+                &unit_price,
+                product_id.as_deref(),
+                idx as i32,
+            ));
         }
+        // SPEC-10.38.7
         if snapshot.is_empty() {
             error.set("Add at least one line: a credit note must credit something.".to_string());
             return;
@@ -1047,6 +1199,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
         if guard.blocked() {
             return;
         }
+        // SPEC-10.38.8
         if let Some(remaining) = remaining {
             if let Some(msg) = credit_note_math::document_error(subtotal + tax, remaining) {
                 error.set(msg);
@@ -1056,6 +1209,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
 
         let issue_date_v = issue_date.read().trim().to_string();
         let notes_v = notes.read().trim().to_string();
+        // SPEC-10.38.9
         let mut body = serde_json::json!({
             "invoice_id": invoice_id,
             "reason": reason_v,
@@ -1116,6 +1270,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
     rsx! {
         Modal {
             open: true,
+            // SPEC-10.38.1
             title: format!("Credit Note for Invoice {}", props.invoice_number),
             size: ModalSize::Large,
             onclose: move |_| onclose.call(()),
@@ -1125,11 +1280,11 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
                     ErrorBanner { "{error.read()}" }
                 }
                 p { class: "text-sm text-muted",
-                    // PMS-1335: three independent statements; the Create
-                    // button already names the issuance step and the amount
-                    // field already says it reduces what the customer owes.
-                    // The whole-balance side-effect stays because it is
-                    // not obvious.
+                    // PMS-1335: one statement. The Create button already
+                    // names the issuance step and the amount field already
+                    // says it reduces what the customer owes; the
+                    // whole-balance side-effect stays because it is not
+                    // obvious.
                     "Crediting the whole balance voids the invoice."
                 }
                 crate::components::Textarea {
@@ -1161,6 +1316,14 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
                     p { class: "mb-3 text-xs text-subtle",
                         "Enter the amount to credit as a positive number."
                     }
+                    // MAPPS-1179: QuickBooks resolves each credited line to
+                    // the item it sold, so this is the only path that needs
+                    // a product on every line (PMS-1546).
+                    if requires_product {
+                        p { class: "mb-3 text-xs text-subtle",
+                            "This invoice is issued through QuickBooks, so every line must name the product it credits."
+                        }
+                    }
                     if lines.read().is_empty() {
                         p { class: "text-sm text-muted",
                             "No lines. Add at least one before issuing."
@@ -1170,6 +1333,35 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
                         for (idx , line) in lines.read().clone().into_iter().enumerate() {
                             div {
                                 key: "{idx}",
+                                class: "space-y-2 rounded-md border border-line p-3",
+                                if requires_product {
+                                    div {
+                                        ProductPicker {
+                                            value: line.product_name.clone(),
+                                            selected_id: line.product_id.clone(),
+                                            label: "Product",
+                                            required: true,
+                                            placeholder: "Search the price list\u{2026}",
+                                            onselect: move |picked: PickedProduct| {
+                                                let mut w = lines.write();
+                                                w[idx].product_id = Some(picked.id.clone());
+                                                w[idx].product_name = picked.name.clone();
+                                                w[idx].product_err = String::new();
+                                            },
+                                            onclear: move |_| {
+                                                let mut w = lines.write();
+                                                w[idx].product_id = None;
+                                                w[idx].product_name = String::new();
+                                            },
+                                        }
+                                        if !line.product_err.is_empty() {
+                                            p { class: "mt-1 text-xs text-red-600 dark:text-red-400",
+                                                "{line.product_err}"
+                                            }
+                                        }
+                                    }
+                                }
+                                div {
                                 class: "grid grid-cols-1 gap-3 sm:grid-cols-[1fr_90px_120px_auto] sm:items-end",
                                 crate::components::Input {
                                     name: "credit_line_description_{idx}",
@@ -1221,9 +1413,11 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
                                 Button {
                                     variant: ButtonVariant::Ghost,
                                     onclick: move |_| {
+                                        // SPEC-10.38.11
                                         lines.write().remove(idx);
                                     },
                                     "Remove"
+                                }
                                 }
                             }
                         }
@@ -1302,6 +1496,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
 /// positive. Reported on the field and blocking the submit, through the same
 /// guard as the other fields so the first invalid one is focused.
 fn positive_field(guard: &mut FormGuard, id: &str, value: &str, label: &str) -> String {
+    // SPEC-10.38.4
     let base = guard.field(
         id,
         value,
@@ -1331,6 +1526,7 @@ fn positive_field(guard: &mut FormGuard, id: &str, value: &str, label: &str) -> 
 mod tests {
     use super::credit_note_math::*;
     use super::one_line;
+    use super::{credit_line_json, requires_product_id};
     use rust_decimal::Decimal;
     use std::str::FromStr;
 
@@ -1408,6 +1604,40 @@ mod tests {
         assert_eq!(cut.chars().count(), 83);
         assert!(cut.ends_with("..."));
     }
+
+    /// MAPPS-1179: only the QuickBooks-delegated path needs a product per
+    /// line (PMS-1546); a Mokosh-local or Xero-delegated invoice does not.
+    #[test]
+    fn only_quickbooks_requires_a_product_per_line() {
+        assert!(requires_product_id("quickbooks"));
+        assert!(!requires_product_id("xero"));
+        assert!(!requires_product_id(""));
+    }
+
+    /// MAPPS-1179: the line-building path the QuickBooks dispatch depends
+    /// on. A picked product's id reaches the request body under
+    /// `product_id`, the way `bills.rs`'s `category_id` tests assert its
+    /// field.
+    #[test]
+    fn a_picked_product_id_reaches_the_line_body() {
+        let body = credit_line_json(
+            "Widget",
+            "1",
+            "10.00",
+            Some("11111111-1111-1111-1111-111111111111"),
+            0,
+        );
+        assert_eq!(body["product_id"], "11111111-1111-1111-1111-111111111111");
+        assert_eq!(body["description"], "Widget");
+    }
+
+    /// A line built with no product sends `null`, which is the shape a
+    /// Mokosh-local or Xero-delegated credit note keeps sending.
+    #[test]
+    fn a_line_with_no_product_sends_null() {
+        let body = credit_line_json("Widget", "1", "10.00", None, 0);
+        assert!(body["product_id"].is_null());
+    }
 }
 
 #[cfg(test)]
@@ -1484,5 +1714,62 @@ mod copy_style_tests {
                 );
             }
         }
+    }
+}
+
+/// MAPPS-1230: the credit-note findings from the specification pass.
+#[cfg(test)]
+mod mapps1230_credit_note_tests {
+    fn head() -> &'static str {
+        let src = include_str!("credit_notes.rs");
+        &src[..src
+            .find("mod mapps1230_credit_note_tests")
+            .expect("this module")]
+    }
+
+    #[test]
+    fn a_missing_token_is_logged() {
+        assert!(
+            head().contains(r#"tracing::error!("credit note list load failed: no access token");"#)
+        );
+    }
+
+    /// Finding 6 is not a defect: UI copy uses the U+2026 glyph repo-wide
+    /// (MAPPS-445's guard). What contradicted it was a comment that stated
+    /// the excerpt's three-dot suffix as a rule for all customer copy.
+    #[test]
+    fn the_excerpt_comment_does_not_claim_a_copy_rule() {
+        let head = head();
+        assert!(!head.contains("ASCII only in customer-facing copy"));
+        assert!(head.contains(r#""Loading the invoice\u{2026}""#));
+    }
+
+    /// "Loading the invoice" stayed up for good when the read failed.
+    #[test]
+    fn a_failed_invoice_read_is_said() {
+        let head = head();
+        let failed = head
+            .find("} else if invoice_failed {")
+            .expect("the failure branch");
+        let loading = head
+            .find(r#""Loading the invoice\u{2026}""#)
+            .expect("the loading line");
+        assert!(failed < loading);
+        assert!(head.contains("Could not load the invoice."));
+    }
+
+    /// An invoice page could not tell "no credit notes" from a failed read.
+    #[test]
+    fn the_invoice_credit_notes_read_keeps_its_failure() {
+        assert!(head().contains(
+            "pub(crate) async fn load_invoice_credit_notes(invoice_id: &str) -> Option<Vec<RemoteCreditNote>> {"
+        ));
+        let billing = include_str!("billing.rs");
+        assert!(billing.contains("Could not load the credit notes for this invoice."));
+    }
+
+    #[test]
+    fn the_comment_counts_its_statements() {
+        assert!(!head().contains("three independent statements"));
     }
 }

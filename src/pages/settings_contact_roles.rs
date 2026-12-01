@@ -22,6 +22,12 @@
 //!   - `DELETE /api/v1/portal-roles/{id}`
 //!   - `GET  /api/v1/portal-roles/capabilities`  -> `ListCapabilitiesResponse`
 //!
+//! Both pages are admin only (MAPPS-1211). The server's own admin check on
+//! `/portal-roles` is the authorization boundary; the in-page gate is what
+//! keeps a non-admin who reaches either URL directly from being shown an
+//! editor they cannot save from, and it is what every sibling settings page
+//! already did.
+//!
 //! Every mutation runs `use_can_mutate` so the write buttons flip off
 //! when the server flag is down (same posture as the rest of Settings).
 //! Non-web builds compile: every `web_sys` and `hooks::fetch::api::*`
@@ -35,6 +41,7 @@ use crate::components::{
     ErrorBanner, IconSize, Input, PageHeader, PlusIcon, Table, TableBody, TableCell, TableEmpty,
     TableHead, TableHeader, TableLoading, TableRow,
 };
+use crate::pages::settings::AdminOnlyNotice;
 use crate::Route;
 
 /// Comma-list of a role's capability keys, ellipsized past this many
@@ -54,6 +61,8 @@ const CAPABILITY_LIST_TRUNCATE: usize = 60;
 /// safe. Settings > Contact Roles renders only tenant-wide rows in
 /// practice, but the field is carried so the same struct can back the
 /// Company detail page's scoped-roles table.
+// SPEC-8.2.2: `capabilities`/`is_builtin` default on absence; `contacts_count`
+// stays `None` (not `0`) when the server omits it.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 pub(crate) struct PortalRoleWire {
     pub(crate) id: uuid::Uuid,
@@ -106,6 +115,9 @@ struct CreateRoleBody {
     capabilities: Vec<String>,
 }
 
+// SPEC-8.2.2: unlike `CreateRoleBody`, a `None` here still serializes as
+// `null` (no `skip_serializing_if`); the submit path below only sets a field
+// to `Some` when it actually changed.
 #[derive(Serialize)]
 struct UpdateRoleBody {
     name: Option<String>,
@@ -116,6 +128,7 @@ struct UpdateRoleBody {
 /// characters, appending an ellipsis marker when it had to be cut. Kept
 /// as a free function (not a method) so it round-trips through
 /// `#[cfg(test)]` on native without pulling in Dioxus state.
+// SPEC-8.1.9: 60-character truncation with a trailing "...".
 fn truncate_capability_list(caps: &[String]) -> String {
     let joined = caps.join(", ");
     if joined.chars().count() <= CAPABILITY_LIST_TRUNCATE {
@@ -137,10 +150,31 @@ fn truncate_capability_list(caps: &[String]) -> String {
 // ============================================================================
 
 /// `/settings/contact-roles` - list every portal role in the tenant.
+///
+/// MAPPS-1211: admin only in the page, not only in the Settings hub. The
+/// surface registration's `StaffAdmin` visibility hides the tile; it cannot
+/// stop a bookmark, a back button or a pasted link, and this page's own
+/// module doc has always described an MSP-admin editor.
+///
+/// Split into a gate and a body for the reason every sibling page is
+/// (MAPPS-602): the early return has to sit where the hook count cannot
+/// change across renders. `use_is_admin` reads the auth context, so it
+/// answers false until `/me` resolves and true after. With the body's hooks
+/// in the same component, the render before `/me` lands would run four hooks
+/// fewer than the render after it, and dioxus panics on the hook index. WASM
+/// does not unwind that panic, so the page stops responding entirely.
 #[component]
 pub fn ContactRolesListPage() -> Element {
     use_page_title("Contact Roles");
+    // SPEC-8.4.1: gate before the body so a non-admin makes no request.
+    if !crate::pages::settings::use_is_admin() {
+        return rsx! { AdminOnlyNotice { title: "Contact Roles" } };
+    }
+    rsx! { ContactRolesListBody {} }
+}
 
+#[component]
+fn ContactRolesListBody() -> Element {
     let mut resource = use_resource(|| async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         // Match the rest of Settings: auto-refetch the instant the
@@ -148,17 +182,22 @@ pub fn ContactRolesListPage() -> Element {
         let _reachable = crate::hooks::use_server_reachable();
         #[cfg(feature = "web")]
         {
+            // SPEC-8.5.2 / SPEC-8.7.2: GET /portal-roles; failure is logged and
+            // surfaced as the list-load error banner.
             crate::hooks::fetch::api::get_authed_typed::<Vec<PortalRoleWire>>("/portal-roles")
                 .await
                 .inspect_err(|e| tracing::error!("contact role list load failed: {e}"))
                 .ok()
         }
+        // SPEC-8.3.6: no-op on a build without the `web` feature.
         #[cfg(not(feature = "web"))]
         {
             None::<Vec<PortalRoleWire>>
         }
     });
 
+    // SPEC-8.1.7: loading table / error banner / empty-table / rows states
+    // for the list, derived from one resource snapshot.
     let snap = resource.read_unchecked();
     let is_loading = snap.is_none();
     let fetch_failed = matches!(*snap, Some(None));
@@ -275,6 +314,8 @@ fn ContactRoleRow(props: ContactRoleRowProps) -> Element {
     // Delete gate: built-in OR still-in-use. The tooltip explains the
     // exact reason so the operator knows what to do next (remove
     // assignments, or leave the built-in row alone).
+    // SPEC-8.1.8: priority order is built-in, then in-use, then
+    // server-unreachable, each with its own disabled-reason tooltip text.
     let is_builtin = row.is_builtin;
     let contacts_count = row.contacts_count.unwrap_or(0);
     let in_use = contacts_count > 0;
@@ -293,6 +334,7 @@ fn ContactRoleRow(props: ContactRoleRowProps) -> Element {
     let can_delete = disabled_reason.is_none();
 
     let caps_display = truncate_capability_list(&row.capabilities);
+    // SPEC-8.1.9: "-" for a contact count the server did not return (not "0").
     let contacts_display = match row.contacts_count {
         Some(n) => n.to_string(),
         None => "-".to_string(),
@@ -300,6 +342,7 @@ fn ContactRoleRow(props: ContactRoleRowProps) -> Element {
 
     let delete_id = id_str.clone();
     let role_display_name = row.name.clone();
+    // SPEC-8.6.2: checks its own in-flight flag, not just the disabled button.
     let on_confirm_delete = move |_: ()| {
         if *deleting.read() {
             return;
@@ -310,6 +353,9 @@ fn ContactRoleRow(props: ContactRoleRowProps) -> Element {
         spawn(async move {
             #[cfg(feature = "web")]
             {
+                // SPEC-8.7.2 / SPEC-8.9.2: DELETE /portal-roles/{id}; a hard,
+                // non-reversible delete, reachable only once SPEC-8.1.8's
+                // three disable conditions all clear.
                 let path = format!("/portal-roles/{}", id);
                 match crate::hooks::fetch::api::delete_authed_typed(&path).await {
                     Ok(()) => {
@@ -328,6 +374,7 @@ fn ContactRoleRow(props: ContactRoleRowProps) -> Element {
                     }
                 }
             }
+            // SPEC-8.3.6: no-op on a build without the `web` feature.
             #[cfg(not(feature = "web"))]
             {
                 let _ = id;
@@ -345,6 +392,8 @@ fn ContactRoleRow(props: ContactRoleRowProps) -> Element {
                 }
             }
             TableCell {
+                // SPEC-8.1.9: tooltip carries the untruncated list; "-" when
+                // there are no capabilities at all.
                 span {
                     class: "text-sm text-muted",
                     title: row.capabilities.join(", "),
@@ -365,12 +414,16 @@ fn ContactRoleRow(props: ContactRoleRowProps) -> Element {
                             "Edit"
                         }
                     }
+                    // SPEC-8.6.1: disabled (and showing its own loading state)
+                    // for the duration of an in-flight delete.
                     Button {
                         variant: ButtonVariant::Danger,
                         size: crate::components::ButtonSize::Small,
                         disabled: !can_delete,
                         loading: *deleting.read(),
                         title: disabled_reason.clone(),
+                        // SPEC-8.4.3: this click only opens the confirm dialog;
+                        // the delete itself fires from the dialog's own confirm.
                         onclick: move |_| {
                             if can_delete {
                                 delete_error.set(String::new());
@@ -423,15 +476,33 @@ enum RoleLoad {
 /// `/settings/contact-roles/{id}` - create (id == "new") or edit a
 /// portal role. Loads the capability descriptor list on mount so the
 /// checkboxes carry human-friendly labels + tooltips grouped by domain.
+///
+/// MAPPS-1211: admin only, the same gate and the same split as the list page.
+/// The deep link this one answers is the more reachable of the two: an edit
+/// URL carries a role id, so it is the one that lands in a browser history
+/// and in a pasted link.
 #[component]
 pub fn ContactRoleEditPage(id: String) -> Element {
-    let is_new = id == "new";
-    let title = if is_new {
+    let title = if id == "new" {
         "New Portal Role"
     } else {
         "Edit Portal Role"
     };
     use_page_title(title.to_string());
+    // SPEC-8.4.1: gate before the body so a non-admin makes no request.
+    if !crate::pages::settings::use_is_admin() {
+        return rsx! { AdminOnlyNotice { title: title.to_string() } };
+    }
+    rsx! { ContactRoleEditBody { id } }
+}
+
+#[component]
+fn ContactRoleEditBody(id: String) -> Element {
+    let title = if id == "new" {
+        "New Portal Role"
+    } else {
+        "Edit Portal Role"
+    };
 
     // Existing-role fetch: skipped when `id == "new"` (short-circuits
     // to `RoleLoad::New`). A network/HTTP failure lands as
@@ -443,11 +514,13 @@ pub fn ContactRoleEditPage(id: String) -> Element {
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
             let _reachable = crate::hooks::use_server_reachable();
+            // SPEC-8.1.10: skip the fetch and start from a blank form for "new".
             if id == "new" {
                 return RoleLoad::New;
             }
             #[cfg(feature = "web")]
             {
+                // SPEC-8.7.2: GET /portal-roles/{id}.
                 let path = format!("/portal-roles/{}", id);
                 match crate::hooks::fetch::api::get_authed_typed::<PortalRoleDetailWire>(&path)
                     .await
@@ -456,6 +529,7 @@ pub fn ContactRoleEditPage(id: String) -> Element {
                     Err(_) => RoleLoad::Failed,
                 }
             }
+            // SPEC-8.3.6: no-op on a build without the `web` feature.
             #[cfg(not(feature = "web"))]
             {
                 let _ = id;
@@ -469,6 +543,8 @@ pub fn ContactRoleEditPage(id: String) -> Element {
         let _reachable = crate::hooks::use_server_reachable();
         #[cfg(feature = "web")]
         {
+            // SPEC-8.5.2 / SPEC-8.7.2: GET /portal-roles/capabilities; a
+            // separate error log from the list-load failure above.
             crate::hooks::fetch::api::get_authed_typed::<ListCapabilitiesResponseWire>(
                 "/portal-roles/capabilities",
             )
@@ -476,6 +552,7 @@ pub fn ContactRoleEditPage(id: String) -> Element {
             .inspect_err(|e| tracing::error!("portal capability list load failed: {e}"))
             .ok()
         }
+        // SPEC-8.3.6: no-op on a build without the `web` feature.
         #[cfg(not(feature = "web"))]
         {
             None::<ListCapabilitiesResponseWire>
@@ -488,6 +565,8 @@ pub fn ContactRoleEditPage(id: String) -> Element {
     let reachable = crate::hooks::use_server_reachable();
 
     // Loading state: either fetch has not resolved yet.
+    // SPEC-8.1.10: rendering stays in the loading state until both the role
+    // fetch and the capability-descriptor fetch resolve.
     if role_snap.is_none() || caps_snap.is_none() {
         return rsx! {
             EditPageChrome { title: title.to_string(), name: String::new(),
@@ -497,9 +576,11 @@ pub fn ContactRoleEditPage(id: String) -> Element {
     }
 
     // Failure state on the role fetch (existing edit only). A missing
-    // capability descriptor list is a soft failure (form still renders,
-    // capabilities just show as raw keys); a failed role fetch has no
+    // capability descriptor list is a soft failure (form still renders
+    // with an empty capability list); a failed role fetch has no
     // recoverable form to render.
+    // SPEC-8.1.10: unavailable notice when the server itself is unreachable,
+    // otherwise the generic role-fetch-failed message.
     if matches!(&*role_snap, Some(RoleLoad::Failed)) {
         if !reachable {
             return rsx! {
@@ -622,6 +703,7 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
     // the server's declared order (first appearance wins). Keeping this
     // as a pass over the vector rather than a HashMap so the display
     // order is deterministic across renders.
+    // SPEC-8.1.11: groups render in first-appearance order.
     let grouped: Vec<(String, Vec<CapabilityDescriptorWire>)> = {
         let mut order: Vec<String> = Vec::new();
         let mut by_group: std::collections::HashMap<String, Vec<CapabilityDescriptorWire>> =
@@ -648,6 +730,8 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
         if *saving.read() || !can_mutate {
             return;
         }
+        // SPEC-8.5.3: validation order is name-required, then name-length,
+        // then (create only) at-least-one-capability.
         let new_name = name.read().trim().to_string();
         if new_name.is_empty() {
             error.set("Name is required.".to_string());
@@ -676,7 +760,10 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
             {
                 use crate::hooks::fetch::api;
 
+                // SPEC-8.7.2: POST /portal-roles (create) or PUT
+                // /portal-roles/{id} (update).
                 let outcome: Result<PortalRoleDetailWire, api::ApiError> = if id == "new" {
+                    // SPEC-8.2.2: CreateRoleBody always sends both fields.
                     let body = CreateRoleBody {
                         name: new_name.clone(),
                         capabilities: picked.clone(),
@@ -687,11 +774,14 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
                     // role can only rename, so its `capabilities` stays
                     // `None` regardless of what the (disabled) checkboxes
                     // look like locally.
+                    // SPEC-8.2.2: name sent only when it changed.
                     let name_change = if new_name != initial_name_snapshot {
                         Some(new_name.clone())
                     } else {
                         None
                     };
+                    // SPEC-8.2.2 / SPEC-8.4.2: never report a changed
+                    // `capabilities` for a built-in role.
                     let caps_change = if is_builtin {
                         None
                     } else if picked != initial_caps_snapshot {
@@ -719,12 +809,15 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
                         );
                         nav.push(Route::ContactRolesList {});
                     }
+                    // SPEC-8.5.3: the server's own message when it returned
+                    // a non-empty one, otherwise a generic fallback.
                     Err(api::ApiError::Status { message, .. }) if !message.is_empty() => {
                         error.set(message);
                     }
                     Err(err) => error.set(err.user_message()),
                 }
             }
+            // SPEC-8.3.6: no-op on a build without the `web` feature.
             #[cfg(not(feature = "web"))]
             {
                 let _ = (
@@ -742,6 +835,7 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
     rsx! {
         PageHeader {
             title: title.to_string(),
+            // SPEC-8.1.11: built-in copy swap for the subtitle.
             subtitle: if is_builtin {
                 "Built-in role. You can rename it, but its capability set is fixed.".to_string()
             } else {
@@ -769,6 +863,7 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
                     ErrorBanner { "{error.read()}" }
                 }
 
+                // SPEC-8.1.11: required name field, capped at 64 characters.
                 Input {
                     name: "role_name",
                     label: "Name",
@@ -799,6 +894,8 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
                                                 let key = cap.key.clone();
                                                 let key_click = cap.key.clone();
                                                 let checked = selected.read().iter().any(|k| k == &key);
+                                                // SPEC-8.1.11 / SPEC-8.4.2: every checkbox disabled for a
+                                                // built-in role (the name field above stays editable).
                                                 let disabled_here = is_builtin;
                                                 rsx! {
                                                     label {
@@ -853,6 +950,7 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
                         to: Route::ContactRolesList {},
                         Button { variant: ButtonVariant::Secondary, "Cancel" }
                     }
+                    // SPEC-8.6.1: disabled for the duration of an in-flight save.
                     Button {
                         variant: ButtonVariant::Primary,
                         disabled: !can_mutate || *saving.read(),
@@ -870,6 +968,96 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
 // ============================================================================
 // Tests
 // ============================================================================
+
+/// MAPPS-1211: both pages refuse a non-admin before they render anything.
+///
+/// `scripts/check-admin-gate.sh` covers the list page, because that one has a
+/// `SETTINGS_SURFACES` entry for the script to start from. The edit page has
+/// none: it is a child route reached from the list, so nothing in the registry
+/// names it and no repository-wide scan can find it. It is also the more
+/// reachable of the two by deep link, since an edit URL carries a role id.
+/// That asymmetry is why this guard is here as well as there.
+///
+/// Scanned as source rather than asserted through a render because what it
+/// defends is an ORDER: the refusal has to come before the body, and a render
+/// test that mounted the gated page would prove only that the gate answers,
+/// not that nothing ran ahead of it.
+#[cfg(test)]
+mod mapps1211_admin_gate_tests {
+    /// The body of `fn <name>(` in this file, by brace depth.
+    fn body_of<'a>(src: &'a str, name: &str) -> &'a str {
+        let at = src
+            .find(&format!("fn {name}("))
+            .unwrap_or_else(|| panic!("{name} is not defined in this file"));
+        let open = src[at..].find('{').expect("a body") + at;
+        let mut depth = 0usize;
+        for (i, c) in src[open..].char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return &src[open..=open + i];
+                    }
+                }
+                _ => {}
+            }
+        }
+        panic!("{name}'s body does not close");
+    }
+
+    fn head() -> &'static str {
+        let src = include_str!("settings_contact_roles.rs");
+        &src[..src.find("/// MAPPS-1211: both pages").expect("this module")]
+    }
+
+    /// The refusal sits above the body, in both pages.
+    #[test]
+    fn both_pages_refuse_a_non_admin_before_rendering_a_body() {
+        for (page, body) in [
+            ("ContactRolesListPage", "ContactRolesListBody"),
+            ("ContactRoleEditPage", "ContactRoleEditBody"),
+        ] {
+            let src = body_of(head(), page);
+            let gate = src
+                .find("if !crate::pages::settings::use_is_admin() {")
+                .unwrap_or_else(|| panic!("{page} renders its body to a non-admin: {src}"));
+            assert!(
+                src.contains("AdminOnlyNotice {"),
+                "{page} refuses without saying why: {src}"
+            );
+            let renders = src
+                .find(&format!("{body} {{"))
+                .unwrap_or_else(|| panic!("{page} does not delegate to {body}: {src}"));
+            assert!(gate < renders, "{page} renders {body} first: {src}");
+        }
+    }
+
+    /// And the split is real: the work moved into the body rather than the
+    /// gate being parked in front of a shell that still does the work itself.
+    /// A non-admin must not cause a `/portal-roles` request, which is both a
+    /// guaranteed 403 in the log and a hook the gate would then sit below.
+    #[test]
+    fn neither_page_fetches_before_the_gate() {
+        for (page, body) in [
+            ("ContactRolesListPage", "ContactRolesListBody"),
+            ("ContactRoleEditPage", "ContactRoleEditBody"),
+        ] {
+            let gate_src = body_of(head(), page);
+            for forbidden in ["use_resource", "portal-roles", "use_server_reachable"] {
+                assert!(
+                    !gate_src.contains(forbidden),
+                    "{page} does {forbidden} ahead of its own gate: {gate_src}"
+                );
+            }
+            let body_src = body_of(head(), body);
+            assert!(
+                body_src.contains("use_resource"),
+                "{body} holds no loads, so the split moved nothing"
+            );
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

@@ -53,6 +53,7 @@ use crate::utils::url::urlencoding_minimal;
 use crate::utils::Paginated;
 use crate::Route;
 
+// SPEC-10.39.2
 const PER_PAGE: usize = 25;
 
 /// `Expense`, as `GET /expenses` serves it.
@@ -150,6 +151,7 @@ pub(crate) struct MembersEnvelope {
 /// filter applies (PMS-1535), so these narrow what that caller can see
 /// and never widen it.
 pub(crate) fn list_path(page: usize, status: &str, q: &str) -> String {
+    // SPEC-10.39.2
     let mut path = format!("/expenses?page={page}&per_page={PER_PAGE}");
     let status = status.trim();
     if !status.is_empty() {
@@ -169,6 +171,7 @@ pub(crate) fn list_path(page: usize, status: &str, q: &str) -> String {
 /// `status_badge` gives each of these its own label, so the filter and the
 /// column cannot drift apart.
 pub(crate) const EXPENSE_STATUSES: &[(&str, &str)] = &[
+    // SPEC-10.39.5
     ("draft", "Draft"),
     ("submitted", "Submitted"),
     ("approved", "Approved"),
@@ -182,6 +185,7 @@ pub(crate) const EXPENSE_STATUSES: &[(&str, &str)] = &[
 /// state a reader scanning the column is looking for. An unknown status
 /// renders as itself: it means the server is ahead of this build.
 pub(crate) fn status_badge(status: &str) -> (String, BadgeVariant) {
+    // SPEC-10.39.11
     match status {
         "draft" => ("Draft".to_string(), BadgeVariant::Gray),
         "submitted" => ("Submitted".to_string(), BadgeVariant::Yellow),
@@ -206,6 +210,7 @@ pub(crate) fn status_badge(status: &str) -> (String, BadgeVariant) {
 /// non-finance member nothing, which is the honest answer and not an
 /// omission.
 pub(crate) fn transitions_for(status: &str, can_decide: bool) -> Vec<(&'static str, &'static str)> {
+    // SPEC-10.40.1
     match status {
         "draft" => vec![("Submit", "submit")],
         "submitted" if can_decide => vec![("Approve", "approve"), ("Reject", "reject")],
@@ -223,6 +228,7 @@ pub(crate) fn transitions_for(status: &str, can_decide: bool) -> Vec<(&'static s
 /// from `rejected` to anything, so a misclick is a claim the submitter has
 /// to enter again.
 pub(crate) fn needs_confirmation(action: &str) -> bool {
+    // SPEC-10.40.2
     action == "reject"
 }
 
@@ -238,6 +244,7 @@ pub(crate) fn expense_body(
     notes: &str,
     lines: &[(String, String, String, String)],
 ) -> Result<serde_json::Value, String> {
+    // SPEC-10.41.6
     if incurred_on.trim().is_empty() {
         return Err("A claim needs the date the cost was incurred.".to_string());
     }
@@ -278,6 +285,7 @@ pub(crate) fn expense_body(
             "position": position as i64,
         }));
     }
+    // SPEC-10.41.7
     Ok(serde_json::json!({
         "incurred_on": incurred_on.trim(),
         "currency": currency,
@@ -297,6 +305,7 @@ pub(crate) fn expense_body(
 /// `check-per-page-cap` exists to stop. Paged to the end rather than read
 /// once, because a submitter on page two would otherwise render as a
 /// former member.
+// SPEC-10.40.3
 const MEMBERS_PER_PAGE: usize = 50;
 const MEMBERS_MAX_PAGES: usize = 20;
 
@@ -313,11 +322,12 @@ const MEMBERS_MAX_PAGES: usize = 20;
 /// `{rows, total, ...}` where that helper reads `{data, meta}`, so the
 /// paging is here in the same shape, stopping on a short page.
 ///
-/// The `bool` is `true` only when the cap was hit before a short page: a
-/// network failure mid-page returns whatever was accumulated with `false`,
-/// because that is a partial read, not a tenant too big for the cap, and
-/// the caller already has a `fetch_failed` signal for the former.
-pub(crate) async fn member_names() -> (HashMap<Uuid, String>, bool) {
+/// The second value says how the read ended: [`MemberLookupEnd::Capped`]
+/// when the cap was hit before a short page, [`MemberLookupEnd::Failed`]
+/// when a page failed and only part of the map was read. MAPPS-1230: a
+/// failure used to report "complete", so every member past the failed page
+/// read as "A former member" and nobody was told the lookup failed.
+pub(crate) async fn member_names() -> (HashMap<Uuid, String>, MemberLookupEnd) {
     member_names_paged(|page| async move {
         let path = format!("/members?page={page}&per_page={MEMBERS_PER_PAGE}");
         crate::hooks::fetch::api::get_authed::<MembersEnvelope>(&path).await
@@ -325,21 +335,35 @@ pub(crate) async fn member_names() -> (HashMap<Uuid, String>, bool) {
     .await
 }
 
+/// How a [`member_names`] read ended.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) enum MemberLookupEnd {
+    /// A short page was read: the map is every member.
+    #[default]
+    Complete,
+    /// [`MEMBERS_MAX_PAGES`] full pages and no short one: the map stops at
+    /// the cap.
+    Capped,
+    /// A page failed: the map is whatever was read before it.
+    Failed,
+}
+
 /// The paging loop behind [`member_names`], with the page fetch taken as
 /// a closure so a test can hand it canned pages instead of a live
 /// `/members` endpoint `cargo test` cannot reach.
-async fn member_names_paged<F, Fut>(mut fetch_page: F) -> (HashMap<Uuid, String>, bool)
+async fn member_names_paged<F, Fut>(mut fetch_page: F) -> (HashMap<Uuid, String>, MemberLookupEnd)
 where
     F: FnMut(usize) -> Fut,
     Fut: std::future::Future<Output = Result<MembersEnvelope, String>>,
 {
     let mut names = HashMap::new();
     for page in 1..=MEMBERS_MAX_PAGES {
+        // SPEC-10.40.4: a failed page returns the partial map with no signal to callers.
         let Ok(envelope) = fetch_page(page)
             .await
             .inspect_err(|e| tracing::error!("member list load failed: {e}"))
         else {
-            return (names, false);
+            return (names, MemberLookupEnd::Failed);
         };
         let full = envelope.rows.len() >= MEMBERS_PER_PAGE;
         for row in envelope.rows {
@@ -356,22 +380,59 @@ where
             }
         }
         if !full {
-            return (names, false);
+            return (names, MemberLookupEnd::Complete);
         }
     }
-    (names, true)
+    // SPEC-10.40.5
+    // SPEC-10.40.6
+    (names, MemberLookupEnd::Capped)
 }
 
 /// The label for a claim/approval row's member id: the real name when the
-/// lookup hits, otherwise "A former member" UNLESS the map is known to be
-/// truncated by the page cap, in which case the id simply never made it
-/// into the first `MEMBERS_MAX_PAGES * MEMBERS_PER_PAGE` rows and a current
-/// member must not be told they left (MAPPS-1172).
-fn member_label(names: &HashMap<Uuid, String>, truncated: bool, id: Uuid) -> String {
+/// lookup hits, otherwise "A former member" only when the map is complete.
+/// A map cut short by the page cap (MAPPS-1172) or by a failed page
+/// (MAPPS-1230) cannot say the member left, so the id is shown instead.
+fn member_label(names: &HashMap<Uuid, String>, end: MemberLookupEnd, id: Uuid) -> String {
     match names.get(&id).cloned().filter(|n| !n.is_empty()) {
         Some(name) => name,
-        None if truncated => format!("Member {}", &id.to_string()[..8]),
-        None => "A former member".to_string(),
+        None if end == MemberLookupEnd::Complete => "A former member".to_string(),
+        None => format!("Member {}", &id.to_string()[..8]),
+    }
+}
+
+/// MAPPS-1230: who decided a claim. "Nobody yet" only when there is no
+/// approver; an approver the lookup cannot name is still somebody.
+fn approver_label(
+    names: &HashMap<Uuid, String>,
+    end: MemberLookupEnd,
+    approver: Option<Uuid>,
+) -> String {
+    match approver {
+        None => "Nobody yet".to_string(),
+        Some(id) => member_label(names, end, id),
+    }
+}
+
+/// The notice when member names could not all be read, or `None`.
+const MEMBERS_FAILED_NOTE: &str =
+    "Some member names could not be loaded, so those people are shown by id.";
+
+/// MAPPS-1230: what the detail page says when no action is offered. "This
+/// claim is finished" is for a terminal status only; a draft with nothing
+/// offered because the server is unreachable is not finished.
+fn no_action_note(status: &str, can_mutate: bool) -> &'static str {
+    match status {
+        "reimbursed" | "rejected" => {
+            "This claim is finished: a reimbursed or rejected claim cannot be moved again. A correction is a new claim, the way an invoice amendment is a new invoice."
+        }
+        _ if !can_mutate => "Can't change this claim while the server is unreachable.",
+        // Not finished, waiting on somebody else (MAPPS-1165): saying
+        // "finished" here would be wrong, and offering the buttons would be
+        // a 403.
+        "submitted" | "approved" => {
+            "This claim is with finance now. They approve it and mark it reimbursed once you have been paid back."
+        }
+        _ => "Nothing can be done with this claim from here.",
     }
 }
 
@@ -381,6 +442,7 @@ fn use_can_decide() -> bool {
     let auth = crate::hooks::use_auth();
     // Copied out of the guard before it drops, the shape the sibling pages
     // use: the signal's read guard cannot outlive this function.
+    // SPEC-10.40.7
     let decides = auth
         .read()
         .user
@@ -392,6 +454,7 @@ fn use_can_decide() -> bool {
 
 #[component]
 pub fn ExpenseListPage() -> Element {
+    // SPEC-10.39.1
     use_page_title("Expense Claims");
     // No role gate (MAPPS-1165): the server lets any member file a claim
     // and scopes the list to their own, so there is nothing here to
@@ -440,12 +503,13 @@ fn ExpenseListBody() -> Element {
         Some(Some(resp)) => (resp.data.clone(), resp.meta.total),
         _ => (Vec::new(), 0),
     };
-    let (names, members_truncated) = members.read_unchecked().clone().unwrap_or_default();
+    let (names, members_end) = members.read_unchecked().clone().unwrap_or_default();
 
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
     let can_decide = use_can_decide();
     let navigator = use_navigator();
+    // SPEC-10.39.9
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Expense Claims".to_string() }
@@ -455,11 +519,13 @@ fn ExpenseListBody() -> Element {
     // MAPPS-1165: the server scopes a non-finance caller's list to their
     // own claims, so the Who column would be the same name on every row
     // and the copy would be about people they cannot see.
+    // SPEC-10.39.3
     let columns = if can_decide { 5 } else { 4 };
 
     // An empty list under a filter is "nothing matches", not "nothing
     // here": the second offers a New Claim button to somebody whose claims
     // are one filter away.
+    // SPEC-10.39.8
     let filtered = !status_text.trim().is_empty() || !search_text.trim().is_empty();
     let mut status_options = vec![SelectOption::new("", "All claims")];
     status_options.extend(
@@ -477,6 +543,7 @@ fn ExpenseListBody() -> Element {
                     variant: ButtonVariant::Primary,
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
+                    // SPEC-10.39.10
                     onclick: move |_| creating.set(true),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                     "New Claim"
@@ -484,6 +551,7 @@ fn ExpenseListBody() -> Element {
             },
         }
 
+        // SPEC-10.39.4
         p { class: "mb-4 text-sm text-muted",
             if can_decide {
                 "A claim is submitted by the person who spent the money, approved or rejected by somebody else, and marked reimbursed once it has been paid back. A claim you create here is yours."
@@ -518,6 +586,9 @@ fn ExpenseListBody() -> Element {
             }
         }
 
+        if members_end == MemberLookupEnd::Failed {
+            p { class: "mb-3 text-sm text-muted", "{MEMBERS_FAILED_NOTE}" }
+        }
         if fetch_failed {
             ErrorBanner { class: "mb-3", "Could not load expense claims. Refresh the page to retry." }
         }
@@ -542,6 +613,7 @@ fn ExpenseListBody() -> Element {
                     }
                 }
                 if is_loading {
+                    // SPEC-10.39.8
                     TableLoading { columns, rows: 4 }
                 } else if rows.is_empty() && !fetch_failed && filtered {
                     TableEmpty {
@@ -570,12 +642,9 @@ fn ExpenseListBody() -> Element {
                             {
                                 let key = row.id.to_string();
                                 let id = row.id;
-                                let who = member_label(&names, members_truncated, row.user_id);
-                                let decided = row
-                                    .approver_id
-                                    .and_then(|a| names.get(&a).cloned())
-                                    .filter(|n| !n.is_empty())
-                                    .unwrap_or_default();
+                                // SPEC-10.39.6
+                                let who = member_label(&names, members_end, row.user_id);
+                                let decided = approver_label(&names, members_end, row.approver_id);
                                 let incurred = row.incurred_on.clone();
                                 let total = format_money_minor(row.total_minor);
                                 let (label, tone) = status_badge(&row.status);
@@ -586,6 +655,7 @@ fn ExpenseListBody() -> Element {
                                         },
                                         if can_decide {
                                             TableCell {
+                                                // SPEC-10.39.7
                                                 // MAPPS-569: the row navigates, so this cell is
                                                 // the keyboard path.
                                                 onactivate: move |_| {
@@ -606,11 +676,7 @@ fn ExpenseListBody() -> Element {
                                         }
                                         TableCell { class: "text-right font-medium", "{total}" }
                                         TableCell {
-                                            if decided.is_empty() {
-                                                span { class: "text-subtle", "-" }
-                                            } else {
-                                                span { "{decided}" }
-                                            }
+                                            span { "{decided}" }
                                         }
                                         TableCell {
                                             Badge { variant: tone, "{label}" }
@@ -658,6 +724,7 @@ struct NewExpenseModalProps {
 #[component]
 fn NewExpenseModal(props: NewExpenseModalProps) -> Element {
     let mut incurred_on = use_signal(String::new);
+    // SPEC-10.41.1
     let mut currency = use_signal(|| "USD".to_string());
     let mut notes = use_signal(String::new);
     let mut lines = use_signal(|| vec![LineDraft::default()]);
@@ -667,6 +734,7 @@ fn NewExpenseModal(props: NewExpenseModalProps) -> Element {
     let onclose = props.onclose;
     let onsaved = props.onsaved;
 
+    // SPEC-10.41.3
     let categories = use_resource(move || async move {
         crate::hooks::fetch::api::get_all_authed::<NamedRow>("/expense-categories")
             .await
@@ -688,6 +756,7 @@ fn NewExpenseModal(props: NewExpenseModalProps) -> Element {
     // What the server will total, shown while it is typed: a total that
     // only appears after saving is one nobody can check against the
     // receipts in front of them.
+    // SPEC-10.41.4
     let preview: i64 = lines
         .read()
         .iter()
@@ -706,6 +775,7 @@ fn NewExpenseModal(props: NewExpenseModalProps) -> Element {
             return;
         }
         error.set(String::new());
+        // SPEC-10.41.8
         let drafts: Vec<(String, String, String, String)> = lines
             .read()
             .iter()
@@ -787,6 +857,7 @@ fn NewExpenseModal(props: NewExpenseModalProps) -> Element {
                         name: "expense_currency",
                         label: "Currency",
                         required: true,
+                        // SPEC-10.41.2
                         maxlength: 3,
                         value: currency.read().clone(),
                         oninput: move |e: FormEvent| currency.set(e.value()),
@@ -859,6 +930,7 @@ fn NewExpenseModal(props: NewExpenseModalProps) -> Element {
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "Add line"
                         }
+                        // SPEC-10.41.5
                         // The server refuses a claim with no lines, so the last
                         // one cannot be removed.
                         if lines.read().len() > 1 {
@@ -900,6 +972,7 @@ fn fire_transition(
     mut confirming: Signal<Option<&'static str>>,
     mut resource: Resource<Option<RemoteExpenseWithLines>>,
 ) {
+    // SPEC-10.42.8
     let path = format!("/expenses/{expense_id}/{action}");
     busy.set(true);
     error.set(String::new());
@@ -921,6 +994,7 @@ fn fire_transition(
 #[component]
 pub fn ExpenseDetailPage(id: String) -> Element {
     use_page_title("Expense Claim");
+    // SPEC-10.42.1
     // No role gate, for the reason the list has none. The server refuses
     // somebody else's claim with a 403, and the detail read below surfaces
     // that as the page's own error rather than being pre-empted by a gate
@@ -938,6 +1012,7 @@ fn ExpenseDetailBody(id: String) -> Element {
     let busy = use_signal(|| false);
     let mut confirming = use_signal(|| None::<&'static str>);
 
+    // SPEC-10.42.2
     let resource = use_resource(use_reactive(&expense_id, |expense_id| async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let _reachable = crate::hooks::use_server_reachable();
@@ -962,8 +1037,11 @@ fn ExpenseDetailBody(id: String) -> Element {
     });
 
     let snap = resource.read_unchecked().clone();
+    // MAPPS-1230: a failed load (a 403 included) is `Some(None)`; folding it
+    // into `None` kept the skeleton up for good.
+    let load_failed = matches!(snap, Some(None));
     let data = snap.as_ref().and_then(|o| o.as_ref()).cloned();
-    let (names, members_truncated) = members.read_unchecked().clone().unwrap_or_default();
+    let (names, members_end) = members.read_unchecked().clone().unwrap_or_default();
     let category_names: HashMap<Uuid, String> = categories
         .read_unchecked()
         .clone()
@@ -988,18 +1066,21 @@ fn ExpenseDetailBody(id: String) -> Element {
         if !error().is_empty() {
             ErrorBanner { class: "mb-4", "{error}" }
         }
+        if members_end == MemberLookupEnd::Failed {
+            p { class: "mb-3 text-sm text-muted", "{MEMBERS_FAILED_NOTE}" }
+        }
         match data {
+            // SPEC-10.42.3: a failed load also lands here, with no error shown.
+            None if load_failed => rsx! { ErrorBanner { "Could not load this claim." } },
             None => rsx! { crate::components::DetailSkeleton {} },
             Some(loaded) => {
                 let claim = loaded.expense.clone();
                 let (label, tone) = status_badge(&claim.status);
-                let who = member_label(&names, members_truncated, claim.user_id);
-                let decided = claim
-                    .approver_id
-                    .and_then(|a| names.get(&a).cloned())
-                    .filter(|n| !n.is_empty())
-                    .unwrap_or_default();
+                // SPEC-10.42.4: an unresolved approver also reads "Nobody yet".
+                let who = member_label(&names, members_end, claim.user_id);
+                let decided = approver_label(&names, members_end, claim.approver_id);
                 let notes = claim.notes.clone().unwrap_or_default();
+                // SPEC-10.42.6
                 let offered = if can_mutate {
                     transitions_for(&claim.status, can_decide)
                 } else {
@@ -1023,7 +1104,7 @@ fn ExpenseDetailBody(id: String) -> Element {
                                 div {
                                     dt { class: "text-muted", "Decided by" }
                                     dd { class: "font-medium text-content",
-                                        if decided.is_empty() { "Nobody yet" } else { "{decided}" }
+                                        "{decided}"
                                     }
                                 }
                                 div {
@@ -1031,6 +1112,7 @@ fn ExpenseDetailBody(id: String) -> Element {
                                     dd { class: "font-medium text-content", "{format_money_minor(claim.total_minor)}" }
                                 }
                             }
+                            // SPEC-10.42.5
                             if let (Some(provider), Some(external)) = (
                                 claim.external_provider.clone(),
                                 claim.external_expense_id.clone(),
@@ -1077,21 +1159,13 @@ fn ExpenseDetailBody(id: String) -> Element {
                                     }
                                 }
                             }
+                            // SPEC-10.42.9: a draft with no mutate right also gets the "finished" text.
                             if offered.is_empty() {
-                                p { class: "text-sm text-muted",
-                                    if claim.status == "submitted" || claim.status == "approved" {
-                                        // Not finished, waiting on somebody
-                                        // else (MAPPS-1165): saying "finished"
-                                        // here would be wrong, and offering
-                                        // the buttons would be a 403.
-                                        "This claim is with finance now. They approve it and mark it reimbursed once you have been paid back."
-                                    } else {
-                                        "This claim is finished: a reimbursed or rejected claim cannot be moved again. A correction is a new claim, the way an invoice amendment is a new invoice."
-                                    }
-                                }
+                                p { class: "text-sm text-muted", "{no_action_note(&claim.status, can_mutate)}" }
                             }
                             ConfirmDialog {
                                 open: confirming().is_some(),
+                                // SPEC-10.42.7
                                 title: "Reject this claim?".to_string(),
                                 message: "The claim stays on record as rejected and cannot be moved again. If it was rejected by mistake, the person who spent the money has to enter it a second time.".to_string(),
                                 confirm_text: "Reject".to_string(),
@@ -1117,6 +1191,7 @@ fn ExpenseDetailBody(id: String) -> Element {
                         }
                     }
 
+                    // SPEC-10.42.10
                     Card { title: "Lines".to_string(), class: "mt-4",
                         Table {
                             TableHead {
@@ -1509,7 +1584,7 @@ mod tests {
     async fn paging_past_the_cap_reports_truncation() {
         let total_rows = MEMBERS_MAX_PAGES * MEMBERS_PER_PAGE + 1;
         let ids: Vec<Uuid> = (0..total_rows).map(|_| Uuid::new_v4()).collect();
-        let (names, truncated) = member_names_paged(|page| {
+        let (names, end) = member_names_paged(|page| {
             let ids = ids.clone();
             async move {
                 let start = (page - 1) * MEMBERS_PER_PAGE;
@@ -1523,8 +1598,9 @@ mod tests {
             }
         })
         .await;
-        assert!(
-            truncated,
+        assert_eq!(
+            end,
+            MemberLookupEnd::Capped,
             "every one of the {MEMBERS_MAX_PAGES} pages fetched was full, so the loop hit the cap"
         );
         assert_eq!(
@@ -1544,7 +1620,7 @@ mod tests {
     #[tokio::test]
     async fn a_short_page_is_not_truncation() {
         let id = Uuid::new_v4();
-        let (names, truncated) = member_names_paged(|page| async move {
+        let (names, end) = member_names_paged(|page| async move {
             let rows = if page == 1 {
                 vec![member_row(id)]
             } else {
@@ -1554,8 +1630,35 @@ mod tests {
                 .expect("the envelope deserialises"))
         })
         .await;
-        assert!(!truncated, "a short first page ends the loop normally");
+        assert_eq!(
+            end,
+            MemberLookupEnd::Complete,
+            "a short first page ends the loop normally"
+        );
         assert!(names.contains_key(&id));
+    }
+
+    /// MAPPS-1230: a failed page is neither complete nor capped. It used to
+    /// report "complete", so every later member read as "A former member".
+    #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
+    #[tokio::test]
+    async fn a_failed_page_is_reported_as_failed() {
+        let id = Uuid::new_v4();
+        let (names, end) = member_names_paged(|page| async move {
+            if page == 1 {
+                let rows: Vec<serde_json::Value> = (0..MEMBERS_PER_PAGE)
+                    .map(|i| member_row(if i == 0 { id } else { Uuid::new_v4() }))
+                    .collect();
+                Ok(serde_json::from_value(serde_json::json!({ "rows": rows }))
+                    .expect("the envelope deserialises"))
+            } else {
+                Err("http 500".to_string())
+            }
+        })
+        .await;
+        assert_eq!(end, MemberLookupEnd::Failed);
+        assert!(names.contains_key(&id), "what was read is kept");
+        assert_ne!(member_label(&names, end, Uuid::new_v4()), "A former member");
     }
 
     /// MAPPS-1172: the claims list's fallback label. A lookup miss on a
@@ -1566,8 +1669,11 @@ mod tests {
     fn a_lookup_miss_is_a_former_member_only_when_the_map_is_not_truncated() {
         let names = HashMap::new();
         let id = Uuid::new_v4();
-        assert_eq!(member_label(&names, false, id), "A former member");
-        let neutral = member_label(&names, true, id);
+        assert_eq!(
+            member_label(&names, MemberLookupEnd::Complete, id),
+            "A former member"
+        );
+        let neutral = member_label(&names, MemberLookupEnd::Capped, id);
         assert_ne!(neutral, "A former member");
         assert!(
             neutral.contains(&id.to_string()[..8]),
@@ -1581,7 +1687,83 @@ mod tests {
         let id = Uuid::new_v4();
         let mut names = HashMap::new();
         names.insert(id, "Ada Lovelace".to_string());
-        assert_eq!(member_label(&names, false, id), "Ada Lovelace");
-        assert_eq!(member_label(&names, true, id), "Ada Lovelace");
+        assert_eq!(
+            member_label(&names, MemberLookupEnd::Complete, id),
+            "Ada Lovelace"
+        );
+        assert_eq!(
+            member_label(&names, MemberLookupEnd::Failed, id),
+            "Ada Lovelace"
+        );
+    }
+
+    /// MAPPS-1230: "Nobody yet" means no approver, never an approver the
+    /// lookup could not name.
+    #[test]
+    fn nobody_yet_only_without_an_approver() {
+        let names = HashMap::new();
+        assert_eq!(
+            approver_label(&names, MemberLookupEnd::Complete, None),
+            "Nobody yet"
+        );
+        let unnamed = approver_label(&names, MemberLookupEnd::Complete, Some(Uuid::new_v4()));
+        assert_ne!(unnamed, "Nobody yet");
+        assert_eq!(unnamed, "A former member");
+    }
+
+    /// The claims list must not collapse an approver whose name did not
+    /// resolve to the same "-" shown when nobody has decided yet.
+    /// `ExpenseListBody` computes its "Decided by" column the same way the
+    /// detail page does: through `approver_label`, which already carries
+    /// this distinction.
+    #[test]
+    fn the_list_shows_an_unresolved_approver_not_a_dash() {
+        let names = HashMap::new();
+        let approver = Uuid::new_v4();
+        let decided = approver_label(&names, MemberLookupEnd::Complete, Some(approver));
+        assert_eq!(decided, "A former member");
+        assert_ne!(decided, "-");
+        assert_ne!(decided, "");
+
+        let src = include_str!("expenses.rs");
+        let body = &src[src.find("fn ExpenseListBody").expect("the body")
+            ..src.find("fn NewExpenseModal").expect("the modal")];
+        assert!(
+            body.contains("approver_label(&names, members_end, row.approver_id)"),
+            "the list's \"Decided by\" column must be computed with approver_label, \
+             identically to the detail page, or it can collapse an unresolved \
+             approver back to \"-\""
+        );
+    }
+
+    /// MAPPS-1230: "finished" is for terminal statuses only.
+    #[test]
+    fn only_a_terminal_claim_is_finished() {
+        for status in ["reimbursed", "rejected"] {
+            for can_mutate in [true, false] {
+                assert!(
+                    no_action_note(status, can_mutate).starts_with("This claim is finished"),
+                    "{status}"
+                );
+            }
+        }
+        assert_eq!(
+            no_action_note("draft", false),
+            "Can't change this claim while the server is unreachable."
+        );
+        assert!(no_action_note("submitted", true).contains("with finance"));
+        assert!(!no_action_note("mystery", true).contains("finished"));
+    }
+
+    /// MAPPS-1230: a failed claim load said nothing and kept the skeleton.
+    #[test]
+    fn a_failed_claim_load_is_said() {
+        let src = include_str!("expenses.rs");
+        let head = &src[..src
+            .find("fn nobody_yet_only_without_an_approver")
+            .expect("this test")];
+        assert!(head.contains(
+            "None if load_failed => rsx! { ErrorBanner { \"Could not load this claim.\" } },"
+        ));
     }
 }

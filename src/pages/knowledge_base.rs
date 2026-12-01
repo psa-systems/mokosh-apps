@@ -23,6 +23,7 @@
 //! string-returning `*_authed` API helpers carry the bearer token, and
 //! loading / empty / error states match the contacts pages.
 
+// SPEC-12.7.1: the endpoints this file calls are listed there
 use chrono::{DateTime, Utc};
 use dioxus::prelude::*;
 
@@ -36,13 +37,15 @@ use crate::components::{
 use crate::modules::kb::{
     ArticleMeasuredDuration, CreateKbArticleRequest, CreateKbCategoryRequest, KbArticle,
     KbArticleFeedback, KbArticleTicket, KbArticleVersion, KbAttachmentResponse, KbCategory,
-    TopTicketDrivingArticle, UpdateKbArticleRequest, UpdateKbCategoryRequest,
+    KbTemplateVariable, RenderKbArticleRequest, RenderKbArticleResponse, TopTicketDrivingArticle,
+    UpdateKbArticleRequest, UpdateKbCategoryRequest,
 };
 use crate::utils::url::urlencoding_minimal;
 use crate::utils::{FormGuard, Paginated, Rule};
 use crate::Route;
 
 /// Rows per page for the article list (mirrors contacts `PER_PAGE`).
+// SPEC-12.3.1: list page size
 const PER_PAGE: usize = 25;
 
 /// The id of the body's source field. `MarkdownEditor` renders it as the
@@ -51,6 +54,7 @@ const PER_PAGE: usize = 25;
 const KB_SOURCE_ID: &str = "content";
 
 /// How many recent articles the home page surfaces.
+// SPEC-12.3.1, SPEC-12.1.1: recent-articles cap
 const RECENT_LIMIT: usize = 5;
 
 /// Client-side `maxlength` caps for the article form's text fields, mirroring
@@ -59,6 +63,7 @@ const RECENT_LIMIT: usize = 5;
 /// `length(min = 1, max = 255)` (see [`slugify`]); title and summary share the
 /// 255-char varchar cap; the body is a large TEXT column, capped here only to
 /// stop an absurd paste. The server stays the source of truth.
+// SPEC-12.3.1: the *_MAX caps below mirror server column limits
 const TITLE_MAX: usize = 255;
 const SLUG_MAX: usize = 255;
 const SUMMARY_MAX: usize = 255;
@@ -67,6 +72,7 @@ const BODY_MAX: usize = 100_000;
 /// Per-tag character cap. Tags render as inline chips and feed the tag
 /// taxonomy (search/filter), so a single tag longer than this is almost
 /// certainly garbage (MAPPS-218).
+// SPEC-12.3.1: per-tag cap
 const TAG_MAX: usize = 50;
 
 /// Split a comma-separated tag string into clean tags: strip markup (`<`/`>`)
@@ -78,6 +84,7 @@ const TAG_MAX: usize = 50;
 /// MAPPS-582: `is_control` is true only for `Cc`, so an invisible `Cf`
 /// character used to survive and split one tag into two that render
 /// identically. `clean_strict` removes those before this filter runs.
+// SPEC-12.3.2: tag cleaning
 fn sanitize_tags(raw: &str) -> Vec<String> {
     crate::utils::text::clean_strict(raw)
         .split(',')
@@ -105,6 +112,7 @@ fn sanitize_tags(raw: &str) -> Vec<String> {
 /// MAPPS-582: strip the invisibles first. Every non-alphanumeric collapses to a
 /// hyphen here, so an invisible character in the title would otherwise put a
 /// hyphen in the URL with nothing on screen to account for it.
+// SPEC-12.3.2: slug normalization
 fn slugify(input: &str) -> String {
     let input = crate::utils::text::clean_strict(input);
     let mut out = String::with_capacity(input.len());
@@ -129,6 +137,7 @@ fn slugify(input: &str) -> String {
 /// Decide the slug to apply as the title changes: follow the title
 /// (via `slugify`) until the user has manually edited the slug, after
 /// which leave it alone. Returns None to leave the slug untouched.
+// SPEC-12.3.3: slug follows the title until touched
 fn next_slug(new_title: &str, touched: bool) -> Option<String> {
     if touched {
         None
@@ -144,6 +153,7 @@ fn next_slug(new_title: &str, touched: bool) -> Option<String> {
 /// used to become `0` silently, so a typo reordered the category list and said
 /// nothing (MAPPS-703). Same convention as `settings.rs::parse_sort_order`
 /// (MAPPS-688).
+// SPEC-12.12.1: a bad sort order is reported, never defaulted
 fn parse_sort_order(raw: &str) -> Result<i32, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -151,7 +161,56 @@ fn parse_sort_order(raw: &str) -> Result<i32, String> {
     }
     trimmed.parse::<i32>().map_err(|e| {
         tracing::warn!("category sort order {trimmed:?} is not a 32-bit integer: {e}");
-        "Enter a whole number between 0 and 2147483647.".to_string()
+        // SPEC-12.5.12: negatives are accepted (the server stores any i32), so
+        // the message names the whole range rather than implying 0 is the floor.
+        "Enter a whole number between -2147483648 and 2147483647.".to_string()
+    })
+}
+
+/// What the pre-save orphan check found (MAPPS-745, SPEC-12.5.11).
+#[derive(Debug, PartialEq)]
+enum OrphanCheck {
+    /// Nothing anchored would be lost.
+    Clear,
+    /// The quotes of the comments this edit detaches.
+    Orphans(Vec<String>),
+    /// The comments could not be read, so nobody knows; carries why.
+    Unavailable(String),
+}
+
+/// Decide the orphan check from the editor's comments resource. A comments
+/// fetch that failed, or has not finished, is `Unavailable`: treating it as an
+/// empty list skipped the warning and saved as if nothing were anchored.
+fn orphan_check(
+    comments: Option<&Result<Vec<crate::modules::kb::KbComment>, String>>,
+    saved: &str,
+    current: &str,
+    people: &[crate::utils::mentions::Mention],
+) -> OrphanCheck {
+    match comments {
+        None => OrphanCheck::Unavailable("the comments are still loading.".to_string()),
+        Some(Err(why)) => OrphanCheck::Unavailable(why.clone()),
+        Some(Ok(roots)) => {
+            let quotes = crate::pages::kb_inline::orphaned_by_edit(saved, current, roots, people);
+            if quotes.is_empty() {
+                OrphanCheck::Clear
+            } else {
+                OrphanCheck::Orphans(quotes)
+            }
+        }
+    }
+}
+
+/// Read back the template picks this page serialized itself.
+///
+/// A parse failure should be unreachable, since the string is this page's own
+/// `serde_json::to_string`. It still renders with no picks rather than
+/// failing the render, but it is logged, because otherwise the reader's
+/// choices vanish without a trace (SPEC-12.5.10, MAPPS-1225).
+fn parse_template_picks(raw: &str) -> std::collections::BTreeMap<String, String> {
+    serde_json::from_str(raw).unwrap_or_else(|e| {
+        tracing::error!("kb template picks {raw:?} did not parse, rendering with none: {e}");
+        std::collections::BTreeMap::new()
     })
 }
 
@@ -163,6 +222,7 @@ fn parse_sort_order(raw: &str) -> Result<i32, String> {
 /// person to mistype. It is logged rather than left silent because if it ever
 /// does happen the substitution is a real loss (an article filed nowhere, a
 /// client that loses access) and the log is the only witness (MAPPS-703).
+// SPEC-12.11.2, SPEC-12.12.2: blank is none; a non-UUID is logged
 fn picked_uuid(raw: &str, field: &str) -> Option<uuid::Uuid> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -184,6 +244,7 @@ fn picked_uuid(raw: &str, field: &str) -> Option<uuid::Uuid> {
 /// for itself: an unfinished form forces the panel open, and only the author's
 /// own click closes it. Deriving both directions is what collapsed the panel
 /// around the focused input on the first character typed.
+// SPEC-12.3.5: forces the details panel open, never closes it
 fn meta_must_be_open(title: &str, slug: &str) -> bool {
     title.trim().is_empty() || slug.trim().is_empty()
 }
@@ -195,6 +256,7 @@ fn meta_must_be_open(title: &str, slug: &str) -> bool {
 /// MAPPS-740: the crumb an article with no category shows.
 const UNCATEGORISED_CRUMB: &str = "Uncategorised";
 
+// SPEC-12.2.2: root-first chain with a cycle guard
 fn resolve_category_path(category_id: Option<uuid::Uuid>, all: &[KbCategory]) -> Vec<KbCategory> {
     use std::collections::HashSet;
     let mut chain = Vec::new();
@@ -227,6 +289,7 @@ struct TreeNode {
 /// Build the category forest (root categories with nested children and
 /// their articles). Articles with no/unknown category go in a separate
 /// "uncategorized" bucket returned as the second element.
+// SPEC-12.2.2, SPEC-12.10.1: ordering and the uncategorized bucket
 fn build_kb_tree(
     categories: &[KbCategory],
     articles: &[KbArticle],
@@ -281,6 +344,7 @@ fn build_kb_tree(
 /// descendants survives while a leaf with no articles disappears. Categories
 /// stay fully visible on the KB home grid, which is where create / edit /
 /// delete live, so nothing becomes unreachable.
+// SPEC-12.10.1: the nav hides categories with no articles
 fn prune_empty_categories(nodes: &[TreeNode]) -> Vec<TreeNode> {
     nodes
         .iter()
@@ -301,6 +365,7 @@ fn prune_empty_categories(nodes: &[TreeNode]) -> Vec<TreeNode> {
 
 /// Title-case the server's lowercase visibility tag for display, and pick
 /// a badge color. Unknown values fall through unchanged / gray.
+// SPEC-12.10.6: visibility label and badge colour
 fn visibility_label(raw: &str) -> (String, BadgeVariant) {
     match raw {
         "public" => ("Public".to_string(), BadgeVariant::Green),
@@ -316,6 +381,7 @@ fn visibility_label(raw: &str) -> (String, BadgeVariant) {
 /// scoped article is distinguishable from a broken one without a second fetch.
 /// [`visibility_label`] stays the shared label source; only the count is added
 /// here.
+// SPEC-12.10.6: scoped-company count on the badge
 fn client_specific_badge_label(visibility: &str, count: usize) -> String {
     let (label, _) = visibility_label(visibility);
     if visibility == "client_specific" {
@@ -332,6 +398,7 @@ fn client_specific_badge_label(visibility: &str, count: usize) -> String {
 /// states that the parent could not be loaded rather than silently dropping
 /// the relationship, since a company version with no header back-reference
 /// looks like an unrelated duplicate of a procedure. Pure, unit-tested.
+// SPEC-12.13.7: company-version header and its fallback
 fn parent_header_label(parent_title: Option<&str>) -> String {
     match parent_title.map(str::trim).filter(|s| !s.is_empty()) {
         Some(title) => format!("Company version of {title}"),
@@ -343,6 +410,7 @@ fn parent_header_label(parent_title: Option<&str>) -> String {
 /// article form, by count. Same rule as the contact form's
 /// `add_company_label`: "add" here means add another company to the scope, and
 /// never create a company record.
+// SPEC-12.11.8: add-control label by count
 fn add_scope_company_label(selected: usize) -> &'static str {
     if selected == 0 {
         "Add a company"
@@ -354,6 +422,7 @@ fn add_scope_company_label(selected: usize) -> &'static str {
 /// MAPPS-515: display label for one scoped company. The resolved name, or the
 /// raw id when the name lookup failed, so a failed lookup is still a visible,
 /// removable row instead of a blank line.
+// SPEC-12.11.11, SPEC-12.13.4: the id stands in for a blank name
 fn company_label(id: &str, name: &str) -> String {
     if name.trim().is_empty() {
         id.to_string()
@@ -366,6 +435,7 @@ fn company_label(id: &str, name: &str) -> String {
 /// server 422s a `client_specific` article with an empty `company_ids`
 /// (`KbService::create_article`), so the form blocks it rather than sending a
 /// request it knows will be rejected.
+// SPEC-12.4.2: mirrors the server 422 for an empty scope
 fn company_scope_error(visibility: &str, companies: &[(String, String)]) -> Option<&'static str> {
     if visibility == "client_specific" && companies.is_empty() {
         Some("Select at least one company for a client-specific article.")
@@ -378,6 +448,7 @@ fn company_scope_error(visibility: &str, companies: &[(String, String)]) -> Opti
 /// selected companies, stated in the user's own values. The server clears the
 /// stored scope for any other visibility, so this note is what keeps that
 /// clear from being silent. Empty when there is nothing to lose.
+// SPEC-12.11.11: say what a non-client-specific save drops
 fn company_scope_clear_note(visibility: &str, companies: &[(String, String)]) -> String {
     if companies.is_empty() || visibility == "client_specific" {
         return String::new();
@@ -396,6 +467,7 @@ fn company_scope_clear_note(visibility: &str, companies: &[(String, String)]) ->
 /// One company row, the subset of the server's `CompanyResponse` the KB
 /// pages read when resolving a `client_specific` article's scope (MAPPS-515).
 #[derive(Clone, Debug, serde::Deserialize)]
+// SPEC-12.2.1: a missing name decodes as empty
 struct CompanyNameRow {
     id: uuid::Uuid,
     #[serde(default)]
@@ -416,6 +488,7 @@ struct CompanyNameRow {
 /// labels the row with the id and says the name is unavailable). Dropping the
 /// id instead would silently revoke that client's access to the article on
 /// the next save.
+// SPEC-12.13.5: one list call; an unresolved id is kept and logged
 async fn resolve_company_names(ids: &[uuid::Uuid]) -> Vec<(String, String)> {
     if ids.is_empty() {
         return Vec::new();
@@ -464,6 +537,7 @@ pub(crate) fn when_label(ts: &Option<DateTime<Utc>>) -> String {
 /// second half is left out when nobody has written the row since it was
 /// made, so an untouched article does not claim an editor. The formatter is
 /// passed in so the page uses the user's preference and a test a fixed one.
+// SPEC-12.13.6: author and editor line
 fn attribution_parts(
     author: Option<&str>,
     author_id: Option<uuid::Uuid>,
@@ -497,6 +571,72 @@ fn attribution_parts(
 /// MAPPS-1063: KB attribution helper. Logs an unresolved reference via the
 /// shared helper when the server sent an id but no (non-blank) name; a row
 /// with no id at all is a legitimate absence and is not logged.
+/// Parse the row index from a server-returned `FieldError::field` such
+/// as `template_variables[2].name` or `template_variables.0.name`. The
+/// server's exact format depends on the validator layer; both shapes
+/// are accepted, and anything that does not start with
+/// `template_variables` returns `None` so the message routes to the
+/// shared banner instead.
+/// Route a 422's field errors between the template-variable rows and the
+/// template-variables banner (SPEC-12.5.3). Returns the updated row slots and
+/// the messages for the banner. The server's index names a row in the
+/// filtered array actually POSTed (blank rows dropped before send), so it is
+/// translated through `posted_index_map` (POSTed index -> UI row index)
+/// before indexing into `row_errors`, which is keyed by UI row.
+/// A translated index that lands on an existing row gets that row's slot;
+/// one with no corresponding UI row (map empty, or index out of its bounds)
+/// goes to the banner. Any other field error, `title` or `slug` say, belongs
+/// to neither: the form's top banner already shows it through
+/// `ApiError::user_message`, and repeating it under Template variables put a
+/// title error in the wrong section (MAPPS-1225).
+fn route_template_var_errors(
+    fields: &[crate::utils::error::FieldError],
+    mut row_errors: Vec<String>,
+    row_count: usize,
+    posted_index_map: &[usize],
+) -> (Vec<String>, Vec<String>) {
+    if row_errors.len() < row_count {
+        row_errors.resize(row_count, String::new());
+    }
+    let mut banner: Vec<String> = Vec::new();
+    for fe in fields {
+        if !fe.field.starts_with("template_variables") {
+            continue;
+        }
+        let ui_slot = parse_tplvar_index(&fe.field)
+            .and_then(|posted_index| posted_index_map.get(posted_index))
+            .and_then(|&ui_index| row_errors.get_mut(ui_index));
+        if let Some(slot) = ui_slot {
+            if slot.is_empty() {
+                *slot = fe.message.clone();
+            } else {
+                slot.push_str("; ");
+                slot.push_str(&fe.message);
+            }
+            continue;
+        }
+        banner.push(fe.message.clone());
+    }
+    (row_errors, banner)
+}
+
+// SPEC-12.5.3: both server field-path shapes
+fn parse_tplvar_index(field: &str) -> Option<usize> {
+    let rest = field.strip_prefix("template_variables")?;
+    // `[N]…` -> brackets form.
+    if let Some(after) = rest.strip_prefix('[') {
+        let end = after.find(']')?;
+        return after[..end].parse().ok();
+    }
+    // `.N…` -> dotted form.
+    if let Some(after) = rest.strip_prefix('.') {
+        let end = after.find(['.', '[']).unwrap_or(after.len());
+        return after[..end].parse().ok();
+    }
+    None
+}
+
+// SPEC-12.13.6: Unknown plus an unresolved-reference log
 fn resolve_person_label(surface: &str, name: Option<&str>, id: Option<uuid::Uuid>) -> String {
     match name.filter(|n| !n.trim().is_empty()) {
         Some(n) => n.to_string(),
@@ -515,6 +655,7 @@ fn resolve_person_label(surface: &str, name: Option<&str>, id: Option<uuid::Uuid
 
 /// Knowledge base home page: category grid + recent articles.
 #[component]
+// SPEC-12.1.1: home page layout
 pub fn KBHomePage() -> Element {
     use_page_title("Knowledge Base");
     // MAPPS-939: resolve once for the whole recent-articles list, not once
@@ -539,6 +680,7 @@ pub fn KBHomePage() -> Element {
     let mut delete_error = use_signal(String::new);
 
     let recent_resource = use_resource(move || async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let token = crate::hooks::fetch::api::current_access_token()?;
         // No `sort`/`sort_dir`: the server `KbService::list_articles`
@@ -547,6 +689,7 @@ pub fn KBHomePage() -> Element {
         let path = format!("/kb/articles?page=1&per_page={RECENT_LIMIT}");
         crate::hooks::fetch::api::get_with_auth::<Paginated<KbArticle>>(&path, &token)
             .await
+            // SPEC-12.14.1: error-level load failure
             .inspect_err(|e| tracing::error!("kb recent article load failed: {e}"))
             .ok()
     });
@@ -555,6 +698,7 @@ pub fn KBHomePage() -> Element {
     // defaults to a 90-day window; we ask for the top 10 to fit the
     // landing-page card.
     let top_driving_resource = use_resource(move || async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let token = crate::hooks::fetch::api::current_access_token()?;
         crate::hooks::fetch::api::get_with_auth::<Vec<TopTicketDrivingArticle>>(
@@ -562,8 +706,8 @@ pub fn KBHomePage() -> Element {
             &token,
         )
         .await
-        // Best-effort: the card is omitted, the same as a window with no
-        // ticket-driving article in it.
+        // Secondary widget: a failure renders its own "Could not load" line
+        // in the card, never the empty-state text (SPEC-12.5.1, SPEC-12.14.1).
         .inspect_err(|e| tracing::warn!("kb top ticket-driving article load failed: {e}"))
         .ok()
     });
@@ -582,6 +726,7 @@ pub fn KBHomePage() -> Element {
 
     let top_driving_snapshot = top_driving_resource.read_unchecked();
     let top_driving_loading = top_driving_snapshot.is_none();
+    let top_driving_failed = matches!(*top_driving_snapshot, Some(None));
     let top_driving: Vec<TopTicketDrivingArticle> = match &*top_driving_snapshot {
         Some(Some(rows)) => rows.clone(),
         _ => Vec::new(),
@@ -596,7 +741,9 @@ pub fn KBHomePage() -> Element {
     // Writes are blocked while down; `can_mutate` disables the create / edit /
     // delete category controls.
     let reachable = crate::hooks::use_server_reachable();
+    // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
+    // SPEC-12.5.1: the home page shows the unavailable state when down
     if !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Knowledge Base".to_string() }
@@ -606,6 +753,7 @@ pub fn KBHomePage() -> Element {
     // Submitting the home search jumps to the full article list, which
     // owns the live `?q=` filter against the server. The typed term is
     // forwarded via the route's `?q=` query so the list opens pre-filtered.
+    // SPEC-12.1.1: forwards only the trimmed term
     let go_search = move |e: FormEvent| {
         e.prevent_default();
         let q = search.read().trim().to_string();
@@ -702,7 +850,11 @@ pub fn KBHomePage() -> Element {
         // by count over the trailing 90 days. `mb-6` gaps it from Recent
         // Articles below, like the search Card above (MAPPS-966).
         Card { title: "Top ticket-driving articles", class: "mb-6",
-            if top_driving_loading {
+            if top_driving_failed {
+                div { class: "py-6 text-center text-sm text-red-600 dark:text-red-400",
+                    "Could not load ticket-driving articles."
+                }
+            } else if top_driving_loading {
                 div { class: "space-y-2",
                     for _ in 0..3 {
                         div { class: "h-8 bg-surface-2 rounded animate-pulse" }
@@ -782,6 +934,7 @@ pub fn KBHomePage() -> Element {
                     .as_ref()
                     .map(|c| c.name.clone())
                     .unwrap_or_default();
+                // SPEC-12.9.1: articles in a deleted category become uncategorized
                 let mut msg = format!(
                     "Delete the \"{name}\" category? Articles filed under it are not deleted; \
                      they become uncategorized."
@@ -799,9 +952,11 @@ pub fn KBHomePage() -> Element {
                 delete_error.set(String::new());
             },
             onconfirm: move |_| {
+                // SPEC-12.12.3: category delete request
                 let Some(target) = deleting_category.read().clone() else {
                     return;
                 };
+                // SPEC-12.6.3: ignore a second concurrent delete
                 if *delete_busy.read() {
                     return;
                 }
@@ -849,6 +1004,7 @@ struct CategoryCardProps {
 }
 
 #[component]
+// SPEC-12.10.2: card body navigates; icon buttons do not
 fn CategoryCard(props: CategoryCardProps) -> Element {
     let navigator = use_navigator();
     let category_id = props.category.id.to_string();
@@ -957,6 +1113,7 @@ fn ArticleItem(props: ArticleItemProps) -> Element {
 /// query so clicking a category card (or breadcrumb) lands on the list
 /// pre-filtered to that category.
 #[component]
+// SPEC-12.1.2: only tag and category re-sync from props
 pub fn KBArticleListPage(
     #[props(default)] initial_q: String,
     #[props(default)] initial_tag: String,
@@ -977,6 +1134,7 @@ pub fn KBArticleListPage(
     // `initial_tag` prop without remounting, so seeding the signal once is
     // not enough. `use_reactive` re-runs the effect whenever the prop
     // changes; `peek` reads the signal without subscribing the effect to it.
+    // SPEC-12.1.2: re-apply the tag prop and reset to page 1
     use_effect(use_reactive!(|initial_tag| {
         if *tag_filter.peek() != initial_tag {
             tag_filter.set(initial_tag.clone());
@@ -987,6 +1145,7 @@ pub fn KBArticleListPage(
     // Keep the category filter in sync with the `?category=` route query for
     // the same reason: navigating from one category card to another re-renders
     // this component with a new `initial_category` prop without remounting.
+    // SPEC-12.1.2: re-apply the category prop and reset to page 1
     use_effect(use_reactive!(|initial_category| {
         if *category_filter.peek() != initial_category {
             category_filter.set(initial_category.clone());
@@ -995,6 +1154,7 @@ pub fn KBArticleListPage(
     }));
 
     // Rail collapse state, persisted under the same key as the detail view.
+    // SPEC-12.3.6: rail flag is persisted
     let left_collapsed = use_signal(|| crate::utils::prefs::get_bool("kb_left_rail", false));
     let open_overlay = use_signal(|| None::<crate::components::RailSide>);
     use_effect(move || crate::utils::prefs::set_bool("kb_left_rail", left_collapsed()));
@@ -1013,6 +1173,7 @@ pub fn KBArticleListPage(
 
     // Article list feeding the tree rail (broader fetch than the paginated table).
     let tree_articles_resource = use_resource(move || async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let token = crate::hooks::fetch::api::current_access_token()?;
         crate::hooks::fetch::api::get_all_with_auth::<KbArticle>("/kb/articles", &token)
@@ -1020,6 +1181,7 @@ pub fn KBArticleListPage(
             .inspect_err(|e| tracing::error!("kb list tree article load failed: {e}"))
             .ok()
     });
+    let tree_failed = matches!(*tree_articles_resource.read_unchecked(), Some(None));
     let tree_articles: Vec<KbArticle> = match &*tree_articles_resource.read_unchecked() {
         Some(Some(rows)) => rows.clone(),
         _ => Vec::new(),
@@ -1036,6 +1198,7 @@ pub fn KBArticleListPage(
     // This is also the tag view's fetch (the `tag_filter` branch below), so
     // debouncing here covers both the KB tag view's `get_all_with_auth` pull
     // of the whole corpus and the plain article search.
+    // SPEC-12.3.4: search debounce
     let search_debounced = crate::hooks::use_debounced_signal(search, 300);
     let articles_resource = use_resource(move || {
         let q = search_debounced.read().trim().to_string();
@@ -1043,6 +1206,7 @@ pub fn KBArticleListPage(
         let tag = tag_filter.read().trim().to_string();
         let current_page = (*page.read()).max(1);
         async move {
+            // SPEC-12.6.1: re-fetch on org switch or token swap
             let _gen = crate::hooks::fetch::active_tenant_generation();
             // MAPPS-357: subscribe to reachability so the article list (this
             // page's primary resource) auto-refetches on reconnect.
@@ -1058,6 +1222,7 @@ pub fn KBArticleListPage(
                     urlencoding_minimal(&category_id)
                 ));
             }
+            // SPEC-12.1.3: tag view reads every page, otherwise one server page
             if tag.is_empty() {
                 let path = format!("/kb/articles?page={current_page}&per_page={PER_PAGE}{filters}");
                 crate::hooks::fetch::api::get_with_auth::<Paginated<KbArticle>>(&path, &token)
@@ -1105,6 +1270,7 @@ pub fn KBArticleListPage(
     // navigation link.) Kept as a use_resource handle rather than
     // use_remote_resource so the reachable-failure banner is preserved.
     let reachable = crate::hooks::use_server_reachable();
+    // SPEC-12.5.1: unavailable state only for a failed fetch while down
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Articles".to_string() }
@@ -1117,6 +1283,7 @@ pub fn KBArticleListPage(
 
     // With a tag filter active the fetch covers every page, so filter by tag
     // and paginate client-side here.
+    // SPEC-12.1.3: client-side tag filter and paging
     let (page_rows, total, current_page): (Vec<KbArticle>, u64, usize) = if tag_active {
         let matching: Vec<KbArticle> = fetched_rows
             .into_iter()
@@ -1135,6 +1302,7 @@ pub fn KBArticleListPage(
 
     // Heading reflects the active category filter: show the category name when
     // one is selected, otherwise the generic "All Articles".
+    // SPEC-12.10.3: heading follows the selected category
     let heading = if category_text.is_empty() {
         "All Articles".to_string()
     } else {
@@ -1166,6 +1334,7 @@ pub fn KBArticleListPage(
                     categories: categories.clone(),
                     articles: tree_articles.clone(),
                     current_id: String::new(),
+                    load_failed: tree_failed,
                 }
             }
             div { class: "flex-1 min-w-0",
@@ -1190,6 +1359,7 @@ pub fn KBArticleListPage(
                                 let value = e.value();
                                 category_filter.set(value.clone());
                                 page.set(1);
+                                // SPEC-12.10.3: category change resets the page, pushes the route
                                 // Reflect the chosen category in the URL so the filtered
                                 // view is shareable and survives the back button. Clearing
                                 // to "All Categories" pushes an empty `?category=`.
@@ -1204,6 +1374,7 @@ pub fn KBArticleListPage(
                 }
 
                 if tag_active {
+                    // SPEC-12.10.4: active tag filter row
                     div { class: "mb-4 flex items-center flex-wrap gap-2 text-sm",
                         span { class: "text-muted", "Filtered by tag:" }
                         Badge { variant: BadgeVariant::Blue, "#{tag_text}" }
@@ -1215,6 +1386,7 @@ pub fn KBArticleListPage(
                     }
                 }
 
+                // SPEC-12.1.3: failed fetch banner
                 if fetch_failed {
                     ErrorBanner { class: "mb-3",
                         "Could not load articles. Refresh the page to retry."
@@ -1241,6 +1413,7 @@ pub fn KBArticleListPage(
                         if is_loading {
                             TableLoading { columns: 4, rows: 5 }
                         } else if page_rows.is_empty() {
+                            // SPEC-12.10.4: filtered-to-nothing versus empty list
                             if has_filters {
                                 // Filtered to nothing: no CTA (creating won't help);
                                 // guide the user back to the filters.
@@ -1295,6 +1468,7 @@ pub fn KBArticleListPage(
 /// record should be born); selecting a company navigates to that company's
 /// KB view.
 #[component]
+// SPEC-12.10.5: picker without inline company creation
 fn BrowseByCompanyCard() -> Element {
     let navigator = use_navigator();
     rsx! {
@@ -1330,6 +1504,7 @@ fn BrowseByCompanyCard() -> Element {
 /// name lookup renders an inline error banner naming the shortfall; the
 /// article list still renders.
 #[component]
+// SPEC-12.1.4: per-company article list
 pub fn KBCompanyPage(id: String) -> Element {
     use_page_title("Company Knowledge Base");
     let tz = crate::utils::datetime::user_timezone();
@@ -1346,6 +1521,7 @@ pub fn KBCompanyPage(id: String) -> Element {
     }
     let id_for_name = id.clone();
     let name_resource = use_resource(use_reactive!(|id_for_name| async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let _reachable = crate::hooks::use_server_reachable();
         crate::hooks::fetch::api::get_authed::<CompanyNameOnly>(&format!(
@@ -1360,6 +1536,7 @@ pub fn KBCompanyPage(id: String) -> Element {
 
     let id_for_articles = id.clone();
     let articles_resource = use_resource(use_reactive!(|id_for_articles, page| async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let _reachable = crate::hooks::use_server_reachable();
         let token = crate::hooks::fetch::api::current_access_token()?;
@@ -1382,6 +1559,7 @@ pub fn KBCompanyPage(id: String) -> Element {
     let articles_snap = articles_resource.read_unchecked();
     let is_loading = articles_snap.is_none();
     let fetch_failed = matches!(*articles_snap, Some(None));
+    // SPEC-12.5.1: unavailable state only for a failed fetch while down
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Company Knowledge Base".to_string() }
@@ -1393,6 +1571,7 @@ pub fn KBCompanyPage(id: String) -> Element {
     };
 
     let name_snap = name_resource.read_unchecked();
+    // SPEC-12.1.4, SPEC-12.10.5: a failed or blank name is reported
     let (header_title, name_error) = match &*name_snap {
         Some(Some(c)) if !c.name.trim().is_empty() => (c.name.clone(), None::<&'static str>),
         Some(Some(_)) => ("Company".to_string(), Some("The company has no name set.")),
@@ -1429,6 +1608,7 @@ pub fn KBCompanyPage(id: String) -> Element {
             ErrorBanner { class: "mb-3", "{msg}" }
         }
 
+        // SPEC-12.10.5: failed article fetch banner
         if fetch_failed {
             ErrorBanner { class: "mb-3",
                 "Could not load articles. Refresh the page to retry."
@@ -1454,6 +1634,7 @@ pub fn KBCompanyPage(id: String) -> Element {
                 }
                 if is_loading {
                     TableLoading { columns: 4, rows: 5 }
+                // SPEC-12.10.5: empty company list
                 } else if rows.is_empty() {
                     TableEmpty {
                         columns: 4,
@@ -1566,6 +1747,7 @@ pub struct KBArticleDetailPageProps {
 }
 
 #[component]
+// SPEC-12.1.5: detail page
 pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     let id_for_article = props.id.clone();
     let id_for_versions = props.id.clone();
@@ -1575,18 +1757,23 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     // restarts the resource. A plain captured `String` is not reactive, so
     // without this the detail pane keeps showing the previous article even
     // though the URL changed (MAPPS-155).
+    // SPEC-12.6.1: the route id is bound reactively
     let mut article_resource = use_resource(use_reactive!(|id_for_article| async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
         // MAPPS-357: subscribe to reachability so the article (this detail
         // page's primary resource) auto-refetches on reconnect.
         let _reachable = crate::hooks::use_server_reachable();
         crate::hooks::fetch::api::get_authed::<KbArticle>(&format!("/kb/articles/{id_for_article}"))
             .await
+            // SPEC-12.14.1: error-level load failure
             .inspect_err(|e| tracing::error!("kb article load failed for {id_for_article}: {e}"))
             .ok()
     }));
 
+    // SPEC-12.6.1: the route id is bound reactively
     let mut versions_resource = use_resource(use_reactive!(|id_for_versions| async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
         // MAPPS-528: every version, not the first page of them; a history
         // that stops at an arbitrary row reads as the whole history.
@@ -1602,14 +1789,17 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
 
     // MAPPS-739: a contact session reads the same page; the names in the
     // header and the version history are staff surfaces.
+    // SPEC-12.4.3: contact sessions get no staff surfaces
     let is_contact = crate::hooks::capabilities::use_is_contact_session();
 
     // MAPPS-742 / MAPPS-744: the comments, read once here and shared by the
     // stream at the foot and the inline marks in the body. Not fetched on a
     // contact session: the route refuses a contact bearer.
     let id_for_comments = props.id.clone();
+    // SPEC-12.6.1: the route id is bound reactively
     let mut comments_resource =
         use_resource(use_reactive!(|id_for_comments, is_contact| async move {
+            // SPEC-12.6.1: re-fetch on org switch or token swap
             let _gen = crate::hooks::fetch::active_tenant_generation();
             if is_contact {
                 return None;
@@ -1633,6 +1823,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
 
     // Article list feeding the left tree rail.
     let tree_articles_resource = use_resource(move || async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let token = crate::hooks::fetch::api::current_access_token()?;
         crate::hooks::fetch::api::get_all_with_auth::<KbArticle>("/kb/articles", &token)
@@ -1645,6 +1836,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
         .read_unchecked()
         .clone()
         .unwrap_or_default();
+    let tree_failed = matches!(*tree_articles_resource.read_unchecked(), Some(None));
     let tree_articles: Vec<KbArticle> = match &*tree_articles_resource.read_unchecked() {
         Some(Some(rows)) => rows.clone(),
         _ => Vec::new(),
@@ -1682,6 +1874,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
             None => (None, Vec::new()),
         };
 
+    // SPEC-12.13.2: article delete flow
     // MAPPS-309: delete-article state. `confirming_delete` drives the
     // ConfirmDialog; `delete_busy` mirrors the in-flight DELETE so the
     // dialog locks until the request returns. On success we navigate
@@ -1692,11 +1885,13 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     let nav_after_delete = use_navigator();
 
     // Reading-view UI state, persisted per user via the prefs store.
+    // SPEC-12.3.6: rail flag is persisted
     let left_collapsed = use_signal(|| crate::utils::prefs::get_bool("kb_left_rail", false));
     let right_collapsed = use_signal(|| crate::utils::prefs::get_bool("kb_right_rail", false));
     // MAPPS-740: set on /settings/appearance, read here. The toggle that
     // used to sit in the Actions card between Delete and Open ticket is
     // gone; a display preference is not an action on the article.
+    // SPEC-12.3.6: density is read from the appearance preference
     let comfortable = use_signal(|| crate::utils::prefs::get_bool("kb_density", true));
     let open_overlay = use_signal(|| None::<crate::components::RailSide>);
     use_effect(move || crate::utils::prefs::set_bool("kb_left_rail", left_collapsed()));
@@ -1707,6 +1902,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     // view, secondary to the article fetch: a failure leaves `total` unknown
     // and simply hides the rating UI rather than rendering a broken control.
     let user_count = use_resource(move || async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let token = crate::hooks::fetch::api::current_access_token()?;
         crate::hooks::fetch::api::get_with_auth::<Paginated<serde_json::Value>>(
@@ -1716,10 +1912,12 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
         .await
         // Best-effort: an unknown count hides the rating UI, which is also
         // what a single-user tenant does.
+        // SPEC-12.14.1: warn-level load failure
         .inspect_err(|e| tracing::warn!("kb user count load failed, hiding the rating: {e}"))
         .ok()
         .map(|resp| resp.meta.total)
     });
+    // SPEC-12.13.11: rating needs at least two users
     let show_rating = matches!(&*user_count.read_unchecked(), Some(Some(total)) if *total >= 2);
 
     // Shared rating counts + my_vote: declared unconditionally (rules-of-hooks),
@@ -1750,10 +1948,12 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
             scope_sent_names.set(a.company_names.clone());
         }
     });
+    // SPEC-12.13.4: server names first, else resolve by list
     let scoped_companies_resource = use_resource(move || {
         let ids = scope_ids();
         let sent = scope_sent_names();
         async move {
+            let _gen = crate::hooks::fetch::active_tenant_generation();
             if !ids.is_empty() && sent.len() == ids.len() {
                 ids.iter()
                     .zip(sent.iter())
@@ -1770,16 +1970,104 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
         None => Vec::new(),
     };
 
+    // Templated article: the reader picks values the server substitutes
+    // into `{{var}}` placeholders. Seeds from the article's declared
+    // `template_variables` (empty for a non-templated article), and the
+    // right-rail panel below mounts only when there is at least one
+    // variable. The debounced watcher coalesces a burst of keystrokes
+    // into one render call, cancelling any still in flight.
+    let mut tpl_picks = use_signal(std::collections::BTreeMap::<String, String>::new);
+    let mut tpl_rendered = use_signal(|| None::<String>);
+    let mut tpl_error = use_signal(String::new);
+    let mut tpl_busy = use_signal(|| false);
+    let mut tpl_variables = use_signal(Vec::<KbTemplateVariable>::new);
+    use_effect(move || {
+        if let Some(Some(a)) = &*article_resource.read_unchecked() {
+            tpl_variables.set(a.template_variables.clone());
+            tpl_picks.set(crate::components::seed_values(&a.template_variables));
+            // The raw content is the starting render; a successful
+            // POST /render replaces it below.
+            tpl_rendered.set(None);
+            tpl_error.set(String::new());
+        }
+    });
+    // The signal the render effect watches: changes when a pick lands,
+    // debounced so a stream of keystrokes fans out to one call.
+    let picks_source = use_signal(String::new);
+    let mut picks_source_setter = picks_source;
+    use_effect(move || {
+        // Reading `tpl_picks` subscribes this effect; the serialized
+        // form becomes the debounce key the resource below reacts to.
+        let picks = tpl_picks.read().clone();
+        let serialized = serde_json::to_string(&picks).unwrap_or_default();
+        picks_source_setter.set(serialized);
+    });
+    // SPEC-12.3.4: picker debounce
+    let picks_debounced = crate::hooks::use_debounced_signal(picks_source, 300);
+    let id_for_render = props.id.clone();
+    let nav_for_render = use_navigator();
+    // SPEC-12.13.3: render on each debounced pick change
+    use_resource(use_reactive!(|id_for_render, picks_debounced| async move {
+        #[cfg(feature = "app")]
+        {
+            // SPEC-12.6.2: no render request without declared variables
+            let declared = tpl_variables.read().clone();
+            if declared.is_empty() {
+                return;
+            }
+            let picks = parse_template_picks(&picks_debounced.read());
+            let body = RenderKbArticleRequest {
+                values: crate::components::render_values(&declared, &picks),
+            };
+            tpl_busy.set(true);
+            let path = format!("/kb/articles/{id_for_render}/render");
+            match crate::hooks::fetch::api::post_authed_typed::<RenderKbArticleResponse, _>(
+                &path, &body,
+            )
+            .await
+            {
+                Ok(resp) => {
+                    tpl_error.set(String::new());
+                    tpl_rendered.set(Some(resp.content));
+                }
+                Err(crate::hooks::fetch::api::ApiError::Status { code: 404, .. }) => {
+                    // SPEC-12.13.3: 404 means deleted
+                    // The article was deleted while this reader held it
+                    // open; the detail page is about to 404 on its own
+                    // resource too. Say so and leave.
+                    crate::hooks::toast::push_toast(
+                        crate::components::AlertType::Warning,
+                        "This article was deleted.",
+                    );
+                    nav_for_render.push(Route::KBHome {});
+                }
+                Err(err) => {
+                    tpl_error.set(err.user_message());
+                }
+            }
+            tpl_busy.set(false);
+        }
+        #[cfg(not(feature = "app"))]
+        let _ = (&id_for_render, &picks_debounced);
+    }));
+
+    // SPEC-12.13.11: counts and my_vote come from the vote route
     // Seed my_vote (and refine counts) from GET /kb/articles/{id}/vote once
     // the article id is available. Declared unconditionally for rules-of-hooks.
     let id_for_vote = props.id.clone();
     use_resource(use_reactive!(|id_for_vote| async move {
+        let _gen = crate::hooks::fetch::active_tenant_generation();
         #[cfg(feature = "app")]
         {
             let path = format!("/kb/articles/{id_for_vote}/vote");
-            if let Ok(fb) = crate::hooks::fetch::api::get_authed::<KbArticleFeedback>(&path).await {
-                rating.set((fb.helpful_count, fb.not_helpful_count));
-                my_vote.set(fb.my_vote);
+            match crate::hooks::fetch::api::get_authed::<KbArticleFeedback>(&path).await {
+                Ok(fb) => {
+                    rating.set((fb.helpful_count, fb.not_helpful_count));
+                    my_vote.set(fb.my_vote);
+                }
+                // SPEC-12.5.9: the counts from the article payload stay, and
+                // the reader's own vote is unknown; say so in the log.
+                Err(e) => tracing::warn!("kb vote seed failed for {id_for_vote}: {e}"),
             }
         }
         #[cfg(not(feature = "app"))]
@@ -1804,8 +2092,10 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     let reachable = crate::hooks::use_server_reachable();
     // MAPPS-573: a task-list toggle in the body PUTs the whole article, so the
     // body needs the same reachability gate the other controls read.
+    // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
     let article_fetch_failed = matches!(*article_snapshot, Some(None));
+    // SPEC-12.5.1: unavailable state only for a failed fetch while down
     if article_fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: header_title.clone() }
@@ -1826,6 +2116,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
             open: confirming_delete(),
             title: "Delete article".to_string(),
             message: {
+                // SPEC-12.9.1, SPEC-12.13.2: article delete is permanent
                 let mut msg = if title_for_dialog.is_empty() {
                     "Delete this article? This cannot be undone.".to_string()
                 } else {
@@ -1847,6 +2138,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                 }
             },
             onconfirm: move |_| {
+                // SPEC-12.6.3: ignore a second concurrent delete
                 if delete_busy() { return; }
                 delete_busy.set(true);
                 delete_error.set(String::new());
@@ -1903,6 +2195,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                 // MAPPS-739: who and when, by name. Staff only: the contact
                 // projection carries no names, and a customer reading a
                 // published article does not need the editor's.
+                // SPEC-12.13.6: contacts see no names
                 let attribution = if is_contact {
                     let updated_iso = article.updated_at.map(|d| d.to_rfc3339()).unwrap_or_default();
                     rsx! {
@@ -1929,7 +2222,14 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                         }
                     }
                 };
-                let content = article.content.clone();
+                // Rendered content: the server's `/render` reply when the
+                // reader has picked values, otherwise the raw body (which
+                // the server treats as `{{var}}` placeholders left intact
+                // for a non-templated article).
+                let content = tpl_rendered
+                    .read()
+                    .clone()
+                    .unwrap_or_else(|| article.content.clone());
                 let path = resolve_category_path(article.category_id, &categories);
                 // Density drives BOTH the line spacing (leading-*) and the
                 // gap between paragraphs ([&_p]:my-*): comfortable reads
@@ -1947,6 +2247,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                 categories: categories.clone(),
                                 articles: tree_articles.clone(),
                                 current_id: props.id.clone(),
+                                load_failed: tree_failed,
                             }
                         }
                         div { class: "flex-1 min-w-0",
@@ -1968,6 +2269,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                     ReadModeButton { left_collapsed, right_collapsed }
                                 }
                             }
+                            // SPEC-12.13.1: Knowledge Base trail above the title
                             // PMS-1339: this page draws its own title rather than
                             // using `PageHeader`, so it never got the trail either.
                             // Above the title, where a breadcrumb belongs, and
@@ -1994,6 +2296,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                             // sees it is a variant of a more general one; a
                             // failed lookup names the fallback rather than
                             // hiding the relationship.
+                            // SPEC-12.13.7: link back to the generic parent
                             if let Some(parent_id) = article.parent_article_id {
                                 p { class: "mt-2 text-sm text-muted",
                                     if parent_title.is_some() {
@@ -2012,6 +2315,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                 div { class: "flex items-center gap-2 flex-wrap",
                                     Badge { variant: status_variant, "{status_label}" }
                                     Badge { variant: vis_variant, "{vis_label}" }
+                                    // SPEC-12.13.4: scoped-company badges
                                     // MAPPS-515: who a client-specific article is
                                     // for. An empty scope is only reachable for
                                     // data written before PMS-341 and makes the
@@ -2068,12 +2372,22 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                                 // write fail silently (MAPPS-357's rule,
                                                 // matching the ticket page).
                                                 interactive: can_mutate,
+                                                // SPEC-12.13.12: task toggle writes the whole body
                                                 on_toggle: move |i: usize| {
+                                                    let mut ar = article_resource;
                                                     let Some(next) = crate::utils::markdown::toggle_task(&src, i) else {
+                                                        // SPEC-12.5.2: the box has already flipped
+                                                        // in the DOM; say nothing was saved and
+                                                        // re-fetch to put it back.
+                                                        tracing::warn!("kb task toggle {i} not found in article {aid}");
+                                                        crate::hooks::toast::push_toast(
+                                                            crate::components::AlertType::Error,
+                                                            "Could not apply that change: the checklist has changed. Try again.".to_string(),
+                                                        );
+                                                        ar.restart();
                                                         return;
                                                     };
                                                     let aid = aid.clone();
-                                                    let mut ar = article_resource;
                                                     spawn(async move {
                                                         #[cfg(feature = "app")]
                                                         {
@@ -2087,6 +2401,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                                             {
                                                                 Ok(_) => ar.restart(),
                                                                 Err(e) => {
+                                                                    // SPEC-12.5.2: say it failed, then restore the box
                                                                     // The box has already flipped in the
                                                                     // DOM, so a silent failure leaves the
                                                                     // reader believing it saved. Say so,
@@ -2150,6 +2465,22 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                             }
                         }
                         CollapsibleRail { side: RailSide::Right, collapsed: right_collapsed, open_overlay,
+                            // Templated article picker: lets the reader
+                            // fill the article's declared variables and
+                            // asks the server for a fresh rendering on
+                            // every change. Omitted entirely for an
+                            // article that declares none, so a plain KB
+                            // page is unchanged.
+                            if !article.template_variables.is_empty() {
+                                Card { title: "Fill in",
+                                    crate::components::TemplateVariablesPanel {
+                                        variables: article.template_variables.clone(),
+                                        picks: tpl_picks,
+                                        error: tpl_error.read().clone(),
+                                        busy: tpl_busy(),
+                                    }
+                                }
+                            }
                             // MAPPS-423: one column of actions that act on this
                             // article, above the read-only cards below.
                             Card { title: "Actions",
@@ -2166,6 +2497,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                             // history because it is the number the person
                             // about to do the work came here for.
                             MeasuredDurationCard { article_id: props.id.clone() }
+                            // SPEC-12.4.3: staff only; the route refuses a contact bearer
                             // MAPPS-741: which tickets lean on this article.
                             // Staff only: the route refuses a contact bearer.
                             if !is_contact {
@@ -2180,6 +2512,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                             // that company versions exist. Hidden on a company
                             // version itself: the server one-level invariant
                             // means a child cannot have children.
+                            // SPEC-12.13.7: only a generic article lists company versions
                             if !is_contact && article.parent_article_id.is_none() {
                                 CompanyVersionsCard {
                                     parent_id: article.id,
@@ -2197,6 +2530,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                 VersionHistoryCard {
                                     article: article.clone(),
                                     versions_resource,
+                                    // SPEC-12.6.2: restart both resources after a restore
                                     on_restored: move |_| {
                                         article_resource.restart();
                                         versions_resource.restart();
@@ -2224,10 +2558,12 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
 /// does), and always states the period it covered, which is rendered here so
 /// the number is never ambiguous.
 #[component]
+// SPEC-12.5.4: failed is not the same as no data
 fn MeasuredDurationCard(article_id: String) -> Element {
     let measured = use_resource(move || {
         let id = article_id.clone();
         async move {
+            // SPEC-12.6.1: re-fetch on org switch or token swap
             let _gen = crate::hooks::fetch::active_tenant_generation();
             let _token = crate::hooks::fetch::api::current_access_token()?;
             crate::hooks::fetch::api::get_authed_typed::<ArticleMeasuredDuration>(&format!(
@@ -2236,6 +2572,7 @@ fn MeasuredDurationCard(article_id: String) -> Element {
             .await
             // Best-effort: the card is omitted, the same as an article nobody
             // has timed yet.
+            // SPEC-12.14.1: warn-level load failure
             .inspect_err(|e| tracing::warn!("kb measured duration load failed for {id}: {e}"))
             .ok()
         }
@@ -2264,6 +2601,7 @@ fn MeasuredDurationCard(article_id: String) -> Element {
                             }
                         },
                         Some(avg) => {
+                            // SPEC-12.13.13: populated duration display
                             let sample = m.ticket_count.unwrap_or(0);
                             let total = m.total_minutes.unwrap_or(0);
                             let avg_label = crate::utils::duration::fmt_duration(avg.round() as i64);
@@ -2306,6 +2644,7 @@ pub(crate) const KB_ARTICLE_BODY_ID: &str = "kbArticleBody";
 /// costs nothing to honour. Nothing renders for an article with no
 /// headings: an empty "On this page" would say the article has no shape.
 #[component]
+// SPEC-12.1.9: nothing without headings; click is intercepted
 fn ArticleToc(content: String) -> Element {
     let headings = crate::utils::markdown::headings(&content);
     let mut active = use_signal(|| None::<String>);
@@ -2351,6 +2690,7 @@ fn ArticleToc(content: String) -> Element {
                                         style: "padding-left: {indent}rem",
                                         "aria-current": if is_active { "true" } else { "false" },
                                         onclick: move |e: MouseEvent| {
+                                            // SPEC-12.4.4: keep the jump out of the router
                                             // The router must not see a hash
                                             // navigation; the jump is ours.
                                             e.prevent_default();
@@ -2372,11 +2712,13 @@ fn ArticleToc(content: String) -> Element {
 /// MAPPS-741: how far a heading is indented for its level, in rem, with
 /// the shallowest level in the article flush against the card's padding
 /// so an article that starts at `##` does not open with a gap.
+// SPEC-12.13.14: indent by heading depth
 fn toc_indent_rem(level: u8, min_level: u8) -> f32 {
     0.75 + 0.75 * f32::from(level.saturating_sub(min_level))
 }
 
 /// MAPPS-741: what a linked ticket's relation to the article means.
+// SPEC-12.13.8: relation wording
 fn relation_label(relation: &str) -> &str {
     match relation {
         "source" => "Opened from this article",
@@ -2391,8 +2733,10 @@ fn relation_label(relation: &str) -> &str {
 /// about whether the article is load-bearing, and a closed ticket is
 /// still evidence that it was.
 #[component]
+// SPEC-12.13.8: states and closed-ticket styling
 fn LinkedTicketsCard(article_id: String) -> Element {
     let tickets = use_resource(use_reactive!(|article_id| async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
         crate::hooks::fetch::api::get_all_authed::<KbArticleTicket>(&format!(
             "/kb/articles/{article_id}/tickets"
@@ -2463,6 +2807,7 @@ fn LinkedTicketsCard(article_id: String) -> Element {
 /// Child rows come from the shared `tree_articles_resource` on the detail
 /// page, so this card itself issues no network request.
 #[component]
+// SPEC-12.13.7: children list and create link
 fn CompanyVersionsCard(parent_id: uuid::Uuid, versions: Vec<KbArticle>) -> Element {
     rsx! {
         Card { title: "Company versions",
@@ -2514,6 +2859,7 @@ fn CompanyVersionsCard(parent_id: uuid::Uuid, versions: Vec<KbArticle>) -> Eleme
 }
 
 /// MAPPS-739: what a version row leads with.
+// SPEC-12.13.9: version row wording
 pub(crate) fn change_kind_label(kind: &str, restored_from: Option<i32>) -> String {
     match (kind, restored_from) {
         ("create", _) => "Created".to_string(),
@@ -2535,6 +2881,7 @@ pub(crate) fn person_label(name: Option<&str>) -> String {
     person_label_logged(name, "kb.person")
 }
 
+// SPEC-12.13.9: Unknown plus an unresolved-reference log
 pub(crate) fn person_label_logged(name: Option<&str>, surface: &str) -> String {
     match name.map(str::trim).filter(|n| !n.is_empty()) {
         Some(n) => n.to_string(),
@@ -2624,6 +2971,7 @@ pub(crate) fn LineDiffView(old: String, new: String) -> Element {
 /// restore is reported inside the dialog (the MAPPS-574 rule) instead of
 /// being swallowed as it was before this.
 #[component]
+// SPEC-12.1.10: version list, compare and restore
 fn VersionHistoryCard(
     article: KbArticle,
     versions_resource: Resource<Option<Vec<KbArticleVersion>>>,
@@ -2636,6 +2984,7 @@ fn VersionHistoryCard(
     let mut restore_busy = use_signal(|| false);
     let mut restore_error = use_signal(String::new);
     // MAPPS-357: block version restore while the server is unreachable.
+    // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
 
     let current_version = article.current_version;
@@ -2680,6 +3029,7 @@ fn VersionHistoryCard(
                                         (d.added, d.removed)
                                     });
                                     let title_changed = previous.is_some_and(|p| p.title != version.title);
+                                    // SPEC-12.13.9: version row content
                                     let kind = change_kind_label(&version.change_kind, version.restored_from_version);
                                     let who = person_label_logged(
                                         version.edited_by_name.as_deref(),
@@ -2750,6 +3100,7 @@ fn VersionHistoryCard(
             }
         }
 
+        // SPEC-12.13.10: compare modal
         // MAPPS-739: a version against the live article.
         if let Some(n) = comparing() {
             if let Some(version) = find(n) {
@@ -2774,10 +3125,12 @@ fn VersionHistoryCard(
             }
         }
 
+        // SPEC-12.13.10: restore dialog with diff and optional note
         // MAPPS-739: what the restore will change, before it changes it.
         if let Some(n) = restore_target() {
             if let Some(version) = find(n) {
                 {
+                    // SPEC-12.9.2: a restore records a new version
                     let next = current_version + 1;
                     let id = article_id.clone();
                     let target_content = version.content.clone();
@@ -2811,6 +3164,7 @@ fn VersionHistoryCard(
                                 }
                             },
                             onconfirm: move |_| {
+                                // SPEC-12.6.3: ignore a second concurrent restore
                                 if restore_busy() {
                                     return;
                                 }
@@ -2878,6 +3232,9 @@ struct ArticleFormValues {
     /// (promoting a child to a top-level article is a human move handled
     /// server-side).
     parent_article_id: String,
+    /// Declared template variables, round-tripped on edit so the admin
+    /// sees the stored set and can add / change / delete rows.
+    template_variables: Vec<KbTemplateVariable>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -2894,8 +3251,10 @@ enum ArticleFormMode {
 /// prefill". A pre-filled visibility stays editable in the form, so an
 /// author can override.
 #[component]
+// SPEC-12.1.6: create mode with query prefills
 pub fn KBArticleNewPage(parent_article_id: String, visibility: String) -> Element {
     use_page_title("New Article");
+    // SPEC-12.1.6: blank visibility seeds internal
     let seeded_visibility = if visibility.trim().is_empty() {
         "internal".to_string()
     } else {
@@ -2927,6 +3286,7 @@ pub struct KBArticleEditPageProps {
 }
 
 #[component]
+// SPEC-12.1.6: edit mode
 pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
     use_page_title("Edit Article");
     let id_for_resource = props.id.clone();
@@ -2934,6 +3294,7 @@ pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
     let article_resource = use_resource(move || {
         let id = id_for_resource.clone();
         async move {
+            // SPEC-12.6.1: re-fetch on org switch or token swap
             let _gen = crate::hooks::fetch::active_tenant_generation();
             // MAPPS-357: subscribe to reachability so the article (this edit
             // page's primary resource) auto-refetches on reconnect.
@@ -2945,10 +3306,12 @@ pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
                 // the form mounts with its company rows already seeded (its
                 // signals seed once, from `initial`).
                 Ok(article) => {
+                    // SPEC-12.1.6: scope names resolved in the same pass
                     let companies = resolve_company_names(&article.company_ids).await;
                     Some((article, companies))
                 }
                 Err(err) => {
+                    // SPEC-12.14.1: warn-level load failure
                     tracing::warn!("edit article load failed for {id}: {err}");
                     None
                 }
@@ -2965,6 +3328,7 @@ pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
     // "Uncategorized"; ArticleForm disables its own submit via `can_mutate`.
     let reachable = crate::hooks::use_server_reachable();
     let edit_fetch_failed = matches!(*snap, Some(None));
+    // SPEC-12.5.1: unavailable state only for a failed fetch while down
     if edit_fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Edit Article".to_string() }
@@ -3022,6 +3386,7 @@ pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
                 }
             },
             Some(Some((article, companies))) => {
+                // SPEC-12.11.10: prefill from the loaded article
                 let initial = ArticleFormValues {
                     title: article.title.clone(),
                     slug: article.slug.clone(),
@@ -3044,6 +3409,7 @@ pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
                     // editable field; empty here maps to `None` on the
                     // update request, which leaves the stored value alone.
                     parent_article_id: String::new(),
+                    template_variables: article.template_variables.clone(),
                 };
                 let id = id_for_form.clone();
                 rsx! {
@@ -3106,6 +3472,26 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     let mut adding_company = use_signal(|| false);
     let mut company_add_note = use_signal(String::new);
     let mut company_error = use_signal(String::new);
+    // Template variables, as rows the admin can add / edit / delete.
+    // `allowed_values` is held as a comma-separated string on the row so
+    // the chip-list input matches how tags are already entered on this
+    // form; it is split on save. `*_errors` is a parallel vec of
+    // per-row server messages (422 field errors land here), reset on
+    // the next submit so a corrected row no longer carries its old
+    // complaint. The empty default on create flows means the editor
+    // starts with no rows and the author presses "Add variable" to
+    // declare the first one.
+    let mut template_vars = use_signal(|| initial.template_variables.clone());
+    let mut template_var_allowed_raw: Signal<Vec<String>> = use_signal(|| {
+        initial
+            .template_variables
+            .iter()
+            .map(|v| v.allowed_values.join(", "))
+            .collect()
+    });
+    let mut template_var_errors: Signal<Vec<String>> =
+        use_signal(|| vec![String::new(); initial.template_variables.len()]);
+    let mut template_vars_banner = use_signal(String::new);
     // The parent article the new article is a company-specific version of,
     // seeded from the "Create a company version" affordance's query string.
     // The form itself does not expose it as an editable field: changing the
@@ -3160,20 +3546,28 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         ArticleFormMode::Edit { id } => Some(id.clone()),
         ArticleFormMode::Create => None,
     };
+    // `Ok(vec![])` on a create (nothing is anchored yet), `Err` when the fetch
+    // failed, so the save can tell "no comments" from "could not check".
     let inline_comments = use_resource(use_reactive!(|edit_id_for_comments| async move {
+        // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        let id = edit_id_for_comments?;
-        crate::hooks::fetch::api::get_authed::<Vec<crate::modules::kb::KbComment>>(&format!(
+        let Some(id) = edit_id_for_comments else {
+            return Ok(Vec::new());
+        };
+        crate::hooks::fetch::api::get_authed_typed::<Vec<crate::modules::kb::KbComment>>(&format!(
             "/kb/articles/{id}/comments"
         ))
         .await
         .inspect_err(|e| tracing::warn!("kb comments for the editor failed for {id}: {e}"))
-        .ok()
+        .map_err(|e| e.user_message())
     }));
     // The quotes the pending save would orphan; non-empty opens the dialog.
     let mut orphan_warning = use_signal(Vec::<String>::new);
+    // Why the orphan check could not run; non-empty opens its own dialog.
+    let mut orphan_check_error = use_signal(String::new);
     let saved_content = initial.content.clone();
 
+    // SPEC-12.11.6: preview highlights, edit only
     // MAPPS-745: the preview shows the inline highlights. The editor owns
     // the preview pane and re-renders it on every keystroke, which drops the
     // marks, so a loop re-places them: when the body or an anchor changed,
@@ -3191,7 +3585,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     let roots: Vec<crate::modules::kb::KbComment> = inline_comments
                         .read_unchecked()
                         .clone()
-                        .flatten()
+                        .and_then(Result::ok)
                         .unwrap_or_default();
                     if !roots.iter().any(|c| c.anchor.is_some() && !c.deleted) {
                         continue;
@@ -3261,6 +3655,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     // blank-reads-as-default cases (visibility, status) handled so opening a
     // fresh form and leaving is not "unsaved changes".
     let initial_for_dirty = initial.clone();
+    // SPEC-12.11.4: dirty state
     let dirty = use_memo(move || {
         if is_submitting() {
             return false;
@@ -3277,10 +3672,12 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
             || *content.read() != initial_for_dirty.content
             || *tags.read() != initial_for_dirty.tags
             || *companies.read() != initial_for_dirty.companies
+            || *template_vars.read() != initial_for_dirty.template_variables
     });
     // The browser-level half: a tab close or reload still prompts. It does NOT
     // cover Cancel, because `beforeunload` never fires on an in-app route
     // change, which is why Cancel gets its own dialog below.
+    // SPEC-12.11.4: browser-level unsaved guard
     crate::hooks::use_unsaved_guard(dirty.into());
 
     let navigator = use_navigator();
@@ -3296,6 +3693,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         ArticleFormMode::Create => Route::KBHome {},
     };
     // MAPPS-357: block create / update while the server is unreachable.
+    // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
 
     // MAPPS-587: take a file from the author's machine and put it in the body.
@@ -3312,6 +3710,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     // means the preview shows a `blob:` URL that dies on reload and markdown
     // that has to be rewritten underneath the author. This way the URL in the
     // body is the real, permanent one from the moment it is inserted.
+    // SPEC-12.11.3: image upload, creating a draft when needed
     let mut upload_image = move |(file_name, mime, bytes): (String, String, Vec<u8>)| {
         upload_error.set(String::new());
         // Checked here as a courtesy so the author is not told after sending
@@ -3371,6 +3770,10 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                             &parent_article_id_seed.read(),
                             "parent article",
                         ),
+                        // The upload-triggered draft carries no declared
+                        // variables; the save path below sends the real
+                        // set once the author presses Publish.
+                        template_variables: None,
                     };
                     match crate::hooks::fetch::api::post_authed::<KbArticle, _>(
                         "/kb/articles",
@@ -3457,6 +3860,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     let handle_submit = use_callback(move |ack: bool| {
         error.set(String::new());
 
+        // SPEC-12.5.3: one pass over title, body and scope
         // PMS-518: validate both required fields through the shared FormGuard so
         // a missing Title no longer masks a missing Body; each surfaces in its own
         // inline slot and the first invalid field is focused.
@@ -3486,6 +3890,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         // corrupt. Block rather than send the set without it: a dropped id
         // silently revokes that client's access to the article.
         let mut company_ids: Vec<uuid::Uuid> = Vec::new();
+        // SPEC-12.4.2: block rather than drop an unparsable scoped id
         let mut unparsable: Vec<String> = Vec::new();
         for (id, _) in companies.read().iter() {
             match id.parse::<uuid::Uuid>() {
@@ -3508,24 +3913,32 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
             return;
         }
 
+        // SPEC-12.11.5: first submit stops on an orphaning edit
         // MAPPS-745: say what this save will orphan before it does. Not a
         // block: orphaning is allowed, the point is that it is visible.
         if !ack {
-            let roots = inline_comments
-                .read_unchecked()
-                .clone()
-                .flatten()
-                .unwrap_or_default();
-            let quotes =
-                crate::pages::kb_inline::orphaned_by_edit(&saved_content, &content_val, &roots);
-            if !quotes.is_empty() {
-                orphan_warning.set(quotes);
-                return;
+            match orphan_check(
+                inline_comments.read_unchecked().as_ref(),
+                &saved_content,
+                &content_val,
+                // MAPPS-1241: the directory the article renders mentions with.
+                &crate::hooks::mention_people(&mention_people),
+            ) {
+                OrphanCheck::Clear => {}
+                OrphanCheck::Orphans(quotes) => {
+                    orphan_warning.set(quotes);
+                    return;
+                }
+                OrphanCheck::Unavailable(why) => {
+                    orphan_check_error.set(why);
+                    return;
+                }
             }
         }
 
         is_submitting.set(true);
 
+        // SPEC-12.11.1: submit payload shaping
         // Slug: normalize through `slugify` so the stored value is always
         // URL-safe (lowercase, hyphen-separated, no spaces/`<>`/punctuation),
         // whether it was author-supplied or derived from the title when blank.
@@ -3556,13 +3969,66 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         let change_note_val = change_note.read().trim().to_string();
         let change_note_opt = (!change_note_val.is_empty()).then_some(change_note_val);
 
+        // SPEC-12.11.7: row cleaning on submit
+        // Template variables: zip the row vector with the allowed_values
+        // raw strings, split commas into chips (trimmed, empties
+        // dropped), drop entirely-empty rows (no name AND no label AND
+        // no values AND no default). Validation is server-side, so this
+        // only shapes the request body.
+        let tplvar_rows = template_vars.read().clone();
+        let tplvar_allowed = template_var_allowed_raw.read().clone();
+        // Carry each surviving entry's original UI row index alongside it,
+        // so a 422 naming a POSTed index can be translated back to the UI
+        // row that produced it after blank rows are dropped.
+        let (tplvar_posted_index_map, template_vars_body): (Vec<usize>, Vec<KbTemplateVariable>) =
+            tplvar_rows
+                .iter()
+                .enumerate()
+                .map(|(index, row)| {
+                    let allowed: Vec<String> = tplvar_allowed
+                        .get(index)
+                        .map(|raw| {
+                            raw.split(',')
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .map(str::to_string)
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let var = KbTemplateVariable {
+                        name: row.name.trim().to_string(),
+                        label: row.label.trim().to_string(),
+                        allowed_values: allowed,
+                        default: row
+                            .default
+                            .as_ref()
+                            .map(|d| d.trim().to_string())
+                            .filter(|d| !d.is_empty()),
+                    };
+                    (index, var)
+                })
+                .filter(|(_, v)| {
+                    !(v.name.is_empty()
+                        && v.label.is_empty()
+                        && v.allowed_values.is_empty()
+                        && v.default.is_none())
+                })
+                .unzip();
+        // Clear the per-row slots so a corrected row no longer carries
+        // its old 422 message; a fresh set lands below on a new failure.
+        let row_count = tplvar_rows.len();
+        template_var_errors.set(vec![String::new(); row_count]);
+        template_vars_banner.set(String::new());
+
         spawn(async move {
             #[cfg(feature = "app")]
             {
+                // SPEC-12.11.2: update when an id exists, create otherwise
                 // MAPPS-587: keyed on `article_id()`, not on the mode. A new
                 // article whose first image upload created it already has a row,
                 // and POSTing again would leave a second, image-less copy behind.
                 let existing = article_id.read().clone();
+                let template_vars_payload = Some(template_vars_body.clone());
                 let result = match existing {
                     Some(id) => {
                         let body = UpdateKbArticleRequest {
@@ -3580,9 +4046,10 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                             // alone on the server side.
                             parent_article_id: None,
                             change_note: change_note_opt.clone(),
+                            template_variables: template_vars_payload.clone(),
                         };
                         let path = format!("/kb/articles/{id}");
-                        crate::hooks::fetch::api::put_authed::<KbArticle, _>(&path, &body)
+                        crate::hooks::fetch::api::put_authed_typed::<KbArticle, _>(&path, &body)
                             .await
                             .map(|_| id.clone())
                     }
@@ -3601,10 +4068,14 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                                 &parent_article_id_seed.read(),
                                 "parent article",
                             ),
+                            template_variables: template_vars_payload.clone(),
                         };
-                        crate::hooks::fetch::api::post_authed::<KbArticle, _>("/kb/articles", &body)
-                            .await
-                            .map(|a| a.id.to_string())
+                        crate::hooks::fetch::api::post_authed_typed::<KbArticle, _>(
+                            "/kb/articles",
+                            &body,
+                        )
+                        .await
+                        .map(|a| a.id.to_string())
                     }
                 };
                 match result {
@@ -3612,7 +4083,31 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                         navigator.push(Route::KBArticleDetail { id });
                     }
                     Err(err) => {
-                        error.set(format!("Could not save article: {err}"));
+                        // Surface server field errors next to the
+                        // offending row when the 422 names a
+                        // `template_variables[N]` field; other
+                        // `template_variables` errors go to that
+                        // section's banner, everything else to the top
+                        // banner only.
+                        if let crate::hooks::fetch::api::ApiError::Status {
+                            code: 422,
+                            ref fields,
+                            ..
+                        } = err
+                        {
+                            // SPEC-12.5.3: route 422 field errors to rows and banner
+                            let (row_errors, banner) = route_template_var_errors(
+                                fields,
+                                template_var_errors.read().clone(),
+                                row_count,
+                                &tplvar_posted_index_map,
+                            );
+                            template_var_errors.set(row_errors);
+                            if !banner.is_empty() {
+                                template_vars_banner.set(banner.join("; "));
+                            }
+                        }
+                        error.set(format!("Could not save article: {}", err.user_message()));
                     }
                 }
             }
@@ -3627,6 +4122,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     let company_rows: Vec<(String, String)> = companies.read().clone();
     let visibility_now = visibility.read().clone();
     let show_company_block = visibility_now == "client_specific";
+    // SPEC-12.11.11: note what saving drops
     let scope_clear_note = company_scope_clear_note(&visibility_now, &company_rows);
     let unresolved_names = company_rows
         .iter()
@@ -3635,6 +4131,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     // A name lookup that failed is reported, not hidden. The ids stay in the
     // list and still save, so the scope cannot silently shrink because a name
     // was missing.
+    // SPEC-12.11.11: report names that did not resolve
     let unresolved_note = if unresolved_names == 0 {
         String::new()
     } else {
@@ -3802,6 +4299,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
 
                     // MAPPS-515: the company scope. Only a `client_specific`
                     // article has one, and the server requires it to be non-empty.
+                    // SPEC-12.11.8: scope block only for client-specific
                     if show_company_block {
                         fieldset { class: "space-y-2",
                             legend { class: "block text-sm font-medium text-content", "Companies" }
@@ -3847,6 +4345,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                                     // here, beside the control that fixes it.
                                     error: company_error.read().clone(),
                                     onselect: move |(id, name): (String, String)| {
+                                        // SPEC-12.11.8: refuse a duplicate company
                                         if companies.read().iter().any(|(existing, _)| existing == &id) {
                                             company_add_note
                                                 .set(format!("{name} is already scoped to this article."));
@@ -3904,6 +4403,131 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                         placeholder: "Comma-separated, e.g. vpn, network",
                         value: tags.read().clone(),
                         oninput: move |e: FormEvent| tags.set(e.value()),
+                    }
+
+                    // Template variables: one row per declared variable,
+                    // with name / label / allowed values (comma-separated
+                    // chip list) / default.
+                    // Validation is server-side (unknown name, dup,
+                    // `default` not in `allowed_values`); the per-row
+                    // slot below surfaces the matching 422 message.
+                    fieldset { class: "space-y-2",
+                        legend { class: "block text-sm font-medium text-content",
+                            "Template variables"
+                        }
+                        p { class: "text-xs text-muted",
+                            "Declare {{var}} placeholders a reader fills in before the article is rendered."
+                        }
+                        if !template_vars_banner.read().is_empty() {
+                            p { class: "text-xs text-red-600 dark:text-red-400", role: "alert",
+                                "{template_vars_banner}"
+                            }
+                        }
+                        for (index , row) in template_vars.read().clone().iter().cloned().enumerate() {
+                            {
+                                let allowed_raw = template_var_allowed_raw
+                                    .read()
+                                    .get(index)
+                                    .cloned()
+                                    .unwrap_or_default();
+                                let row_error = template_var_errors
+                                    .read()
+                                    .get(index)
+                                    .cloned()
+                                    .unwrap_or_default();
+                                rsx! {
+                                    div {
+                                        key: "tplvar-{index}",
+                                        class: "rounded-md border border-line p-3 space-y-2",
+                                        div { class: "flex items-start justify-between gap-3",
+                                            p { class: "text-xs text-subtle",
+                                                "Variable {index + 1}"
+                                            }
+                                            crate::components::IconButton {
+                                                label: "Remove variable".to_string(),
+                                                class: "p-1 text-subtle hover:text-red-600 dark:hover:text-red-400".to_string(),
+                                                onclick: move |_| {
+                                                    template_vars.write().remove(index);
+                                                    template_var_allowed_raw.write().remove(index);
+                                                    template_var_errors.write().remove(index);
+                                                },
+                                                TrashIcon { size: IconSize::Small }
+                                            }
+                                        }
+                                        div { class: "grid grid-cols-1 gap-3 sm:grid-cols-2",
+                                            crate::components::Input {
+                                                name: format!("tplvar-name-{index}"),
+                                                label: "Name".to_string(),
+                                                placeholder: "environment".to_string(),
+                                                value: row.name.clone(),
+                                                oninput: move |e: FormEvent| {
+                                                    if let Some(v) = template_vars.write().get_mut(index) {
+                                                        v.name = e.value();
+                                                    }
+                                                },
+                                            }
+                                            crate::components::Input {
+                                                name: format!("tplvar-label-{index}"),
+                                                label: "Label".to_string(),
+                                                placeholder: "Environment".to_string(),
+                                                value: row.label.clone(),
+                                                oninput: move |e: FormEvent| {
+                                                    if let Some(v) = template_vars.write().get_mut(index) {
+                                                        v.label = e.value();
+                                                    }
+                                                },
+                                            }
+                                        }
+                                        div { class: "grid grid-cols-1 gap-3 sm:grid-cols-2",
+                                            crate::components::Input {
+                                                name: format!("tplvar-allowed-{index}"),
+                                                label: "Allowed values".to_string(),
+                                                placeholder: "Comma-separated, blank for free text".to_string(),
+                                                help: "A list makes this a dropdown; blank renders as a free-text input.".to_string(),
+                                                value: allowed_raw.clone(),
+                                                oninput: move |e: FormEvent| {
+                                                    if let Some(slot) = template_var_allowed_raw.write().get_mut(index) {
+                                                        *slot = e.value();
+                                                    }
+                                                },
+                                            }
+                                            crate::components::Input {
+                                                name: format!("tplvar-default-{index}"),
+                                                label: "Default".to_string(),
+                                                placeholder: "Optional".to_string(),
+                                                value: row.default.clone().unwrap_or_default(),
+                                                oninput: move |e: FormEvent| {
+                                                    if let Some(v) = template_vars.write().get_mut(index) {
+                                                        let next = e.value();
+                                                        v.default = if next.is_empty() { None } else { Some(next) };
+                                                    }
+                                                },
+                                            }
+                                        }
+                                        if !row_error.is_empty() {
+                                            p { class: "text-xs text-red-600 dark:text-red-400", role: "alert",
+                                                "{row_error}"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div {
+                            Button {
+                                variant: ButtonVariant::Secondary,
+                                size: ButtonSize::Small,
+                                onclick: move |_| {
+                                    // SPEC-12.11.7: add an empty row
+                                    template_vars.write().push(KbTemplateVariable::default());
+                                    template_var_allowed_raw.write().push(String::new());
+                                    template_var_errors.write().push(String::new());
+                                    template_vars_banner.set(String::new());
+                                },
+                                PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                                "Add variable"
+                            }
+                        }
                     }
                             }
                         }
@@ -4030,6 +4654,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                         let to = cancel_route.clone();
                         move |_| {
                             confirming_cancel.set(false);
+                            // SPEC-12.5.5, SPEC-12.9.3: delete the auto-created draft; a failure warns
                             // MAPPS-587: clean up the row the upload created.
                             // Its attachments go with it (ON DELETE CASCADE).
                             //
@@ -4074,6 +4699,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     oncancel: move |_| confirming_cancel.set(false),
                 }
 
+                // SPEC-12.11.5: orphan dialog
                 // MAPPS-745: what this save orphans, before it does. Not
                 // destructive: the comments stay in the stream, labelled and
                 // quoting what they were attached to; the dialog exists so the
@@ -4106,6 +4732,26 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     }
                 }
 
+                // SPEC-12.5.11: the orphan check could not run. Saying so,
+                // rather than saving as if nothing were anchored, keeps the
+                // MAPPS-745 promise that an orphaning edit is never silent.
+                ConfirmDialog {
+                    open: !orphan_check_error.read().is_empty(),
+                    title: "Could not check for inline comments".to_string(),
+                    message: format!(
+                        "This save may detach inline comments from the passages they quote, and that could not be checked: {}",
+                        orphan_check_error.read()
+                    ),
+                    confirm_text: "Save anyway".to_string(),
+                    cancel_text: "Go back".to_string(),
+                    onconfirm: move |_| {
+                        orphan_check_error.set(String::new());
+                        handle_submit.call(true);
+                    },
+                    oncancel: move |_| orphan_check_error.set(String::new()),
+                }
+
+                // SPEC-12.11.9: change note, edit mode only.
                 // MAPPS-739: why. Only on an edit: the creation snapshot has
                 // no "why" beyond existing, and the server keeps a note only
                 // on the version a save creates.
@@ -4126,6 +4772,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                         onclick: {
                             let to = cancel_route.clone();
                             move |_| {
+                                // SPEC-12.11.4: cancel confirms when dirty or auto-created
                                 // MAPPS-587: `auto_created()` as well as
                                 // `dirty()`. An upload creates a real article,
                                 // and an author who then edited their way back
@@ -4236,6 +4883,7 @@ fn CategoryFormModal(props: CategoryFormModalProps) -> Element {
 
     // Parent dropdown: "None" plus every other category. The category being
     // edited is excluded so it cannot be made its own parent.
+    // SPEC-12.12.2: parent list excludes the category being edited
     let mut parent_options = vec![SelectOption::new("", "None (top-level)")];
     for c in props.categories.iter() {
         if Some(c.id) == edit_id {
@@ -4257,6 +4905,7 @@ fn CategoryFormModal(props: CategoryFormModalProps) -> Element {
     };
     let submit_label = if is_edit { "Save Changes" } else { "Create" };
     // MAPPS-357: block create / update while the server is unreachable.
+    // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
 
     let on_saved = props.on_saved;
@@ -4270,6 +4919,7 @@ fn CategoryFormModal(props: CategoryFormModalProps) -> Element {
         let name_val = name.read().trim().to_string();
         name_error.set(guard.field("name", &name_val, "Name", &[Rule::Required]));
 
+        // SPEC-12.12.1: sort order checked alongside Name
         // MAPPS-703: evaluated here rather than at the point of use, so a sort
         // order that will not parse is reported on its own field alongside a
         // missing Name instead of quietly becoming 0.
@@ -4291,6 +4941,7 @@ fn CategoryFormModal(props: CategoryFormModalProps) -> Element {
 
         is_submitting.set(true);
 
+        // SPEC-12.12.2: category save payload
         // Slug normalized through `slugify`, derived from the name when blank.
         let slug_raw = slug.read().trim().to_string();
         let slug_source = if slug_raw.is_empty() {
@@ -4478,6 +5129,7 @@ fn CategoryFormModal(props: CategoryFormModalProps) -> Element {
 /// for the article that has none, so "KB > title" says it is uncategorised
 /// rather than looking like a flat KB.
 #[component]
+// SPEC-12.13.1: ancestors, or an Uncategorised crumb
 fn KbBreadcrumb(path: Vec<KbCategory>, title: String) -> Element {
     rsx! {
         nav { class: "flex items-center flex-wrap gap-1 text-sm text-muted",
@@ -4501,7 +5153,22 @@ fn KbBreadcrumb(path: Vec<KbCategory>, title: String) -> Element {
 }
 
 #[component]
-fn KbTreeNav(categories: Vec<KbCategory>, articles: Vec<KbArticle>, current_id: String) -> Element {
+// SPEC-12.10.1: pruned tree plus uncategorized list.
+fn KbTreeNav(
+    categories: Vec<KbCategory>,
+    articles: Vec<KbArticle>,
+    current_id: String,
+    // SPEC-12.5.8: the article list failed to load. Without this the rail
+    // prunes every category and reads as a knowledge base with nothing in it.
+    load_failed: bool,
+) -> Element {
+    if load_failed {
+        return rsx! {
+            p { class: "px-2 py-1 text-sm text-red-600 dark:text-red-400", role: "alert",
+                "Could not load the article list."
+            }
+        };
+    }
     let (roots, uncategorized) = build_kb_tree(&categories, &articles);
     // MAPPS-423: the nav lists what you can navigate to. An empty category is
     // an expanded, empty row; hide it here (the KB home grid still shows all).
@@ -4576,6 +5243,7 @@ fn KbTreeArticle(article: KbArticle, current_id: String) -> Element {
 /// Rendered in the right rail (inside an "Actions" card) and again inside the
 /// header overflow menu, so the same set is reachable when the rail is not.
 #[component]
+// SPEC-12.1.7: three controls in fixed order
 fn ArticleActions(
     article_id: String,
     article_title: String,
@@ -4586,6 +5254,7 @@ fn ArticleActions(
     let mut confirming_delete = confirming_delete;
     let mut delete_error = delete_error;
     // MAPPS-357: block delete while the server is unreachable.
+    // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
     // PMS-482: "Open ticket about this article" carries the article id + title
     // + URL on the query string; the ticket-new form pre-fills its title /
@@ -4638,6 +5307,7 @@ fn ArticleActions(
 /// rail that normally carries them is not on screen: always while the rail is
 /// collapsed (read mode), and below the `sm` breakpoint regardless.
 #[component]
+// SPEC-12.1.7: same controls in the header overflow menu
 fn ArticleActionsMenu(
     article_id: String,
     article_title: String,
@@ -4691,6 +5361,7 @@ fn ArticleActionsMenu(
 }
 
 #[component]
+// SPEC-12.1.8: vote buttons
 fn RatingBar(
     article_id: String,
     counts: Signal<(i32, i32)>,
@@ -4700,6 +5371,7 @@ fn RatingBar(
     let mut my_vote = my_vote;
     let mut busy = use_signal(|| false);
     // MAPPS-357: block voting while the server is unreachable.
+    // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
     let (h, n) = counts();
     let active_vote = my_vote();
@@ -4727,6 +5399,7 @@ fn RatingBar(
                 disabled: busy() || !can_mutate,
                 title: (!can_mutate).then(|| "Can't vote while the server is unreachable".to_string()),
                 onclick: move |_| {
+                    // SPEC-12.6.3: ignore a second concurrent vote
                     if busy() { return; }
                     busy.set(true);
                     let id = id_h.clone();
@@ -4734,15 +5407,18 @@ fn RatingBar(
                         #[cfg(feature = "app")]
                         {
                             let path = format!("/kb/articles/{id}/helpful");
-                            if let Ok(fb) =
-                                crate::hooks::fetch::api::post_authed::<KbArticleFeedback, _>(
-                                    &path,
-                                    &serde_json::json!({}),
-                                )
-                                .await
+                            match crate::hooks::fetch::api::post_authed_typed::<KbArticleFeedback, _>(
+                                &path,
+                                &serde_json::json!({}),
+                            )
+                            .await
                             {
-                                counts.set((fb.helpful_count, fb.not_helpful_count));
-                                my_vote.set(fb.my_vote);
+                                Ok(fb) => {
+                                    counts.set((fb.helpful_count, fb.not_helpful_count));
+                                    my_vote.set(fb.my_vote);
+                                }
+                                // SPEC-12.1.8: a lost vote is logged and said.
+                                Err(e) => vote_failed(&id, &e),
                             }
                         }
                         #[cfg(not(feature = "app"))]
@@ -4758,6 +5434,7 @@ fn RatingBar(
                 disabled: busy() || !can_mutate,
                 title: (!can_mutate).then(|| "Can't vote while the server is unreachable".to_string()),
                 onclick: move |_| {
+                    // SPEC-12.6.3: ignore a second concurrent vote
                     if busy() { return; }
                     busy.set(true);
                     let id = id_n.clone();
@@ -4765,15 +5442,18 @@ fn RatingBar(
                         #[cfg(feature = "app")]
                         {
                             let path = format!("/kb/articles/{id}/not_helpful");
-                            if let Ok(fb) =
-                                crate::hooks::fetch::api::post_authed::<KbArticleFeedback, _>(
-                                    &path,
-                                    &serde_json::json!({}),
-                                )
-                                .await
+                            match crate::hooks::fetch::api::post_authed_typed::<KbArticleFeedback, _>(
+                                &path,
+                                &serde_json::json!({}),
+                            )
+                            .await
                             {
-                                counts.set((fb.helpful_count, fb.not_helpful_count));
-                                my_vote.set(fb.my_vote);
+                                Ok(fb) => {
+                                    counts.set((fb.helpful_count, fb.not_helpful_count));
+                                    my_vote.set(fb.my_vote);
+                                }
+                                // SPEC-12.1.8: a lost vote is logged and said.
+                                Err(e) => vote_failed(&id, &e),
                             }
                         }
                         #[cfg(not(feature = "app"))]
@@ -4786,6 +5466,18 @@ fn RatingBar(
             }
         }
     }
+}
+
+/// A vote POST failed: log it against the article and tell the reader the
+/// vote was not recorded, instead of letting the button return to idle as if
+/// it had counted (SPEC-12.1.8, MAPPS-1225).
+#[cfg(feature = "app")]
+fn vote_failed(article_id: &str, e: &crate::hooks::fetch::api::ApiError) {
+    tracing::error!("kb vote failed for {article_id}: {e}");
+    crate::hooks::toast::push_toast(
+        crate::components::AlertType::Error,
+        format!("Your vote was not recorded: {}", e.user_message()),
+    );
 }
 
 #[component]
@@ -4939,6 +5631,7 @@ mod tests {
             parent_article_id: None,
             created_at: None,
             updated_at: None,
+            template_variables: vec![],
         }
     }
 
@@ -5155,6 +5848,28 @@ mod tests {
     fn add_scope_company_label_reads_by_count() {
         assert_eq!(add_scope_company_label(0), "Add a company");
         assert_eq!(add_scope_company_label(1), "Add another company");
+    }
+
+    /// A 422 field path for a templated article's row routes to the
+    /// matching per-row slot, in either the bracket or the dotted
+    /// shape (the validator layer's exact format is not something the
+    /// SPA pins).
+    #[test]
+    fn tplvar_index_handles_both_server_shapes() {
+        assert_eq!(parse_tplvar_index("template_variables[0].name"), Some(0));
+        assert_eq!(
+            parse_tplvar_index("template_variables[12].default"),
+            Some(12)
+        );
+        assert_eq!(parse_tplvar_index("template_variables.3.name"), Some(3));
+        assert_eq!(parse_tplvar_index("template_variables.0"), Some(0));
+    }
+
+    #[test]
+    fn tplvar_index_rejects_unrelated_fields() {
+        assert_eq!(parse_tplvar_index("title"), None);
+        assert_eq!(parse_tplvar_index("company_ids[0]"), None);
+        assert_eq!(parse_tplvar_index("template_variables"), None);
     }
 }
 
@@ -5862,11 +6577,9 @@ mod mapps745_editor_anchor_tests {
             head.contains("handle_submit.call(true);"),
             "Save anyway re-enters acknowledged"
         );
-        let check = head
-            .find(
-                "crate::pages::kb_inline::orphaned_by_edit(&saved_content, &content_val, &roots);",
-            )
-            .expect("the check");
+        // MAPPS-1225: the decision moved into `orphan_check`, which also
+        // reports a check that could not run; the call site is what is pinned.
+        let check = head.find("match orphan_check(").expect("the check");
         let armed = head[check..]
             .find("is_submitting.set(true);")
             .expect("the arming");
@@ -5893,5 +6606,257 @@ mod mapps745_editor_anchor_tests {
             head.contains("crate::platform::timer::sleep_ms(700).await;"),
             "a debounce, not a keystroke"
         );
+    }
+}
+
+/// MAPPS-1225: the nine error-visibility findings from the specification pass.
+///
+/// The decisions that can be pulled out of a hook are tested directly. The rest
+/// live inside a `use_resource` or an event handler that only runs under the
+/// `app` feature with a real DOM, so, as in `editor_ux_tests`, what is pinned is
+/// the decision as it appears in the source.
+#[cfg(test)]
+mod mapps1225_error_visibility_tests {
+    use super::*;
+    use crate::utils::error::FieldError;
+
+    /// The page's code without comment bodies and without this module, so an
+    /// assertion can neither pass on a comment nor match its own pattern.
+    fn code() -> String {
+        let src = include_str!("knowledge_base.rs");
+        let end = src
+            .find("mod mapps1225_error_visibility_tests")
+            .expect("this module is part of this file");
+        src[..end]
+            .lines()
+            .map(|l| match l.find("//") {
+                Some(i) => &l[..i],
+                None => l,
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    /// The source between `start` and the first `end` after it.
+    fn between(code: &str, start: &str, end: &str) -> String {
+        let from = code.find(start).unwrap_or_else(|| panic!("{start}"));
+        let rest = &code[from..];
+        rest[..rest
+            .find(end)
+            .unwrap_or_else(|| panic!("{end} after {start}"))]
+            .to_string()
+    }
+
+    fn fe(field: &str, message: &str) -> FieldError {
+        FieldError {
+            field: field.to_string(),
+            message: message.to_string(),
+            code: "invalid".to_string(),
+        }
+    }
+
+    /// Finding 1: a failed vote POST was dropped by an `if let Ok` with no
+    /// else, and the button went back to idle as if it had counted.
+    #[test]
+    fn a_failed_vote_is_logged_and_said() {
+        let code = code();
+        let bar = between(&code, "fn RatingBar(", "fn vote_failed(");
+        assert_eq!(
+            bar.matches("Err(e) => vote_failed(&id, &e)").count(),
+            2,
+            "both the helpful and the not-helpful POST report a failure"
+        );
+        let helper = between(&code, "fn vote_failed(", "fn ReadModeButton(");
+        assert!(helper.contains("tracing::error!") && helper.contains("{article_id}"));
+        assert!(helper.contains("Your vote was not recorded"));
+    }
+
+    /// Finding 2: the vote seed failed silently, and neither it nor the scoped
+    /// companies lookup re-ran on a tenant switch (SPEC-12.6.1).
+    #[test]
+    fn the_vote_seed_logs_a_failure_and_follows_the_tenant() {
+        let code = code();
+        assert!(
+            !code.contains("if let Ok(fb)"),
+            "no vote result is dropped on the floor"
+        );
+        let seed = between(&code, "use_reactive!(|id_for_vote|", "}));");
+        assert!(seed.contains("active_tenant_generation()"));
+        assert!(seed.contains("tracing::warn!(\"kb vote seed failed for {id_for_vote}: {e}\")"));
+        let scoped = between(
+            &code,
+            "let scoped_companies_resource = use_resource(",
+            "});",
+        );
+        assert!(scoped.contains("active_tenant_generation()"));
+    }
+
+    /// Finding 3: a 422 on `title` landed in the Template variables banner.
+    #[test]
+    fn only_template_variable_errors_reach_the_template_banner() {
+        let fields = vec![
+            fe("title", "Title is required"),
+            fe("slug", "Slug is taken"),
+            fe("template_variables[1].name", "Name is required"),
+            fe("template_variables[9].name", "Row nine is gone"),
+            fe("template_variables", "Too many variables"),
+        ];
+        let (rows, banner) = route_template_var_errors(&fields, Vec::new(), 2, &[0, 1]);
+        assert_eq!(rows, vec![String::new(), "Name is required".to_string()]);
+        assert_eq!(
+            banner,
+            vec![
+                "Row nine is gone".to_string(),
+                "Too many variables".to_string()
+            ],
+            "title and slug errors belong to the top banner alone"
+        );
+    }
+
+    #[test]
+    fn a_second_error_on_a_row_is_appended_not_replaced() {
+        let fields = vec![fe("template_variables.0.name", "Second")];
+        let (rows, banner) = route_template_var_errors(&fields, vec!["First".to_string()], 1, &[0]);
+        assert_eq!(rows, vec!["First; Second".to_string()]);
+        assert!(banner.is_empty());
+    }
+
+    /// UI row 0 is blank and dropped before send, so UI row 1 (named "x")
+    /// lands at POSTed index 0. A 422 on `template_variables[0]`
+    /// must translate through the map and land in `row_errors[1]`, the UI
+    /// row that produced it, not in `row_errors[0]`, the blank row the user
+    /// never touched.
+    #[test]
+    fn a_posted_index_translates_to_the_ui_row_that_produced_it() {
+        let fields = vec![fe("template_variables[0].name", "Invalid name")];
+        let posted_index_map = vec![1]; // POSTed index 0 came from UI row 1
+        let (rows, banner) = route_template_var_errors(&fields, Vec::new(), 2, &posted_index_map);
+        assert_eq!(rows, vec![String::new(), "Invalid name".to_string()]);
+        assert!(banner.is_empty());
+    }
+
+    /// An index with no corresponding UI row (map empty, or index out of its
+    /// bounds) still falls back to the banner, unchanged from current
+    /// behavior.
+    #[test]
+    fn an_unmapped_posted_index_falls_back_to_the_banner() {
+        let fields = vec![fe("template_variables[0].name", "Orphaned")];
+        let (rows, banner) = route_template_var_errors(&fields, Vec::new(), 1, &[]);
+        assert_eq!(rows, vec![String::new()]);
+        assert_eq!(banner, vec!["Orphaned".to_string()]);
+
+        let fields = vec![fe("template_variables[5].name", "Out of range")];
+        let (rows, banner) = route_template_var_errors(&fields, Vec::new(), 1, &[0]);
+        assert_eq!(rows, vec![String::new()]);
+        assert_eq!(banner, vec!["Out of range".to_string()]);
+    }
+
+    /// Finding 4: a failed load rendered the "No ticket-driving articles yet"
+    /// empty state.
+    #[test]
+    fn a_failed_ticket_driving_load_is_not_the_empty_state() {
+        let code = code();
+        assert!(
+            code.contains("let top_driving_failed = matches!(*top_driving_snapshot, Some(None));")
+        );
+        let card = between(
+            &code,
+            "Card { title: \"Top ticket-driving articles\"",
+            "No ticket-driving articles yet.",
+        );
+        let failed = card
+            .find("if top_driving_failed")
+            .expect("the failure branch");
+        let loading = card
+            .find("top_driving_loading")
+            .expect("the loading branch");
+        assert!(
+            failed < loading,
+            "the failure is decided before loading and empty"
+        );
+        assert!(card.contains("Could not load ticket-driving articles."));
+    }
+
+    /// Finding 5: a failed tree load pruned the rail to nothing.
+    #[test]
+    fn a_failed_tree_load_says_so_in_the_rail() {
+        let code = code();
+        assert_eq!(
+            code.matches("load_failed: tree_failed,").count(),
+            2,
+            "list and detail pages"
+        );
+        assert_eq!(
+            code.matches(
+                "let tree_failed = matches!(*tree_articles_resource.read_unchecked(), Some(None));"
+            )
+            .count(),
+            2
+        );
+        let nav = between(&code, "fn KbTreeNav(", "build_kb_tree(");
+        assert!(nav.contains("if load_failed") && nav.contains("Could not load the article list."));
+    }
+
+    /// Finding 6: a failed comments fetch became an empty list and the
+    /// orphan warning was skipped.
+    #[test]
+    fn an_orphan_check_that_cannot_run_says_so() {
+        assert_eq!(
+            orphan_check(Some(&Err("Network error.".to_string())), "a", "b", &[]),
+            OrphanCheck::Unavailable("Network error.".to_string())
+        );
+        assert!(matches!(
+            orphan_check(None, "a", "b", &[]),
+            OrphanCheck::Unavailable(_)
+        ));
+        assert_eq!(
+            orphan_check(Some(&Ok(Vec::new())), "a", "b", &[]),
+            OrphanCheck::Clear
+        );
+        let code = code();
+        assert!(code
+            .contains("OrphanCheck::Unavailable(why) => { orphan_check_error.set(why); return; }"));
+        assert!(
+            !code.contains(".flatten() .unwrap_or_default()"),
+            "no Err folds into an empty list"
+        );
+    }
+
+    /// Finding 7: a parse failure of the page's own picks was discarded.
+    #[test]
+    fn template_picks_parse_and_a_bad_string_renders_with_none() {
+        let picks = parse_template_picks(r#"{"host":"vpn"}"#);
+        assert_eq!(picks.get("host").map(String::as_str), Some("vpn"));
+        assert!(parse_template_picks("not json").is_empty());
+        let code = code();
+        assert!(!code.contains("serde_json::from_str(&picks_debounced.read()).unwrap_or_default()"));
+        let helper = between(&code, "fn parse_template_picks(", "fn picked_uuid(");
+        assert!(helper.contains("tracing::error!"));
+    }
+
+    /// Finding 8: a toggle that could not be applied returned silently with
+    /// the DOM checkbox flipped.
+    #[test]
+    fn a_task_toggle_that_cannot_apply_restores_the_box_and_says_so() {
+        let code = code();
+        let miss = between(&code, "toggle_task(&src, i) else {", "return; };");
+        assert!(miss.contains("tracing::warn!"));
+        assert!(miss.contains("push_toast"));
+        assert!(
+            miss.contains("ar.restart()"),
+            "re-fetch to put the box back"
+        );
+    }
+
+    /// Finding 9: "-3" is accepted, so the message cannot say 0 is the floor.
+    #[test]
+    fn the_sort_order_message_names_the_range_it_accepts() {
+        assert_eq!(parse_sort_order("-3"), Ok(-3));
+        let message = parse_sort_order("first").expect_err("not a number");
+        assert!(message.contains("-2147483648"), "{message}");
+        assert!(!message.contains("between 0"), "{message}");
     }
 }

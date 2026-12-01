@@ -52,7 +52,7 @@ The broad ones:
 
 | Recipe | What it does |
 | --- | --- |
-| `just check` | Everything below except `check-docker`, `check-link-preview`, `check-types-pin-strict` and `check-csp-host-derived-origin`. |
+| `just check` | Everything below except `check-docker`, `check-link-preview`, `check-types-pin-strict`, `check-csp-host-derived-origin` and `check-oci-runtime`. |
 | `just check-web` | `cargo clippy --all-targets --target wasm32-unknown-unknown -- -D warnings`. |
 | `just check-desktop` | Type-check the native desktop build. |
 | `just check-clippy` | `cargo clippy --all-targets -- -D warnings` on the host target. |
@@ -68,7 +68,10 @@ exists. It enumerates tracked files, so a new page has to be staged before the
 guard can see it.
 
 Every guard, named and one-line described (source: each script's own header
-comment):
+comment). `check-em-dash` is a `common`-submodule recipe like
+`check-tree-ownership` in the Hooks table below, but it is wired into this
+`check:` umbrella (`justfile:81`) rather than `pre-commit`, so its row lives
+here instead:
 
 | Script | What it guards |
 | --- | --- |
@@ -78,23 +81,28 @@ comment):
 | `check-ci-parity.sh` | Every command a `check` recipe runs, including its `--self-test`, has a matching step in `.forgejo/workflows/check.yml`. |
 | `check-class-omissions.sh` | Three specific Tailwind class omissions (auth heading, form-grid breakpoint, table name-cell colour) stay fixed. |
 | `check-company-id-copy.sh` | No "Portal ID" copy under `src/pages/contact_portal/`; the user-facing name is "Company ID". |
+| `check-config-docs` | Fails if `docs/configuration.md` disagrees with `config/variables.toml` or the `${MOKOSH_...}` reads in `oci-build/entrypoint.sh` (MAPPS-1027). |
+| `check-confirmed-toggle.sh` | A checkbox that asks for confirmation renders the user's intent, so cancelling puts the box back. |
 | `check-confirm-destructive.sh` | A destructive mutation never fires straight from a button `onclick`. |
 | `check-csp-host-derived-origin.sh` | The served Content-Security-Policy header names the same host-derived origin the app derives itself. |
 | `check-defined-colors.sh` | No class references a Tailwind colour token nobody defined. |
 | `check-delete-result.sh` | A delete's `Result` is never discarded; a server refusal reaches the user. |
 | `check-dev-sso-scheme.sh` | The dev-SSO overlay bakes in `https://` URLs only, never `http://`. |
 | `check-doc-links.sh` | Every relative Markdown link under `docs/` resolves to a path that exists. |
+| `check-em-dash` *(common)* | Guards against the em-dash, and optionally the en-dash, in a tracked `src`/`docs` file (common submodule recipe, configured via `em_dash_paths`/`em_dash_en_dash` in the justfile). |
 | `check-ellipsis-glyph.sh` | Rendered text uses the single ellipsis glyph (`…`), never three ASCII periods. |
 | `check-email-affordance.sh` | Every action that emails someone renders the mail icon and an `EmailPreview`. |
 | `check-empty-state.sh` | Settings type-editor lists render the full `EmptyState`, never `TableEmpty`'s bare-message mode. |
 | `check-fetch-error-logging.sh` | An awaited fetch that fails logs why before the error is discarded. |
 | `check-field-value-binding.sh` | A form field's value is set as an attribute, never as a text child. |
+| `check-admin-gate.sh` | Every settings surface marked `StaffAdmin` refuses a non-admin in its own page, not only on the hub. |
 | `check-hooks-before-return.sh` | Every hook in a component runs before any early return. |
 | `check-kit-adoption.sh` | No DaisyUI classes, and the shared layout, file field, and dropdown-panel recipes stay in use. |
 | `check-link-preview.sh` | The served page carries its link-preview tags, verified against a real Caddy and entrypoint stack. |
 | `check-loading-recipe.sh` | A busy surface renders the shared `TableLoading`/`DetailSkeleton`, never a hand-rolled "Loading…" string. |
 | `check-no-demo-rows.sh` | A page renders only backend rows; a failed fetch never falls back to seeded demo rows. |
 | `check-nu-interpolation.sh` | An unescaped `(` inside a Nushell interpolated string is caught before it runs as a subexpression. |
+| `check-oci-runtime.sh` | The image boots and serves the runtime-config shim as `appuser` and as a `--user 10000:10000` override, and an unwritable runtime dir exits non-zero at start. |
 | `check-page-width.sh` | The page-width cap lives on the page component, never back on `AppShell`. |
 | `check-per-page-cap.sh` | No call site requests a page size at or above the server's `per_page` cap. |
 | `check-prose-layer.sh` | The Markdown prose corrections stay in a cascade layer that outranks the typography plugin. |
@@ -107,7 +115,7 @@ comment):
 | `check-theme-tokens.sh` | Components use the semantic theme token utilities, never hardcoded neutral or brand colours. |
 | `check-types-pin.sh` | The `mokosh-types` git pin does not silently drift behind the server's default branch. |
 
-Four are deliberately outside `just check`:
+Five are deliberately outside `just check`:
 
 - `just check-docker` builds the production image, and the check runner has no
   Docker.
@@ -115,6 +123,9 @@ Four are deliberately outside `just check`:
   container and fetches the result with `curl`, for the same reason.
 - `just check-csp-host-derived-origin` runs the real entrypoint and Caddyfile
   in a container and asserts the CSP against a live request, for the same
+  reason.
+- `just check-oci-runtime` runs the real entrypoint and Caddyfile in a
+  container and asserts the runtime-config shim's boot behaviour, for the same
   reason.
 - `just check-types-pin-strict` treats any lock move on mokosh-server as a
   finding, where `check-types-pin` narrows that to moves that actually change

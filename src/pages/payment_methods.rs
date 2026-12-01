@@ -28,6 +28,7 @@ use crate::components::{
     use_page_title, Button, ButtonVariant, Card, ConfirmDialog, ErrorBanner, PageHeader,
 };
 
+// SPEC-10.48.8
 /// One row of `GET /contact/payment-methods`. Serde defaults everywhere
 /// so a server that predates this ticket decodes to a blank row and the
 /// list simply renders nothing, matching the pattern the pay-invoice
@@ -79,7 +80,9 @@ struct StartAddPaymentMethodResponse {
 /// only mounts for a contact who can use it.
 #[component]
 pub fn ContactPaymentMethodsPage() -> Element {
+    // SPEC-10.48.2
     use_page_title("Payment Methods");
+    // SPEC-10.48.1: gate before the body so no list request is made.
     let can_manage = crate::hooks::capabilities::use_capability("payment_methods:manage_own");
     if !can_manage {
         return rsx! {
@@ -96,6 +99,7 @@ pub fn ContactPaymentMethodsPage() -> Element {
 fn ContactPaymentMethodsBody() -> Element {
     // MAPPS-602: every hook fires BEFORE any early return.
     let mut reload_tick = use_signal(|| 0u64);
+    // SPEC-10.48.3: the tick re-runs this fetch after each successful action.
     let methods_resource = use_resource(move || {
         let _ = reload_tick.read();
         async {
@@ -123,8 +127,12 @@ fn ContactPaymentMethodsBody() -> Element {
     // double-fire.
     let mut pending_remove = use_signal::<Option<(String, String)>>(|| None);
     let mut removing = use_signal(|| false);
+    // MAPPS-1231: the card whose Set default is in flight, so a repeat click
+    // is ignored like Add and Remove ignore theirs.
+    let default_saving = use_signal(|| None::<String>);
 
     let snap = methods_resource.read_unchecked();
+    // SPEC-10.48.5
     let load_error = match &*snap {
         Some(Err(e)) => Some(e.user_message()),
         _ => None,
@@ -159,6 +167,7 @@ fn ContactPaymentMethodsBody() -> Element {
                             loading: *add_saving.read(),
                             r#type: "button".to_string(),
                             onclick: move |_| {
+                                // SPEC-10.49.1
                                 if *add_saving.read() {
                                     return;
                                 }
@@ -167,16 +176,30 @@ fn ContactPaymentMethodsBody() -> Element {
                                 spawn(async move {
                                     #[cfg(feature = "app")]
                                     {
-                                        let origin = crate::platform::location::origin().unwrap_or_default();
                                         // MAPPS-674: return to this same page after
                                         // Stripe finishes or the customer cancels. The
                                         // page's own resource re-fetches on mount, so
                                         // the new card appears once the webhook has
                                         // landed.
                                         let base = Route::ContactPaymentMethods {}.to_string();
+                                        // SPEC-10.49.1
+                                        // MAPPS-1231: without an origin the URLs were
+                                        // relative, which Stripe refuses.
+                                        let (success_url, cancel_url) = match return_urls(
+                                            crate::platform::location::origin(),
+                                            &base,
+                                        ) {
+                                            Ok(urls) => urls,
+                                            Err(e) => {
+                                                tracing::error!("add card: {e}");
+                                                action_error.set(e);
+                                                add_saving.set(false);
+                                                return;
+                                            }
+                                        };
                                         let body = StartAddPaymentMethodBody {
-                                            success_url: format!("{origin}{base}?added=1"),
-                                            cancel_url: format!("{origin}{base}"),
+                                            success_url,
+                                            cancel_url,
                                         };
                                         match crate::hooks::fetch::api::post_contact_authed_typed::<
                                             StartAddPaymentMethodResponse,
@@ -184,12 +207,24 @@ fn ContactPaymentMethodsBody() -> Element {
                                         >("/contact/payment-methods", &body)
                                         .await
                                         {
+                                            // SPEC-10.49.2
                                             Ok(resp) if !resp.checkout_url.is_empty() => {
                                                 #[cfg(target_arch = "wasm32")]
                                                 {
                                                     if let Some(win) = web_sys::window() {
-                                                        let _ = win.location().replace(&resp.checkout_url);
-                                                        return;
+                                                        // MAPPS-1231: a refused redirect used to
+                                                        // return silently; say it instead.
+                                                        match win.location().replace(&resp.checkout_url) {
+                                                            Ok(()) => return,
+                                                            Err(e) => {
+                                                                tracing::error!("add card: redirect to the payment provider failed: {e:?}");
+                                                                action_error.set(
+                                                                    "Could not open the payment provider's page. Try again.".to_string(),
+                                                                );
+                                                                add_saving.set(false);
+                                                                return;
+                                                            }
+                                                        }
                                                     }
                                                 }
                                                 #[cfg(not(target_arch = "wasm32"))]
@@ -200,11 +235,13 @@ fn ContactPaymentMethodsBody() -> Element {
                                                     "Adding a card is only available in the web portal. Open your portal in a browser to add a card.".to_string(),
                                                 );
                                             }
+                                            // SPEC-10.49.3
                                             Ok(_) => {
                                                 action_error.set(
                                                     "The payment provider returned an empty response. Try again.".to_string(),
                                                 );
                                             }
+                                            // SPEC-10.49.4
                                             Err(err) => {
                                                 action_error.set(format!(
                                                     "Could not start adding a card: {}",
@@ -221,6 +258,7 @@ fn ContactPaymentMethodsBody() -> Element {
                 },
 
                 match &*snap {
+                    // SPEC-10.48.4
                     None => rsx! {
                         div { class: "space-y-4 py-2",
                             div { class: "h-4 w-full bg-surface-2 rounded animate-pulse" }
@@ -236,7 +274,7 @@ fn ContactPaymentMethodsBody() -> Element {
                     Some(Ok(v)) => rsx! {
                         ul { class: "divide-y divide-line",
                             for method in v.iter() {
-                                {render_method_row(method.clone(), reload_tick, action_error, pending_remove)}
+                                {render_method_row(method.clone(), reload_tick, action_error, default_saving, pending_remove)}
                             }
                         }
                     },
@@ -249,7 +287,9 @@ fn ContactPaymentMethodsBody() -> Element {
             let pending = pending_remove.read().clone();
             let open = pending.is_some();
             let label = pending.as_ref().map(|(_, l)| l.clone()).unwrap_or_default();
+            // SPEC-10.49.6
             let message = format!("Remove {label}?");
+            // SPEC-10.49.7
             let on_confirm = move |_: ()| {
                 let Some((id, _)) = pending_remove.read().clone() else {
                     return;
@@ -258,6 +298,7 @@ fn ContactPaymentMethodsBody() -> Element {
                     return;
                 }
                 removing.set(true);
+                // SPEC-10.49.9
                 action_error.set(String::new());
                 spawn(async move {
                     #[cfg(feature = "app")]
@@ -271,6 +312,7 @@ fn ContactPaymentMethodsBody() -> Element {
                                 reload_tick.with_mut(|t| *t += 1);
                             }
                             Err(err) => {
+                                // SPEC-10.49.7
                                 action_error.set(format!(
                                     "Could not remove card: {}",
                                     err.user_message()
@@ -297,6 +339,7 @@ fn ContactPaymentMethodsBody() -> Element {
                     loading: removing(),
                     onconfirm: on_confirm,
                     oncancel: move |_| {
+                        // SPEC-10.49.8
                         if !removing() {
                             pending_remove.set(None);
                         }
@@ -307,18 +350,28 @@ fn ContactPaymentMethodsBody() -> Element {
     }
 }
 
+/// MAPPS-1231: Stripe's return URLs, absolute, or why they cannot be built.
+fn return_urls(origin: Option<String>, base: &str) -> Result<(String, String), String> {
+    match origin.map(|o| o.trim().trim_end_matches('/').to_string()).filter(|o| !o.is_empty()) {
+        Some(origin) => Ok((format!("{origin}{base}?added=1"), format!("{origin}{base}"))),
+        None => Err("Could not work out this page's address to return to after adding a card. Refresh the page and try again.".to_string()),
+    }
+}
+
 /// One card row. Split out so the closures do not fight for `move`
 /// captures at the callsite in the `for` above.
 fn render_method_row(
     method: RemotePaymentMethod,
     mut reload_tick: Signal<u64>,
     mut action_error: Signal<String>,
+    mut default_saving: Signal<Option<String>>,
     mut pending_remove: Signal<Option<(String, String)>>,
 ) -> Element {
     let id_for_default = method.id.clone();
     let id_for_remove = method.id.clone();
     let brand = humanise_brand(&method.brand);
     let last4 = method.last4.clone();
+    // SPEC-10.48.6
     let exp = format!("expires {:02}/{}", method.exp_month, method.exp_year);
     let is_default = method.is_default;
     let remove_label = format!("{brand} \u{2022}\u{2022}\u{2022}\u{2022} {last4}");
@@ -333,12 +386,19 @@ fn render_method_row(
                 }
             }
             div { class: "flex items-center gap-2",
+                // SPEC-10.49.5
                 if !is_default {
                     Button {
                         variant: ButtonVariant::Secondary,
                         r#type: "button".to_string(),
+                        disabled: default_saving.read().is_some(),
+                        loading: default_saving.read().as_deref() == Some(id_for_default.as_str()),
                         onclick: move |_| {
+                            if default_saving.read().is_some() {
+                                return;
+                            }
                             let id = id_for_default.clone();
+                            default_saving.set(Some(id.clone()));
                             action_error.set(String::new());
                             spawn(async move {
                                 #[cfg(feature = "app")]
@@ -352,6 +412,7 @@ fn render_method_row(
                                             reload_tick.with_mut(|t| *t += 1);
                                         }
                                         Err(err) => {
+                                            // SPEC-10.49.5
                                             action_error.set(format!(
                                                 "Could not set default card: {}",
                                                 err.user_message()
@@ -359,6 +420,7 @@ fn render_method_row(
                                         }
                                     }
                                 }
+                                default_saving.set(None);
                             });
                         },
                         "Set default"
@@ -377,6 +439,7 @@ fn render_method_row(
     }
 }
 
+// SPEC-10.48.7
 fn humanise_brand(raw: &str) -> String {
     match raw {
         "visa" => "Visa".to_string(),
@@ -398,3 +461,51 @@ fn humanise_brand(raw: &str) -> String {
 }
 
 use crate::Route;
+
+/// MAPPS-1231: the payment-methods findings from the specification pass.
+#[cfg(test)]
+mod mapps1231_payment_method_tests {
+    use super::return_urls;
+
+    fn head() -> &'static str {
+        let src = include_str!("payment_methods.rs");
+        &src[..src
+            .find("mod mapps1231_payment_method_tests")
+            .expect("this module")]
+    }
+
+    /// No origin sent relative URLs, which Stripe refuses.
+    #[test]
+    fn return_urls_are_absolute_or_refused() {
+        assert!(return_urls(None, "/portal/payment-methods").is_err());
+        assert!(return_urls(Some("  ".into()), "/portal/payment-methods").is_err());
+        assert_eq!(
+            return_urls(
+                Some("https://msp.example/".into()),
+                "/portal/payment-methods"
+            ),
+            Ok((
+                "https://msp.example/portal/payment-methods?added=1".to_string(),
+                "https://msp.example/portal/payment-methods".to_string()
+            ))
+        );
+    }
+
+    /// A refused redirect returned silently.
+    #[test]
+    fn a_failed_redirect_is_said() {
+        let head = head();
+        assert!(!head.contains("let _ = win.location().replace(&resp.checkout_url);"));
+        assert!(head.contains("Could not open the payment provider's page. Try again."));
+    }
+
+    /// Repeated Set default clicks sent repeated requests.
+    #[test]
+    fn set_default_ignores_a_repeat() {
+        let head = head();
+        let compact: String = head.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(compact.contains("if default_saving.read().is_some() { return; }"));
+        assert!(compact.contains("default_saving.set(Some(id.clone()));"));
+        assert!(compact.contains("default_saving.set(None); });"));
+    }
+}

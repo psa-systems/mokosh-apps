@@ -1,8 +1,9 @@
 //! Compile-time OIDC configuration.
 //!
 //! Values are baked in via `option_env!` so a deployment can be locked to
-//! a specific issuer at build time. For dev convenience there are
-//! reasonable defaults pointing at a local mokosh-server.
+//! a specific issuer at build time. Without one the issuer is empty, which
+//! means standalone (local username/password) sign-in, and the hub defaults
+//! to `http://localhost:4400` for development.
 
 #[derive(Debug, Clone)]
 pub struct OidcConfig {
@@ -17,7 +18,7 @@ pub struct OidcConfig {
     /// If `None`, the runtime default is `<origin>/auth/callback`.
     pub redirect_uri: Option<&'static str>,
     pub scopes: &'static str,
-    /// Origin of the Bunyip hub (e.g. `https://a contributor-bunyip.a8n.run`).
+    /// Origin of the Bunyip hub (e.g. `https://hub.example.com`).
     /// Used by the legacy `/login`, `/forgot-password`,
     /// `/reset-password/:token`, `/invite/:token`, and signup redirect
     /// stubs so existing bookmarks land on the hub instead of a 404. No
@@ -36,6 +37,7 @@ pub struct OidcConfig {
 }
 
 impl OidcConfig {
+    // SPEC-3.6.1: compile-time keys and their defaults.
     pub const fn from_env() -> Self {
         Self {
             issuer: match option_env!("MOKOSH_OIDC_ISSUER") {
@@ -92,6 +94,7 @@ impl OidcConfig {
     /// set per session even though this is called from five different
     /// call sites and re-runs each render. WASM is single-threaded so
     /// the thread-local is effectively a process-global.
+    // SPEC-3.6.2: resolved once per session, then served from the cache.
     pub fn for_current_origin() -> Self {
         thread_local! {
             static CACHED: std::cell::RefCell<Option<OidcConfig>> =
@@ -122,6 +125,7 @@ impl OidcConfig {
     /// when no issuer resolves (`has_issuer()` is false), the SPA falls back to
     /// mokosh-server's `/api/v1/auth/login` for standalone username/password
     /// sign-in.
+    // SPEC-3.6.3: runtime value, then host derivation, then compile-time default.
     fn resolve() -> Self {
         let mut cfg = Self::from_env();
 
@@ -137,6 +141,7 @@ impl OidcConfig {
         // MAPPS-504: `None` on the desktop, which has no host to derive
         // from. A desktop install configures `oidc_issuer` / `hub_base_url`
         // explicitly (see `crate::platform::config`) or runs standalone.
+        // SPEC-3.6.4: only an `msp.`-prefixed host derives issuer, hub and docs.
         let host_rest = crate::platform::location::host()
             .and_then(|h| h.strip_prefix("msp.").map(str::to_string));
 
@@ -183,6 +188,7 @@ impl OidcConfig {
         // footer link added in MAPPS-570) to work out which knob is missing.
         // Fires once per session (this whole function is memoized by
         // `for_current_origin`), so it is not a per-render toast.
+        // SPEC-3.6.5: one warning per session when no docs URL resolved.
         if !cfg.has_docs() {
             tracing::warn!(
                 "Documentation URL is not configured; the Documentation menu \
@@ -191,7 +197,7 @@ impl OidcConfig {
                  elsewhere (including the desktop build), set \
                  `window.__MOKOSH_CONFIG__.docs_base_url` at deploy time (via \
                  `MOKOSH_DOCS_BASE_URL` on the mokosh-apps container, per \
-                 `oci-build/entrypoint.sh`) or `MOKOSH_DOCS_URL` at build \
+                 `oci-build/entrypoint.sh`) or `MOKOSH_DOCS_BASE_URL` at build \
                  time to point at the docs site."
             );
         }
@@ -203,6 +209,7 @@ impl OidcConfig {
         cfg
     }
 
+    // SPEC-3.6.8: trimmed base plus path, no added separator.
     pub fn hub_url(&self, path: &str) -> String {
         format!("{}{}", self.hub_base_url.trim_end_matches('/'), path)
     }
@@ -212,6 +219,7 @@ impl OidcConfig {
     /// When this is false the deployment has no bunyip OP, and the SPA falls
     /// back to standalone username/password login against mokosh-server's
     /// `/api/v1/auth/login` instead of redirecting to `/oauth2/authorize`.
+    // SPEC-3.6.6: a blank issuer counts as unconfigured.
     pub fn has_issuer(&self) -> bool {
         !self.issuer.trim().is_empty()
     }
@@ -222,6 +230,7 @@ impl OidcConfig {
     /// that copies `compose.example.yml` without filling this in falls
     /// back to standalone sign-in instead of a client id the OP has never
     /// registered.
+    // SPEC-3.6.6: unset and all-whitespace client ids both count as unconfigured.
     pub fn has_client_id(&self) -> bool {
         self.client_id.is_some_and(|s| !s.trim().is_empty())
     }
@@ -230,6 +239,7 @@ impl OidcConfig {
     /// at the token/authorize call sites, which only run once
     /// [`super::is_standalone`] has already confirmed `has_client_id()`;
     /// this is the last-line guard against a caller that skips that check.
+    // SPEC-3.6.7: the error text is shown to the user through FlowError::Config.
     pub fn require_client_id(&self) -> Result<&'static str, &'static str> {
         self.client_id
             .filter(|s| !s.trim().is_empty())
@@ -239,6 +249,7 @@ impl OidcConfig {
     /// MAPPS-453: absolute URL to a documentation article on the docs
     /// subdomain. `path` is joined to the configured base with one slash
     /// boundary, mirroring [`hub_url`](Self::hub_url).
+    // SPEC-3.6.8: same joining rule as hub_url.
     pub fn docs_url(&self, path: &str) -> String {
         format!("{}{}", self.docs_base_url.trim_end_matches('/'), path)
     }
@@ -246,6 +257,7 @@ impl OidcConfig {
     /// MAPPS-453: whether a documentation subdomain is configured. When false
     /// the Documentation menu entry and every `ContextualHelpLink` render
     /// nothing, so an unconfigured deploy shows no link to a missing docs site.
+    // SPEC-3.6.6: a blank docs base URL hides the Documentation entry and help links.
     pub fn has_docs(&self) -> bool {
         !self.docs_base_url.trim().is_empty()
     }
@@ -260,6 +272,7 @@ impl OidcConfig {
     /// `start_login` binding it onwards; before that there is nothing to
     /// redirect to, and saying so is what makes the caller fail loudly
     /// instead of handing the OP a `redirect_uri` it cannot honour.
+    // SPEC-3.6.9: pinned value wins; the error strings are surfaced as FlowError::Config.
     pub fn resolve_redirect_uri(&self) -> Result<String, &'static str> {
         if let Some(s) = self.redirect_uri {
             return Ok(s.to_string());
@@ -283,6 +296,7 @@ impl OidcConfig {
 /// host, e.g. `a8n.systems`). Split out of [`OidcConfig::resolve`] so the
 /// formula is unit-testable without a browser `window` to read
 /// `platform::location::host()` from.
+// SPEC-3.6.4: the docs host is `docs.` plus the apex.
 fn derive_docs_base_url(tld: &str) -> String {
     format!("https://docs.{tld}")
 }
@@ -388,5 +402,26 @@ mod tests {
             resolved,
             format!("http://127.0.0.1:{}/auth/callback", listener.port())
         );
+    }
+}
+
+/// MAPPS-1235: the docs warning and the module doc name what the code reads.
+#[cfg(test)]
+mod mapps1235_config_tests {
+    #[test]
+    fn the_docs_warning_names_the_variable_that_is_read() {
+        let src = include_str!("config.rs");
+        let head = &src[..src.find("mod mapps1235_config_tests").expect("this module")];
+        assert!(head.contains("or `MOKOSH_DOCS_BASE_URL` at build"));
+        assert!(!head.contains("or `MOKOSH_DOCS_URL` at build"));
+    }
+
+    #[test]
+    fn the_module_doc_matches_the_defaults() {
+        let src = include_str!("config.rs");
+        let head = &src[..src.find("mod mapps1235_config_tests").expect("this module")];
+        assert!(!head.contains("pointing at a local mokosh-server"));
+        assert!(head.contains("(e.g. `https://hub.example.com`)"));
+        assert!(!head.contains("a contributor-bunyip"));
     }
 }

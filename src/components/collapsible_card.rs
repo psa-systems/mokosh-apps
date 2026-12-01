@@ -51,9 +51,30 @@ pub struct CollapsibleCardProps {
     default_open: bool,
 }
 
+/// A body-region id no other mounted card has (MAPPS-1243).
+fn body_region_id(title: &str) -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let slug: String = title
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!(
+        "lc-collapsible-{}-{slug}",
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
 /// Card whose body collapses behind a chevron toggle.
 #[component]
 pub fn CollapsibleCard(props: CollapsibleCardProps) -> Element {
+    // SPEC-5.13.1
     let mut open = use_signal(|| props.default_open);
 
     let base_class = "bg-surface rounded-lg shadow border border-line";
@@ -61,26 +82,20 @@ pub fn CollapsibleCard(props: CollapsibleCardProps) -> Element {
 
     // Match `Card`'s body padding for the with-header case so a full-bleed
     // table (padding: false) sits flush while a padded body stays inset.
+    // SPEC-5.13.7
     let body_class = if props.padding { "px-6 pb-6 pt-4" } else { "" };
 
-    // MAPPS-286: derive a stable id from the title so the toggle button's
-    // `aria-controls` can point at the body region. The id is namespaced
-    // to avoid collisions when the same card appears twice on a page;
-    // assistive tech then ties "this toggle controls that region" without
-    // a separate heading association. Spaces and other non-id-safe chars
-    // are collapsed to dashes.
-    let body_id = format!(
-        "lc-collapsible-{}",
-        props
-            .title
-            .chars()
-            .map(|c| if c.is_alphanumeric() {
-                c.to_ascii_lowercase()
-            } else {
-                '-'
-            })
-            .collect::<String>()
-    );
+    // SPEC-5.13.6
+    // MAPPS-286: an id for the body region, so the toggle button's
+    // `aria-controls` can point at it and assistive tech ties "this toggle
+    // controls that region" without a separate heading association.
+    //
+    // MAPPS-1243: unique per mounted card, from a counter (as `ChangeDetails`
+    // does). It used to come from the title alone, so two cards titled alike
+    // (or "A B" and "A-B", which slug the same) shared one id and the second
+    // toggle controlled the first card's body. The slug stays as a readable
+    // suffix only.
+    let body_id = use_hook(|| body_region_id(&props.title));
 
     rsx! {
         div { class: "{class}",
@@ -95,6 +110,7 @@ pub fn CollapsibleCard(props: CollapsibleCardProps) -> Element {
                     "flex items-start flex-wrap justify-between gap-x-4 gap-y-2 px-6 pt-6 pb-4 border-b border-line"
                 },
                 div { class: "min-w-0 flex-1",
+                    // SPEC-5.13.2
                     button {
                         r#type: "button",
                         class: "flex items-center gap-2 text-left",
@@ -110,6 +126,7 @@ pub fn CollapsibleCard(props: CollapsibleCardProps) -> Element {
                             ChevronRightIcon { size: IconSize::Small, class: "text-subtle".to_string() }
                         }
                         h3 { class: "text-lg font-medium text-content", "{props.title}" }
+                        // SPEC-5.13.4
                         if let Some(count) = props.count {
                             span {
                                 class: "ml-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted",
@@ -117,22 +134,44 @@ pub fn CollapsibleCard(props: CollapsibleCardProps) -> Element {
                             }
                         }
                     }
+                    // SPEC-5.13.5
                     if !props.subtitle.is_empty() {
                         // Aligned with the title rather than the chevron, so the
                         // two lines of heading read as one block.
                         p { class: "mt-1 ml-6 text-sm text-muted", "{props.subtitle}" }
                     }
                 }
+                // SPEC-5.13.3
                 div { class: "flex flex-wrap items-center gap-2",
                     {props.actions}
                 }
             }
+            // SPEC-5.13.1
             if open() {
                 div { id: "{body_id}", class: "{body_class}",
                     {props.children}
                 }
             }
         }
+    }
+}
+
+/// MAPPS-1243: two cards with the same (or same-slugging) title get
+/// distinct body ids.
+#[cfg(test)]
+mod body_id_tests {
+    use super::body_region_id;
+
+    #[test]
+    fn same_titles_get_distinct_ids() {
+        let a = body_region_id("Notes");
+        let b = body_region_id("Notes");
+        assert_ne!(a, b);
+        assert_ne!(body_region_id("A B"), body_region_id("A-B"));
+        assert!(
+            a.starts_with("lc-collapsible-") && a.ends_with("-notes"),
+            "{a}"
+        );
     }
 }
 

@@ -20,6 +20,7 @@ name: mokosh-types pin drift
 
 on:
   schedule:
+    # SPEC-1.8.11: the weekly strict pin-drift check, ungated from any pull request.
     # 07:00 UTC on Mondays: a distance to close during the week, not a
     # notification that arrives mid-review.
     - cron: '0 7 * * 1'
@@ -31,7 +32,7 @@ jobs:
     name: how far behind is the pin
     # Medium label: `cargo update` and git reads only; the base image ships
     # cargo and nothing here compiles or links.
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_BASE_MEDIUM }}
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
 
     steps:
       - name: Clone the repository

@@ -70,16 +70,16 @@ production container injects into `window.__MOKOSH_CONFIG__` is settable here
 by the same name. That includes the MAPPS-509 branding keys (`brand_name`,
 `brand_logo_url`, `brand_hero_url`), so a desktop install brands itself the
 same way a hosted deployment does, down to the OS window title. See
-[deployment-branding.md](deployment-branding.md) for what each key changes;
+[branding.md](public/branding.md) for what each key changes;
 the container-side half of that document (Caddy, `entrypoint.sh`,
 `index.html`) does not apply here.
 
 mokosh-server has to accept the desktop client's requests through CORS.
 `mokosh-server`'s CORS allowlist is exact-match and credentialed (no wildcard
 with credentials on), so `CORS_ORIGIN` needs the desktop webview's document
-origin verbatim, not the browser SPA's origin. `dioxus-desktop` 0.7.7 (see
-`Cargo.lock`) fixes that origin per OS at compile time
-(`dioxus-desktop-0.7.7/src/protocol.rs:15-22`, mirrored in
+origin verbatim, not the browser SPA's origin. `dioxus-desktop` (see
+`Cargo.lock` for the pinned version) fixes that origin per OS at compile time
+(`protocol.rs`'s per-OS `BASE_URI` constants, mirrored in
 `src/platform/desktop_origin.rs`), so add the origin for the OS the desktop
 build targets:
 

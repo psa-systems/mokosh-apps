@@ -18,16 +18,21 @@ Live staging: **<https://msp.a8n.systems>**. This repository is what serves that
 
 Everything else is in [`docs/`](docs/README.md), indexed there in full:
 
+- [specification.md](docs/specification.md) - the normative, numbered requirement set the code cites
 - [quickstart.md](docs/quickstart.md) - get a fresh clone serving in the browser
 - [architecture.md](docs/architecture.md) - the stack, the source layout, the cargo features, and what a build produces
 - [recipes.md](docs/recipes.md) - the task runner, recipe by recipe
 - [desktop.md](docs/desktop.md) - the native desktop build
-- [self-hosting.md](docs/self-hosting.md) - run the published image, and every runtime environment variable
+- [self-hosting.md](docs/public/self-hosting.md) - run the published image, and every runtime environment variable
 - [client-server-integration.md](docs/client-server-integration.md) - how this client reaches mokosh-server, and what the two repositories share on the wire
 
 ## Development happens on Forgejo
 
 The development home for this repository is <https://dev.a8n.run/psa-systems/mokosh-apps>. The [GitHub](https://github.com/psa-systems/mokosh-apps) and [Codeberg](https://codeberg.org/psa-systems/mokosh-apps) copies are read-only mirrors that exist for visibility only: issues and pull requests are disabled there, and no community support runs on the mirrors. File issues and open pull requests on Forgejo.
+
+### Post-bump setup
+
+After pulling the common submodule bump that landed with MAPPS-1310: re-run `just install-hooks` (common's hook flow changed) and export `INTERNAL_NAMES_PROJECT_KEYS` (plus `_HOSTS`, `_IPS`, `_REPOS`) in your dev shell per PSTD-1.2.8. CI stays green; the local `pre-push` hook will fail on the roughly 7,000 pre-existing tracker refs in tracked files until a dedicated follow-up cleans them, and `--no-verify` is not acceptable.
 
 ## Security
 

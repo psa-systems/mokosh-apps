@@ -18,39 +18,15 @@ app := "mokosh-apps"
 pre_commit_mode := "docker"
 dev_image := "ghcr.io/niceguyit/rust-builder-glibc:v1.2.0-rust1.98.1-trixie"
 
-# MAPPS-824: `pre_commit_prepare` is the only host-side hook common.just's
-# shared `pre-commit`/`pre-push` dispatch exposes before its cargo legs run,
-# so it is where this repo's 30+ check-* guard scripts run too, not just
-# css-build (src/main.rs embeds assets/styles.css via asset!(), and that
-# file is gitignored, so Tailwind still has to run on the host before any
-# cargo step in the container). Without this the pre-push hook passed on a
-# change CI then rejected on any of the guards. See pre-commit-guards below.
-pre_commit_prepare := "pre-commit-guards"
+# common's hook rework retired the compiling steps and the wasm pass from
+# pre-push. The variables that drove them (pre_commit_prepare,
+# pre_commit_prepare_fmt, clippy_args, pre_commit_compile, wasm_check,
+# wasm_check_step, wasm_check_args, test_args) are no longer read; CI's
+# check.yml invokes its own cargo steps. The SPEC ids tied to those
+# variables are marked retired in docs/specification.md. pre-commit-guards
+# stays as a standalone recipe (MAPPS-824): developers run it by hand.
 
-# MAPPS-1119: the guards above run on `just pre-push`, not on a fmt-only
-# commit; see docs/recipes.md.
-pre_commit_prepare_fmt := ""
-
-# Mirrors check-clippy and check.yml. The shared default is --all-features,
-# which would turn on `desktop` (linking the system webview) alongside
-# `multi-tenant`, which this repo does not compile anywhere else.
-clippy_args := "--all-targets -- -D warnings"
-
-# The clippy pass above is this repo's host-target typecheck, so the container
-# compile step would only repeat it; the wasm pass is the one CI adds on top.
-pre_commit_compile := "false"
-wasm_check := "true"
-
-# Run the wasm leg through clippy with `-D warnings`, same as `just
-# check-web` and the CI wasm step, so a wasm lint fails at commit
-# time rather than being caught in CI.
-wasm_check_step := "clippy"
-wasm_check_args := "--all-targets -- -D warnings"
-
-# Mirrors check.yml's `cargo test --lib`: the tests live on the library target.
-test_args := "--lib"
-
-# package.json carries the same semver as the crate, so the release bumps both.
+# SPEC-1.11.1: package.json carries the same semver as the crate, so the release bumps both.
 release_version_files := "package.json"
 
 # compose.yml names the dev server's cargo target volume, which is outside the
@@ -65,6 +41,13 @@ dev_extra_volumes := "dev-mokosh-apps-target"
 em_dash_paths := "src docs"
 em_dash_en_dash := "true"
 
+# check.yml pins the secrets-scan composite action by a 40-character commit
+# SHA, which Nosey Parker's Generic Secret rule flags; the CI job already
+# suppresses this exact finding via noseyparker_findings_exclude, so the
+# local commit-msg hook's staged-content scan does the same.
+secrets_noseyparker_findings_exclude := "5ea6a266e38a359ff88be14c9235d517260ad043"
+
+# SPEC-1.8.13: shared recipes from the common submodule.
 import 'common/common.just'
 
 # List available recipes. Keep FIRST: just picks the default recipe by source order.
@@ -77,7 +60,7 @@ default:
 # desktop, clippy, fmt, and the rest of the project's linting/consistency
 # checks).
 [group: 'check']
-check: check-justfile check-ci-parity check-doc-links check-web check-desktop check-clippy check-fmt check-theme-tokens check-theme-storage-key check-scrollbars check-refresh-token-storage check-defined-colors check-runner-labels check-nu-interpolation check-cancel-routes check-auth-error-prose check-confirm-destructive check-delete-result check-class-omissions check-kit-adoption check-ellipsis-glyph check-em-dash check-empty-state check-status-banner check-no-demo-rows check-email-affordance check-dev-sso-scheme check-sort-keys check-per-page-cap check-types-pin check-prose-layer check-field-value-binding check-hooks-before-return check-page-width check-fetch-error-logging check-loading-recipe check-company-id-copy check-card-headings check-config-docs
+check: check-justfile check-ci-parity check-doc-links check-web check-desktop check-clippy check-fmt check-theme-tokens check-theme-storage-key check-scrollbars check-refresh-token-storage check-defined-colors check-runner-labels check-nu-interpolation check-cancel-routes check-auth-error-prose check-confirm-destructive check-delete-result check-class-omissions check-kit-adoption check-ellipsis-glyph check-em-dash check-empty-state check-status-banner check-no-demo-rows check-email-affordance check-dev-sso-scheme check-sort-keys check-per-page-cap check-types-pin check-prose-layer check-field-value-binding check-hooks-before-return check-admin-gate check-confirmed-toggle check-page-width check-fetch-error-logging check-loading-recipe check-company-id-copy check-card-headings check-config-docs check-develop-model
 
 # MAPPS-682: clippy, not check, and `-D warnings`, so the browser target fails
 # on a finding instead of printing it. Mirrors check-clippy and check.yml.
@@ -133,6 +116,22 @@ check-page-width:
     bash scripts/check-page-width.sh --self-test
     bash scripts/check-page-width.sh
 
+# MAPPS-1211: `SurfaceVisibility::StaffAdmin` only hides a tile from the hub. The route stays reachable, so a StaffAdmin page that never refuses shows a non-admin an editor they cannot save from. --self-test first, so a guard that stopped guarding fails loudly.
+# SPEC-2.8.1: self-test first, then the real scan.
+[doc("Fail if a StaffAdmin settings surface renders its page to a non-admin (MAPPS-1211).")]
+[group: 'check']
+check-admin-gate:
+    bash scripts/check-admin-gate.sh --self-test
+    bash scripts/check-admin-gate.sh
+
+# MAPPS-1212: a click toggles a checkbox's DOM node whatever the vdom carries, and dioxus does not mark `checked` volatile, so a cancelled confirmation leaves the box showing a value nothing wrote. --self-test first, so a guard that stopped guarding fails loudly.
+# SPEC-2.8.1: self-test first, then the real scan.
+[doc("Fail if a checkbox that asks for confirmation renders only the server's answer (MAPPS-1212).")]
+[group: 'check']
+check-confirmed-toggle:
+    bash scripts/check-confirmed-toggle.sh --self-test
+    bash scripts/check-confirmed-toggle.sh
+
 # MAPPS-602: a hook after an early return poisons the Dioxus runtime.
 [doc("Fail if a component calls a hook after an early return (MAPPS-602).")]
 [group: 'check']
@@ -165,9 +164,10 @@ check-defined-colors:
     bash scripts/check-defined-colors.sh --self-test
     bash scripts/check-defined-colors.sh
 
-# MAPPS-398 / DEV-769: keep check.yml on the heavy runner label, no *_LATEST labels, no run-time package installs
+# MAPPS-398 / DEV-769: keep check.yml on the heavy runner label, no run-time package installs
 [group: 'check']
 check-runner-labels:
+    bash scripts/check-runner-labels.sh --self-test
     bash scripts/check-runner-labels.sh
 
 # MAPPS-680: a literal parenthesis inside a Nushell `$"..."` string is a subexpression, so `(MAPPS-421)` ran as an external command and killed the publish job after the image was already pushed. `nu --ide-check` parses it clean, because the failure is at run time. --self-test first, so a guard that stopped guarding fails loudly.
@@ -284,7 +284,14 @@ check-ci-parity:
     bash scripts/check-ci-parity.sh --self-test
     bash scripts/check-ci-parity.sh
 
+# SPEC-1.12.10: guards the develop branch model shape across check.yml, build-oci-image.yml, publish-docs.yml and types-pin-drift.yml. Fails a silent revert of the PR/push split or the image-publisher mode table. --self-test first.
+[group: 'check']
+check-develop-model:
+    nu scripts/check-develop-model.nu --self-test
+    nu scripts/check-develop-model.nu
+
 # MAPPS-1027: fails if docs/configuration.md disagrees with config/variables.toml or with the actual `${MOKOSH_...}` reads in oci-build/entrypoint.sh. --self-test first, so a guard that stopped guarding fails loudly.
+# SPEC-1.2.1: generated docs must derive from config/variables.toml, checked for drift here.
 [group: 'check']
 check-config-docs:
     nu scripts/config-docs.nu self-test
@@ -306,12 +313,14 @@ config-release-notes version:
     nu scripts/config-docs.nu release-notes {{version}}
 
 # MAPPS-525: fail when a shared-DTO change on mokosh-server main would otherwise sit unnoticed behind a pin nobody advances. MAPPS-537 narrowed it to moves where crates/mokosh-types actually differs, so another repository merging anything at all no longer turns this red. Needs network. --self-test first, so a guard that stopped guarding fails loudly.
+# SPEC-1.7.1, SPEC-1.5.9: pin-drift guard; --self-test runs before the real check.
 [group: 'check']
 check-types-pin:
     bash scripts/check-types-pin.sh --self-test
     bash scripts/check-types-pin.sh
 
 # MAPPS-537: the pre-MAPPS-537 rule, where any lock move is a finding. What `types-pin-drift.yml` runs weekly, kept here so the catch-up distance can be read on demand. Not part of `just check`: it is deliberately allowed to be red.
+# SPEC-1.8.11: the strict variant the weekly drift workflow runs.
 [group: 'check']
 check-types-pin-strict:
     bash scripts/check-types-pin.sh --self-test
@@ -398,12 +407,14 @@ pre-commit-guards:
     ^just check-types-pin-docker
 
 # Install JS dependencies
+# SPEC-1.11.2: installs the package.json development dependencies.
 [private]
 [group: 'hooks']
 ensure-npm:
     @test -d node_modules || bun install
 
 # Build Tailwind CSS once
+# SPEC-1.3.4: same input and output files as the package.json scripts, unminified.
 [group: 'css']
 css-build: ensure-npm
     bun x @tailwindcss/cli --input input.css --output assets/styles.css
@@ -528,6 +539,7 @@ test:
 # Build release WASM bundle. PMS-884: `--features web` because dx substitutes
 # its own feature list for this crate's defaults; without a renderer feature
 # the bundle builds and then panics on launch.
+# SPEC-1.8.1: regenerate the stylesheet, then build with the web feature explicit.
 [group: 'build']
 build: css-build
     dx build --release --features web
@@ -564,6 +576,7 @@ check-oci-runtime:
     bash scripts/check-oci-runtime.sh --self-test
     bash scripts/check-oci-runtime.sh
 
+# SPEC-1.8.6: build oci-build/Dockerfile with buildx from the repository root.
 # Build OCI image for validation
 [group: 'check']
 check-docker:

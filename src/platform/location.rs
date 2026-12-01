@@ -1,26 +1,29 @@
 //! Where the app thinks it is, and how it leaves (MAPPS-504).
 //!
-//! A desktop window has no URL bar, so every reader here answers `None`
-//! on the native build and each caller falls back to what it already
-//! falls back to when the browser refuses (configured values, the hub
-//! URL, or "not on that route"). That is a real difference, not a
-//! stub pretending to be a browser: the callers were already written
-//! for a `None`, because `web_sys::window()` is itself an `Option`.
+//! A desktop window has no URL bar, so the readers that ask about one
+//! (`search`, `origin`, `host`) answer `None` on the native build and each
+//! caller falls back to what it already falls back to when the browser
+//! refuses (configured values, the hub URL, or "not on that route"). That
+//! is a real difference, not a stub pretending to be a browser: the
+//! callers were already written for a `None`, because `web_sys::window()`
+//! is itself an `Option`.
 //!
-//! [`current_query`] is the exception, and MAPPS-683 is why. A reader
-//! that wants the query the app was NAVIGATED with is not asking about
-//! the URL bar at all: a `Link` pushes its target verbatim into the
-//! router's history on both hosts, so the router can answer it on the
-//! desktop too.
+//! [`current_query`] (MAPPS-683) and `pathname` (MAPPS-697) are the
+//! exceptions. A reader that wants the path or query the app was
+//! NAVIGATED to is not asking about the URL bar at all: a `Link` pushes its
+//! target verbatim into the router's history on both hosts, so the router
+//! answers them on the desktop too.
 
 /// Path component of the current URL, e.g. `/onboarding/profile`.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.37.1
 pub fn pathname() -> Option<String> {
     web_sys::window()?.location().pathname().ok()
 }
 
 /// Query string of the current URL, leading `?` included.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.37.1
 pub fn search() -> Option<String> {
     web_sys::window()?.location().search().ok()
 }
@@ -40,6 +43,7 @@ pub fn search() -> Option<String> {
 /// prefill that quietly does not arrive looks exactly like a link that
 /// forgot to carry it.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.37.4, SPEC-3.37.5
 pub fn current_query() -> Option<String> {
     let Some(win) = web_sys::window() else {
         tracing::warn!("no window to read the current query string from");
@@ -55,6 +59,7 @@ pub fn current_query() -> Option<String> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.4, SPEC-3.37.5
 pub fn current_query() -> Option<String> {
     router_route_string("current query string")
         .as_deref()
@@ -69,6 +74,7 @@ pub fn current_query() -> Option<String> {
 /// a prefill or a guard bypass that quietly does not resolve looks the
 /// same as an unset one.
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.3, SPEC-3.37.5: warns instead of answering None silently.
 fn router_route_string(what: &str) -> Option<String> {
     // `try_router` consumes a context, and consuming one outside a
     // Dioxus runtime panics rather than answering `None`. The host test
@@ -88,6 +94,7 @@ fn router_route_string(what: &str) -> Option<String> {
 ///
 /// `None` for a route with no query or an empty one, so a caller cannot
 /// tell "no query" from "a query of nothing" and act on the difference.
+// SPEC-3.37.4
 fn query_of(route: &str) -> Option<String> {
     // A fragment ends the query, and the router's route strings can
     // carry one (`Route::from_str` splits `#` off before `?`).
@@ -107,6 +114,7 @@ fn query_of(route: &str) -> Option<String> {
 /// `router_route_string` decides when to answer `None` instead, and does
 /// so with a `warn`.
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.3
 fn path_of(route: &str) -> String {
     let route = route.split('#').next().unwrap_or(route);
     route
@@ -120,18 +128,29 @@ fn path_of(route: &str) -> String {
 /// credential that arrived in the URL does not linger in browser history
 /// (MAPPS-336, MAPPS-919). Browser-only: a desktop window has no URL bar.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.37.6: replaces the entry so a credential in the URL does not linger in history.
 pub fn replace_state(url: &str) {
-    if let Some(history) = web_sys::window().and_then(|w| w.history().ok()) {
-        let _ = history.replace_state_with_url(&wasm_bindgen::JsValue::NULL, "", Some(url));
+    // MAPPS-1236: a failure here leaves a credential in the address bar and
+    // in history, so it is logged. Only the path: the query is what is
+    // being scrubbed.
+    let path = url.split(['?', '#']).next().unwrap_or_default();
+    let Some(history) = web_sys::window().and_then(|w| w.history().ok()) else {
+        tracing::error!("no history to rewrite the address bar to {path}");
+        return;
+    };
+    if let Err(e) = history.replace_state_with_url(&wasm_bindgen::JsValue::NULL, "", Some(url)) {
+        tracing::error!("could not rewrite the address bar to {path}: {e:?}");
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.6
 pub fn replace_state(_url: &str) {}
 
 /// Drop the query string from the address bar, keeping the path. For the
 /// routes whose token arrives as `?token=`.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.37.6
 pub fn strip_url_query() {
     if let Some(path) = pathname() {
         replace_state(&path);
@@ -139,16 +158,19 @@ pub fn strip_url_query() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.6
 pub fn strip_url_query() {}
 
 /// Scheme + host + port, e.g. `https://msp.example.com`.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.37.1
 pub fn origin() -> Option<String> {
     web_sys::window()?.location().origin().ok()
 }
 
 /// Host + port, e.g. `msp.example.com`.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.37.1
 pub fn host() -> Option<String> {
     web_sys::window()?.location().host().ok()
 }
@@ -156,6 +178,7 @@ pub fn host() -> Option<String> {
 /// Replace the current document with `url`, leaving no history entry.
 /// Used for the hand-off to the OP's logout endpoint.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.37.7
 pub fn replace(url: &str) {
     let Some(win) = web_sys::window() else {
         tracing::error!("no window to navigate to {url}");
@@ -175,6 +198,7 @@ pub fn replace(url: &str) {
 /// that cannot be navigated it has to fail rather than silently open
 /// something that can never return.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.37.9: fails on a host that cannot be navigated and returned to.
 pub fn set_href(url: &str) -> Result<(), String> {
     web_sys::window()
         .ok_or_else(|| "no window".to_string())?
@@ -187,6 +211,7 @@ pub fn set_href(url: &str) -> Result<(), String> {
 /// reloading, so the caller can offer something else instead of leaving
 /// a dead control on screen.
 #[cfg(target_arch = "wasm32")]
+// SPEC-3.37.11
 pub fn reload() -> bool {
     let Some(win) = web_sys::window() else {
         return false;
@@ -211,6 +236,7 @@ pub fn reload() -> bool {
 /// because a guard bypass (`on_onboarding_route`) that quietly does not
 /// resolve is the exact defect this closes.
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.3
 pub fn pathname() -> Option<String> {
     router_route_string("current pathname")
         .as_deref()
@@ -218,16 +244,19 @@ pub fn pathname() -> Option<String> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.2
 pub fn search() -> Option<String> {
     None
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.2
 pub fn origin() -> Option<String> {
     None
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.2
 pub fn host() -> Option<String> {
     None
 }
@@ -245,6 +274,7 @@ pub fn host() -> Option<String> {
 /// itself (MAPPS-815); a caller that needs that has to clear it before
 /// calling this.
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.8
 pub fn replace(url: &str) {
     if let Err(e) = open::that_detached(url) {
         tracing::error!("could not open {url} in a browser: {e}");
@@ -256,6 +286,7 @@ pub fn replace(url: &str) {
 /// redirect, is an RFC 8252 loopback exchange here instead (MAPPS-505,
 /// `crate::platform::loopback`).
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.9
 pub fn set_href(_url: &str) -> Result<(), String> {
     Err("this build cannot follow a browser redirect".to_string())
 }
@@ -272,6 +303,7 @@ pub fn set_href(_url: &str) -> Result<(), String> {
 /// Native only. The browser build hands the OP the document itself, via
 /// [`set_href`].
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.10: the error is returned because the sign-in flow would otherwise wait forever.
 pub fn open_external(url: &str) -> Result<(), String> {
     open::that_detached(url).map_err(|e| format!("could not open {url} in a browser: {e}"))
 }
@@ -279,8 +311,53 @@ pub fn open_external(url: &str) -> Result<(), String> {
 /// There is no document to reload; the caller substitutes its own
 /// recovery (see the error screen in `lib.rs`, which navigates home).
 #[cfg(not(target_arch = "wasm32"))]
+// SPEC-3.37.11
 pub fn reload() -> bool {
     false
+}
+
+/// MAPPS-1236: the module doc and the browser `replace_state`, pinned in
+/// source (the latter needs a browser to drive).
+#[cfg(test)]
+mod mapps_1236_tests {
+    const SRC: &str = include_str!("location.rs");
+
+    fn code_only() -> String {
+        let end = SRC
+            .find("mod mapps_1236_tests")
+            .expect("this module is in this file");
+        SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn the_module_doc_names_both_router_backed_readers() {
+        let doc: String = SRC
+            .lines()
+            .take_while(|l| l.starts_with("//!"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(!doc.contains("every reader here answers `None`"), "{doc}");
+        assert!(doc.contains("`pathname` (MAPPS-697)"), "{doc}");
+        assert!(doc.contains("[`current_query`] (MAPPS-683)"), "{doc}");
+    }
+
+    #[test]
+    fn a_failed_address_bar_rewrite_is_logged_without_its_query() {
+        let code = code_only();
+        let at = code
+            .find("pub fn replace_state(url: &str) {")
+            .expect("the browser replace_state");
+        let body = &code[at..at + 700.min(code.len() - at)];
+        assert!(
+            !body.contains("let _ = history.replace_state_with_url"),
+            "{body}"
+        );
+        assert!(
+            body.contains("could not rewrite the address bar to {path}"),
+            "{body}"
+        );
+        assert!(body.contains("split(['?', '#'])"), "{body}");
+    }
 }
 
 #[cfg(test)]
