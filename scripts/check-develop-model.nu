@@ -52,28 +52,27 @@ def run-check-yml [body: string]: nothing -> list<string> {
     if not ($body | str contains "github.event_name == 'pull_request'") {
         $failures = ($failures | append "check.yml: no `github.event_name == 'pull_request'` guard found \(SPEC-1.12.1\)")
     }
-    if not ($body | str contains "github.event_name == 'push'") {
-        $failures = ($failures | append "check.yml: no `github.event_name == 'push'` guard found \(SPEC-1.12.2\)")
-    }
     if not (line-starts-with-head $body "check") {
         $failures = ($failures | append "check.yml: PR-minimal job `check:` is missing \(SPEC-1.12.1\)")
     }
     if not (line-starts-with-head $body "check-full") {
-        $failures = ($failures | append "check.yml: push-only job `check-full:` is missing \(SPEC-1.12.2\)")
+        $failures = ($failures | append "check.yml: PR-into-main job `check-full:` is missing \(SPEC-1.12.2\)")
     }
     if not (line-starts-with-head $body "dependency-scan") {
-        $failures = ($failures | append "check.yml: push-only job `dependency-scan:` is missing \(SPEC-1.12.6\)")
+        $failures = ($failures | append "check.yml: PR-only job `dependency-scan:` is missing \(SPEC-1.12.6\)")
     }
-    # MAPPS-1313: check-full and dependency-scan gate on push to develop only,
-    # not on every push. Each must carry the `github.ref == 'refs/heads/develop'`
-    # guard alongside the `push` event guard.
-    for job in [check-full dependency-scan] {
-        let guard = $"github.event_name == 'push' && github.ref == 'refs/heads/develop'"
-        if not ($body | str contains $guard) {
-            $failures = ($failures | append $"check.yml: `($job)` must carry `if: ${{ ($guard) }}` \(SPEC-1.12.2 / SPEC-1.12.6, MAPPS-1313\)")
-            # One miss covers either job; no need to re-report per job.
-            break
-        }
+    # SPEC-1.12.2 / MAPPS-1313: check-full gates on a PR whose base is main,
+    # so the develop-to-main promotion PR blocks merge on the full suite but
+    # a PR into develop stays quick.
+    let check_full_guard = "github.event_name == 'pull_request' && github.base_ref == 'main'"
+    if not ($body | str contains $check_full_guard) {
+        $failures = ($failures | append $"check.yml: `check-full` must carry `if: ${{ ($check_full_guard) }}` \(SPEC-1.12.2, MAPPS-1313\)")
+    }
+    # SPEC-1.12.6 / MAPPS-1313: dependency-scan gates on every pull request,
+    # so a known vulnerability blocks the merge regardless of target branch.
+    let dep_scan_guard = "github.event_name == 'pull_request'"
+    if not ($body | str contains $"if: ${{ ($dep_scan_guard) }}") {
+        $failures = ($failures | append $"check.yml: `dependency-scan` must carry `if: ${{ ($dep_scan_guard) }}` \(SPEC-1.12.6, MAPPS-1313\)")
     }
     if not ($body | str contains "cancel-in-progress: ${{ github.event_name == 'pull_request' }}") {
         $failures = ($failures | append "check.yml: concurrency must cancel-in-progress only on pull_request \(SPEC-1.12.5\)")
