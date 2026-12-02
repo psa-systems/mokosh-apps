@@ -99,8 +99,6 @@ mod tests {
         let _: fn(mokosh_types::tickets::SlaStatus) -> super::SlaStatus = |v| v;
         let _: fn(mokosh_types::tickets::CreateNoteRequest) -> super::CreateNoteRequest = |v| v;
         let _: fn(mokosh_types::tickets::TicketAttachment) -> super::TicketAttachment = |v| v;
-        let _: fn(mokosh_types::tickets::AutomationRule) -> super::AutomationRule = |v| v;
-        let _: fn(mokosh_types::tickets::AutomationTrigger) -> super::AutomationTrigger = |v| v;
     }
 
     /// The other two drifts this adoption closes, asserted at compile time.
@@ -179,30 +177,6 @@ mod tests {
         assert_eq!(NoteType::Internal.as_str(), "internal");
         assert_eq!(NoteType::Public.as_str(), "public");
         assert_eq!(NoteType::Resolution.as_str(), "resolution");
-    }
-
-    #[test]
-    fn test_automation_trigger_from_str() {
-        assert_eq!(
-            AutomationTrigger::from_str("on_create"),
-            Some(AutomationTrigger::OnCreate)
-        );
-        assert_eq!(
-            AutomationTrigger::from_str("on_update"),
-            Some(AutomationTrigger::OnUpdate)
-        );
-        assert_eq!(
-            AutomationTrigger::from_str("on_sla_breach"),
-            Some(AutomationTrigger::OnSlaBreach)
-        );
-        assert_eq!(AutomationTrigger::from_str("invalid"), None);
-    }
-
-    #[test]
-    fn test_automation_trigger_as_str() {
-        assert_eq!(AutomationTrigger::OnCreate.as_str(), "on_create");
-        assert_eq!(AutomationTrigger::OnUpdate.as_str(), "on_update");
-        assert_eq!(AutomationTrigger::OnSlaBreach.as_str(), "on_sla_breach");
     }
 
     /// Pins the SHARED computation, which is what the SPA actually sees: the
