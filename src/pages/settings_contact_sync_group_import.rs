@@ -234,10 +234,10 @@ fn GroupImportBody(vendor: Vendor) -> Element {
     let mut selected: Signal<Option<BTreeSet<String>>> = use_signal(|| None);
     let mut step = use_signal(|| Step::Choose);
     let mut exact: Signal<Option<Result<Totals, String>>> = use_signal(|| None);
-    // MAPPS-1173: bumped every time `review` is called, so a response that
-    // resolves after a later call has already bumped it is a response for a
-    // superseded selection and gets dropped instead of overwriting `exact`.
-    // SPEC-8.10.1: generation counter that lets a stale preview be dropped.
+    // SPEC-8.10.1: generation counter bumped every time `review` is called, so
+    // a response that resolves after a later call has already bumped it is a
+    // response for a superseded selection and gets dropped instead of
+    // overwriting `exact`.
     let mut review_generation = use_signal(|| 0u64);
     let mut error = use_signal(String::new);
     let mut starting = use_signal(|| false);
