@@ -8,9 +8,10 @@
 use dioxus::prelude::*;
 
 use crate::components::{
-    use_page_title, Badge, BadgeVariant, Button, ButtonVariant, Card, ConfirmDialog, DataTable,
-    BannerTone, ErrorBanner, IconSize, Input, MailIcon, PageHeader, Select, SelectOption, StatusBanner, Table, TableBody,
-    TableCell, TableEmpty, TableHead, TableHeader, TableLoading, TableRow,
+    use_page_title, Badge, BadgeVariant, BannerTone, Button, ButtonVariant, Card, ConfirmDialog,
+    DataTable, ErrorBanner, IconSize, Input, MailIcon, PageHeader, Select, SelectOption,
+    StatusBanner, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableLoading,
+    TableRow,
 };
 use crate::hooks::auth::use_auth;
 use crate::modules::auth::UserRole;
