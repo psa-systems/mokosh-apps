@@ -179,7 +179,7 @@ mod tests {
         assert_eq!(NoteType::Resolution.as_str(), "resolution");
     }
 
-/// Pins the SHARED computation, which is what the SPA actually sees: the
+    /// Pins the SHARED computation, which is what the SPA actually sees: the
     /// server calls `compute_sla_status` itself and sends the result on the
     /// ticket payload.
     ///
