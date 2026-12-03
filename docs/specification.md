@@ -541,7 +541,7 @@ and the new SPEC-1.12.x citation.
   workflow runs.
 - **SPEC-1.12.4**: The check workflow's `pull_request:` trigger must list
   exactly `develop` and `main` and must NOT carry a `paths-ignore` list
-  (STD-3.1), so the required-check report reaches the PR for every diff. The
+  (PSTD-1.3.1), so the required-check report reaches the PR for every diff. The
   `classify-diff` step inside the `check` job skips the heavy compile legs
   when the diff is non-code.
 - **SPEC-1.12.5**: The check workflow's `concurrency` must cancel only on
