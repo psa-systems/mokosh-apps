@@ -1,7 +1,7 @@
 //! Shared, session-scoped cache for the ticket saved-views list
-//! (`GET /tickets/saved-views`), MAPPS-998 slice 2.
+//! (`GET /tickets/saved-views`).
 //!
-//! Same shape as [`crate::hooks::kb_categories`] (MAPPS-860): the Views
+//! Same shape as [`crate::hooks::kb_categories`]: the Views
 //! `Select` on the Tickets list is the only consumer today, but routing it
 //! through [`crate::hooks::shared_list`] means a future consumer (a
 //! dashboard widget, say) shares the one fetch instead of adding its own.
