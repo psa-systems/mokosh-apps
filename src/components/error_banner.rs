@@ -1,4 +1,4 @@
-//! Shared inline status banner (MAPPS-418, MAPPS-439).
+//! Shared inline status banner.
 //!
 //! One home for the compact banner recipe that was hand-rolled across ~13
 //! pages (and diverged into a few tints). Callers pass the message as
@@ -6,9 +6,9 @@
 //! Unlike the heavier icon + title [`crate::components::Alert`], this is the
 //! icon-less, single-line banner shown above a form or list.
 //!
-//! MAPPS-418 landed the red one only, so the success, warning and info states
-//! stayed hand-rolled in six different recipes. [`StatusBanner`] generalizes it
-//! over [`BannerTone`]: one shape, the hue swapped per tone (MAPPS-412 recipe:
+//! The original red-only banner left the success, warning and info states
+//! hand-rolled in six different recipes. [`StatusBanner`] generalizes it
+//! over [`BannerTone`]: one shape, the hue swapped per tone (recipe:
 //! `dark:bg-{hue}-950/30` + `dark:border-{hue}-900`). [`ErrorBanner`] is a thin
 //! alias over `BannerTone::Error` so the existing call sites are untouched.
 
@@ -60,7 +60,7 @@ pub struct StatusBannerProps {
     class: String,
 }
 
-/// Compact inline status banner (MAPPS-439). Renders the standardized recipe
+/// Compact inline status banner. Renders the standardized recipe
 /// for `tone`; the message is passed as `children`.
 #[component]
 pub fn StatusBanner(props: StatusBannerProps) -> Element {
@@ -81,7 +81,7 @@ pub struct ErrorBannerProps {
     class: String,
 }
 
-/// Compact inline error banner (MAPPS-418): [`StatusBanner`] at
+/// Compact inline error banner: [`StatusBanner`] at
 /// [`BannerTone::Error`], kept as its own name for the existing call sites.
 #[component]
 pub fn ErrorBanner(props: ErrorBannerProps) -> Element {
