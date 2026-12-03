@@ -2,11 +2,11 @@
 //! user roster, ...), fetched once a page asks for it and shared by every
 //! page after that.
 //!
-//! MAPPS-1001: each list used to put its "a page asked" flag in context as a
-//! bare `Signal<bool>`. Dioxus keys context by type, so every provider replaced
-//! the one before it and every page set the last list's flag: only tax rates
-//! ever loaded. [`Wanted`] is keyed by the row type, so two lists cannot share
-//! a flag.
+//! Each list used to put its "a page asked" flag in context as a bare
+//! `Signal<bool>`. Dioxus keys context by type, so every provider
+//! replaced the one before it and every page set the last list's flag:
+//! only tax rates ever loaded. [`Wanted`] is keyed by the row type, so
+//! two lists cannot share a flag.
 
 use std::future::Future;
 use std::marker::PhantomData;
@@ -264,17 +264,17 @@ mod tests {
         ]
     }
 
-    /// MAPPS-1001: with every provider mounted in one scope, as `main.rs`
-    /// does, asking for one list sets that list's flag and no other.
+    /// With every provider mounted in one scope, as `main.rs` does,
+    /// asking for one list sets that list's flag and no other.
     #[tokio::test]
     async fn each_list_has_its_own_wanted_flag_in_one_scope() {
         for asked in LISTS {
             let seen: Seen = Rc::default();
             let mut dom = VirtualDom::new_with_props(
                 |(asked, seen): (List, Seen)| {
-                    // MAPPS-1010: the roster provider now reads the auth
-                    // context to choose its source endpoint, so this scope
-                    // needs one, same as the real App root provides via
+                    // The roster provider reads the auth context to
+                    // choose its source endpoint, so this scope needs one,
+                    // same as the real App root provides via
                     // `use_auth_provider`.
                     let auth_signal = use_signal(crate::hooks::auth::AuthContext::default);
                     use_context_provider(|| auth_signal);
@@ -303,8 +303,8 @@ mod tests {
         }
     }
 
-    /// A list asked for before sign-in does not fetch, then fetches once the
-    /// access token is set (MAPPS-1001: retried once authenticated).
+    /// A list asked for before sign-in does not fetch, then fetches once
+    /// the access token is set (retried once authenticated).
     #[tokio::test]
     async fn a_list_asked_for_before_sign_in_fetches_once_signed_in() {
         thread_local! {
