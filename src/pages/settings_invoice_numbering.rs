@@ -1,7 +1,7 @@
-//! Settings > Billing & SLA > Invoice Numbering (MAPPS-938).
+//! Settings > Billing & SLA > Invoice Numbering.
 //!
 //! Which shape a new invoice's number takes, the tenant setting
-//! `billing_prefs/invoice_numbering` (PMS-979). Until this it was reachable
+//! `billing_prefs/invoice_numbering`. Until this it was reachable
 //! only through `PUT /api/v1/settings` with an admin bearer, so an MSP whose
 //! customers now read invoice numbers in the portal had no way here to move
 //! off numbers that say nothing about whose invoice they are.
@@ -177,7 +177,7 @@ fn InvoiceNumberingSettingsBody() -> Element {
                 SettingsBreadcrumb { current: Route::SettingsInvoiceNumbering {} }
             },
         }
-        // MAPPS-966: the error banner and the card are gapped, not stacked.
+        // The error banner and the card are gapped, not stacked.
         div { class: "space-y-6",
             if !error().is_empty() {
                 ErrorBanner { "{error}" }
