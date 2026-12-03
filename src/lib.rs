@@ -3014,6 +3014,14 @@ mod emailed_link_routes {
             "/settings/integrations/google-contacts?contact_sync=connected",
         ),
         (
+            "contact_sync::complete_connect (Microsoft)",
+            "/settings/integrations/microsoft-contacts?contact_sync=connected",
+        ),
+        (
+            "contact_sync::complete_connect (Microsoft, failed)",
+            "/settings/integrations/microsoft-contacts?contact_sync=failed",
+        ),
+        (
             "invoice_issuer::consent_return (xero, connected)",
             "/settings/integrations/xero?invoice_issuer=connected",
         ),
