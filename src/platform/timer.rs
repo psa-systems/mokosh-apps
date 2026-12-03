@@ -1,4 +1,4 @@
-//! Async sleeps (MAPPS-504).
+//! Async sleeps.
 
 /// Yield for `ms` milliseconds.
 ///
