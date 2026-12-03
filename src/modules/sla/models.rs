@@ -18,7 +18,7 @@ use uuid::Uuid;
 // `crate::utils::Paginated` envelope. We read `meta.total` for the
 // DataTable pager; the rest of `meta` is ignored.
 
-// --- Policies (PMS-108) --------------------------------------------------
+// --- Policies ------------------------------------------------------------
 
 /// Mirror of the server `SlaPolicyResponse`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -47,7 +47,7 @@ pub struct UpsertSlaPolicyRequest {
     pub is_default: bool,
 }
 
-// --- Targets (PMS-109) ---------------------------------------------------
+// --- Targets -------------------------------------------------------------
 
 /// Mirror of the server `SlaTargetResponse`. `first_response_hours` /
 /// `resolution_hours` are `Decimal` server-side. Under the `rust_decimal`
@@ -82,7 +82,7 @@ pub struct UpsertSlaTargetRequest {
     pub operational_hours: String,
 }
 
-// --- Business hours (PMS-110) --------------------------------------------
+// --- Business hours ------------------------------------------------------
 
 /// Mirror of the server `BusinessHoursResponse`. `schedule` is an opaque
 /// per-day-windows JSON blob; the client edits it as raw JSON text.
@@ -110,7 +110,7 @@ pub struct UpsertBusinessHoursRequest {
     pub is_default: bool,
 }
 
-// --- Holiday calendars (PMS-111) -----------------------------------------
+// --- Holiday calendars ---------------------------------------------------
 
 /// Mirror of the server `HolidayCalendarResponse`. `holidays` is an opaque
 /// list of `{date, name}` entries; edited as raw JSON text on the client.
