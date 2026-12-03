@@ -1,4 +1,4 @@
-//! MAPPS-510: standalone forgot-password page.
+//! Standalone forgot-password page.
 //!
 //! Renders locally when the SPA is running in standalone mode (no
 //! OIDC issuer configured). Submits to
