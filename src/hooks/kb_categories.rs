@@ -1,7 +1,7 @@
 //! Shared, session-scoped cache for the KB category list
 //! (`GET /kb/categories`).
 //!
-//! MAPPS-940: `knowledge_base.rs`'s home page, article list, article detail,
+//! `knowledge_base.rs`'s home page, article list, article detail,
 //! and article editor each ran their own `use_resource` fetching the same
 //! list on mount. Category create/update (`knowledge_base.rs`'s
 //! create/edit modal) reference [`ENDPOINT`] rather than duplicating the
@@ -17,7 +17,7 @@ use crate::modules::kb::KbCategory;
 // SPEC-4.20.1
 pub const ENDPOINT: &str = "/kb/categories";
 
-/// Provide the shared KB-categories list at the App root (MAPPS-1001: see
+/// Provide the shared KB-categories list at the App root (see
 /// [`crate::hooks::shared_list`]).
 // SPEC-4.20.2
 pub fn use_kb_categories_provider() {
