@@ -1,4 +1,4 @@
-//! Shared trigger+panel popover surface (MAPPS-794).
+//! Shared trigger+panel popover surface.
 //!
 //! Before this, each action menu (the header overflow menu, a contacts row
 //! menu, the KB article menu) built its own `.dropdown-panel` trigger/panel
@@ -11,7 +11,7 @@
 //! caller (some need it to close on route change or after an action), so
 //! `Popover` is controlled: it takes `open` plus `ontoggle`/`onclose`.
 //!
-//! MAPPS-508 adds an optional keydown handler on the wrapper `div` so a
+//! An optional keydown handler on the wrapper `div` lets a
 //! menu whose caller uses [`use_dropdown_nav`](crate::hooks::dropdown_nav)
 //! can wire Escape + arrow movement without a per-site DOM listener.
 
@@ -46,7 +46,7 @@ pub struct PopoverProps {
     ontoggle: EventHandler<MouseEvent>,
     /// Fired when the backdrop behind an open panel is clicked.
     onclose: EventHandler<MouseEvent>,
-    /// MAPPS-508: optional keydown handler on the wrapper `div`. A caller
+    /// Optional keydown handler on the wrapper `div`. A caller
     /// wiring `use_dropdown_nav("...").menu()` passes the hook's
     /// `keydown_menu` here so Escape closes the panel and Up/Down move
     /// the internal highlight without a per-site listener. `None` keeps
@@ -67,7 +67,7 @@ pub fn Popover(props: PopoverProps) -> Element {
         div {
             class: "relative",
             // SPEC-5.52.3: forwards bubbled keydown only when the caller opted in.
-            // MAPPS-508: keydown bubbles up from the focused row (or the
+            // Keydown bubbles up from the focused row (or the
             // trigger) to this wrapper, and the caller's `keydown_menu`
             // sees Escape / Up / Down. Emitted only when a caller opts in.
             onkeydown: move |e: KeyboardEvent| {

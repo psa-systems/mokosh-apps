@@ -1,4 +1,4 @@
-//! MAPPS-297: SVG bar chart for the report-detail surface.
+//! SVG bar chart for the report-detail surface.
 //!
 //! Hand-rolled SVG so the SPA does not pull a JS charting library into
 //! the wasm bundle just to render N labelled bars. The chart auto-
@@ -26,7 +26,7 @@ pub struct BarChartProps {
     /// values display as-is).
     #[props(default = false)]
     pub one_decimal: bool,
-    /// The chart's accessible name (MAPPS-1243). The SVG is `role="img"`, so
+    /// The chart's accessible name. The SVG is `role="img"`, so
     /// without one a screen reader announced an unnamed image.
     #[props(default = "Bar chart".to_string())]
     pub title: String,
@@ -70,7 +70,7 @@ pub fn BarChart(props: BarChartProps) -> Element {
 
     rsx! {
         div { class: "overflow-x-auto",
-            // MAPPS-1243: the data as text, for a screen reader. The drawn
+            // The data as text, for a screen reader. The drawn
             // labels are SVG `text` inside an image, which assistive tech
             // does not read row by row.
             ul { class: "sr-only",
@@ -132,7 +132,7 @@ pub fn BarChart(props: BarChartProps) -> Element {
     }
 }
 
-/// MAPPS-1243: the chart has an accessible name and its data as text.
+/// The chart has an accessible name and its data as text.
 #[cfg(test)]
 mod tests {
     use super::value_label;
