@@ -1,4 +1,4 @@
-//! Theme system (MAPPS-259): the curated accent catalog and the WCAG
+//! Theme system: the curated accent catalog and the WCAG
 //! contrast math behind it. Pure data + logic, no web_sys, so it is
 //! native-testable. The runtime application (toggling the base class and
 //! injecting the accent CSS variables on `<html>`) lives in
