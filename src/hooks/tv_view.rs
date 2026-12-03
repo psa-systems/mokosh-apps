@@ -10,7 +10,7 @@
 //!    settings hub surface a link into `/dashboard/tv`.
 //!  - `mokosh_tv_team` (uuid string, empty = unset): when set, the TV
 //!    view scopes both the ticket list and the dashboard KPI aggregate to
-//!    that single team (`?team_id=<uuid>`, the PMS-406 parameter). When
+//!    that single team (`?team_id=<uuid>`). When
 //!    empty, the ticket list falls back to the server-resolved "my teams"
 //!    scope (`?my_teams=true`) and the KPI aggregate stays tenant-wide
 //!    (the dashboard endpoint scopes to one team only, not a union).
