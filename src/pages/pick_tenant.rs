@@ -1,4 +1,4 @@
-//! MAPPS-497 item 6: dedicated `/pick-tenant` route for the
+//! Dedicated `/pick-tenant` route for the
 //! phase-3 `needs_selection` login branch. Reads its state from the
 //! `PENDING_LOGIN` global signal; redirects back to `/login` when the
 //! state is empty (browser refresh, direct deep-link).

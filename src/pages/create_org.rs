@@ -1,4 +1,4 @@
-//! MAPPS-497 item 6: dedicated `/create-org` route for the phase-4
+//! Dedicated `/create-org` route for the phase-4
 //! `needs_setup` login branch (zero-membership self-serve). Reads the
 //! identity_token from the `PENDING_LOGIN` global signal; redirects
 //! back to `/login` when the state is empty.
