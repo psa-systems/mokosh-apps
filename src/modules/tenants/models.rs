@@ -1,6 +1,6 @@
 //! Tenant models and types.
 //!
-//! MAPPS-378: these DTOs are the shared client/server wire contract, so they
+//! These DTOs are the shared client/server wire contract, so they
 //! are sourced from the `mokosh-types` crate rather than re-declared here.
 //! Drift now fails the build instead of silently deserializing to a default.
 //! The previous hand-maintained copies (incl. `TenantStatus::from_str`/`as_str`
