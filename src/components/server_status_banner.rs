@@ -1,4 +1,4 @@
-//! Full-width "server unreachable" banner (MAPPS-333).
+//! Full-width "server unreachable" banner.
 //!
 //! Renders nothing while mokosh-server is reachable (the default), so it
 //! is zero-height and absent on every healthy page. When the central
@@ -42,7 +42,7 @@ pub fn ServerStatusBanner() -> Element {
             div {
                 class: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-center gap-2 text-sm text-center",
                 // User-facing copy only: never the raw CORS / "Failed to
-                // fetch" internals the console may show (MAPPS-333).
+                // fetch" internals the console may show.
                 // SPEC-5.56.2: fixed copy and link; SPEC-5.56.3: no dismiss control.
                 span { class: "font-medium", "Server unreachable. Reconnecting\u{2026}" }
                 // Optional detail affordance: bold + underlined link to the
