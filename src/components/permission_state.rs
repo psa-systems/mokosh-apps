@@ -1,4 +1,4 @@
-//! MAPPS-271: shared "permission required" empty states.
+//! Shared "permission required" empty states.
 //!
 //! Lifts the friendly locked-state UI that `pages::billing` already
 //! used for Invoices and Payments into a shared component, so every
@@ -38,7 +38,7 @@ pub fn PermissionRequired(props: PermissionRequiredProps) -> Element {
         .unwrap_or_default();
     // SPEC-5.53.3: heading text.
     let heading = format!("{} access required", props.title);
-    // MAPPS-366: rendered as a page body inside the persistent AppShell, so it
+    // Rendered as a page body inside the persistent AppShell, so it
     // sets its own tab title rather than passing it to an AppLayout wrapper.
     // SPEC-5.53.2: sets the tab title; SPEC-5.53.1: header then card follow.
     use_page_title(props.title.clone());
