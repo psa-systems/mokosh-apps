@@ -1,4 +1,4 @@
-//! Operator-supplied runtime configuration (MAPPS-504).
+//! Operator-supplied runtime configuration.
 //!
 //! Browser: the `window.__MOKOSH_CONFIG__` object the mokosh-www image's
 //! entrypoint writes into `/_mokosh_config.js` from env vars at

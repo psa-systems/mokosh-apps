@@ -1,4 +1,4 @@
-//! Session-scoped key/value storage (MAPPS-504).
+//! Session-scoped key/value storage.
 //!
 //! Browser: `sessionStorage`. It is tab-scoped and cleared when the tab
 //! closes, which is why the OIDC tokens live there and never in

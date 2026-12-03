@@ -7,7 +7,7 @@
 /// Canonical released semver, from Cargo.toml's `version` (via
 /// `CARGO_PKG_VERSION`). Bumped as the first step of `just create-release`,
 /// so it is correct the moment a release commit exists - it does NOT wait
-/// for the `vX.Y.Z` git tag, which is applied post-merge (MAPPS-200).
+/// for the `vX.Y.Z` git tag, which is applied post-merge.
 // SPEC-4.91.1: value comes from build.rs, not from git tags.
 pub const VERSION: &str = env!("APP_GIT_TAG");
 /// Exact build commit (CI `GIT_SHA`, or `git rev-parse` locally). Carries

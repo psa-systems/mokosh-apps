@@ -1,7 +1,6 @@
-//! Resolving an inline comment's anchor against the article as rendered
-//! (MAPPS-744).
+//! Resolving an inline comment's anchor against the article as rendered.
 //!
-//! The server stores a W3C `TextQuoteSelector` (PMS-1130): the quoted text,
+//! The server stores a W3C `TextQuoteSelector`: the quoted text,
 //! up to 64 characters either side of it, and a positional hint. It never
 //! reads one. Where the quote IS in today's article is decided here, on
 //! every render, over the rendered text, because the body is editable
@@ -24,7 +23,7 @@
 //! Everything here works on `char` indices into the rendered text, so an
 //! offset means the same thing on both hosts and in a test with no DOM.
 //!
-//! The server trims every string in a JSON body (PMS-924), so `prefix`,
+//! The server trims every string in a JSON body, so `prefix`,
 //! `suffix` and `exact` are compared trimmed here, and `exact` is what the
 //! server kept, which is what the reader selected minus its edge whitespace.
 
@@ -42,7 +41,7 @@ pub struct Anchor {
 
 // SPEC-4.52.5: the context limit is 64 characters, matching the server's cap.
 /// How many characters of context are kept either side of a quote when one
-/// is captured; the server refuses more (PMS-1130).
+/// is captured; the server refuses more.
 pub const CONTEXT_CHARS: usize = 64;
 
 impl Anchor {

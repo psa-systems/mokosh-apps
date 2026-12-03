@@ -3,7 +3,7 @@
 //! never have to special-case the environment. Values are stored as
 //! "1"/"0".
 //!
-//! MAPPS-504: the store itself is [`crate::platform::prefs`] -
+//! The store itself is [`crate::platform::prefs`] -
 //! `localStorage` in the browser, a JSON file under the per-user config
 //! directory on the desktop.
 
@@ -43,7 +43,7 @@ pub fn set_str(key: &str, value: &str) {
     store::set(key, value);
 }
 
-/// PMS-754: drop a stored value. Used to clear an in-progress draft once it has
+/// Drop a stored value. Used to clear an in-progress draft once it has
 /// been saved or deliberately discarded, so the next New Form starts empty.
 pub fn clear(key: &str) {
     // SPEC-4.78.5
