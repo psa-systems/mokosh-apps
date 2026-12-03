@@ -1,4 +1,4 @@
-//! MAPPS-506: the desktop window-close confirmation.
+//! The desktop window-close confirmation.
 //!
 //! The web build gets the browser's own "leave site?" dialog from
 //! `beforeunload`. A desktop window has no such dialog, and a system message

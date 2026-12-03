@@ -85,7 +85,7 @@ pub use kb_template_vars::*;
 pub use layout::*;
 pub use markdown::*;
 // SPEC-5.70.2: crate-visible alias for the preview-box id helper.
-/// MAPPS-745: the id of a `MarkdownEditor`'s preview box, for the KB editor's inline highlights.
+/// Id of a `MarkdownEditor`'s preview box, for the KB editor's inline highlights.
 pub(crate) use markdown_editor::preview_id as markdown_editor_preview_id;
 pub use markdown_editor::*;
 pub use markdown_toolbar::*;
