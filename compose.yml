@@ -23,8 +23,8 @@ services:
       # hosts where dx's debug-mode post-processing chokes on the giant
       # unstripped WASM (`Failed to write executable`).
       DX_SERVE_ARGS: ${DX_SERVE_ARGS:-}
-      # PMS-729 / MAPPS-396: cap cargo package parallelism to a single
-      # rustc process. Combined with the wasm-dev profile's
+      # Cap cargo package parallelism to a single rustc process.
+      # Combined with the wasm-dev profile's
       # `codegen-units = 256` streaming (in Cargo.toml), this keeps rustc
       # peak RSS around ~2.1 GB - fits under the ~1.5 GB earlyoom SIGTERM
       # floor on a 15 GB dev box with headroom.

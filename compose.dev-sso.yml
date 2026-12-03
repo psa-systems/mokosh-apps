@@ -76,7 +76,7 @@ services:
       # /signup pages now redirect to the hub; the avatar dropdown links
       # cross-origin too.
       #
-      # MAPPS-530: https, matching the SPA's own origin at the router above.
+      # https, matching the SPA's own origin at the router above.
       # The SPA page is served over TLS, so a plain-http hub URL is a
       # mixed-content request the browser blocks or silently upgrades. Same
       # shared Traefik as the issuer on the line above, which already routes
