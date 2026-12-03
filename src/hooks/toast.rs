@@ -20,7 +20,7 @@ pub static TOASTS: GlobalSignal<Vec<Toast>> = Signal::global(Vec::new);
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
-/// MAPPS-312: per-`AlertType` auto-dismiss default. Success / Info
+/// Per-`AlertType` auto-dismiss default. Success / Info
 /// land for 5s then fade; Warning / Error stay sticky so a real
 /// failure cannot be missed by a user who tabbed away.
 fn default_auto_dismiss_ms(alert_type: AlertType) -> Option<u32> {
@@ -75,7 +75,7 @@ pub fn push_api_error(err: &crate::hooks::fetch::api::ApiError) {
     push_toast(AlertType::Error, err.user_message());
 }
 
-/// MAPPS-1114: same as [`push_api_error`] but attaches a Retry link to
+/// Same as [`push_api_error`] but attaches a Retry link to
 /// the toast. The handler is invoked after the toast is dismissed, so a
 /// repeat failure can push a fresh toast cleanly.
 ///

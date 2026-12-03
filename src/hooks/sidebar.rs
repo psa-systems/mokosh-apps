@@ -38,7 +38,7 @@ pub fn is_section_collapsed(state: &SidebarState, title: &str) -> bool {
 
 /// Last-known scroll offset (px) of the desktop sidebar nav.
 ///
-/// MAPPS-203: the sidebar lives inside `AppLayout`, and every page wraps
+/// The sidebar lives inside `AppLayout`, and every page wraps
 /// its content in a fresh `AppLayout`, so each SPA navigation tears the
 /// sidebar down and re-mounts it. A re-mounted scroll container starts at
 /// `scrollTop = 0`, which is the user-reported "sidebar scrolls all the
@@ -69,7 +69,7 @@ pub fn use_sidebar_scroll() -> Signal<SidebarScroll> {
 
 /// Whether the desktop sidebar rail is collapsed to a narrow icon-only strip.
 ///
-/// MAPPS-250: the outer level of YouTrack-style two-level collapsible nav.
+/// Outer level of YouTrack-style two-level collapsible nav.
 /// The inner level is the per-section `NavSection` collapse above; this flag
 /// collapses the WHOLE desktop rail. Like the scroll offset and per-section
 /// state, it is owned by the App root so the user's choice survives the
