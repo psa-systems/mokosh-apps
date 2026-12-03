@@ -1,5 +1,5 @@
 //! Quote DTOs, mirroring `mokosh-server`'s `modules::quotes::models`
-//! (PMS-671 through PMS-674).
+//! for the sales-quote feature.
 //!
 //! Money fields are `Decimal` and arrive as JSON strings (both sides
 //! enable `rust_decimal`'s serde support), matching `contracts` and
