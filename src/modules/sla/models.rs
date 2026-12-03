@@ -53,7 +53,7 @@ pub struct UpsertSlaPolicyRequest {
 /// `resolution_hours` are `Decimal` server-side. Under the `rust_decimal`
 /// `serde` feature these serialize as a JSON *string* (not a number); we
 /// keep `Decimal` with the same feature enabled so the string decodes
-/// losslessly (MAPPS-138).
+/// losslessly.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 // SPEC-3.18.3: Decimal arrives as a JSON string and must decode losslessly.
 pub struct SlaTarget {
