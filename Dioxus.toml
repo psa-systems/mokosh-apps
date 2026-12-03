@@ -22,10 +22,10 @@ asset_dir = "assets"
 # is the entire tab title.
 title = ""
 
-# MAPPS-867: dx's own default for a release web build already runs wasm-opt
-# at "z", so this line changes nothing at build time. It exists so the size
-# tradeoff is a decision on disk, not an implicit toolchain default someone
-# could accidentally lose (e.g. by pinning an older dx that defaults elsewhere).
+# dx's own default for a release web build already runs wasm-opt at "z", so
+# this line changes nothing at build time. It exists so the size tradeoff is
+# a decision on disk, not an implicit toolchain default someone could
+# accidentally lose (e.g. by pinning an older dx that defaults elsewhere).
 [web.wasm_opt]
 level = "z"
 
@@ -62,10 +62,10 @@ backend = "http://server:8080/api/"
 # Build configuration
 target_dir = "target"
 
-# MAPPS-504: consumed by `just desktop-bundle` (`dx bundle --platform desktop`).
-# The paths are repo-relative and the files are the ones that exist; before
-# MAPPS-504 they pointed at an `icons/` directory at the repo root, which has
-# never been where the icons live.
+# Consumed by `just desktop-bundle` (`dx bundle --platform desktop`). The paths
+# are repo-relative and the files are the ones that exist; an earlier revision
+# pointed at an `icons/` directory at the repo root, which has never been where
+# the icons live, so a desktop bundle silently shipped no icon.
 [bundle]
 identifier = "com.mokosh.platform"
 publisher = "Mokosh Platform"
