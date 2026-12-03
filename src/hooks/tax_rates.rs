@@ -1,6 +1,6 @@
 //! Shared, session-scoped cache for the tax-rates list (`GET /tax-rates`).
 //!
-//! MAPPS-940: `billing.rs`'s invoice-create form and its invoice-edit modal
+//! `billing.rs`'s invoice-create form and its invoice-edit modal
 //! each ran their own `use_resource` (via the page-local `load_tax_rates()`
 //! helper) fetching the same list on mount.
 //!
@@ -31,7 +31,7 @@ pub struct TaxRateRow {
     pub is_active: bool,
 }
 
-/// Provide the shared tax-rates list at the App root (MAPPS-1001: see
+/// Provide the shared tax-rates list at the App root (see
 /// [`crate::hooks::shared_list`]).
 pub fn use_tax_rates_provider() {
     // SPEC-4.39.5: provider mounted at the App root.

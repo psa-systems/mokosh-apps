@@ -1,6 +1,6 @@
 //! Shared, session-scoped cache for the asset-types list (`GET /asset-types`).
 //!
-//! MAPPS-940: the fourth of five endpoints `MAPPS-871` was scoped to collapse
+//! Fourth of five endpoints the shared-list pattern collapses
 //! but left independently fetched. Applies the same pattern as
 //! [`crate::hooks::work_types`]: `contacts.rs`, `assets.rs` (list, create
 //! form, and detail page) each ran their own `use_resource` for the same
@@ -31,7 +31,7 @@ pub struct AssetTypeRow {
     pub name: String,
 }
 
-/// Provide the shared asset-types list at the App root (MAPPS-1001: see
+/// Provide the shared asset-types list at the App root (see
 /// [`crate::hooks::shared_list`]).
 // SPEC-4.14.3: one shared list registered at the app root.
 pub fn use_asset_types_provider() {
