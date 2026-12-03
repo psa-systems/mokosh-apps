@@ -1,4 +1,4 @@
-//! Advisory ASN / VPN enrichment for one address (PMS-870).
+//! Advisory ASN / VPN enrichment for one address.
 //!
 //! Mirrors mokosh-server's `IpEnrichmentResponse`
 //! (`src/modules/ip_enrich/routes.rs`), served by `GET /api/v1/ip-enrichment?ip=`
@@ -177,7 +177,7 @@ mod tests {
         for required in ["ASN", "Organization", "Network", "VPN likelihood"] {
             assert!(
                 labels.contains(&required),
-                "PMS-870 requires {required} to be shown, got {labels:?}"
+                "every enrichment row must be shown; missing {required}, got {labels:?}"
             );
         }
         assert_eq!(
