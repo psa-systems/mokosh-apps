@@ -1,4 +1,4 @@
-//! The machine's local timezone (MAPPS-504).
+//! The machine's local timezone.
 //!
 //! Used to pre-fill the profile timezone picker, so a wrong answer is a
 //! bad default the user then has to correct, not a broken screen. Both
