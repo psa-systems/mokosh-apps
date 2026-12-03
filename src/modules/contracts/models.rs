@@ -8,7 +8,7 @@
 //! `serde(with)`) to match the server, which under the `rust_decimal`
 //! `serde` feature serializes `rust_decimal` as a JSON *string* (not a
 //! number). The client enables the same `serde` feature, so a string
-//! decodes losslessly into `Decimal` (MAPPS-138).
+//! decodes losslessly into `Decimal`.
 
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
@@ -142,7 +142,7 @@ pub struct ContractItemResponse {
     pub max_rollover_hours: Option<Decimal>,
     #[serde(default)]
     pub sort_order: i32,
-    /// MAPPS-640: the catalog product this item sells, when it names one. The
+    /// The catalog product this item sells, when it names one. The
     /// price stays on the item (`unit_price`), never read back through this.
     #[serde(default)]
     pub product_id: Option<Uuid>,
@@ -169,7 +169,7 @@ pub struct UpsertContractItemRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_rollover_hours: Option<Decimal>,
     pub sort_order: i32,
-    /// MAPPS-640: see `ContractItemResponse::product_id`.
+    /// See `ContractItemResponse::product_id`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub product_id: Option<Uuid>,
 }
