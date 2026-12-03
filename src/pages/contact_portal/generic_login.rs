@@ -1,4 +1,4 @@
-//! MAPPS-615 (mokosh-contact-login prompt 014): step 1 of the two-step
+//! Step 1 of the two-step
 //! contact login flow.
 //!
 //! Mounted at `/portal/login` (no Company ID in URL). Public (no
@@ -91,7 +91,7 @@ pub fn classify_verify(
 
 #[component]
 pub fn ContactGenericLoginPage() -> Element {
-    // MAPPS-761: a link that brought this customer here may name the page it
+    // A link that brought this customer here may name the page it
     // really wanted. Captured on arrival, because signing in replaces the URL
     // several times over and the query string does not survive the hops.
     use_hook(super::next_target::remember_from_query);
@@ -213,7 +213,7 @@ pub fn ContactGenericLoginPage() -> Element {
                     }
                 }
             }
-            // MAPPS-806: no link to the staff sign-in, for the reason on the
+            // No link to the staff sign-in, for the reason on the
             // Company ID login: this is a customer page, and the staff login
             // is a door a customer cannot use.
         }
