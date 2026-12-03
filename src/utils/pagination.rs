@@ -38,7 +38,7 @@ impl PaginationParams {
     // SPEC-4.75.3, SPEC-4.75.4: the multiplication is not yet overflow-safe (see defects).
     /// Calculate the offset for database queries.
     ///
-    /// Saturating (MAPPS-1242): a huge `page` used to overflow, panicking in a
+    /// Saturating: a huge `page` used to overflow, panicking in a
     /// debug build and wrapping in release to a small offset that served rows
     /// from the wrong page. It now pins at `u32::MAX`, past any data, so the
     /// page comes back empty.
@@ -129,7 +129,7 @@ pub struct PaginationMeta {
 impl<T> PaginatedResponse<T> {
     /// Create a new paginated response.
     ///
-    /// `per_page` below 1 is clamped to 1 (MAPPS-1242): a 0 divided by zero
+    /// `per_page` below 1 is clamped to 1: a 0 divided by zero
     /// and reported `total_pages` as `u32::MAX` for any non-empty total. The
     /// page count is integer arithmetic, capped at `u32::MAX`.
     pub fn new(data: Vec<T>, page: u32, per_page: u32, total: u64) -> Self {
@@ -152,7 +152,7 @@ impl<T> PaginatedResponse<T> {
     }
 
     /// Create from pagination params. The meta reports the page actually
-    /// served (MAPPS-1242): `?page=0` serves page 1, and used to say page 0
+    /// served: `?page=0` serves page 1, and used to say page 0
     /// with `has_prev` false.
     pub fn from_params(data: Vec<T>, params: &PaginationParams, total: u64) -> Self {
         // SPEC-4.77.4
@@ -176,7 +176,7 @@ impl<T> PaginatedResponse<T> {
 mod tests {
     use super::*;
 
-    /// MAPPS-1242: a huge page saturates past the data instead of wrapping.
+    /// A huge page saturates past the data instead of wrapping.
     #[test]
     fn a_huge_page_offsets_past_the_data_instead_of_wrapping() {
         let p = PaginationParams {
