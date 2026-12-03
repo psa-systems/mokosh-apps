@@ -1,4 +1,4 @@
-//! WCAG contrast math (MAPPS-259).
+//! WCAG contrast math.
 //!
 //! Pure, dependency-free, and native-testable (no web_sys), so the
 //! accent catalog's "passes AA on both bases" guarantee is enforced by
@@ -97,7 +97,7 @@ mod tests {
         assert!((a - b).abs() < 1e-9);
     }
 
-    // MAPPS-444. The state hues are Tailwind palette shades, not accent tokens,
+    // The state hues are Tailwind palette shades, not accent tokens,
     // so nothing above measures them. sRGB equivalents of the oklch values
     // Tailwind v4.1 emits (`--color-red-400: oklch(70.4% 0.191 22.216)`, and so
     // on); sRGB is the conservative reading, a P3 display renders them more
