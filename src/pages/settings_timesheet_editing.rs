@@ -1,7 +1,7 @@
-//! Settings > Timesheets > Segment Editing (MAPPS-754).
+//! Settings > Timesheets > Segment Editing.
 //!
 //! Who may correct a recorded work-day segment, the tenant setting
-//! `timesheets/segment_editing` (PMS-1145). Until this the policy was
+//! `timesheets/segment_editing`. Until this the policy was
 //! reachable only through `PUT /api/v1/settings` with an admin bearer, so an
 //! MSP that wanted attendance append-only, or wanted managers able to fix a
 //! colleague's clock, had nowhere in this app to say so.
@@ -28,7 +28,7 @@ use crate::Route;
 /// One row of `GET /api/v1/settings` (`TenantSettingResponse`), narrowed to
 /// what this page needs to find its own.
 /// `pub(crate)` because the Work day card reads the same rows to decide
-/// whether to offer a correction (MAPPS-754). One decoder and one reader, so
+/// whether to offer a correction. One decoder and one reader, so
 /// the two surfaces cannot disagree about which policy is in force.
 #[derive(Clone, Debug, Deserialize)]
 pub(crate) struct TenantSetting {
@@ -118,7 +118,7 @@ fn SegmentEditingSettingsBody() -> Element {
                 SettingsBreadcrumb { current: Route::SettingsSegmentEditing {} }
             },
         }
-        // MAPPS-966: the error banner and the card are gapped, not stacked.
+        // The error banner and the card are gapped, not stacked.
         div { class: "space-y-6",
             if !error().is_empty() {
                 ErrorBanner { "{error}" }
