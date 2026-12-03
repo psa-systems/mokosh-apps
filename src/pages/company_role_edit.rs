@@ -4,7 +4,7 @@
 //! `/companies/{company_id}/roles/{id}` where `id == "new"` creates a
 //! new Company-scoped role and any other `id` edits an existing one.
 //! Mirrors the shape of `settings_contact_roles::ContactRoleEditPage`
-//! but targets the nested endpoint set introduced by PMS-929:
+//! but targets the nested Company-scoped endpoint set:
 //!
 //!   - `GET  /api/v1/contacts/companies/{company_id}/portal-roles/{id}`
 //!   - `POST /api/v1/contacts/companies/{company_id}/portal-roles`
@@ -51,7 +51,7 @@ struct ListCapabilitiesResponseWire {
 /// `GET /api/v1/contacts/companies/{company_id}/portal-roles/{id}`
 /// (and by the POST / PUT responses). A Company-scoped role always
 /// has `company_id = Some(<company_id>)`; a defensive check on load
-/// rejects a tenant-wide row silently returned by a pre-PMS-929 server.
+/// rejects a tenant-wide row silently returned by a legacy server.
 // SPEC-7.2.5: company_id must decode as present on a Company-scoped role.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 struct PortalRoleDetailWire {
@@ -67,7 +67,7 @@ struct PortalRoleDetailWire {
 }
 
 /// Body for `POST /api/v1/contacts/companies/{company_id}/portal-roles`.
-/// The `company_id` field duplicates the path param per the PMS-929
+/// The `company_id` field duplicates the path param per the
 /// server contract (belt-and-braces; server rejects a mismatch with
 /// 400). Sending both keeps the request self-describing.
 #[derive(Serialize)]
