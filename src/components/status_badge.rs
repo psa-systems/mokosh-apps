@@ -125,7 +125,7 @@ pub fn invoice_status_badge(raw: &str) -> (BadgeVariant, String) {
     }
 }
 
-/// (badge variant, label) for a credit note (MAPPS-638). Two states and no
+/// (badge variant, label) for a credit note. Two states and no
 /// editing: issued counts against its invoice, void is kept on record and
 /// counts for nothing, so it takes the same Red as a void invoice.
 // SPEC-5.59.8: credit note mapping.
