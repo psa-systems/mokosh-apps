@@ -1,4 +1,4 @@
-//! TV-view dashboard preference (MAPPS-256).
+//! TV-view dashboard preference.
 //!
 //! A wall-monitor "TV view" of the dashboard, scoped to the viewer's
 //! team(s). Two localStorage-backed prefs, mirroring the theme precedent

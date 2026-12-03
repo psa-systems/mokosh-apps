@@ -1,4 +1,4 @@
-//! MAPPS-590 (mokosh-contact-login prompt 012): Company-scoped portal
+//! Company-scoped portal
 //! role editor.
 //!
 //! `/companies/{company_id}/roles/{id}` where `id == "new"` creates a

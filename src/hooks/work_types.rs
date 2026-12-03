@@ -30,7 +30,7 @@ pub struct WorkTypeRow {
     pub name: String,
 }
 
-/// Provide the shared work-types list at the App root (MAPPS-1001: see
+/// Provide the shared work-types list at the App root (see
 /// [`crate::hooks::shared_list`]).
 pub fn use_work_types_provider() {
     // SPEC-4.39.3: endpoint and list name; SPEC-4.39.5: mounted at the App root.
