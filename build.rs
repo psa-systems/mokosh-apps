@@ -11,8 +11,7 @@ fn main() {
     // Re-bake APP_GIT_TAG when the Cargo.toml `version` bumps. The displayed
     // version is read from CARGO_PKG_VERSION below; declare it explicitly so
     // the rerun does not silently depend on the `env!` fallback staying in
-    // this file. Without it, a version bump could leave the footer stale
-    // (the MAPPS-200 bug).
+    // this file. Without it, a version bump could leave the footer stale.
     println!("cargo:rerun-if-env-changed=CARGO_PKG_VERSION");
     // Re-run when HEAD or any ref moves so the embedded commit hash tracks
     // the current commit on local builds. Without these, cargo caches the
@@ -40,7 +39,7 @@ fn main() {
     // `.forgejo/workflows/create-release.yml`, so `git describe` lags one
     // release behind the actual `version`: a build cut right after the
     // 0.3.0 bump still resolves to `v0.2.0-N-gHASH` and the footer shows
-    // "0.2" (MAPPS-200). The OCI build also strips `.git` (see
+    // "0.2". The OCI build also strips `.git` (see
     // .dockerignore), so `git describe` cannot run there at all. The
     // commit hash above carries the exact build provenance; the tag here
     // carries the canonical released semver. This also keeps the footer
