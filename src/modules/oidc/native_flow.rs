@@ -1,5 +1,4 @@
-//! The native half of `start_login`: RFC 8252, OAuth 2.0 for Native
-//! Apps (MAPPS-505).
+//! The native half of `start_login`: RFC 8252, OAuth 2.0 for Native Apps.
 //!
 //! A desktop window has no origin, so there is no `redirect_uri` to give
 //! the OP and no document to redirect. The native-app flow instead:
