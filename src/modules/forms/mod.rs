@@ -1,4 +1,4 @@
-//! PMS-731 / PMS-730: client request forms.
+//! Client request forms.
 //!
 //! Definition DTOs for the admin builder. The public client-facing page
 //! (`src/pages/request_form.rs`) keeps its own narrower shapes on purpose:
