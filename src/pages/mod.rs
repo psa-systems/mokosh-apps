@@ -20,7 +20,7 @@ pub mod billing;
 pub mod bills;
 pub mod button_showcase;
 pub mod calendar;
-// MAPPS-590 (mokosh-contact-login prompt 012): Company-scoped portal
+// Company-scoped portal
 // role editor. New page `/companies/:company_id/roles/:id`; the list
 // of Company-scoped roles lives on the `CompanyRolesCard` inside
 // `contacts.rs`.
@@ -67,8 +67,8 @@ pub mod settings_integrations;
 pub mod settings_invoice_issuer;
 pub mod settings_invoice_issuer_mappings;
 pub mod settings_modules;
-// MAPPS-938: which shape a new invoice's number takes
-// (`billing_prefs/invoice_numbering`, PMS-979).
+// Which shape a new invoice's number takes
+// (`billing_prefs/invoice_numbering`).
 pub mod settings_invoice_numbering;
 pub mod settings_note_editing;
 pub mod settings_timesheet_editing;
