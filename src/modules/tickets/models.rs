@@ -99,6 +99,21 @@ mod tests {
         let _: fn(mokosh_types::tickets::SlaStatus) -> super::SlaStatus = |v| v;
         let _: fn(mokosh_types::tickets::CreateNoteRequest) -> super::CreateNoteRequest = |v| v;
         let _: fn(mokosh_types::tickets::TicketAttachment) -> super::TicketAttachment = |v| v;
+        let _: fn(mokosh_types::tickets::CreateTicketRequest) -> super::CreateTicketRequest = |v| v;
+        let _: fn(mokosh_types::tickets::TicketResponse) -> super::TicketResponse = |v| v;
+        let _: fn(mokosh_types::tickets::TicketCategoryResponse) -> super::TicketCategoryResponse = |v| v;
+        let _: fn(mokosh_types::tickets::UpsertTicketStatusRequest) -> super::UpsertTicketStatusRequest = |v| v;
+        let _: fn(mokosh_types::tickets::UpsertTicketPriorityRequest) -> super::UpsertTicketPriorityRequest = |v| v;
+        let _: fn(mokosh_types::tickets::UpsertTicketTypeRequest) -> super::UpsertTicketTypeRequest = |v| v;
+        let _: fn(mokosh_types::tickets::UpsertTicketQueueRequest) -> super::UpsertTicketQueueRequest = |v| v;
+        let _: fn(mokosh_types::tickets::UpsertTicketCategoryRequest) -> super::UpsertTicketCategoryRequest = |v| v;
+        let _: fn(mokosh_types::tickets::TicketStatusSummary) -> super::TicketStatusSummary = |v| v;
+        let _: fn(mokosh_types::tickets::TicketPrioritySummary) -> super::TicketPrioritySummary = |v| v;
+        let _: fn(mokosh_types::tickets::TicketNote) -> super::TicketNote = |v| v;
+        let _: fn(mokosh_types::tickets::TicketNoteResponse) -> super::TicketNoteResponse = |v| v;
+        let _: fn(mokosh_types::tickets::UpdateNoteRequest) -> super::UpdateNoteRequest = |v| v;
+        let _: fn(mokosh_types::tickets::TicketSavedView) -> super::TicketSavedView = |v| v;
+        let _: fn(mokosh_types::tickets::UpdateTicketSavedViewRequest) -> super::UpdateTicketSavedViewRequest = |v| v;
     }
 
     /// The other two drifts this adoption closes, asserted at compile time.
