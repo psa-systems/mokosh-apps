@@ -665,10 +665,10 @@ psa-sweep-finish BUNDLED SKIPPED="":
     let bundled_lines = ($bundled | each { |n| $"- #($n)" } | str join (char newline))
     let skipped_section = if ($skipped | is-empty) { "" } else {
         let lines = ($skipped | each { |n| $"- #($n)" } | str join (char newline))
-        $"(char newline)(char newline)## Skipped PRs(char newline)(char newline)($lines)"
+        $"\n\n## Skipped PRs\n\n($lines)"
     }
     let count = ($bundled | length)
-    let body = $"## Summary(char newline)(char newline)Aggregate PR bundling ($count) mokosh-apps PRs so they land into {{aggregate_base}} as one merge.(char newline)(char newline)## Bundled PRs(char newline)(char newline)($bundled_lines)($skipped_section)(char newline)(char newline)## Verification(char newline)(char newline)`just {{aggregate_gate}}` passes on the aggregate. Individual PR CI already proved each piece green on its own; the aggregate's own CI validates the combination.(char newline)(char newline)🤖 Generated with [Claude Code](https://claude.com/claude-code)(char newline)"
+    let body = $"## Summary\n\nAggregate PR bundling ($count) mokosh-apps PRs so they land into {{aggregate_base}} as one merge.\n\n## Bundled PRs\n\n($bundled_lines)($skipped_section)\n\n## Verification\n\n`just {{aggregate_gate}}` passes on the aggregate. Individual PR CI already proved each piece green on its own; the aggregate's own CI validates the combination.\n\n🤖 Generated with [Claude Code]\(https://claude.com/claude-code\)\n"
     let body_file = (mktemp --tmpdir --suffix .md | str trim)
     $body | save --force $body_file
     let title = $"chore: mokosh-apps aggregate ($date) \(($count) PRs\)"
