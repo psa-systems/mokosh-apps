@@ -1,4 +1,4 @@
-//! MAPPS-497 item 6: cross-page state carrier for the identity-first
+//! Cross-page state carrier for the identity-first
 //! login intermediate steps. `/login` populates it and navigates to
 //! `/pick-tenant` (needs_selection) or `/create-org` (needs_setup);
 //! those pages read it, run their own submit, then clear it. If either

@@ -97,7 +97,7 @@ pub fn use_dashboard_report() -> RemoteData<DashboardReportLite> {
 
 #[cfg(test)]
 mod tests {
-    // MAPPS-982: pins the endpoint to this one module the way
+    // Pin the endpoint to this one module the way
     // `mentions::tests::the_directory_is_the_source_not_user_management`
     // pins `/auth/directory` to `mentions.rs`, so a future widget that
     // grows its own fetch of the same endpoint is caught here instead of
