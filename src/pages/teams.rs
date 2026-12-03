@@ -1,7 +1,7 @@
 #![cfg(feature = "multi-tenant")]
-//! Redirect stub. Superseded by `/settings/members?tab=teams` under
-//! MAPPS-877 phase 2; the stand-alone teams page is retired in favor of
-//! the Teams tab on the unified members page.
+//! Redirect stub. Superseded by `/settings/members?tab=teams`; the
+//! stand-alone teams page is retired in favor of the Teams tab on the
+//! unified members page.
 //!
 //! Kept as a stub so old bookmarks, emails, and PR links keep resolving
 //! rather than 404-ing on the day phase 2 ships. Phase 4 rebuilds the
@@ -27,7 +27,7 @@ pub fn TeamsPage() -> Element {
         .as_ref()
         .map(|u| u.role.is_admin())
         .unwrap_or(false);
-    // MAPPS-602: run every hook before any early return so the hook
+    // Run every hook before any early return so the hook
     // count stays stable across renders. `use_effect` reads `is_admin`
     // and no-ops the navigate when the viewer is not an admin, so the
     // non-admin branch stays on the access-denied line below.

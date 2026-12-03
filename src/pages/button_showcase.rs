@@ -1,4 +1,4 @@
-//! Button variant reference (PMS-357 AC4).
+//! Button variant reference.
 //!
 //! A live showcase of the canonical `Button` variants, sizes, and states so
 //! the convention is enforceable in review: when a new "create" button drifts
@@ -34,7 +34,7 @@ pub fn ButtonShowcasePage() -> Element {
     rsx! {
         PageHeader {
             title: "Button Variants",
-            subtitle: "Canonical Button variants, sizes, and states (PMS-357). Match these in review.",
+            subtitle: "Canonical Button variants, sizes, and states. Match these in review.",
         }
 
         Card {
