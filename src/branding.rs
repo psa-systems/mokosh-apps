@@ -1,4 +1,4 @@
-//! Deployment branding, resolved at runtime (MAPPS-509).
+//! Deployment branding, resolved at runtime.
 //!
 //! An operator hosting this platform under their own brand sets
 //! `MOKOSH_BRAND_NAME`, `MOKOSH_BRAND_LOGO_URL` and `MOKOSH_BRAND_HERO_URL`
@@ -15,7 +15,7 @@
 //! Mokosh.
 //!
 //! The pure `*_for` / `default_*` halves exist so the fallback path is
-//! unit-testable without a host to configure. Since MAPPS-504
+//! unit-testable without a host to configure.
 //! `runtime_config::get` reads `window.__MOKOSH_CONFIG__` in the browser
 //! and a `config.json` on the desktop, so the same three keys brand a
 //! desktop install; on the host test build it simply finds nothing and
@@ -34,8 +34,9 @@ const DEFAULT_HERO_ALT: &str = "Mokosh, the weaver goddess, at her loom";
 
 /// Intrinsic pixel dimensions of the built-in hero artwork
 /// (`assets/mokosh-hero.png`), pinned here so [`hero_dimensions`] can
-/// reserve the correct box before the image loads (MAPPS-861). Only correct
-/// while that artwork is what renders, same caveat as [`DEFAULT_HERO_ALT`].
+/// reserve the correct box before the image loads (avoids CLS). Only
+/// correct while that artwork is what renders, same caveat as
+/// [`DEFAULT_HERO_ALT`].
 const DEFAULT_HERO_WIDTH: u32 = 642;
 const DEFAULT_HERO_HEIGHT: u32 = 760;
 
@@ -59,8 +60,8 @@ fn default_hero_src() -> String {
 }
 
 /// Smaller renditions of the built-in hero, generated at build time by
-/// `asset!()`'s image pipeline (MAPPS-861) so the `srcset` below can serve a
-/// mobile viewport fewer bytes than the 642px original.
+/// `asset!()`'s image pipeline so the `srcset` below can serve a mobile
+/// viewport fewer bytes than the 642px original.
 fn default_hero_src_320w() -> String {
     asset!(
         "/assets/mokosh-hero.png",
@@ -144,7 +145,7 @@ pub fn hero_alt() -> String {
 
 /// Intrinsic width/height for the hero `img` tag, so the browser reserves
 /// its box before the image loads instead of shifting layout in underneath
-/// it (MAPPS-861). `None` for an operator-configured hero: its dimensions
+/// it. `None` for an operator-configured hero: its dimensions
 /// aren't known here, and a wrong guess would reserve the wrong box for it.
 pub fn hero_dimensions() -> Option<(u32, u32)> {
     using_default_hero(runtime_config::get("brand_hero_url"))
@@ -152,7 +153,7 @@ pub fn hero_dimensions() -> Option<(u32, u32)> {
 }
 
 /// `srcset` for the hero image, so a small viewport downloads a smaller
-/// rendition instead of the full 642px artwork (MAPPS-861). `None` for an
+/// rendition instead of the full 642px artwork. `None` for an
 /// operator-configured hero: it is a single URL, so there is nothing to
 /// build a `srcset` from.
 pub fn hero_srcset() -> Option<String> {
@@ -216,7 +217,7 @@ mod tests {
     }
 
     /// The built-in hero's `width`/`height` reserve its intrinsic box
-    /// (MAPPS-861 CLS fix); an operator-configured hero is a single URL of
+    /// (CLS fix); an operator-configured hero is a single URL of
     /// unknown size, so guessing at a box for it would be wrong instead of
     /// merely absent.
     #[test]
@@ -226,7 +227,7 @@ mod tests {
     }
 
     /// `srcset` only makes sense for the built-in hero: it is the only one
-    /// with pre-generated smaller renditions (MAPPS-861).
+    /// with pre-generated smaller renditions.
     #[test]
     fn hero_srcset_lists_the_built_in_renditions_smallest_first() {
         let srcset = default_hero_srcset();
@@ -264,10 +265,10 @@ mod tests {
         }
     }
 
-    /// Recurrence gate for MAPPS-509: the product name, the logo and the
-    /// hero render from these helpers, never from a literal at the call
-    /// site. Rendering a Dioxus component needs a browser, so this is a
-    /// source scan, like the MAPPS-428 banner gates.
+    /// Recurrence gate: the product name, the logo and the hero render
+    /// from these helpers, never from a literal at the call site. Rendering
+    /// a Dioxus component needs a browser, so this is a source scan, like
+    /// the sibling banner gates.
     #[test]
     fn every_render_site_reads_the_helper() {
         for (file, src) in [
