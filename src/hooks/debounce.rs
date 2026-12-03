@@ -1,4 +1,4 @@
-//! Debounce a fast-changing text signal (MAPPS-855).
+//! Debounce a fast-changing text signal.
 //!
 //! Thirteen keystroke-driven fetch sites (six pickers, six list pages, the KB
 //! tag view) read a text-input `Signal<String>` directly inside a
@@ -45,7 +45,7 @@ pub fn use_debounced_signal(source: Signal<String>, ms: u32) -> Signal<String> {
     debounced
 }
 
-/// MAPPS-855: exercises [`use_debounced_signal`] against real `Signal`s
+/// Exercise [`use_debounced_signal`] against real `Signal`s
 /// inside a bare `VirtualDom`, mirroring `mapps837_search_resets_page_tests`
 /// in `pages/tickets.rs`.
 #[cfg(not(target_arch = "wasm32"))]

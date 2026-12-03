@@ -1,7 +1,7 @@
 //! Shared, session-scoped cache for the task-statuses list
 //! (`GET /task-statuses`).
 //!
-//! MAPPS-940: `projects.rs`'s project-tasks view and its task-board view
+//! `projects.rs`'s project-tasks view and its task-board view
 //! each ran their own `use_resource` fetching the same list on mount.
 //!
 //! Settings' task-status admin table (`src/pages/settings.rs`) keeps its own
@@ -27,7 +27,7 @@ pub struct TaskStatusRow {
     pub is_completed: bool,
 }
 
-/// Provide the shared task-statuses list at the App root (MAPPS-1001: see
+/// Provide the shared task-statuses list at the App root (see
 /// [`crate::hooks::shared_list`]).
 pub fn use_task_statuses_provider() {
     // SPEC-4.39.5: provider mounted at the App root.
