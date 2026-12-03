@@ -1,7 +1,7 @@
 //! Time tracking module: time entries, timesheets, active timers,
 //! rounding rules, work types.
 //!
-//! MAPPS-383: the DTOs are re-exported from the shared `mokosh-types` crate
+//! The DTOs are re-exported from the shared `mokosh-types` crate
 //! rather than hand-copied, so the compiler enforces the wire contract with
 //! mokosh-server. The previous copy had drifted (`billing_status` /
 //! `approval_status` typed as `String` instead of the shared enums, and
@@ -12,7 +12,7 @@ pub use mokosh_types::time_tracking::*;
 
 #[cfg(test)]
 mod tests {
-    /// MAPPS-383 guard: these names must resolve to the shared crate's types.
+    /// Guard: these names must resolve to the shared crate's types.
     /// Re-introducing a hand copy under this module breaks the identity
     /// conversions below at compile time.
     #[test]
@@ -25,8 +25,8 @@ mod tests {
         let _: fn(mokosh_types::time_tracking::ApprovalStatus) -> super::ApprovalStatus = |v| v;
     }
 
-    /// The drift MAPPS-383 removes: the old hand copy typed the two statuses
-    /// as `String` and lacked the joined / PMS-395 fields.
+    /// Drift the shared-types migration removed: the old hand copy typed
+    /// the two statuses as `String` and lacked the joined fields.
     // SPEC-3.21.8
     #[test]
     fn shared_shape_types_the_statuses_as_enums() {
