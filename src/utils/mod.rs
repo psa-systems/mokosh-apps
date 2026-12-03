@@ -7,7 +7,7 @@ pub mod duration;
 pub mod envelope;
 pub mod error;
 pub mod form_guard;
-// MAPPS-573: fenced-code syntax highlighting for the markdown renderer.
+// Fenced-code syntax highlighting for the markdown renderer.
 pub mod highlight;
 // SPEC-4.57.4: the modules of this slice are public.
 pub mod image_upload;
@@ -21,10 +21,10 @@ pub mod prefs;
 pub mod rate_limit;
 pub mod roles;
 pub mod sort_keys;
-// MAPPS-582: invisible-character sanitizing for every text input.
+// Invisible-character sanitizing for every text input.
 pub mod text;
-// MAPPS-1036 / MAPPS-1039: shared "placeholder shown for an unresolved
-// reference" logging + tooltip helper.
+// Shared "placeholder shown for an unresolved reference" logging +
+// tooltip helper.
 pub mod unresolved_person;
 pub mod url;
 pub mod validation;
