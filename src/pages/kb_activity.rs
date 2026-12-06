@@ -1,15 +1,15 @@
-//! The activity stream at the foot of a knowledge base article (MAPPS-742).
+//! The activity stream at the foot of a knowledge base article.
 //!
-//! One stream of two things the page already fetches: the comments
-//! (PMS-1128) and the versions (PMS-1126), merged by time, oldest first, so
-//! "what happened to this article" reads top to bottom. Tabs narrow it to
-//! comments or history; a version event is one line that opens to the
-//! MAPPS-739 diff; a comment is a thread one reply deep, resolvable at the
-//! root, editable by its author or an admin, and its text goes through the
-//! same `components::Markdown` as the article, so there is no second, laxer
-//! render path for a body someone else typed. The composer is the same
-//! editor as everywhere else, with the same `@handle` autocomplete; the
-//! server records and notifies the mention (PMS-1129).
+//! One stream of two things the page already fetches: the comments and the
+//! versions, merged by time, oldest first, so "what happened to this
+//! article" reads top to bottom. Tabs narrow it to comments or history; a
+//! version event is one line that opens to the version diff; a comment is
+//! a thread one reply deep, resolvable at the root, editable by its author
+//! or an admin, and its text goes through the same `components::Markdown`
+//! as the article, so there is no second, laxer render path for a body
+//! someone else typed. The composer is the same editor as everywhere else,
+//! with the same `@handle` autocomplete; the server records and notifies
+//! the mention.
 //!
 //! No server activity endpoint: the merge is the client's, because both
 //! halves are already on it and the order is a sort.
@@ -133,7 +133,7 @@ pub fn build_stream(
 
 /// The versions with no `created_at`. `Entry::at` sorts them as the epoch,
 /// first in the stream, and the row shows "-"; the card logs these ids once
-/// per load so the gap is findable (MAPPS-1226).
+/// per load so the gap is findable.
 pub fn undated_versions(versions: &[KbArticleVersion]) -> Vec<uuid::Uuid> {
     versions
         .iter()
@@ -145,7 +145,7 @@ pub fn undated_versions(versions: &[KbArticleVersion]) -> Vec<uuid::Uuid> {
 /// What an empty stream says, or `None` when the slice the tab shows failed
 /// to load: its error banner explains the emptiness, and "No history to
 /// show." under "Could not load the history." would claim there is none
-/// (SPEC-12.5.6, MAPPS-1226).
+/// (SPEC-12.5.6).
 pub fn empty_state(tab: Tab, comments_failed: bool, versions_failed: bool) -> Option<&'static str> {
     let failed = match tab {
         Tab::Comments => comments_failed,
@@ -170,12 +170,12 @@ const RESOLVED_PREF: &str = "kb_activity_show_resolved";
 pub fn ArticleActivity(
     article: KbArticle,
     versions_resource: Resource<Option<Vec<KbArticleVersion>>>,
-    /// MAPPS-744: read by the page and shared with the inline layer.
+    /// Read by the page and shared with the inline layer.
     comments_resource: Resource<Option<Vec<KbComment>>>,
-    /// MAPPS-744: the anchored roots whose passage is no longer in the
-    /// article, as the inline layer found on this render.
+    /// The anchored roots whose passage is no longer in the article, as
+    /// the inline layer found on this render.
     orphans: Signal<Vec<uuid::Uuid>>,
-    /// MAPPS-744: the thread a mark asked to jump to.
+    /// The thread a mark asked to jump to.
     focus_thread: Signal<Option<uuid::Uuid>>,
 ) -> Element {
     let article_id = article.id.to_string();
@@ -231,8 +231,8 @@ pub fn ArticleActivity(
         div { class: "mt-8",
             Card { title: "Activity",
                 div { class: "flex items-center justify-between gap-3 border-b border-line pb-2 mb-4",
-                    // MAPPS-742: the three slices, a real tablist so the arrow
-                    // keys walk it.
+                    // The three slices, a real tablist so the arrow keys
+                    // walk it.
                     div {
                         role: "tablist",
                         "aria-label": "Activity",
@@ -452,17 +452,17 @@ fn CommentThread(
     is_admin: bool,
     can_mutate: bool,
     people: Vec<crate::utils::mentions::Mention>,
-    /// MAPPS-744: the passage this thread was anchored to is gone.
+    /// The passage this thread was anchored to is gone.
     orphaned: bool,
-    /// MAPPS-744: a mark asked to jump here.
+    /// A mark asked to jump here.
     focused: bool,
     on_changed: EventHandler<()>,
     on_error: EventHandler<String>,
 ) -> Element {
     let mut replying = use_signal(|| false);
     let mut busy = use_signal(|| false);
-    // MAPPS-1226: a thread whose anchor does not parse shows no quote; once
-    // per mount, name it in the log so the missing quote is findable.
+    // A thread whose anchor does not parse shows no quote; once per
+    // mount, name it in the log so the missing quote is findable.
     use_hook(|| {
         if crate::pages::kb_inline::anchor_unreadable(&root) {
             tracing::warn!(
@@ -474,9 +474,9 @@ fn CommentThread(
     let resolved = root.resolved_at.is_some();
     let root_id = root.id;
     let reply_count = root.replies.len();
-    // MAPPS-1063: a resolved comment with no `resolved_by_name` is logged
-    // through the shared helper (no id on the wire) so the "someone"
-    // substitution is findable.
+    // A resolved comment with no `resolved_by_name` is logged through the
+    // shared helper (no id on the wire) so the "someone" substitution is
+    // findable.
     // SPEC-12.20.5: logged "someone" placeholder for a missing resolver name.
     let (resolver, resolver_title) = match root
         .resolved_by_name
@@ -521,8 +521,8 @@ fn CommentThread(
         });
     });
 
-    // MAPPS-744: an anchored root quotes its passage; an orphan says the
-    // passage is gone and keeps the quote, which is what it has left.
+    // An anchored root quotes its passage; an orphan says the passage is
+    // gone and keeps the quote, which is what it has left.
     // SPEC-12.20.6: anchored root quotes its passage.
     let quote = root
         .anchor
@@ -779,10 +779,9 @@ fn CommentBody(
                 } else {
                     // SPEC-12.20.7: shared Markdown renderer, no second render path.
                     // The same renderer and sanitizer as the article.
-                    // MAPPS-856: `people` is the directory `ArticleActivity`
-                    // already fetched once for the whole page, handed down
-                    // instead of this comment's `Markdown` fetching its own
-                    // copy.
+                    // `people` is the directory `ArticleActivity` already
+                    // fetched once for the whole page, handed down instead
+                    // of this comment's `Markdown` fetching its own copy.
                     div { class: "mt-1 text-sm",
                         crate::components::Markdown { content: comment.body.clone(), people: Some(people.clone()) }
                     }
@@ -801,7 +800,7 @@ fn CommentBody(
                                 },
                                 "Edit"
                             }
-                            // MAPPS-436: the button only opens the dialog; the
+                            // The button only opens the dialog; the
                             // DELETE fires from its onconfirm.
                             Button {
                                 variant: ButtonVariant::Link,
@@ -829,7 +828,7 @@ fn CommentBody(
 pub(crate) fn CommentComposer(
     article_id: String,
     parent_id: Option<uuid::Uuid>,
-    /// MAPPS-744: the passage a root is about (PMS-1130).
+    /// The passage a root is about.
     anchor: Option<serde_json::Value>,
     author_name: String,
     author_avatar: Option<String>,
@@ -1012,8 +1011,8 @@ mod tests {
             .all(|e| matches!(e, Entry::Version { .. })));
     }
 
-    /// MAPPS-1226: a failed history load was flattened to an empty list and
-    /// read "No history to show." with no error.
+    /// A failed history load was flattened to an empty list and read "No
+    /// history to show." with no error.
     #[test]
     fn a_failed_history_load_is_not_an_empty_history() {
         assert_eq!(empty_state(Tab::History, false, true), None);
@@ -1034,8 +1033,8 @@ mod tests {
         assert!(head.contains("ErrorBanner { \"Could not load the history.\" }"));
     }
 
-    /// MAPPS-1226: a version with no timestamp sorts as the epoch; its id is
-    /// logged so the odd ordering can be traced.
+    /// A version with no timestamp sorts as the epoch; its id is logged
+    /// so the odd ordering can be traced.
     #[test]
     fn an_undated_version_is_named() {
         let mut undated = version(3, 11);
@@ -1050,8 +1049,8 @@ mod tests {
         assert!(head.contains("for id in undated_versions(versions) {"));
     }
 
-    /// MAPPS-1226: a thread with an unreadable anchor showed no quote and
-    /// left no trace.
+    /// A thread with an unreadable anchor showed no quote and left no
+    /// trace.
     #[test]
     fn a_thread_with_an_unreadable_anchor_is_logged() {
         let src = include_str!("kb_activity.rs");

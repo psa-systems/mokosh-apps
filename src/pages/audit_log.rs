@@ -38,11 +38,11 @@ fn action_variant(action: &str) -> BadgeVariant {
 }
 
 /// Format a UTC timestamp for the table. Honours the per-user format
-/// preference set in the Profile page (PMS-253), rendered in the user's
-/// profile timezone (MAPPS-786); falls back to the legacy
-/// "%b %-d, %Y %H:%M:%S" shape, in that same timezone, when unset.
-/// MAPPS-939: takes `pref`/`tz` explicitly so the list resolves the user's
-/// timezone once per render pass instead of once per row.
+/// preference set in the Profile page, rendered in the user's profile
+/// timezone; falls back to the legacy "%b %-d, %Y %H:%M:%S" shape, in that
+/// same timezone, when unset. Takes `pref`/`tz` explicitly so the list
+/// resolves the user's timezone once per render pass instead of once per
+/// row.
 // SPEC-14.6.6: user pref/timezone format, falling back to the fixed "%b %-d, %Y %H:%M:%S %Z" shape.
 fn format_timestamp(
     when: chrono::DateTime<chrono::Utc>,
@@ -76,14 +76,14 @@ fn pretty_json(value: &Option<serde_json::Value>) -> String {
     }
 }
 
-/// A user row used to resolve FK ids in the diff to a display name (PMS-365).
-/// MAPPS-860: the shared roster row, not a page-local fetch shape.
+/// A user row used to resolve FK ids in the diff to a display name. The
+/// shared roster row, not a page-local fetch shape.
 type RemoteUser = crate::hooks::UserRow;
 
 // SPEC-14.6.11: the fixed set of user-FK keys the diff resolves to a name.
-/// Field keys whose values are user ids the SPA can resolve to a name. Other
-/// FK ids (companies, contacts, etc.) stay as their raw value because the
-/// audit page does not cache those lists (PMS-365).
+/// Field keys whose values are user ids the SPA can resolve to a name.
+/// Other FK ids (companies, contacts, etc.) stay as their raw value
+/// because the audit page does not cache those lists.
 fn is_user_fk(key: &str) -> bool {
     matches!(
         key,
@@ -101,9 +101,9 @@ fn is_user_fk(key: &str) -> bool {
 }
 
 // SPEC-14.6.11: strip trailing "_id" and sentence-case the rest.
-/// Turn a snake_case field key into a display label, dropping a trailing `_id`
-/// so a FK reads as the entity ("project_manager_id" -> "Project manager")
-/// instead of the raw column name (PMS-365).
+/// Turn a snake_case field key into a display label, dropping a trailing
+/// `_id` so a FK reads as the entity ("project_manager_id" -> "Project
+/// manager") instead of the raw column name.
 fn humanize_field_key(key: &str) -> String {
     let base = key.strip_suffix("_id").unwrap_or(key);
     let spaced = base.replace('_', " ");
@@ -115,9 +115,9 @@ fn humanize_field_key(key: &str) -> String {
 }
 
 // SPEC-14.6.11: resolve user-FK values to a cached name; absent/null/blank render "(empty)".
-/// Render one JSON field value for the diff. Resolves user-FK fields to a name
-/// when the SPA has that user cached; otherwise shows the scalar. Absent, null,
-/// or empty renders as `(empty)` (PMS-365).
+/// Render one JSON field value for the diff. Resolves user-FK fields to a
+/// name when the SPA has that user cached; otherwise shows the scalar.
+/// Absent, null, or empty renders as `(empty)`.
 fn display_field_value(
     key: &str,
     value: Option<&serde_json::Value>,
@@ -134,10 +134,11 @@ fn display_field_value(
                             return u.full_name.clone();
                         }
                     }
-                    // Known FK field but the user is not in our cache (deleted,
-                    // or beyond this page of /auth/users): short prefix, not the
-                    // full noisy UUID. MAPPS-1063: log the unresolved reference
-                    // via the shared helper so the substitution is findable.
+                    // Known FK field but the user is not in our cache
+                    // (deleted, or beyond this page of /auth/users): short
+                    // prefix, not the full noisy UUID. Log the unresolved
+                    // reference via the shared helper so the substitution
+                    // is findable.
                     // SPEC-14.6.19: unresolved user-FK is logged, not silently dropped.
                     let shown: String = s.chars().take(8).collect();
                     let _ = crate::utils::unresolved("audit_log.user_fk", "user", Some(id), &shown);
@@ -272,8 +273,8 @@ pub fn AuditLogPage() -> Element {
 #[component]
 fn AuditLogContent() -> Element {
     use_page_title("Audit Log");
-    // MAPPS-939: resolve once for the whole row list and hand it down to
-    // each `AuditRow`, instead of every row resolving its own.
+    // Resolve once for the whole row list and hand it down to each
+    // `AuditRow`, instead of every row resolving its own.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     let mut entity_type_filter = use_signal(String::new);
@@ -318,8 +319,9 @@ fn AuditLogContent() -> Element {
         let to = to_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the log auto-refetches the
-            // instant the server comes back (paired with the recovery poll).
+            // Subscribe to reachability so the log auto-refetches the
+            // instant the server comes back (paired with the recovery
+            // poll).
             let _reachable = crate::hooks::use_server_reachable();
             // SPEC-14.6.2: fixed per_page=25; other filters appended only when non-empty.
             let mut path = format!("/audit-log?page={current_page}&per_page={PER_PAGE}");
@@ -357,16 +359,16 @@ fn AuditLogContent() -> Element {
         }
     });
 
-    // PMS-365 / MAPPS-860: the diff resolves user-FK ids (project_manager_id,
-    // assigned_to_id, ...) and the name filter dropdown from the shared
-    // roster cache instead of its own fetch.
+    // The diff resolves user-FK ids (project_manager_id, assigned_to_id,
+    // ...) and the name filter dropdown from the shared roster cache
+    // instead of its own fetch.
     let users_resource = crate::hooks::use_user_roster(true);
     // SPEC-14.6.18: a failed secondary roster fetch degrades to an empty list, not a page error.
     let users: Vec<RemoteUser> = users_resource.read_unchecked().clone().unwrap_or_default();
 
-    // PMS-584: user filter as a pick-by-name dropdown (value = user id). A
-    // selected id that isn't in the fetched list (deleted / paged out) is kept
-    // as a short-id option so the active filter still shows.
+    // User filter as a pick-by-name dropdown (value = user id). A
+    // selected id that isn't in the fetched list (deleted / paged out) is
+    // kept as a short-id option so the active filter still shows.
     let user_options = {
         let mut opts = vec![SelectOption::new("", "All Users")];
         let known = users.iter().any(|u| u.id.to_string() == user_text);
@@ -397,15 +399,16 @@ fn AuditLogContent() -> Element {
         Some(Ok(resp)) => (resp.data.clone(), resp.meta.total),
         _ => (Vec::new(), 0),
     };
-    // MAPPS-357: primary resource is the audit list (`GET /audit-log`); its
-    // failure means the page has no meaningful content. (`users_resource` is
-    // secondary - FK name resolution / the user filter dropdown - and may keep
-    // degrading to an empty list.) A failed load while the server is flagged
-    // down is an outage, not an empty log: render the honest unavailable state
-    // (which keeps the nav + banner) instead of an empty table. A fetch that
-    // fails while still reachable (a 4xx) keeps the inline error banner below.
-    // The raw `Result` is preserved (not collapsed to `.ok()`) so that inline
-    // `error_message` distinction survives.
+    // Primary resource is the audit list (`GET /audit-log`); its failure
+    // means the page has no meaningful content. (`users_resource` is
+    // secondary - FK name resolution / the user filter dropdown - and may
+    // keep degrading to an empty list.) A failed load while the server is
+    // flagged down is an outage, not an empty log: render the honest
+    // unavailable state (which keeps the nav + banner) instead of an
+    // empty table. A fetch that fails while still reachable (a 4xx) keeps
+    // the inline error banner below. The raw `Result` is preserved (not
+    // collapsed to `.ok()`) so that inline `error_message` distinction
+    // survives.
     // SPEC-14.6.17: unreachable-server failure renders the outage state; a reachable-server failure keeps the table with an inline banner.
     let fetch_failed = matches!(*resource_snapshot, Some(Err(_)));
     let reachable = crate::hooks::use_server_reachable();
@@ -420,12 +423,12 @@ fn AuditLogContent() -> Element {
         || !from_text.is_empty()
         || !to_text.is_empty();
 
-    // PMS-455: build the export URL with the same filter envelope the
-    // list resource uses, so what the user sees in the table is what
-    // gets downloaded. Browser handles the actual download via a real
-    // anchor target so we get the `Content-Disposition` filename
-    // verbatim and the Authorization header isn't an issue (the
-    // session cookie carries through on same-origin navigations).
+    // Build the export URL with the same filter envelope the list
+    // resource uses, so what the user sees in the table is what gets
+    // downloaded. Browser handles the actual download via a real anchor
+    // target so we get the `Content-Disposition` filename verbatim and
+    // the Authorization header isn't an issue (the session cookie
+    // carries through on same-origin navigations).
     // SPEC-14.6.4: export URL carries the same filter query params as the list fetch.
     let export_href = {
         let mut q = Vec::<String>::new();
@@ -471,12 +474,11 @@ fn AuditLogContent() -> Element {
         format!("{base}/audit-log/export.csv{qstr}")
     };
 
-    // PMS-474: dated filename so an admin who downloads CSVs from
-    // several days running gets distinct files rather than the
-    // browser appending `(1)`, `(2)`, ... to identical names.
-    // Computed at render time (not memoised) so an operator who
-    // leaves the page open across midnight still gets today's date
-    // on the next click.
+    // Dated filename so an admin who downloads CSVs from several days
+    // running gets distinct files rather than the browser appending
+    // `(1)`, `(2)`, ... to identical names. Computed at render time (not
+    // memoised) so an operator who leaves the page open across midnight
+    // still gets today's date on the next click.
     // SPEC-14.6.4: "download" attribute forces a UTC-dated filename, overriding the server's Content-Disposition name.
     let export_filename = format!("audit-log-{}.csv", chrono::Utc::now().format("%Y-%m-%d"));
 
@@ -484,13 +486,13 @@ fn AuditLogContent() -> Element {
         PageHeader {
             title: "Audit Log",
             subtitle: "Review who changed what, and when",
-            // PMS-455 / PMS-474: download CSV of the currently-
-            // filtered set. The `href` is a plain anchor (not a
-            // JS-driven button) so the same-origin auth cookie
-            // travels with the navigation. The `download` attr
-            // forces a dated filename ("audit-log-YYYY-MM-DD.csv")
-            // regardless of the server's Content-Disposition so
-            // an admin gets distinct files across runs.
+            // Download CSV of the currently-filtered set. The `href` is a
+            // plain anchor (not a JS-driven button) so the same-origin
+            // auth cookie travels with the navigation. The `download`
+            // attr forces a dated filename
+            // ("audit-log-YYYY-MM-DD.csv") regardless of the server's
+            // Content-Disposition so an admin gets distinct files across
+            // runs.
             actions: rsx! {
                 a {
                     href: "{export_href}",
@@ -593,8 +595,8 @@ fn AuditLogContent() -> Element {
                             description: "Try clearing or adjusting the filters above.".to_string(),
                         }
                     } else {
-                        // PMS-354: no CTA - audit entries are recorded by
-                        // the system, not created by the user.
+                        // No CTA: audit entries are recorded by the
+                        // system, not created by the user.
                         TableEmpty {
                             columns: 7,
                             title: "No activity yet".to_string(),
@@ -631,12 +633,13 @@ async fn lookup_enrichment(addr: &str) -> EnrichState {
 
 /// What the on-demand `/ip-enrichment` lookup has produced for one row.
 ///
-/// PMS-870: `Loaded(None)` and `Failed` are separate states on purpose. The
-/// server answers `200` with a JSON `null` when it has nothing to report (no
-/// dataset configured, a private or reserved address, an address the dataset
-/// does not know), and collapsing that into the error state would tell an admin
-/// the lookup broke when it answered. Collapsing it the other way is worse: a
-/// 403 or a dropped connection would read as "this address is unremarkable".
+/// `Loaded(None)` and `Failed` are separate states on purpose. The server
+/// answers `200` with a JSON `null` when it has nothing to report (no
+/// dataset configured, a private or reserved address, an address the
+/// dataset does not know), and collapsing that into the error state would
+/// tell an admin the lookup broke when it answered. Collapsing it the
+/// other way is worse: a 403 or a dropped connection would read as "this
+/// address is unremarkable".
 #[derive(Clone, PartialEq)]
 // SPEC-14.6.20, SPEC-14.6.22: lookup fires only on demand, at most once per address while not Idle.
 enum EnrichState {
@@ -653,8 +656,8 @@ enum EnrichState {
 struct AuditRowProps {
     entry: AuditLogEntry,
     users: Vec<RemoteUser>,
-    /// MAPPS-939: the list resolves these once for the whole page and hands
-    /// them down, so each row does not re-derive the timezone on its own.
+    /// The list resolves these once for the whole page and hands them
+    /// down, so each row does not re-derive the timezone on its own.
     tz: chrono_tz::Tz,
     pref: Option<String>,
 }
@@ -671,9 +674,9 @@ fn AuditRow(props: AuditRowProps) -> Element {
         pref,
     } = props;
     let mut expanded = use_signal(|| false);
-    // PMS-870: the actor IP's advisory enrichment, fetched only when asked for
-    // and kept per row, so reopening the panel does not re-request what this
-    // row already has.
+    // The actor IP's advisory enrichment, fetched only when asked for
+    // and kept per row, so reopening the panel does not re-request what
+    // this row already has.
     let mut enrich_open = use_signal(|| false);
     let mut enrich = use_signal(|| EnrichState::Idle);
 
@@ -700,12 +703,13 @@ fn AuditRow(props: AuditRowProps) -> Element {
 
     let old_json = pretty_json(&entry.old_values);
     let new_json = pretty_json(&entry.new_values);
-    // PMS-365 / MAPPS-1035: field-by-field diff of only the fields that
-    // changed, with humanized labels + user-FK resolution. `diff_rows` is
-    // empty either when the payload is not an object (fall back to the raw
-    // pretty-printed JSON below) or when it is an object but no key differs
-    // (a no-op update: render "No field changes recorded" instead); the two
-    // cases are told apart via `is_object_payload`, not the empty vec alone.
+    // Field-by-field diff of only the fields that changed, with
+    // humanized labels + user-FK resolution. `diff_rows` is empty either
+    // when the payload is not an object (fall back to the raw
+    // pretty-printed JSON below) or when it is an object but no key
+    // differs (a no-op update: render "No field changes recorded"
+    // instead); the two cases are told apart via `is_object_payload`,
+    // not the empty vec alone.
     let is_object_payload = field_diff_is_object_payload(&entry.old_values, &entry.new_values);
     let diff_rows = field_diff_rows(&entry.old_values, &entry.new_values, &users);
     let user_agent = entry.user_agent.clone().unwrap_or_default();
@@ -729,8 +733,8 @@ fn AuditRow(props: AuditRowProps) -> Element {
         .clone()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| short_uuid(entry.entity_id));
-    // MAPPS-1063: a `None` name with a `Some` id is an unresolved reference,
-    // not a system-issued row. Log it; the plain "System" fallback stays for
+    // A `None` name with a `Some` id is an unresolved reference, not a
+    // system-issued row. Log it; the plain "System" fallback stays for
     // rows that legitimately carry no user id.
     let user_label = match entry.user_name.clone().filter(|s| !s.trim().is_empty()) {
         Some(name) => name,
@@ -860,10 +864,10 @@ fn AuditRow(props: AuditRowProps) -> Element {
                                         }
                                     }
                                 }
-                                // BUNYIP-437: said in words, next to the
-                                // values, rather than rendered from the
-                                // response's own `advisory` boolean. Nothing in
-                                // this page turns any of it into a verdict.
+                                // Said in words, next to the values,
+                                // rather than rendered from the response's
+                                // own `advisory` boolean. Nothing in this
+                                // page turns any of it into a verdict.
                                 p { class: "text-subtle mt-3",
                                     "Advisory context only. These values describe the network the address belongs to; they are not a judgement about the request or the person who made it."
                                 }
