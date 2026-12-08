@@ -695,6 +695,8 @@ jobs:
           # Nosey Parker's Generic Secret rule flags the 40-character commit
           # SHA the composite action is pinned to above (MAPPS-954): a SHA
           # pin isn't a credential, so suppress this one finding by id
-          # rather than reverting the pin.
+          # rather than reverting the pin. Each prior pin remains in git
+          # history (`--git-history full`), so its finding id stays live
+          # and must stay listed here until the history is rewritten.
           # SPEC-1.11.4: the path allow-list lives in .noseyparker-ignore.txt.
-          noseyparker_findings_exclude: 5ea6a266e38a359ff88be14c9235d517260ad043
+          noseyparker_findings_exclude: 5ea6a266e38a359ff88be14c9235d517260ad043,a4f4429ad1c35f49f04e4ba50cf9a189e14d9742
