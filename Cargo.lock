@@ -3392,7 +3392,7 @@ dependencies = [
 [[package]]
 name = "mokosh-types"
 version = "0.1.0"
-source = "git+https://dev.a8n.run/psa-systems/mokosh-server.git#7b209395d2c9526e9bedd8326606f95245c2e20d"
+source = "git+https://dev.a8n.run/psa-systems/mokosh-server.git#6846db442323a26fd5e5e7bb10b0aaa0cffd14c4"
 dependencies = [
  "chrono",
  "chrono-tz 0.9.0",
