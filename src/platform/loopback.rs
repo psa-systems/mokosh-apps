@@ -1,4 +1,4 @@
-//! The RFC 8252 loopback redirect listener (MAPPS-505).
+//! The RFC 8252 loopback redirect listener.
 //!
 //! A desktop window has no origin, so the OP has no URL to redirect to.
 //! RFC 8252 section 7.3 is the native-app answer: the app binds an
@@ -116,9 +116,9 @@ impl Listener {
             .map_err(|e| format!("could not listen on 127.0.0.1:{}: {e}", self.port))?;
 
         // SPEC-3.40.5: timeout elapsed -> Err (port released on drop); SPEC-3.40.6: accept failure -> Err.
-        // MAPPS-1237: one deadline for the accept AND the request read. The
-        // timeout used to wrap only `accept`, so a browser that connected and
-        // sent nothing (or half a line) held the read, and the port, forever.
+        // One deadline for the accept AND the request read. The timeout
+        // used to wrap only `accept`, so a browser that connected and sent
+        // nothing (or half a line) held the read, and the port, forever.
         let deadline = tokio::time::Instant::now() + timeout;
         let (mut stream, _peer) = tokio::time::timeout_at(deadline, listener.accept())
             .await
@@ -335,9 +335,9 @@ mod tests {
         );
     }
 
-    /// MAPPS-1237: a connection that never sends its request line is held to
-    /// the same timeout as one that never arrives, and the port is released.
-    /// The outer `timeout` turns the old behaviour (a read that never returns)
+    /// A connection that never sends its request line is held to the same
+    /// timeout as one that never arrives, and the port is released. The
+    /// outer `timeout` turns the old behaviour (a read that never returns)
     /// into a failure instead of a hung test.
     #[test]
     fn a_silent_connection_times_out_and_releases_the_port() {
