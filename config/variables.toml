@@ -79,7 +79,7 @@ reader = "oci-build/entrypoint.sh"
 name = "MOKOSH_DOCS_BASE_URL"
 since = "v0.14.0"
 required = false
-summary = "Documentation subdomain base URL (e.g. https://docs.a8n.systems). Unset hides the Documentation menu and every contextual help link, unless the SPA can derive it from a `msp.<tld>` host (MAPPS-999)."
+summary = "Documentation subdomain base URL (e.g. https://docs.a8n.systems). Unset hides the Documentation menu and every contextual help link, unless the SPA can derive it from a `msp.<tld>` host."
 reader = "oci-build/entrypoint.sh"
 
 [[variable]]
@@ -108,14 +108,14 @@ reader = "oci-build/entrypoint.sh"
 name = "MOKOSH_BRAND_NAME"
 since = "v0.12.0"
 required = false
-summary = "Operator product name shown in the title, OG/Twitter tags and the SPA shell when no tenant branding overrides it (MAPPS-509)."
+summary = "Operator product name shown in the title, OG/Twitter tags and the SPA shell when no tenant branding overrides it."
 reader = "oci-build/entrypoint.sh"
 
 [[variable]]
 name = "MOKOSH_BRAND_DESCRIPTION"
 since = "v0.14.0"
 required = false
-summary = "Operator product description used as the og:description / twitter:description when a link is pasted into a chat client or social platform (MAPPS-477)."
+summary = "Operator product description used as the og:description / twitter:description when a link is pasted into a chat client or social platform."
 reader = "oci-build/entrypoint.sh"
 
 [[variable]]
