@@ -1,14 +1,14 @@
-//! Client-side "save bytes as a file" helper (MAPPS-364).
+//! Client-side "save bytes as a file" helper.
 //!
 //! The SPA holds the bearer token in memory, so an attachment endpoint
 //! cannot be reached with a plain `<a href>` navigation (it carries no
 //! Authorization header). The page fetches the bytes with the bearer via
 //! [`crate::hooks::fetch::api::get_authed_bytes`] and hands them here.
 //!
-//! MAPPS-504: the saving itself is [`crate::platform::download`]. In the
-//! browser it is a Blob behind a synthesized anchor and the browser
-//! reports where the file went; on the desktop this code picks the
-//! destination and returns it, so the caller must show the path.
+//! The saving itself is [`crate::platform::download`]. In the browser it
+//! is a Blob behind a synthesized anchor and the browser reports where
+//! the file went; on the desktop this code picks the destination and
+//! returns it, so the caller must show the path.
 
 /// Save `bytes` to the user's machine as `filename`.
 ///
@@ -19,7 +19,7 @@ pub async fn save_bytes_as_file(bytes: &[u8], filename: &str) -> Result<Option<S
     crate::platform::download::save_bytes_as_file(bytes, filename).await
 }
 
-/// A tab opened before the preview PDF is fetched (MAPPS-1005). Open it
+/// A tab opened before the preview PDF is fetched. Open it
 /// with [`open_preview_tab`] synchronously in the click handler, then hand
 /// it to [`show_bytes_in_tab`] once the bytes arrive.
 pub type PreviewTab = crate::platform::download::PreviewTab;

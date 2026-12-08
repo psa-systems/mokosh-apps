@@ -1,4 +1,4 @@
-//! Per-user theme sync (MAPPS-259 / PMS-410).
+//! Per-user theme sync.
 //!
 //! localStorage is the boot cache (applied instantly, flash-free, by
 //! `theme::use_apply_theme`); the account is the cross-device source of
@@ -7,8 +7,8 @@
 //! picker we push them back, fire-and-forget. A push failure is logged,
 //! never surfaced or blocking, because localStorage already holds the
 //! value. The base-mode + accent fields live on the mokosh-server user
-//! row (PMS-410), reached through the same `/auth/me` endpoint the
-//! profile screen uses.
+//! row, reached through the same `/auth/me` endpoint the profile screen
+//! uses.
 
 use serde::{Deserialize, Serialize};
 
@@ -79,9 +79,9 @@ pub fn use_theme_sync() {
         synced.set(true);
         spawn(async move {
             // SPEC-4.43.4 / SPEC-4.43.6: reads /auth/me and must log a failure.
-            // MAPPS-1240: a failed pull keeps the local theme, as before, but
-            // says why; `synced` is already set, so it is not retried this
-            // session and the log is the only trace.
+            // A failed pull keeps the local theme but says why; `synced`
+            // is already set, so it is not retried this session and the
+            // log is the only trace.
             let prefs = match crate::hooks::fetch::api::get_authed::<ThemePrefs>(ME_PATH).await {
                 Ok(prefs) => prefs,
                 Err(e) => {
@@ -112,7 +112,7 @@ pub fn use_theme_sync() {
 #[cfg(not(feature = "app"))]
 pub fn use_theme_sync() {}
 
-/// MAPPS-1240: a failed pull of the saved theme leaves a trace.
+/// A failed pull of the saved theme leaves a trace.
 #[cfg(test)]
 mod pull_failure_tests {
     #[test]

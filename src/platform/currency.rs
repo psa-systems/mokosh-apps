@@ -1,12 +1,12 @@
-//! Browser-locale currency detection (MAPPS-676).
+//! Browser-locale currency detection.
 //!
 //! An AUD-based customer viewing a USD invoice sees `$100.00` and may
 //! assume that means AUD $100. The hosted-checkout page charges the
 //! invoice currency correctly; the surprise happens on the customer's
 //! card statement, in a different currency at a different-day FX rate,
-//! weeks later. MAPPS-676's remedy is a one-line warning "You will be
-//! charged $X.XX USD..." above the Pay Now button when the browser's
-//! implied currency differs from the invoice's.
+//! weeks later. The remedy is a one-line warning "You will be charged
+//! $X.XX USD..." above the Pay Now button when the browser's implied
+//! currency differs from the invoice's.
 //!
 //! The browser has no direct locale → currency API: `Intl.NumberFormat`
 //! wants the currency spelled out as an option, and `Intl.Locale`'s
@@ -38,8 +38,7 @@ pub fn browser_locale_currency() -> Option<String> {
     // `navigator.language` returns the primary preference; `.languages`
     // returns the fallback chain. The primary is what the browser uses
     // for its own money and date formatting, so it is the right signal
-    // for "what currency does this reader expect" (MAPPS-676 §Proposed
-    // approach).
+    // for "what currency does this reader expect".
     let language = js_sys::Reflect::get(&navigator, &JsValue::from_str("language"))
         .ok()?
         .as_string()?;
@@ -159,8 +158,8 @@ const REGION_CURRENCIES: &[(&str, &str)] = &[
 mod tests {
     use super::*;
 
-    /// MAPPS-1236: the docs said "~30 markets" and "sorted alphabetically"
-    /// over a 60-row table that was neither. The count is pinned here, and a
+    /// The docs said "~30 markets" and "sorted alphabetically" over a
+    /// 60-row table that was neither. The count is pinned here, and a
     /// region listed twice would make the second row dead.
     #[test]
     fn the_table_has_the_documented_size_and_no_duplicate_region() {

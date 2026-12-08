@@ -6,12 +6,12 @@
 //! matching `meta` struct) with divergent field widths and names. This is
 //! the one canonical envelope they all decode into. Both `data` and `meta`
 //! are required: mokosh-server's `PaginatedResponse<T>` always sends both,
-//! so a body missing either is a malformed or wrong-endpoint response and
-//! fails to decode, which the page reports as a failed load. MAPPS-1240:
-//! both used to be `#[serde(default)]`, so such a body rendered as "no
-//! rows", the masking shape the error-visibility rule forbids. `meta`
-//! fields beyond `total` are still ignored, and `total` itself still
-//! defaults to zero inside a present `meta`.
+//! so a body missing either is a malformed or wrong-endpoint response
+//! and fails to decode, which the page reports as a failed load. Both
+//! used to be `#[serde(default)]`, so such a body rendered as "no rows",
+//! the masking shape the error-visibility rule forbids. `meta` fields
+//! beyond `total` are still ignored, and `total` itself still defaults
+//! to zero inside a present `meta`.
 
 use serde::Deserialize;
 
@@ -20,14 +20,14 @@ use serde::Deserialize;
 pub struct Paginated<T> {
     // SPEC-4.54.1: a missing data array decodes to an empty list.
     // SPEC-4.54.1: a missing meta decodes to a zero total.
-    /// The page of decoded rows. Required (MAPPS-1240).
+    /// The page of decoded rows. Required.
     pub data: Vec<T>,
     /// Pagination totals. Required; a partial `meta` decodes its missing
     /// fields to zero.
     pub meta: PaginatedMeta,
 }
 
-/// MAPPS-546: a hand-written `Default` rather than a derived one.
+/// A hand-written `Default` rather than a derived one.
 ///
 /// `#[derive(Default)]` would add a `T: Default` bound - the same spurious
 /// bound the `data` field's `default = "Vec::new"` exists to avoid on the
@@ -53,8 +53,8 @@ pub struct PaginatedMeta {
     pub total: u64,
 }
 
-/// MAPPS-1240: a body missing `data` or `meta` is a failed decode, not an
-/// empty page.
+/// A body missing `data` or `meta` is a failed decode, not an empty
+/// page.
 #[cfg(test)]
 mod tests {
     use super::Paginated;

@@ -13,17 +13,17 @@ use crate::components::{
     TableLoading, TableRow, Textarea,
 };
 use crate::components::{ChangeDetails, ChangeLine};
-// MAPPS-596: shared with the project, task and asset change-history panes.
+// shared with the project, task and asset change-history panes.
 use crate::modules::audit::{action_label, fields_label, title_field};
 use crate::utils::{FormGuard, Paginated, Rule};
 use mokosh_types::tickets::{NoteType, TicketSavedView};
 
-/// MAPPS-546: rows per page on the ticket list, sent to the server rather than
+/// rows per page on the ticket list, sent to the server rather than
 /// written into the table as a constant.
 // SPEC-9.1.4, SPEC-9.1.12, SPEC-9.15.2
 const PER_PAGE: usize = 25;
 
-/// MAPPS-517: entries rendered in the ticket journal. The stream merges three
+/// entries rendered in the ticket journal. The stream merges three
 /// sources, each read in full, so a long-running ticket would otherwise render
 /// hundreds of list items; the count of the rest is stated under the stream.
 // SPEC-9.9.2, SPEC-9.15.2
@@ -40,7 +40,7 @@ const NOTE_EMAIL_HELP: &str = "Sent to the ticket's contact. Nothing is sent whe
 const NOTE_PREVIEW_NOTE: &str = "The ticket-note email is built into the server rather than by a notification rule, so there is nothing to render yet. The ticket's contact is still emailed the note.";
 use crate::Route;
 
-/// MAPPS-607: cap on a client-side attachment upload before base64
+/// cap on a client-side attachment upload before base64
 /// encoding. Larger files are rejected with an inline copy string so the
 /// SPA never fires a `POST /tickets/{id}/attachments` that the server
 /// would slice down anyway. 5 MB, in bytes.
@@ -48,7 +48,7 @@ use crate::Route;
 // SPEC-9.3.3: client rejects an attachment over 5 MiB before upload.
 pub(crate) const TICKET_ATTACHMENT_MAX_BYTES: u64 = 5 * 1024 * 1024;
 
-/// MAPPS-607: should the Reopen button render? Split out of the render
+/// should the Reopen button render? Split out of the render
 /// body so the status-name match is unit-testable on the native target
 /// (touching `use_capability` from here would panic on the non-web
 /// `cargo test --lib` path). Matches case-insensitively on `contains`
@@ -68,7 +68,7 @@ pub(crate) fn should_show_reopen(status_name: &str, has_reopen_cap: bool) -> boo
     s.contains("closed") || s.contains("resolved")
 }
 
-/// MAPPS-609: can THIS contact edit this ticket? The Edit affordance on
+/// can THIS contact edit this ticket? The Edit affordance on
 /// the ticket-detail Description card renders for staff unconditionally
 /// (staff bypass `use_capability`) and for a contact only when BOTH:
 ///
@@ -76,11 +76,11 @@ pub(crate) fn should_show_reopen(status_name: &str, has_reopen_cap: bool) -> boo
 /// - the ticket's reporter contact id matches this contact's own id.
 ///
 /// Any `None` on either side (a legacy server response that carries no
-/// `contact_id` for the ticket, or a pre-PMS-937 login response that never
+/// `contact_id` for the ticket, or an older login response that never
 /// stashed the session's own `contact_id`) short-circuits to false so the
 /// button hides rather than surfacing a guaranteed 403 on submit.
 ///
-/// MAPPS-710: the field name is `contact_id` on the wire (both
+/// the field name is `contact_id` on the wire (both
 /// `mokosh-server`'s `TicketResponse` and its PATCH gate at
 /// `src/modules/tickets/routes.rs:308` treat `tickets.contact_id` as the
 /// reporter). An earlier misreading during the `mokosh-contact-login` merge
@@ -129,8 +129,8 @@ struct RemoteTicket {
     updated_at: DateTime<Utc>,
 }
 
-/// MAPPS-934: where this ticket sits in a multi-person client request
-/// (PMS-737). Absent for the ordinary ticket, which is nearly all of them.
+/// where this ticket sits in a multi-person client request
+/// Absent for the ordinary ticket, which is nearly all of them.
 #[derive(Clone, Debug)]
 enum TicketFamily {
     /// One of several people on one request; carries the parent. Boxed
@@ -144,7 +144,7 @@ enum TicketFamily {
 struct RemoteSummary {
     /// Server-side `TicketStatusSummary` / `TicketPrioritySummary` always
     /// carry an `id`; the field is optional here only because legacy code
-    /// paths may omit it. PMS-359 reads it as the canonical "currently
+    /// paths may omit it. The inline editors read it as the canonical "currently
     /// saved" selection for the inline editors on the ticket detail page.
     #[serde(default)]
     id: Option<uuid::Uuid>,
@@ -157,7 +157,7 @@ struct RemoteSummary {
 /// + `sla_status`, a snake_case enum) drives the at-risk / breach badge.
 #[derive(Clone, Debug, Deserialize)]
 struct RemoteTicketDetail {
-    /// PMS-737: the ticket this one is a child of. A multi-person client
+    /// the ticket this one is a child of. A multi-person client
     /// request is a parent with a child per person.
     #[serde(default)]
     parent_ticket_id: Option<uuid::Uuid>,
@@ -173,11 +173,11 @@ struct RemoteTicketDetail {
     company_name: String,
     #[serde(default)]
     contact_name: Option<String>,
-    /// MAPPS-609: the Contact who reported this ticket. Used by the
+    /// the Contact who reported this ticket. Used by the
     /// Description-card Edit button's ownership gate for a contact
     /// session (`contact_can_edit_ticket`).
     ///
-    /// MAPPS-710: the wire name is `contact_id`, matching
+    /// the wire name is `contact_id`, matching
     /// `mokosh-server::TicketResponse.contact_id` and the tenant PATCH
     /// gate that reads `ticket.contact_id`. An earlier field named
     /// `reporter_contact_id` was invented client-side and never present
@@ -189,10 +189,10 @@ struct RemoteTicketDetail {
     /// false and the button hides.
     #[serde(default)]
     contact_id: Option<uuid::Uuid>,
-    /// MAPPS-1223: the saved id and name of every lookup the inline editors
+    /// the saved id and name of every lookup the inline editors
     /// below can change. The editors bind to the id; the name labels a saved
     /// value the option list no longer offers (`include_saved_option`).
-    /// `#[serde(default)]` so a server from before MAPPS-1223 still
+    /// `#[serde(default)]` so a server from still
     /// deserialises, reading as nothing saved.
     #[serde(default)]
     type_id: Option<uuid::Uuid>,
@@ -226,12 +226,12 @@ struct RemoteTicketDetail {
     priority: RemoteSummary,
     #[serde(default)]
     assigned_to_id: Option<uuid::Uuid>,
-    // PMS-359: assigned_to_name is no longer read on the detail page
+    // assigned_to_name is no longer read on the detail page
     // (the inline Assignee editor renders the chosen user by looking up
     // the id in the cached `/auth/users` list); dropped from the
     // deserialise shape entirely to keep the type honest. The list page
     // still reads `RemoteTicket.assigned_to_name`.
-    /// PMS-344: the asset this ticket is associated with, if any. Both
+    /// the asset this ticket is associated with, if any. Both
     /// the id (for the inline AssetPicker editor + the asset-detail
     /// link) and the name (so the sidebar can render the asset's
     /// display name without an extra fetch) come straight off the
@@ -240,7 +240,7 @@ struct RemoteTicketDetail {
     asset_id: Option<uuid::Uuid>,
     #[serde(default)]
     asset_name: Option<String>,
-    /// PMS-730: the KB article describing HOW to perform this ticket's
+    /// the KB article describing HOW to perform this ticket's
     /// work, stamped by the request-form flow. The server joins the
     /// title on every read so the sidebar links it without a second
     /// fetch. Not `source_kb_article_id`, which is the article the
@@ -258,7 +258,7 @@ struct RemoteTicketDetail {
     sla_status: SlaStatus,
 }
 
-/// MAPPS-734: the body of `GET /tickets/{id}/sla` (server PMS-1087), the
+/// the body of `GET /tickets/{id}/sla` (server ), the
 /// two legs a reader cares about with the target and, once reached, the
 /// actual event time. `status` is the same rule as the ticket's own
 /// `sla_status`, so the badge cannot disagree with the list; every field
@@ -280,7 +280,7 @@ struct RemoteTicketSla {
     status: SlaStatus,
 }
 
-/// One row from `GET /tickets/statuses` (PMS-359). Tenant-scoped lookup
+/// One row from `GET /tickets/statuses`. Tenant-scoped lookup
 /// powering the inline Status editor on the ticket detail sidebar. The
 /// `is_closed` flag is read so the renderer can keep the badge colour
 /// stable when the user picks a Resolved / Closed row.
@@ -293,9 +293,9 @@ struct RemoteTicketStatus {
     is_closed: bool,
 }
 
-/// One row from `GET /tickets/priorities` (PMS-358 / PMS-359). Tenant-
-/// scoped lookup the New Ticket form (PMS-358, defaults to the row with
-/// `is_default = true`) and the detail-page inline editor (PMS-359)
+/// One row from `GET /tickets/priorities`. Tenant-
+/// scoped lookup the New Ticket form (defaults to the row with
+/// `is_default = true`) and the detail-page inline editor
 /// both consume. Server's `CreateTicketRequest` / `UpdateTicketRequest`
 /// both accept `priority_id: Option<Uuid>`, so any non-UUID would be
 /// silently coerced away.
@@ -317,12 +317,12 @@ struct RemoteTicketQueue {
     name: String,
 }
 
-/// MAPPS-296: minimal shape of a row from `GET /tickets/types` /
+/// minimal shape of a row from `GET /tickets/types` /
 /// `GET /tickets/categories`. Both endpoints share the `(id, name)`
 /// projection the New Ticket form needs; serde drops every other
 /// field. Created at the top so the new lookups in `TicketNewPage`
 /// resolve.
-/// MAPPS-1223: make sure the saved value has an option. A ticket can point at
+/// make sure the saved value has an option. A ticket can point at
 /// a lookup the list no longer offers (an inactive team, a retired type, a
 /// site the company list dropped), and a `Select` whose value matches no
 /// option reads "Not set" while a value is saved. The saved one is appended
@@ -354,7 +354,7 @@ struct RemoteTicketLookup {
     name: String,
 }
 
-/// MAPPS-1222: a row from `GET /teams`, same shape `members.rs` /
+/// a row from `GET /teams`, same shape `members.rs` /
 /// `invitations.rs` each already fetch independently (this page is a third
 /// private copy, matching the convention described in `UpdateTicketBody`'s
 /// own doc comment: no shared crate dependency between these DTOs). Carries
@@ -362,7 +362,7 @@ struct RemoteTicketLookup {
 /// options the same way the team-filter dropdowns do.
 #[derive(Clone, Debug, Deserialize)]
 ///
-/// MAPPS-1248: no `#[serde(default)]`. mokosh-types' `Team` always sends
+/// no `#[serde(default)]`. mokosh-types' `Team` always sends
 /// `name` and `is_active`, and a defaulted `is_active: false` emptied the
 /// Team editor without a trace. A body missing either now fails to decode,
 /// which `list_or_empty` logs with this editor's name.
@@ -373,13 +373,13 @@ struct RemoteTeamOption {
 }
 
 /// User option for resolving history actor ids to names (`/auth/users`).
-/// MAPPS-860: the shared roster row, not a page-local fetch shape.
+/// the shared roster row, not a page-local fetch shape.
 type UserOpt = crate::hooks::UserRow;
 
 /// A ticket note (`GET /tickets/:id/notes`), rendered as a journal entry.
 #[derive(Clone, Debug, Deserialize)]
 struct RemoteNote {
-    /// MAPPS-593: needed to address the note for an edit. The server has always
+    /// needed to address the note for an edit. The server has always
     /// sent it (`TicketNoteResponse.id`); this DTO simply never read it.
     id: uuid::Uuid,
     #[serde(default)]
@@ -388,37 +388,37 @@ struct RemoteNote {
     content: String,
     #[serde(default)]
     created_by_name: String,
-    /// MAPPS-517: the server records on the note row whether the public-note
+    /// the server records on the note row whether the public-note
     /// email actually went out (`TicketNoteResponse.is_email_sent`), so the
     /// journal states what happened rather than what was asked for.
     #[serde(default)]
     is_email_sent: bool,
-    /// MAPPS-593: who wrote it, so the viewer can be told apart from everyone
+    /// who wrote it, so the viewer can be told apart from everyone
     /// else without comparing display names.
     #[serde(default)]
     created_by_id: Option<uuid::Uuid>,
-    /// PMS-449: set when a portal contact wrote the note. An agent never edits
+    /// set when a portal contact wrote the note. An agent never edits
     /// the customer's own words, so this is one of the reasons a note carries
     /// no Edit control.
     #[serde(default)]
     created_by_contact_id: Option<uuid::Uuid>,
     created_at: DateTime<Utc>,
-    /// PMS-931: when it was last written. Equal to `created_at` for a note
+    /// when it was last written. Equal to `created_at` for a note
     /// nobody has edited, because both come from the same transaction's `NOW()`,
     /// so "edited" is a strict `>`. Optional so a client running against a
-    /// server that predates PMS-931 decodes rather than failing the whole list.
+    /// server that predates it decodes rather than failing the whole list.
     #[serde(default)]
     updated_at: Option<DateTime<Utc>>,
-    /// PMS-974: whether THIS caller may edit this note, answered by the server
+    /// whether THIS caller may edit this note, answered by the server
     /// with the rule the PUT enforces: the tenant's `tickets/note_editing`
     /// policy AND the note's own state. `None` from a server that predates
-    /// PMS-974, which is what `note_is_editable` falls back to its local rules
+    /// which is what `note_is_editable` falls back to its local rules
     /// for; a hard `false` there would take the Edit control away from every
     /// note the moment this build met an older server.
     #[serde(default)]
     can_edit: Option<bool>,
-    /// MAPPS-1034: structured fields a technician captured alongside the
-    /// body (PMS-1359). Wire-identical to `TicketNoteResponse`: absent from a
+    /// structured fields a technician captured alongside the
+    /// body. Wire-identical to `TicketNoteResponse`: absent from a
     /// plain free-text note, so this stays `None` for one.
     #[serde(default)]
     time_minutes: Option<i32>,
@@ -427,7 +427,7 @@ struct RemoteNote {
     #[serde(default)]
     parts_used: Option<Vec<String>>,
     /// `{ needed: bool, description: text|null, target_date: date|null }`
-    /// (PMS-1359's migration). Left as the wire JSON rather than a typed
+    /// ( migration). Left as the wire JSON rather than a typed
     /// struct because the shared `TicketNoteResponse.follow_up` is itself
     /// `serde_json::Value`.
     #[serde(default)]
@@ -435,7 +435,7 @@ struct RemoteNote {
 }
 
 // ============================================================================
-// Request bodies (MAPPS-686)
+// Request bodies
 //
 // The write path has no tolerance argument: a field the server no longer
 // accepts, or one whose type moved, should fail THIS build rather than reach a
@@ -447,7 +447,7 @@ struct RemoteNote {
 // `mapps686_shared_dto_tests` below are what tie each one to its shared DTO:
 // they destructure the shared request exhaustively and feed the bindings into
 // the body struct, so an added, removed, renamed or retyped field is a compile
-// error. Same shape as `src/pages/time.rs` (MAPPS-627).
+// error. Same shape as `src/pages/time.rs`.
 // ============================================================================
 
 /// `POST /api/v1/tickets`, sent by the New Ticket form.
@@ -470,7 +470,7 @@ struct CreateTicketBody {
     /// leaving the server to reject a string it cannot read.
     scheduled_end: Option<DateTime<Utc>>,
     source_kb_article_id: Option<uuid::Uuid>,
-    /// PMS-791 phase 3 / MAPPS-464: optional team routing. `None` leaves the
+    /// phase 3 /: optional team routing. `None` leaves the
     /// server's NULL.
     team_id: Option<uuid::Uuid>,
 }
@@ -500,11 +500,11 @@ struct UpdateTicketBody {
     // SPEC-9.2.2: omitted = leave unchanged, Some(None) = explicit clear/unassign.
     #[serde(skip_serializing_if = "Option::is_none")]
     assigned_to_id: Option<Option<uuid::Uuid>>,
-    /// The shared DTO is itself a double `Option` (PMS-344's clearable FK) and
+    /// The shared DTO is itself a double `Option` ( clearable FK) and
     /// the outer half means the same thing on both sides.
     #[serde(skip_serializing_if = "Option::is_none")]
     asset_id: Option<Option<uuid::Uuid>>,
-    /// MAPPS-1222: the remaining `UpdateTicketRequest` fields PMS-1565 made
+    /// the remaining `UpdateTicketRequest` fields made
     /// mokosh-server actually persist. Each follows the same double-`Option`
     /// clearable-FK convention as `asset_id` above, each gets its own inline
     /// editor on the Details card below, and each editor's commit sends only
@@ -533,7 +533,7 @@ struct CreateNoteBody {
     note_type: NoteType,
     content: String,
     send_email: bool,
-    /// MAPPS-1034: PMS-1359's structured fields. Omitted, not sent as null,
+    /// structured fields. Omitted, not sent as null,
     /// for any the operator left blank, matching `UpdateTicketBody`'s rule
     /// above: the server defaults each to NULL on its own.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -553,16 +553,16 @@ struct UpdateNoteBody {
     content: String,
 }
 
-/// MAPPS-593, MAPPS-749: whether this viewer may edit this note.
+/// whether this viewer may edit this note.
 ///
-/// The server answers this on every note it serves (`can_edit`, PMS-974) with
+/// The server answers this on every note it serves (`can_edit`) with
 /// the rule `PUT /tickets/{id}/notes/{note_id}` enforces, so that answer wins
 /// whenever it is present. It has to: the WHO half is now the tenant's
 /// `tickets/note_editing` policy, which this page cannot see, so the local
 /// rules below would offer an Edit control on every note of a tenant that
 /// switched editing off.
 ///
-/// The local rules stay as the fallback for a server that predates PMS-974.
+/// The local rules stay as the fallback for a server that predates it.
 /// They mirror the same two gates so the affordance and the answer agree; a
 /// control that 403s or 409s is worse than no control. The server is the
 /// authority either way and its refusal is still handled.
@@ -575,7 +575,7 @@ struct UpdateNoteBody {
 ///
 // SPEC-9.4.8: an emailed public note is frozen for everyone, admin included.
 /// The intrinsic row-state gates live in `mokosh_types::tickets::note_is_editable`
-/// (shared with mokosh-server's PMS-974 enforcement; see MAPPS-891 and
+/// (shared with mokosh-server's enforcement; and
 /// mokosh-server #942). This wrapper owns the SPA-specific bits that are not
 /// in the shared contract: the `can_edit` short-circuit the server opts into,
 /// the string-to-`NoteType` decode (an unknown kind means no, since offering
@@ -600,7 +600,7 @@ fn note_is_editable(note: &RemoteNote, viewer: Option<uuid::Uuid>, viewer_is_adm
     )
 }
 
-/// MAPPS-1034: the (label, value) lines for whichever of PMS-1359's four
+/// the (label, value) lines for whichever of four
 /// structured fields this note carries, in the migration's own order.
 /// Parallel to how a time entry's minutes/billable flag renders on its own
 /// journal line: present only for a note that has the field, so a plain
@@ -618,7 +618,7 @@ fn note_structured_lines(note: &RemoteNote) -> Vec<(&'static str, String)> {
         lines.push(("Parts used", parts.join(", ")));
     }
     if let Some(follow_up) = note.follow_up.as_ref() {
-        // MAPPS-1042: the server's `264_note_structured_fields.sql` CHECKs
+        // the server's `264_note_structured_fields.sql` CHECKs
         // that `needed` is a boolean; a missing or non-boolean value is a
         // contract violation. The old `unwrap_or(false)` rendered it as
         // "Not needed", indistinguishable from a real `false`. Branch
@@ -655,7 +655,7 @@ fn note_structured_lines(note: &RemoteNote) -> Vec<(&'static str, String)> {
     lines
 }
 
-/// MAPPS-989: mirrors the server's `RequireManager` floor on
+/// mirrors the server's `RequireManager` floor on
 /// `DELETE /tickets/{id}` (`mokosh-server/src/modules/tickets/routes.rs`),
 /// which allows `super_admin`/`admin`/`manager`. Returns the disabled state
 /// and, when disabled, the reason to show in the button's title.
@@ -678,7 +678,7 @@ fn ticket_delete_gate(
     }
 }
 
-/// MAPPS-613: every `NoteType`, in the order the composer considers them.
+/// every `NoteType`, in the order the composer considers them.
 ///
 /// Written out rather than iterated, because the shared enum offers no such
 /// list; `composer_label` below is what keeps it honest. A new variant fails
@@ -690,7 +690,7 @@ const ALL_NOTE_TYPES: [NoteType; 4] = [
     NoteType::TimeEntry,
 ];
 
-/// MAPPS-613: how the composer labels a note type, or `None` for one an agent
+/// how the composer labels a note type, or `None` for one an agent
 /// must not author.
 ///
 /// An exhaustive match rather than a list, because two of the four are not the
@@ -727,12 +727,12 @@ fn note_type_options() -> Vec<SelectOption> {
         .collect()
 }
 
-/// One change-history entry (`GET /audit-log/entity/tickets/:id`, PMS-182).
+/// One change-history entry (`GET /audit-log/entity/tickets/:id`).
 /// `changed_fields` is the set of columns the edit touched; `changes` carries
-/// their before/after values (PMS-204).
+/// their before/after values.
 #[derive(Clone, Debug, Deserialize)]
 struct HistoryEntry {
-    /// PMS-974: which record the entry is about. `tickets` for the ticket's
+    /// which record the entry is about. `tickets` for the ticket's
     /// own edits, `ticket_notes` for an edit to one of its notes, which the
     /// server folds into this feed because the audit row it wrote had been
     /// reachable only at the table. Empty from a server that predates it,
@@ -743,9 +743,9 @@ struct HistoryEntry {
     action: String,
     #[serde(default)]
     user_id: Option<uuid::Uuid>,
-    /// PMS-1478: the actor's display name, sent alongside `user_id` so the
+    /// the actor's display name, sent alongside `user_id` so the
     /// client no longer needs the roster to print it. `None` on a server
-    /// that predates PMS-1478, or for a system-issued row (`user_id` is also
+    /// that predates it, or for a system-issued row (`user_id` is also
     /// `None` then).
     #[serde(default)]
     user_name: Option<String>,
@@ -756,7 +756,7 @@ struct HistoryEntry {
     timestamp: DateTime<Utc>,
 }
 
-/// The before/after value of one changed column (PMS-204).
+/// The before/after value of one changed column.
 #[derive(Clone, Debug, Deserialize)]
 struct FieldChange {
     #[serde(default)]
@@ -772,7 +772,7 @@ struct FieldChange {
 struct RemoteTimeEntry {
     date: NaiveDate,
     // `i32` to match the server `TimeEntryResponse.duration_minutes`
-    // (mokosh-types::time_tracking, MAPPS-138). Was `i64`; harmless over
+    // (mokosh-types::time_tracking). Was `i64`; harmless over
     // JSON but the types disagreed.
     #[serde(default)]
     duration_minutes: i32,
@@ -780,7 +780,7 @@ struct RemoteTimeEntry {
     notes: Option<String>,
     #[serde(default)]
     is_billable: bool,
-    // MAPPS-517: the journal orders every source on one clock, so it needs the
+    // the journal orders every source on one clock, so it needs the
     // entry's creation instant rather than the work date, and the author to
     // attribute the line. Both are on `TimeEntryResponse`; `Option` because the
     // page decoded neither before and a missing field must not blank the list.
@@ -823,9 +823,9 @@ type PhraseParts = Vec<(String, Option<String>)>;
 
 /// An SLA due date as an absolute timestamp plus a coarse remaining/overdue
 /// hint, e.g. "Jan 15, 2025 5:00 PM" and "(2 hours left)", as the two
-/// phrases a `Phrases` cell wraps between (MAPPS-731).
-/// PMS-253: honours the per-user format pref for the absolute part.
-/// MAPPS-939: takes `pref`/`tz` explicitly so the detail page resolves the
+/// phrases a `Phrases` cell wraps between.
+/// honours the per-user format pref for the absolute part.
+/// takes `pref`/`tz` explicitly so the detail page resolves the
 /// user's timezone once per render pass instead of once per SLA due date.
 // SPEC-9.13.4, SPEC-9.13.6, SPEC-9.27.5
 fn sla_due_parts_in(due: DateTime<Utc>, pref: Option<&str>, tz: chrono_tz::Tz) -> PhraseParts {
@@ -839,7 +839,7 @@ fn sla_due_parts_in(due: DateTime<Utc>, pref: Option<&str>, tz: chrono_tz::Tz) -
 }
 
 /// The coarse "2 hr left" / "3 days overdue" hint behind `sla_due_parts`,
-/// with `now` explicit so a test can pin it (MAPPS-734 reuses it per leg).
+/// with `now` explicit so a test can pin it (reuses it per leg).
 // SPEC-9.13.5
 fn remaining_hint(due: DateTime<Utc>, now: DateTime<Utc>) -> String {
     let delta = due.signed_duration_since(now);
@@ -862,7 +862,7 @@ fn remaining_hint(due: DateTime<Utc>, now: DateTime<Utc>) -> String {
     }
 }
 
-/// MAPPS-734: one SLA leg (first response or resolution) as the Details
+/// one SLA leg (first response or resolution) as the Details
 /// card prints it. `Pending` is a target not yet reached: the target and
 /// how far off it is. `Reached` is a target with its actual event time,
 /// met when the actual is on or before the target. A leg with no target
@@ -902,7 +902,7 @@ fn sla_leg(
     })
 }
 
-/// The leg as the phrases a `Phrases` cell wraps between (MAPPS-731), with
+/// The leg as the phrases a `Phrases` cell wraps between, with
 /// the timestamp formatter passed in so the render uses the per-user
 /// preference and a test uses a fixed one. Joined with spaces it reads
 /// "Due <due> (<hint>)" or "<at> (met, due <due>)"; every timestamp is a
@@ -927,7 +927,7 @@ fn sla_leg_parts(leg: &SlaLeg, fmt: impl Fn(DateTime<Utc>) -> String) -> PhraseP
 }
 
 /// The Created row's phrases: the timestamp, then who created the ticket
-/// when that is known (MAPPS-731).
+/// when that is known.
 // SPEC-9.12.12
 fn created_parts(created: String, created_iso: String, by: &str) -> PhraseParts {
     let created_part = (created, Some(created_iso));
@@ -1007,7 +1007,7 @@ fn humanize_priority(raw: &str) -> String {
 }
 
 /// Absolute timestamp for created / activity lines, e.g. "Jun 05, 2026 14:30".
-/// PMS-253: honours the per-user format pref when set. MAPPS-939: takes
+/// honours the per-user format pref when set. Takes
 /// `pref`/`tz` explicitly so a caller rendering many timestamps in one
 /// render pass resolves the user's timezone once and reuses it, instead of
 /// each call re-deriving it from the AuthContext.
@@ -1016,7 +1016,7 @@ fn fmt_datetime_in(dt: DateTime<Utc>, pref: Option<&str>, tz: chrono_tz::Tz) -> 
     crate::utils::datetime::fmt_user_dt_in(dt, pref, tz, Some("%b %d, %Y %H:%M"))
 }
 
-/// MAPPS-517: one line of the ticket journal, whatever source it came from.
+/// one line of the ticket journal, whatever source it came from.
 ///
 /// The journal replaced an Activity card that rendered notes alone, so a
 /// reader could not tell from the record that a ticket had been reassigned,
@@ -1025,14 +1025,14 @@ fn fmt_datetime_in(dt: DateTime<Utc>, pref: Option<&str>, tz: chrono_tz::Tz) -> 
 struct JournalEntry {
     at: DateTime<Utc>,
     /// Whoever did it: a resolved name, "System" for a system-issued row, or
-    /// the unresolved placeholder with its tooltip (MAPPS-1037).
+    /// the unresolved placeholder with its tooltip.
     who: crate::utils::unresolved_person::PersonRef,
     /// Predicate, rendered after the name: "added an internal note".
     action: String,
     /// Body block under the headline: the note text or a time entry's notes.
     /// `None` renders the headline alone.
     ///
-    /// MAPPS-596: an edit's before/after is NOT here. It used to be, flattened
+    /// an edit's before/after is NOT here. It used to be, flattened
     /// into this string, which is how a description edit came to print two
     /// 160-character values into the middle of the journal. It carries its own
     /// field below instead, so it can collapse when it is large while a note
@@ -1041,22 +1041,22 @@ struct JournalEntry {
     /// The before/after lines when this entry came from the audit log. Empty
     /// for a note or a time entry.
     changes: Vec<ChangeLine>,
-    /// MAPPS-593: the note this entry came from, when it is one THIS viewer may
+    /// the note this entry came from, when it is one THIS viewer may
     /// edit. `None` on a change-history line, a time entry, or a note the
     /// viewer may not edit, and that is what decides whether the Edit control
     /// is rendered at all.
     editable_note: Option<uuid::Uuid>,
-    /// MAPPS-593: the note has been edited since it was written. Marked on
+    /// the note has been edited since it was written. Marked on
     /// screen, because an unmarked edit means the reader cannot tell that the
     /// text in front of them is not what was written.
     edited: bool,
-    /// MAPPS-1034: the (label, value) lines for PMS-1359's structured note
+    /// the (label, value) lines for structured note
     /// fields that are present on this note. Empty for a history line, a time
     /// entry, or a note that carries none of the four.
     structured: Vec<(&'static str, String)>,
 }
 
-/// The actor to attribute a journal line to (MAPPS-1037): the server-sent
+/// The actor to attribute a journal line to: the server-sent
 /// name, then the viewer's own name so an entry attributed to the viewer
 /// resolves even when the roster is empty or returns an empty `full_name`
 /// (the roster is `RequireManager`-gated on the server and can legitimately
@@ -1083,7 +1083,7 @@ fn journal_actor(
 /// back to naming the columns, as the change-history pane always did.
 // SPEC-9.9.5, SPEC-9.9.6
 fn history_action(entry: &HistoryEntry) -> String {
-    // MAPPS-749: a note edit rides in this feed (PMS-974) and is not an edit
+    // a note edit rides in this feed and is not an edit
     // to the ticket. Saying "updated content" of the ticket would be a plain
     // untruth about which record changed, and the body of the change is the
     // note's text, so the reader has to be told which one it belongs to.
@@ -1123,7 +1123,7 @@ fn history_changes(entry: &HistoryEntry) -> Vec<ChangeLine> {
         .collect()
 }
 
-/// MAPPS-517: merge every source this page already fetches into one
+/// merge every source this page already fetches into one
 /// newest-first stream: notes, the ticket's audit log (state and assignment
 /// changes among them) and its time entries.
 ///
@@ -1155,7 +1155,7 @@ fn build_journal(
         // composer's toggle was on AND the ticket's contact has an address
         // (mokosh-server `send_note_email`). `is_email_sent` is the outcome,
         // so the line states what happened, not what was requested.
-        // MAPPS-613: this sentence is the only place a note's type is visible
+        // this sentence is the only place a note's type is visible
         // to a reader; there is no badge on the note itself. It used to read
         // "internal, else public", so once `resolution` became composable
         // every resolution note would have been announced as one a customer
@@ -1238,7 +1238,7 @@ fn build_journal(
     entries
 }
 
-/// MAPPS-289: sortable columns on the ticket list. Mirrors the
+/// sortable columns on the ticket list. Mirrors the
 /// `ContactSortKey` pattern in `contacts.rs`: an enum tracks which
 /// column is active, paired with a `SortDirection`, and the table
 /// reorders client-side over the already-filtered set.
@@ -1252,17 +1252,17 @@ enum TicketSortKey {
     Updated,
 }
 
-/// MAPPS-546: the server's name for each sortable column.
+/// the server's name for each sortable column.
 ///
-/// These are the keys PMS-894 put on `list_ticket_responses`' allow-list. They
+/// These are the keys put on `list_ticket_responses`' allow-list. They
 /// are deliberately not SQL: the server maps them to expressions, so this
 /// client cannot name a column even by accident.
 ///
-/// PMS-897: every value here is asserted against `mokosh_types::sort::TICKETS`
+/// every value here is asserted against `mokosh_types::sort::TICKETS`
 /// by the test below. `scripts/check-sort-keys.sh` cannot see this function -
 /// it forbids a hardcoded `sort=` LITERAL, and these reach the query string
 /// through interpolation - so until that test existed, six sort keys went to
-/// the server unchecked against any allow-list. Since MAPPS-533 an unlisted one
+/// the server unchecked against any allow-list. Since an unlisted one
 /// is a 422, so a drift here breaks the ticket list rather than reordering it
 /// quietly.
 // SPEC-9.1.9
@@ -1277,7 +1277,7 @@ fn ticket_sort_param(key: TicketSortKey) -> &'static str {
     }
 }
 
-/// MAPPS-998: the inverse of [`ticket_sort_param`], for turning a saved
+/// the inverse of [`ticket_sort_param`], for turning a saved
 /// view's stored sort key back into a [`TicketSortKey`] when the view is
 /// applied. An unrecognised key (a server allow-list entry this page never
 /// sent, or a stale value from a dropped column) falls back to `None` rather
@@ -1313,9 +1313,9 @@ fn sort_direction_from_param(s: &str) -> Option<SortDirection> {
     }
 }
 
-/// MAPPS-1248: the ticket list and detail page say when something went
+/// the ticket list and detail page say when something went
 /// wrong instead of quietly showing something else.
-/// MAPPS-1249: the approvals section and the note edit fail visibly, and
+/// the approvals section and the note edit fail visibly, and
 /// the comments describe the code they sit on.
 #[cfg(test)]
 mod mapps_1249_tests {
@@ -1381,7 +1381,7 @@ mod mapps_1249_tests {
     #[test]
     fn the_comments_describe_the_code() {
         let code = code();
-        // The MAPPS-686 doc is on its own module.
+        // The doc is on its own module.
         let m686 = code
             .find(concat!("mod mapps686", "_shared_dto_tests"))
             .unwrap();
@@ -1622,7 +1622,7 @@ fn ticket_sort_dir_for(
     current.and_then(|(k, dir)| if k == key { Some(dir) } else { None })
 }
 
-/// MAPPS-546: takes the page signal too, and resets it. The sort is applied by
+/// takes the page signal too, and resets it. The sort is applied by
 /// the server now, so re-sorting while on page 3 would otherwise hand back
 /// page 3 of a different ordering - a jump to unrelated rows that reads as a
 /// bug. `contacts.rs::toggle_sort` has taken the page for the same reason since
@@ -1643,7 +1643,7 @@ fn toggle_ticket_sort(
     page.set(1);
 }
 
-/// MAPPS-998: the four filter axes a saved view captures, serialized verbatim
+/// the four filter axes a saved view captures, serialized verbatim
 /// into `TicketSavedView::filter`. `#[serde(default)]` on every field so a
 /// view saved before a fifth axis (asset, team, ...) exists still
 /// deserializes once this struct grows one.
@@ -1659,7 +1659,7 @@ struct SavedViewFilter {
     queue_id: String,
 }
 
-/// MAPPS-998: the sort axis a saved view captures, serialized into
+/// the sort axis a saved view captures, serialized into
 /// `TicketSavedView::sort`. `key` is the server's sort-param string
 /// ([`ticket_sort_param`]'s output), so a saved sort round-trips through the
 /// same allow-list the live fetch is checked against.
@@ -1670,7 +1670,7 @@ struct SavedViewSort {
 }
 
 /// The title and message for a ticket that did not load while the server is
-/// reachable (MAPPS-1248). Only a 404 is "not found"; a 401, 403 or 500 used
+/// reachable. Only a 404 is "not found"; a 401, 403 or 500 used
 /// to read the same way, which sent people hunting for a deleted ticket when
 /// the real cause was access or the server.
 fn ticket_failure_view(
@@ -1690,7 +1690,7 @@ fn ticket_failure_view(
 }
 
 /// The id an inline-editor Select reported, or `None` (logged with the value)
-/// when it is not a UUID (MAPPS-1248). Every option is built from a UUID, so a
+/// when it is not a UUID. Every option is built from a UUID, so a
 /// failure here is a bug in the options, and it used to return silently.
 fn inline_select_id(raw: &str) -> Option<uuid::Uuid> {
     uuid::Uuid::parse_str(raw)
@@ -1700,7 +1700,7 @@ fn inline_select_id(raw: &str) -> Option<uuid::Uuid> {
         .ok()
 }
 
-/// A saved name for a read-only Details row, or "Not set" (MAPPS-1248).
+/// A saved name for a read-only Details row, or "Not set".
 fn shown_or_not_set(name: &str) -> String {
     let name = name.trim();
     if name.is_empty() {
@@ -1711,7 +1711,7 @@ fn shown_or_not_set(name: &str) -> String {
 }
 
 /// What the approval dialog says beside the Approver picker when the roster
-/// gave it no people (MAPPS-1249). The roster always holds the signed-in user,
+/// gave it no people. The roster always holds the signed-in user,
 /// so a resolved empty list means the load failed or was refused; still
 /// loading says so too. `None` when there is a list to pick from.
 fn approver_roster_note(snapshot: Option<&Vec<UserOpt>>) -> Option<&'static str> {
@@ -1725,7 +1725,7 @@ fn approver_roster_note(snapshot: Option<&Vec<UserOpt>>) -> Option<&'static str>
 }
 
 /// One optional id from a create-form control: empty is `None`, a UUID is
-/// `Some`, anything else is logged and refused (MAPPS-1248).
+/// `Some`, anything else is logged and refused.
 fn optional_picked_id(field: &str, raw: &str) -> Result<Option<uuid::Uuid>, String> {
     let raw = raw.trim();
     if raw.is_empty() {
@@ -1737,7 +1737,7 @@ fn optional_picked_id(field: &str, raw: &str) -> Result<Option<uuid::Uuid>, Stri
     })
 }
 
-/// MAPPS-998: write a saved view's filter + sort into the live signals that
+/// write a saved view's filter + sort into the live signals that
 /// already drive the fetch, the same signals "Clear filters" resets. Does NOT
 /// touch `selected_view_id` or `views_open`; callers set those around this.
 // SPEC-9.2.12
@@ -1750,7 +1750,7 @@ fn apply_saved_view(
     sort: &mut Signal<Option<(TicketSortKey, SortDirection)>>,
     page: &mut Signal<usize>,
 ) -> Result<(), String> {
-    // MAPPS-1248: decoded in full before anything is applied. A filter that
+    // decoded in full before anything is applied. A filter that
     // did not decode used to apply as an all-empty view, and a stored sort
     // that did not decode as "no sort", both silently.
     let (filter, next_sort) = decode_saved_view(&view.filter, &view.sort).map_err(|why| {
@@ -1770,7 +1770,7 @@ fn apply_saved_view(
 }
 
 /// A saved view's stored filter and sort, or why they cannot be read
-/// (MAPPS-1248). A `null` sort is a view saved with no sort, which is valid;
+/// A `null` sort is a view saved with no sort, which is valid;
 /// a sort that is present but does not decode, or names an unknown key or
 /// direction, is not.
 #[allow(clippy::type_complexity)]
@@ -1792,7 +1792,7 @@ fn decode_saved_view(
     Ok((filter, Some((key, dir))))
 }
 
-/// MAPPS-998: `POST /tickets/saved-views` body.
+/// `POST /tickets/saved-views` body.
 // SPEC-9.2.15
 #[derive(Serialize)]
 struct SavedViewSaveBody {
@@ -1801,7 +1801,7 @@ struct SavedViewSaveBody {
     sort: Option<SavedViewSort>,
 }
 
-/// MAPPS-998: `PUT /tickets/saved-views/{id}` body for a rename. Filter and
+/// `PUT /tickets/saved-views/{id}` body for a rename. Filter and
 /// sort are omitted (left `None`), which the server's `UpdateTicketSavedViewRequest`
 /// treats as "leave unchanged" - a rename does not re-capture the current
 /// filters, it only renames what was already saved.
@@ -1811,7 +1811,7 @@ struct RenameViewBody {
     name: String,
 }
 
-/// MAPPS-837: setting a new search term must reset the page too, for the same
+/// setting a new search term must reset the page too, for the same
 /// reason `toggle_ticket_sort` above resets it: the list is paged server-side,
 /// and re-running the search while on page N > 1 of the OLD results would
 /// otherwise hand back page N of the NEW results, which can be past the end of
@@ -1824,7 +1824,7 @@ fn set_ticket_search(search: &mut Signal<String>, page: &mut Signal<usize>, valu
     page.set(1);
 }
 
-/// MAPPS-837: exercises `set_ticket_search` (the ticket list search box's
+/// exercises `set_ticket_search` (the ticket list search box's
 /// `oninput` handler) against real `Signal`s inside a bare `VirtualDom`,
 /// mirroring `mapps847_reactive_dependency_tests` in `products.rs` - a unit
 /// test cannot make the network fetch the real page's `use_resource` performs,
@@ -1886,7 +1886,7 @@ mod mapps837_search_resets_page_tests {
 
 /// Ticket list page.
 ///
-/// MAPPS-783: a contact without `tickets:read` is answered with the portal's
+/// a contact without `tickets:read` is answered with the portal's
 /// explained state and Ask for access, ahead of the list body so none of its
 /// fetches mount for them. Before this the page had no gate: the sidebar hid
 /// Tickets from such a contact, and one who reached `/tickets` anyway got the
@@ -1915,7 +1915,7 @@ pub fn TicketListPage() -> Element {
 fn TicketListBody() -> Element {
     // SPEC-9.1.2
     use_page_title("Tickets");
-    // MAPPS-939: resolve once for the whole row list, not once per row's
+    // resolve once for the whole row list, not once per row's
     // "updated" hover title.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
@@ -1931,16 +1931,16 @@ fn TicketListBody() -> Element {
     let mut priority_filter = use_signal(String::new);
     let mut queue_filter = use_signal(String::new);
     // SPEC-9.1.9
-    // MAPPS-289: sortable-column state. The list query sends it as
-    // `&sort=<key>&sort_dir=<dir>` and the server sorts (MAPPS-1248: this
+    // sortable-column state. The list query sends it as
+    // `&sort=<key>&sort_dir=<dir>` and the server sorts (this
     // comment used to say the sort was client-side and never sent).
     let mut sort = use_signal(|| Some((TicketSortKey::Updated, SortDirection::Descending)));
-    // MAPPS-290: page-scoped bulk selection. The header `SelectAllHeader`
+    // page-scoped bulk selection. The header `SelectAllHeader`
     // toggles every visible row in/out; per-row `SelectRowCell` toggles
     // single rows; the `BulkActionsBar` renders the verb buttons when
     // non-empty and clears itself when a verb fires.
     let mut selection = use_bulk_selection();
-    // MAPPS-310: confirm-before-delete for the bulk delete action.
+    // confirm-before-delete for the bulk delete action.
     // `None` = no dialog open; `Some(snapshot)` = dialog open against
     // the snapshotted selection (we freeze the id list at click time
     // so a user un-checking a row mid-dialog doesn't smuggle past the
@@ -1950,8 +1950,8 @@ fn TicketListBody() -> Element {
     let mut bulk_delete_confirm = use_signal::<Option<Vec<String>>>(|| None);
     let mut bulk_delete_running = use_signal(|| false);
 
-    // MAPPS-998: per-user saved views (search + status + priority + queue +
-    // sort), read through the MAPPS-860 shared-resource cache so the Views
+    // per-user saved views (search + status + priority + queue +
+    // sort), read through the shared-resource cache so the Views
     // control and any future consumer share one `GET /tickets/saved-views`.
     // SPEC-9.2.10
     let mut saved_views_resource = crate::hooks::use_ticket_saved_views(true);
@@ -1971,11 +1971,11 @@ fn TicketListBody() -> Element {
     let mut delete_error = use_signal(String::new);
     let mut deleting_saving = use_signal(|| false);
 
-    // MAPPS-295: source the status-filter options from the tenant's
+    // source the status-filter options from the tenant's
     // configured `ticket_statuses` table instead of a hand-rolled slug
     // list. The list previously hardcoded `new/open/in_progress/pending/
     // resolved/closed`, while the ticket-detail inline-edit dropdown
-    // already fetches `/tickets/statuses` (PMS-359) - so a tenant whose
+    // already fetches `/tickets/statuses` - so a tenant whose
     // workflow includes "Waiting on Client / Waiting on Vendor /
     // Scheduled" saw those on the detail page but couldn't filter by
     // them on the list, and the list offered a "Pending" the records
@@ -1994,7 +1994,7 @@ fn TicketListBody() -> Element {
                 .await,
         )
     });
-    // MAPPS-546: the tenant's own priorities, for the same reason as the
+    // the tenant's own priorities, for the same reason as the
     // statuses above - the filter sends an id, and the previous hardcoded
     // critical/high/medium/low list offered values a renamed priority would
     // never match.
@@ -2007,7 +2007,7 @@ fn TicketListBody() -> Element {
                 .await,
         )
     });
-    // MAPPS-997: queue filter options, same shape as the status and priority
+    // queue filter options, same shape as the status and priority
     // resources above. The server's `TicketFilter` already accepts `queue_id`,
     // so the list page was offering status + priority filtering while queue -
     // a first-class ticket attribute the create form and the detail view both
@@ -2022,32 +2022,32 @@ fn TicketListBody() -> Element {
         )
     });
 
-    // MAPPS-438: `None` is a failed load, exactly like the other list pages.
+    // `None` is a failed load, exactly like the other list pages.
     // The page renders only what the backend returned.
-    // MAPPS-249: a company context card's "View All" lands here with
+    // a company context card's "View All" lands here with
     // `?company_id=<uuid>`. When present, scope the fetch to that company so the
     // list shows only its tickets and every row stays inside the same company.
-    // MAPPS-546: one page at a time, with every filter and the sort sent to the
-    // server. MAPPS-543 had this fetching every ticket in the tenant so the
+    // one page at a time, with every filter and the sort sent to the
+    // server. An earlier revision had this fetching every ticket in the tenant so the
     // browser could filter and sort them, which was correct and unbounded on
     // the busiest page in the product.
     //
-    // The search reaches company and assignee because PMS-894 widened `q` to
+    // The search reaches company and assignee because widened `q` to
     // match them; before that, moving this filter server-side would have
     // stopped finding tickets by client name, which is how most people look for
-    // one. The sort keys are the ones PMS-894 added to the allow-list - and
+    // one. The sort keys are the ones added to the allow-list - and
     // note what `order_by` does with a key that is NOT on it: it drops it and
     // sorts by the default, returning a 200. A page that looks sorted and is
     // not is why those had to land first.
     //
     // Every reactive input is read INSIDE the closure so the resource
-    // subscribes to it (MAPPS-148).
+    // subscribes to it.
     //
-    // mokosh-contact-login (MAPPS-604): allow either a staff bearer OR a
+    // mokosh-contact-login: allow either a staff bearer OR a
     // contact bearer to drive this fetch, using `get_authed_any` so a
     // signed-in contact sees only their Company's tickets (server scopes on
     // `typ: "contact"`). Staff sessions still use the workspace bearer.
-    // MAPPS-855: debounce the search dependency so a burst of keystrokes
+    // debounce the search dependency so a burst of keystrokes
     // fires one full-page refetch per pause in typing rather than one per
     // keystroke.
     // SPEC-9.1.8
@@ -2062,7 +2062,7 @@ fn TicketListBody() -> Element {
         let sort_snapshot = *sort.read();
         let current_page = (*page.read()).max(1);
         async move {
-            // MAPPS-357: subscribe to reachability so the list auto-refetches the
+            // subscribe to reachability so the list auto-refetches the
             // instant the server returns, and so a failed load stays distinguishable
             // from an empty one.
             // SPEC-9.1.8: reading reachability refetches the list on reconnect.
@@ -2120,7 +2120,7 @@ fn TicketListBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: the ticket list is this page's PRIMARY resource. A failed load
+    // the ticket list is this page's PRIMARY resource. A failed load
     // while the server is flagged down is an outage, not an empty list, so
     // render the honest unavailable state (which keeps the nav + banner) instead
     // of an empty table. A fetch that fails while the server is still reachable
@@ -2135,12 +2135,12 @@ fn TicketListBody() -> Element {
         };
     }
 
-    // MAPPS-546: the search, the status and priority filters and the sort are
+    // the search, the status and priority filters and the sort are
     // all the server's now, so these rows ARE the matches for this page, in
     // order. `total_matches` is the server's count of every match, not of the
     // rows on screen.
     let filtered_tickets: Vec<RemoteTicket> = remote_tickets;
-    // MAPPS-546: which empty state to show used to be decided by comparing the
+    // which empty state to show used to be decided by comparing the
     // filtered rows with the unfiltered ones. Server-side, those are the same
     // list, so the question "is this empty because the tenant has no tickets,
     // or because the filters exclude them?" is answered by whether any filter
@@ -2151,7 +2151,7 @@ fn TicketListBody() -> Element {
         || !priority_filter.read().is_empty()
         || !queue_filter.read().is_empty();
 
-    // MAPPS-998: the caller's own saved views, alphabetical (the server
+    // the caller's own saved views, alphabetical (the server
     // already orders `name ASC`; sorting again client-side keeps this
     // correct even if a cached page predates that ordering).
     // SPEC-9.2.9
@@ -2307,11 +2307,11 @@ fn TicketListBody() -> Element {
         });
     };
 
-    // MAPPS-295: build the Status filter options from the tenant's actual
+    // build the Status filter options from the tenant's actual
     // status set. A still-loading or empty resource just shows the "All
     // Statuses" placeholder option.
     let tenant_statuses = status_resource.read_unchecked().clone().unwrap_or_default();
-    // MAPPS-546: the option VALUE is the id, because the server filters on
+    // the option VALUE is the id, because the server filters on
     // `status_id`. The label stays the tenant's own name.
     // SPEC-9.2.2
     let mut status_options = vec![SelectOption::new("", "All Statuses")];
@@ -2319,7 +2319,7 @@ fn TicketListBody() -> Element {
         status_options.push(SelectOption::new(s.id.to_string(), s.name.clone()));
     }
 
-    // MAPPS-546: built from the tenant's own priorities, not from a hardcoded
+    // built from the tenant's own priorities, not from a hardcoded
     // four-level slug list. The server filters on `priority_id`, so an id is
     // needed anyway - and the hardcoded set was wrong for any tenant that had
     // renamed or added a priority, silently offering filters that matched
@@ -2337,7 +2337,7 @@ fn TicketListBody() -> Element {
         ));
     }
 
-    // MAPPS-997: queue filter options. Same shape as status/priority above.
+    // queue filter options. Same shape as status/priority above.
     // A still-loading / failed fetch just renders the placeholder.
     let tenant_queues = queue_resource.read_unchecked().clone().unwrap_or_default();
     // SPEC-9.2.2
@@ -2346,7 +2346,7 @@ fn TicketListBody() -> Element {
         queue_options.push(SelectOption::new(q.id.to_string(), q.name.clone()));
     }
 
-    // MAPPS-1115: active-filter chip row above the ticket table. One pill per
+    // active-filter chip row above the ticket table. One pill per
     // non-empty filter signal; the chip's remove click clears that signal and
     // resets pagination. The dropdowns stay the primary edit surface; the row
     // is a passive summary with quick-clear so an operator who dialled in
@@ -2412,7 +2412,7 @@ fn TicketListBody() -> Element {
             },
         }
 
-        // MAPPS-321: surface the active company scope when the user
+        // surface the active company scope when the user
         // arrived via a "View all" link from CompanyDetail. The
         // fetch above already narrows the list to ?company_id=;
         // without this chip the user has no signal that the list
@@ -2426,7 +2426,7 @@ fn TicketListBody() -> Element {
         Card { class: "mb-6",
             div { class: "flex flex-col sm:flex-row gap-4",
                 // SPEC-9.2.5, SPEC-9.2.9
-                // MAPPS-998: Views sits to the LEFT of Search, same row.
+                // Views sits to the LEFT of Search, same row.
                 div { class: "shrink-0 sm:w-48",
                     crate::components::Popover {
                         open: views_open(),
@@ -2596,7 +2596,7 @@ fn TicketListBody() -> Element {
             }
         }
 
-        // MAPPS-1115: active-filter chips. `onremove` clears the matching
+        // active-filter chips. `onremove` clears the matching
         // signal and resets to page 1; `onclear` wipes every filter at once.
         FilterPillBar {
             pills: filter_pills.clone(),
@@ -2621,7 +2621,7 @@ fn TicketListBody() -> Element {
             })),
         }
 
-        // MAPPS-998: save the current filter+sort+search as a named view.
+        // save the current filter+sort+search as a named view.
         Modal {
             open: show_save_modal(),
             // SPEC-9.2.13
@@ -2675,7 +2675,7 @@ fn TicketListBody() -> Element {
             }
         }
 
-        // MAPPS-998: rename one of the signed-in user's own saved views.
+        // rename one of the signed-in user's own saved views.
         Modal {
             open: renaming_view.read().is_some(),
             // SPEC-9.2.17
@@ -2729,7 +2729,7 @@ fn TicketListBody() -> Element {
             }
         }
 
-        // MAPPS-998: delete one of the signed-in user's own saved views.
+        // delete one of the signed-in user's own saved views.
         {
             let pending_delete = deleting_view.read().clone();
             let delete_message = pending_delete
@@ -2763,7 +2763,7 @@ fn TicketListBody() -> Element {
             ErrorBanner { class: "mb-3", "Could not load tickets. Refresh the page to retry." }
         }
 
-        // MAPPS-290: bulk actions bar. Renders only when at least one
+        // bulk actions bar. Renders only when at least one
         // row is selected. The Delete verb issues parallel DELETE
         // calls and clears the selection on completion. Adding more
         // verbs (bulk assign, set priority) follows the same shape.
@@ -2773,12 +2773,12 @@ fn TicketListBody() -> Element {
             label: "ticket".to_string(),
             Button {
                 variant: ButtonVariant::Danger,
-                // MAPPS-357: block bulk delete while the server is unreachable.
+                // block bulk delete while the server is unreachable.
                 disabled: bulk_delete_running() || !can_mutate,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: move |_| {
                     // SPEC-9.1.6: snapshot selected ids at confirm-dialog open time.
-                    // MAPPS-310: stash the snapshot + open the
+                    // stash the snapshot + open the
                     // confirmation dialog. The actual delete fanout
                     // runs from the dialog's confirm handler so an
                     // accidental click is recoverable.
@@ -2792,7 +2792,7 @@ fn TicketListBody() -> Element {
             }
         }
 
-        // MAPPS-310: confirmation dialog for the bulk delete. The
+        // confirmation dialog for the bulk delete. The
         // pending-id list lives in `bulk_delete_confirm`; the
         // onconfirm handler runs the same join_all delete fanout
         // the inline onclick used before this fix, then clears
@@ -2830,7 +2830,7 @@ fn TicketListBody() -> Element {
                                 });
                                 let results = join_all(futs).await;
                                 // SPEC-9.3.12
-                                // MAPPS-1248: each failure is logged with its
+                                // each failure is logged with its
                                 // ticket and cause; the toast only counts them.
                                 for (id, result) in ids.iter().zip(&results) {
                                     if let Err(e) = result {
@@ -2881,7 +2881,7 @@ fn TicketListBody() -> Element {
                 TableHead {
                     TableRow {
                         // SPEC-9.1.13, SPEC-9.3.8
-                        // MAPPS-290: select-all checkbox for the visible page.
+                        // select-all checkbox for the visible page.
                         SelectAllHeader {
                             selection,
                             ids: filtered_tickets.iter().map(|t| t.id.to_string()).collect::<Vec<_>>(),
@@ -2934,7 +2934,7 @@ fn TicketListBody() -> Element {
                     TableLoading { columns: 6, rows: 5 }
                 } else if filtered_tickets.is_empty() {
                     if !filters_active {
-                        // PMS-354: helpful empty state with a primary CTA,
+                        // helpful empty state with a primary CTA,
                         // matching the Contracts reference pattern.
                         TableEmpty {
                             columns: 6,
@@ -2956,7 +2956,7 @@ fn TicketListBody() -> Element {
                             },
                         }
                     } else {
-                        // Filtered to nothing: MAPPS-291 adds a one-click
+                        // Filtered to nothing: adds a one-click
                         // "Clear filters" affordance so the user does not
                         // have to find every filter control and reset
                         // each one to recover. Resets the three signals
@@ -2993,7 +2993,7 @@ fn TicketListBody() -> Element {
                                 status: humanize_ticket_status(&ticket.status.name),
                                 priority: humanize_priority(&ticket.priority.name),
                                 assigned_to: ticket.assigned_to_name.clone().unwrap_or_else(|| "Unassigned".to_string()),
-                                // MAPPS-1063: `assigned_to_id` with no name is
+                                // `assigned_to_id` with no name is
                                 // an unresolved reference, not an unassigned
                                 // ticket; log it and tooltip the cell.
                                 // SPEC-9.3.4
@@ -3010,7 +3010,7 @@ fn TicketListBody() -> Element {
                                 updated_iso: ticket.updated_at.to_rfc3339(),
                                 // SPEC-9.3.5
                                 updated_title: fmt_datetime_in(ticket.updated_at, pref.as_deref(), tz),
-                                // MAPPS-290: hand the page-scoped
+                                // hand the page-scoped
                                 // selection signal down so each
                                 // row's first cell renders a
                                 // checkbox bound to it.
@@ -3033,18 +3033,18 @@ struct TicketRowProps {
     status: String,
     priority: String,
     assigned_to: String,
-    /// MAPPS-1063: hover text when the assignee cell carries an unresolved
+    /// hover text when the assignee cell carries an unresolved
     /// reference ("Unassigned" shown for a ticket that does carry an
     /// `assigned_to_id` whose name the server did not send). `None` for a
     /// legitimately unassigned row or when the name resolved cleanly.
     #[props(default)]
     assigned_to_tooltip: Option<String>,
     updated: String,
-    /// MAPPS-409: RFC3339 form of `updated_at` for the `<time datetime>`
+    /// RFC3339 form of `updated_at` for the `<time datetime>`
     /// wrapper, plus the absolute-time string for its hover title.
     updated_iso: String,
     updated_title: String,
-    /// MAPPS-290: the page-scoped bulk-selection signal the row's first
+    /// the page-scoped bulk-selection signal the row's first
     /// cell binds its checkbox to.
     selection: BulkSelection,
 }
@@ -3071,7 +3071,7 @@ fn TicketRow(props: TicketRowProps) -> Element {
             clickable: true,
             // SPEC-9.3.1
             onclick: move |_| { navigator.push(Route::TicketDetail { id: id.clone() }); },
-            // MAPPS-290: per-row checkbox in the first column. The cell
+            // per-row checkbox in the first column. The cell
             // stops propagation so toggling the checkbox doesn't also
             // navigate to the detail page.
             // SPEC-9.3.8
@@ -3117,7 +3117,7 @@ fn TicketRow(props: TicketRowProps) -> Element {
     }
 }
 
-/// MAPPS-207: optional company prefill carried on the New Ticket URL
+/// optional company prefill carried on the New Ticket URL
 /// (`/tickets/new?company_id=<uuid>&company_name=<name>`). The company
 /// detail "New Ticket" affordance links here so the form opens with the
 /// company already selected.
@@ -3132,7 +3132,7 @@ struct CompanyPrefill {
 fn read_company_prefill_from_url() -> CompanyPrefill {
     #[cfg(feature = "app")]
     {
-        // MAPPS-683: off the router, so the desktop reads the same
+        // off the router, so the desktop reads the same
         // prefill the link carried.
         if let Some(search) = crate::platform::location::current_query() {
             let prefill = company_prefill_from(&search);
@@ -3140,7 +3140,7 @@ fn read_company_prefill_from_url() -> CompanyPrefill {
                 return prefill;
             }
         }
-        // MAPPS-664: same router-strip fallback as contacts.rs. See the long
+        // same router-strip fallback as contacts.rs. See the long
         // comment there; `initial_search()` is the boot-time snapshot of
         // `window.location.search`, taken before the Dioxus router mounted and
         // replaceState-erased the query.
@@ -3166,7 +3166,7 @@ fn company_prefill_from(search: &str) -> CompanyPrefill {
     CompanyPrefill::default()
 }
 
-/// PMS-482: KB-article prefill captured off the URL when the
+/// KB-article prefill captured off the URL when the
 /// ticket-new page is reached via "Open ticket about this article"
 /// from a KB article. Only the `id` is needed for the create body's
 /// `source_kb_article_id`; `title` + `url` are folded into the
@@ -3183,7 +3183,7 @@ struct KbArticlePrefill {
 fn read_kb_prefill_from_url() -> KbArticlePrefill {
     #[cfg(feature = "app")]
     {
-        // MAPPS-683: off the router, so the desktop reads the same
+        // off the router, so the desktop reads the same
         // prefill the link carried.
         if let Some(search) = crate::platform::location::current_query() {
             return kb_prefill_from(&search);
@@ -3209,7 +3209,7 @@ fn kb_prefill_from(search: &str) -> KbArticlePrefill {
 
 /// New ticket page
 ///
-/// MAPPS-357: this is a create form, so there is no primary *entity* resource
+/// this is a create form, so there is no primary *entity* resource
 /// whose failure means "no content" - the only fetches (types / categories /
 /// users / priorities) are SECONDARY dropdown lookups that keep degrading to a
 /// default. So the page does not swap in `ContentUnavailable`; instead the form
@@ -3219,10 +3219,10 @@ fn kb_prefill_from(search: &str) -> KbArticlePrefill {
 pub fn TicketNewPage() -> Element {
     // SPEC-9.4.1
     use_page_title("New Ticket");
-    // MAPPS-207: seed the company from the URL when linked from a company.
+    // seed the company from the URL when linked from a company.
     let prefill = use_signal(read_company_prefill_from_url);
     let prefill = prefill.read().clone();
-    // PMS-482: seed title + description from the source KB article when
+    // seed title + description from the source KB article when
     // the user clicked "Open ticket about this article". The article id
     // rides into the create body as `source_kb_article_id`.
     let kb_prefill = use_signal(read_kb_prefill_from_url);
@@ -3246,14 +3246,14 @@ pub fn TicketNewPage() -> Element {
     // The company field holds a real company UUID (string) plus its human
     // name, both fed by the CompanyPicker. The old hardcoded "1"/"2"/"3"
     // Select submitted non-UUID ids that fell back to the nil UUID, so the
-    // create always failed against the server (MAPPS-122).
+    // create always failed against the server.
     let mut company_id = use_signal(|| prefill.id.clone());
     let mut company_name = use_signal(|| prefill.name.clone());
-    // MAPPS-207: optional contact association. Scoped to the selected
+    // optional contact association. Scoped to the selected
     // company via the ContactPicker's `company_filter`.
     let mut contact_id = use_signal(String::new);
     let mut contact_name = use_signal(String::new);
-    // PMS-358: priority is a tenant-scoped lookup whose IDs are UUIDs. The
+    // priority is a tenant-scoped lookup whose IDs are UUIDs. The
     // signal stores the selected UUID as a string (empty = "use tenant
     // default"). The hardcoded ["critical", "high", "medium", "low"]
     // string options the form used previously never landed in the request
@@ -3262,12 +3262,12 @@ pub fn TicketNewPage() -> Element {
     // contract. Fetch the tenant's priorities on mount, default to the row
     // flagged `is_default = true`, and bind the Select's value to the UUID.
     let mut priority_id = use_signal(String::new);
-    // PMS-344: optional asset association. Empty signals = no asset.
+    // optional asset association. Empty signals = no asset.
     // Both id and human name are tracked so the AssetPicker can render
     // its "selected chip" state without an extra fetch.
     let mut asset_id = use_signal(String::new);
     let mut asset_name = use_signal(String::new);
-    // MAPPS-296: capture every common field at create time instead of
+    // capture every common field at create time instead of
     // forcing the user to follow up with an edit. Type and Category are
     // tenant-scoped lookups (`/tickets/types` and `/tickets/categories`),
     // Assignee comes from `/auth/users` (already used by the calendar /
@@ -3276,34 +3276,34 @@ pub fn TicketNewPage() -> Element {
     let mut type_id = use_signal(String::new);
     let mut category_id = use_signal(String::new);
     let mut assigned_to_id = use_signal(String::new);
-    // PMS-791 phase 3 / MAPPS-464: optional team routing on ticket create.
+    // phase 3 /: optional team routing on ticket create.
     // Populated by a lightweight dropdown fed from GET /api/v1/teams.
     // Personal tenants render neither the signal nor the input.
     let mut team_id = use_signal(String::new);
-    // MAPPS-1248: the Team field is a free-text UUID, so an unreadable one
+    // the Team field is a free-text UUID, so an unreadable one
     // is refused inline rather than dropped from the create body.
     let mut team_error = use_signal(String::new);
     let mut due_date = use_signal(String::new);
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
     // Per-field server validation message routed next to the Title input
-    // (MAPPS-210). Cleared on each submit and on edit.
+    // Cleared on each submit and on edit.
     let mut title_error = use_signal(String::new);
-    // PMS-518: per-field error for the now-enforced required Description.
+    // per-field error for the now-enforced required Description.
     let mut description_error = use_signal(String::new);
-    // MAPPS-686: inline slot for a Due Date this page cannot turn into the
+    // inline slot for a Due Date this page cannot turn into the
     // `DateTime<Utc>` the shared `CreateTicketRequest` declares. The native
     // picker only ever yields `YYYY-MM-DD` or nothing, so this stays empty in
     // practice; a value that reaches the parse and fails it says so here
     // instead of being posted as a string the server has to reject.
     let mut due_date_error = use_signal(String::new);
-    // MAPPS-592: who `@handle` completes against while the ticket is written.
+    // who `@handle` completes against while the ticket is written.
     let mention_directory = crate::hooks::use_mention_directory(true);
-    // MAPPS-322: per-field error for the required Company, routed into the
+    // per-field error for the required Company, routed into the
     // CompanyPicker's own inline slot instead of the form-level banner.
     let mut company_error = use_signal(String::new);
 
-    // MAPPS-296: tenant lookups for Type + Category + Assignee. Each
+    // tenant lookups for Type + Category + Assignee. Each
     // hits its own endpoint and falls back to an empty list on a 403 /
     // network drop so the form mounts even when the lookups are
     // unavailable; the matching signal stays empty and the server
@@ -3328,7 +3328,7 @@ pub fn TicketNewPage() -> Element {
                 Vec::new()
             })
     });
-    // MAPPS-860: shared roster cache, not a per-page fetch.
+    // shared roster cache, not a per-page fetch.
     let users_resource = crate::hooks::use_user_roster(true);
 
     // SPEC-9.4.5
@@ -3421,24 +3421,24 @@ pub fn TicketNewPage() -> Element {
         is_submitting.set(true);
         error.set(String::new());
 
-        // PMS-518: validate every required field through the shared FormGuard,
+        // validate every required field through the shared FormGuard,
         // so all failures surface at once (each in its own inline slot) and the
-        // first invalid field is focused. Generalises the PMS-514 fix; each
+        // first invalid field is focused. Generalises the fix; each
         // `field` call also clears a stale message when the value now passes.
         //
-        // MAPPS-281: Title/Description are trimmed so a whitespace-only value
+        // Title/Description are trimmed so a whitespace-only value
         // does not satisfy the (inert) native `required` and reach the server.
         // SPEC-9.5.1
         let mut guard = FormGuard::new();
 
         let title_v = title.read().trim().to_string();
         title_error.set(guard.field("title", &title_v, "Title", &[Rule::Required]));
-        // PMS-791 phase 3: team_id read once so the JSON body below can
+        // phase 3: team_id read once so the JSON body below can
         // consume it without re-borrowing across the closure.
         let team_id_v = team_id.read().trim().to_string();
         team_error.set(guard.field("team_id", &team_id_v, "Team", &[Rule::Uuid]));
 
-        // PMS-518: Description is now enforced (it carried the asterisk but was
+        // Description is now enforced (it carried the asterisk but was
         // never validated). The server accepts an empty body, so this is a
         // purely client-side rule, applied here and on blur via the field's
         // `rules`.
@@ -3450,7 +3450,7 @@ pub fn TicketNewPage() -> Element {
             &[Rule::Required],
         ));
 
-        // MAPPS-322: Company is required. Route the failure into the picker's
+        // Company is required. Route the failure into the picker's
         // own inline error slot (it now takes an `error:` prop) instead of the
         // form-level banner, and focus its search input. `Rule::Uuid` guards a
         // malformed id; in practice the picker only ever yields a real UUID or
@@ -3475,15 +3475,15 @@ pub fn TicketNewPage() -> Element {
             return;
         };
 
-        // PMS-358: send the selected priority UUID. An empty string means
+        // send the selected priority UUID. An empty string means
         // the priorities fetch was still in flight; let the server apply
         // its default rather than blocking the submit.
         //
-        // PMS-344 / MAPPS-207 / MAPPS-296: asset, contact, type, category
+        // asset, contact, type, category
         // and assignee are optional too; empty sends `null` so the server
         // falls back to its default.
         //
-        // MAPPS-1248: each of these comes from a select or a picker, so an
+        // each of these comes from a select or a picker, so an
         // unreadable value is a bug, not a choice. It is logged and the submit
         // stops with a message, instead of being dropped to `null` silently.
         let picked = [
@@ -3502,13 +3502,13 @@ pub fn TicketNewPage() -> Element {
         }
         let [priority_uuid, asset_uuid, contact_uuid, type_uuid, category_uuid, assignee_uuid] =
             picked.map(|r| r.unwrap_or(None));
-        // MAPPS-296: Due Date stamps `scheduled_end` (the server-side
+        // Due Date stamps `scheduled_end` (the server-side
         // SLA / dispatch consume the same field). The date input only
         // emits `YYYY-MM-DD`, so we land it at 23:59 UTC on the chosen
         // day - "due by end of day" is the intuitive read for "Due
         // Date" on a ticket.
         //
-        // MAPPS-686: parsed here rather than posted as a formatted string,
+        // parsed here rather than posted as a formatted string,
         // because the shared `CreateTicketRequest` types it as a
         // `DateTime<Utc>`. A value the parse cannot read blocks the submit and
         // lands in the field's own slot instead of reaching the server.
@@ -3538,19 +3538,19 @@ pub fn TicketNewPage() -> Element {
 
         // Title + Description are already validated and captured (trimmed)
         // above; send the trimmed Description (now a required, non-empty value).
-        // PMS-482: clone the captured KB id into a per-call binding so
+        // clone the captured KB id into a per-call binding so
         // the FnMut submit handler can be called more than once.
         let kb_article_id = kb_article_id_for_body.clone();
 
         spawn(async move {
             #[cfg(feature = "app")]
             {
-                // PMS-482: stamp `source_kb_article_id` when the
+                // stamp `source_kb_article_id` when the
                 // page was reached from a KB article. Parsed
                 // defensively (the prefill already validated it as
                 // a UUID, but a hand-edited URL could still slip
                 // through) and folded into the body as Null when
-                // absent so the server uses its default. MAPPS-686:
+                // absent so the server uses its default.
                 // an id that is present and unreadable is logged
                 // rather than dropped in silence.
                 let source_kb_article_id: Option<uuid::Uuid> = if kb_article_id.is_empty() {
@@ -3567,16 +3567,16 @@ pub fn TicketNewPage() -> Element {
                         }
                     }
                 };
-                // PMS-791 phase 3 / MAPPS-464: optional team routing. Absent
+                // Optional team routing. Absent
                 // SPEC-9.5.5
                 // SPEC-9.5.4
-                // leaves the server's NULL. MAPPS-1248: an unreadable id never
+                // leaves the server's NULL. An unreadable id never
                 // gets here; the guard above refused it inline, so this only
                 // reads a value already known to parse.
                 let team_id: Option<uuid::Uuid> = uuid::Uuid::parse_str(team_id_v.trim()).ok();
                 let body = CreateTicketBody {
                     title: title_v,
-                    // MAPPS-322: Description is required and validated non-empty
+                    // Description is required and validated non-empty
                     // above, so send the (trimmed) string verbatim. The old
                     // "collapse empty to null" branch made the asterisk a lie:
                     // it let a blank description through as `null`.
@@ -3585,7 +3585,7 @@ pub fn TicketNewPage() -> Element {
                     contact_id: contact_uuid,
                     priority_id: priority_uuid,
                     asset_id: asset_uuid,
-                    // MAPPS-296: new fields. The server ignores `null`
+                    // new fields. The server ignores `null`
                     // and uses its own defaults; this captures every
                     // field a dispatcher needs at creation instead of
                     // forcing a follow-up edit.
@@ -3593,7 +3593,7 @@ pub fn TicketNewPage() -> Element {
                     category_id: category_uuid,
                     assigned_to_id: assignee_uuid,
                     scheduled_end,
-                    // PMS-482: KB-article provenance.
+                    // KB-article provenance.
                     source_kb_article_id,
                     team_id,
                 };
@@ -3610,7 +3610,7 @@ pub fn TicketNewPage() -> Element {
                 .await
                 {
                     Ok(created) => {
-                        // MAPPS-293: confirming success toast.
+                        // confirming success toast.
                         crate::hooks::toast::push_toast(
                             crate::components::AlertType::Success,
                             "Ticket created.",
@@ -3628,16 +3628,15 @@ pub fn TicketNewPage() -> Element {
                         // their text. Route a server-flagged Title
                         // validation message next to that input; otherwise
                         // fall back to the general user-facing message
-                        // (MAPPS-210).
                         // SPEC-9.5.7
                         if let Some(msg) = err.field_message("title") {
                             title_error.set(msg);
                         } else if let Some(msg) = err.field_message("description") {
-                            // MAPPS-322: a server-side description validation
+                            // a server-side description validation
                             // failure (empty / over-cap) lands inline.
                             description_error.set(msg);
                         } else if let Some(msg) = err.field_message("company_id") {
-                            // MAPPS-322: route the company validation failure
+                            // route the company validation failure
                             // next to the picker, same as title/description.
                             company_error.set(msg);
                         } else {
@@ -3671,7 +3670,7 @@ pub fn TicketNewPage() -> Element {
             None
         };
 
-    // MAPPS-357: gate the create submit while the server is unreachable.
+    // gate the create submit while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
     rsx! {
@@ -3711,7 +3710,7 @@ pub fn TicketNewPage() -> Element {
                         placeholder: "Brief description of the issue",
                         required: true,
                         // Server caps the title at 500 chars; mirror it
-                        // client-side as a UX nicety (MAPPS-210).
+                        // client-side as a UX nicety.
                         // SPEC-9.4.9
                         maxlength: 500,
                         rules: vec![Rule::Required],
@@ -3728,11 +3727,11 @@ pub fn TicketNewPage() -> Element {
                         value: company_name.read().clone(),
                         selected_id: picker_selected_id,
                         required: true,
-                        // MAPPS-322: surface the required-company error
+                        // surface the required-company error
                         // inline on the picker, cleared on select/clear
                         // like the title/description fields.
                         error: company_error.read().clone(),
-                        // PMS-352: opt this picker into the inline
+                        // opt this picker into the inline
                         // "+ Create new company" affordance so a
                         // first-time technician on a tenant with zero
                         // companies can finish the New Ticket flow
@@ -3757,7 +3756,7 @@ pub fn TicketNewPage() -> Element {
                         },
                     }
 
-                    // MAPPS-207: optional contact on create, scoped to
+                    // optional contact on create, scoped to
                     // the selected company. Sends the server's
                     // `contact_id` field on TicketCreateRequest; empty
                     // signal sends null (no contact).
@@ -3767,7 +3766,7 @@ pub fn TicketNewPage() -> Element {
                         // SPEC-9.4.8
                         label: "Contact".to_string(),
                         company_filter: contact_company_filter,
-                        // MAPPS-276: opt this picker into the inline
+                        // opt this picker into the inline
                         // "+ Create new contact" affordance so the New
                         // Ticket flow doesn't dead-end when the calling
                         // user isn't in the company's contacts yet. The
@@ -3788,7 +3787,7 @@ pub fn TicketNewPage() -> Element {
 
                 // SPEC-9.1.12: every Markdown-bearing field uses the shared editor,
                 // never a bare text area.
-                // MAPPS-592: the same field as the edit modal's, so it gets the
+                // the same field as the edit modal's, so it gets the
                 // same editor. A description written here is rendered as
                 // Markdown from the moment the ticket exists.
                 crate::components::MarkdownEditor {
@@ -3797,7 +3796,7 @@ pub fn TicketNewPage() -> Element {
                     placeholder: "Provide detailed information about the issue…".to_string(),
                     // SPEC-9.4.9
                     rows: 8,
-                    // MAPPS-610: the same switcher the KB body has. One key for
+                    // the same switcher the KB body has. One key for
                     // both description editors, so a reporter who writes in
                     // split view keeps it when they come back to edit.
                     views: true,
@@ -3822,7 +3821,7 @@ pub fn TicketNewPage() -> Element {
                         onchange: move |e: FormEvent| priority_id.set(e.value()),
                     }
 
-                    // PMS-344: optional asset on create. Wires to the
+                    // optional asset on create. Wires to the
                     // server's `asset_id` field on TicketCreateRequest;
                     // empty signal sends null (no asset).
                     {
@@ -3850,7 +3849,7 @@ pub fn TicketNewPage() -> Element {
                     }
                 }
 
-                // MAPPS-296: richer create form. Type + Category +
+                // richer create form. Type + Category +
                 // Assignee + Due Date so the dispatcher captures
                 // everything a service-desk ticket needs at
                 // creation, instead of opening the new ticket and
@@ -3894,7 +3893,7 @@ pub fn TicketNewPage() -> Element {
                     }
                 }
 
-                // PMS-791 phase 3 / MAPPS-464: optional team routing.
+                // phase 3 /: optional team routing.
                 // First-pass UX is a plain UUID input; a proper Team
                 // dropdown component fed by GET /api/v1/teams is filed
                 // as a follow-up. Personal tenants hide the field
@@ -3928,7 +3927,7 @@ pub fn TicketNewPage() -> Element {
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
                         // SPEC-9.4.12
-                        // MAPPS-357: block create while the server is unreachable.
+                        // block create while the server is unreachable.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't create a ticket while the server is unreachable".to_string()),
                         "Create Ticket"
@@ -3945,9 +3944,9 @@ pub struct TicketDetailPageProps {
     pub id: String,
 }
 
-/// MAPPS-733: the row `POST /tickets/{id}/attachments/inline` answers with;
+/// the row `POST /tickets/{id}/attachments/inline` answers with;
 /// only the fields the insert needs. `url` is the public read path the
-/// server hands back for an inline row (PMS-941).
+/// server hands back for an inline row.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct TicketInlineAttachment {
     id: uuid::Uuid,
@@ -3965,7 +3964,7 @@ fn inline_image_url(att: &TicketInlineAttachment) -> String {
         .unwrap_or_else(|| format!("/api/v1/public/tickets/attachments/{}", att.id))
 }
 
-/// MAPPS-733: the wording under the picker's file field on this page.
+/// the wording under the picker's file field on this page.
 // SPEC-9.11.6
 fn ticket_upload_help() -> String {
     format!(
@@ -3974,10 +3973,10 @@ fn ticket_upload_help() -> String {
     )
 }
 
-/// MAPPS-733: put a picked or pasted image into a Markdown field on the
-/// ticket page. The KB editor has had this since MAPPS-587; a ticket's
+/// put a picked or pasted image into a Markdown field on the
+/// ticket page. The KB editor has had this since; a ticket's
 /// description and notes had only the URL field. The upload goes to the
-/// PMS-941 inline route, which stores the image against the ticket (not the
+/// inline route, which stores the image against the ticket (not the
 /// note, which may not exist yet) and serves it on the public inline read
 /// an `<img>` can fetch; the returned path is inserted at the caret through
 /// the same action the toolbar's URL field takes, so an uploaded image and a
@@ -4043,7 +4042,7 @@ fn start_inline_image_upload(
     }
 }
 
-/// MAPPS-783: one ticket, gated for a contact without `tickets:read` before
+/// one ticket, gated for a contact without `tickets:read` before
 /// any of the detail's hooks run - a wrapper rather than an early return,
 /// because the body calls a long run of hooks and a return ahead of them is
 /// only safe while the answer can never change during a mount.
@@ -4067,7 +4066,7 @@ pub fn TicketDetailPage(props: TicketDetailPageProps) -> Element {
 #[component]
 #[allow(unused_variables)]
 fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
-    // MAPPS-939: resolve once for the whole render pass (Created, the SLA
+    // resolve once for the whole render pass (Created, the SLA
     // legs, the description "Edited" marker, and every journal entry),
     // not once per timestamp.
     let tz = crate::utils::datetime::user_timezone();
@@ -4080,19 +4079,19 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     let can_comment = crate::hooks::capabilities::use_capability("tickets:comment");
     let staff_only =
         crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
-    // MAPPS-989: the server's `delete_ticket` route is `RequireManager`
+    // the server's `delete_ticket` route is `RequireManager`
     // (super_admin/admin/manager), not `RequireAdmin`, so the Delete button
     // gate must match that floor rather than reusing the narrower
     // `is_admin` pattern used elsewhere.
     let can_manage = crate::hooks::use_auth().read().can_manage();
-    // MAPPS-607: new dual-plane caps introduced by PMS-936. Staff and
+    // new dual-plane caps introduced. Staff and
     // platform-admin sessions bypass unconditionally via `use_capability`,
     // so the buttons still render for them regardless of the contact
     // grant. Reopen is additionally guarded by the ticket's status name;
     // Attach hides when the contact lacks the cap.
     let can_reopen = crate::hooks::capabilities::use_capability("tickets:reopen");
     let can_attach = crate::hooks::capabilities::use_capability("tickets:attach_file");
-    // MAPPS-609: two new dual-plane caps introduced by PMS-937. Staff
+    // two new dual-plane caps introduced. Staff
     // and platform-admin sessions bypass `use_capability` unconditionally,
     // so both controls stay visible for them regardless of the contact
     // grant. `tickets:edit_own` gates the Description-card Edit button
@@ -4103,7 +4102,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     let can_edit_own = crate::hooks::capabilities::use_capability("tickets:edit_own");
     let can_request_approval =
         crate::hooks::capabilities::use_capability("tickets:request_approval");
-    // MAPPS-607: transient state for the reopen POST and the attach
+    // transient state for the reopen POST and the attach
     // upload. The reopen button doubles as its own spinner; the attach
     // flow uses a hidden `<input type="file">` triggered from a button
     // (labels retain default browser text which reads poorly on the
@@ -4114,7 +4113,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     let mut attach_error = use_signal(String::new);
     let ticket_id_for_reopen = props.id.clone();
     let ticket_id_for_attach = props.id.clone();
-    // MAPPS-609: state for the contact-facing "Request approval" modal.
+    // state for the contact-facing "Request approval" modal.
     // Server validates 1-2000 chars for `note`; the client applies the
     // same bounds via FormGuard's Required + max-length rules so a
     // caller sees the failure inline rather than the raw 422 envelope.
@@ -4125,9 +4124,9 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     let mut request_approval_error = use_signal(String::new);
     let ticket_id_for_request_approval = props.id.clone();
     // mokosh-contact-login: the legacy "Add Note" modal (`show_note_modal`)
-    // retired here. MAPPS-610 replaced its bare Textarea with the shared
+    // retired here. A later change replaced its bare Textarea with the shared
     // MarkdownEditor and moved the composer to the top of the Journal card
-    // below, which is now the sole path for adding a note. See the MAPPS-594
+    // below, which is now the sole path for adding a note. See the
     // test in `mapps594_in_page_edit_tests` for the "only the approvals modal
     // remains" pin. Contacts never see the note-type selector; the default
     // has to be `public` for them so the inline composer's submit does not
@@ -4137,24 +4136,24 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     let default_note_type = if staff_only { "internal" } else { "public" };
     let mut note_type = use_signal(|| default_note_type.to_string());
     let mut note_content = use_signal(String::new);
-    // MAPPS-517: the per-note send-email flag the server has carried since
-    // PMS-15, surfaced on the composer. Off by default: most notes are
+    // the per-note send-email flag the server has carried since
+    // surfaced on the composer. Off by default: most notes are
     // internal working discussion and defaulting to on leaks it to the client.
     let mut note_send_email = use_signal(|| false);
-    // PMS-518: inline error for the now-enforced required note Content,
+    // inline error for the now-enforced required note Content,
     // surfaced in the textarea's own slot by the FormGuard in the composer's
     // submit handler.
     let mut note_content_error = use_signal(String::new);
-    // MAPPS-733: an image on its way into the note, and why one did not go.
+    // an image on its way into the note, and why one did not go.
     let note_uploading = use_signal(|| false);
     let note_upload_error = use_signal(String::new);
-    // MAPPS-686: inline slot for a Note Type the shared `CreateNoteRequest`
+    // inline slot for a Note Type the shared `CreateNoteRequest`
     // does not name. Every option comes from `note_type_options()`, so this
     // only fires if the server's `NoteType` and this composer disagree, and
     // that has to be said next to the control rather than posted as a string
     // the server will refuse.
     let mut note_type_error = use_signal(String::new);
-    // MAPPS-1034: the four PMS-1359 structured fields, wired into the note
+    // the four structured fields, wired into the note
     // composer. Each is optional and sent only when the operator filled it
     // (`CreateNoteBody`'s `skip_serializing_if`), matching the server's own
     // NULL default. `note_time_minutes` is a bare minute count (not the
@@ -4175,7 +4174,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     // entries. Each resource yields `Option<Option<T>>`: `None` while the
     // fetch is in flight, `Some(None)` on failure / no token.
     let id_for_ticket = props.id.clone();
-    // MAPPS-1248: why the last ticket load failed, so a 404 can read as "not
+    // why the last ticket load failed, so a 404 can read as "not
     // found" and anything else (401, 403, 500) as the error it was. The
     // resource keeps its `Option` shape for the many reads below.
     let mut ticket_load_failure = use_signal(|| None::<crate::hooks::fetch::api::ApiError>);
@@ -4183,12 +4182,12 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         let id = id_for_ticket.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: the ticket entity is this page's PRIMARY resource.
+            // the ticket entity is this page's PRIMARY resource.
             // Subscribe to reachability so it auto-refetches on reconnect, and
             // keep `.ok()` (Option) so a failed load stays distinguishable from
             // a real "ticket not found" 404.
             //
-            // MAPPS-605: get_authed_any tries the contact bearer first,
+            // get_authed_any tries the contact bearer first,
             // falls back to staff. Prior get_authed only read the staff
             // bearer, so a contact clicking a ticket from the Dashboard
             // recent-activity list failed client-side with "not
@@ -4212,8 +4211,8 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
             }
         }
     });
-    // MAPPS-734: the two SLA legs from the dual-plane route (server
-    // PMS-1087). `get_authed_any` for the same reason the ticket uses it: a
+    // the two SLA legs from the dual-plane route (server
+    // ). `get_authed_any` for the same reason the ticket uses it: a
     // contact reads its own ticket on the contact bearer. Reading the
     // ticket resource here subscribes this one to it, so every refetch the
     // inline editors trigger (a status change closes a leg, a close
@@ -4222,8 +4221,8 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     // older server or a refused route never removes what the page showed
     // before this.
     let id_for_sla = props.id.clone();
-    // MAPPS-934: the request this ticket belongs to. A child names its parent,
-    // and a parent lists its children, both read with the PMS-1368 filter.
+    // the request this ticket belongs to. A child names its parent,
+    // and a parent lists its children, both read with the filter.
     // Keyed on the ticket itself so it follows a navigation between tickets.
     let id_for_family = props.id.clone();
     // SPEC-9.6.6: branches on parent_ticket_id presence, never fetches both parent and children.
@@ -4239,7 +4238,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
             let _reachable = crate::hooks::use_server_reachable();
             match parent_id {
                 // A child: name the one ticket it belongs to. One level only
-                // (PMS-737), so a child has no children to ask about.
+                // so a child has no children to ask about.
                 Some(parent_id) => crate::hooks::fetch::api::get_authed_any::<RemoteTicketDetail>(
                     &format!("/tickets/{parent_id}"),
                 )
@@ -4264,7 +4263,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         }
     });
 
-    // The parent's id, for the link the card renders (MAPPS-934).
+    // The parent's id, for the link the card renders.
     let parent_id_for_link = ticket_resource
         .read()
         .as_ref()
@@ -4292,12 +4291,12 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         let id = id_for_notes.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-605: contact-plane GET is dual-planed on the server
+            // contact-plane GET is dual-planed on the server
             // (redacts internal notes for contacts, keeps them for
             // staff). Pick the caller's bearer via the `_any` helper so a
             // contact hitting the ticket detail page from the Dashboard
             // gets the redacted view instead of a client-side auth error.
-            // MAPPS-528: and page it, so a long thread is not silently
+            // and page it, so a long thread is not silently
             // short at the page cap.
             crate::hooks::fetch::api::get_all_authed_any::<RemoteNote>(&format!(
                 "/tickets/{id}/notes"
@@ -4313,7 +4312,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         let id = id_for_time.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-605: time entries are staff-only per prompt 008 scope
+            // time entries are staff-only per prompt 008 scope
             // enforcement. Skip the fetch entirely on a contact session so
             // the SPA doesn't chase a guaranteed 403 (or client-side "not
             // authenticated" when no staff bearer).
@@ -4336,7 +4335,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         let id = id_for_history.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-517: keep the `Option` rather than collapsing a failed
+            // keep the `Option` rather than collapsing a failed
             // fetch to an empty Vec here. The journal is now the ticket's
             // record, so "the history did not load" has to stay
             // distinguishable from "nothing has been edited".
@@ -4349,13 +4348,12 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
             .ok()
         }
     });
-    // MAPPS-860: shared roster cache, not a per-page fetch.
+    // shared roster cache, not a per-page fetch.
     let users_resource = crate::hooks::use_user_roster(true);
-    // PMS-359: the tenant's ticket statuses + priorities, fetched once
+    // the tenant's ticket statuses + priorities, fetched once
     // and reused by the three inline editors on the sidebar. Same
     // Paginated envelope the New Ticket form's priorities fetch uses
-    // (PMS-358).
-    // MAPPS-606: statuses + priorities are tenant-wide lookup lists
+    // statuses + priorities are tenant-wide lookup lists
     // and must be reachable on a contact session so the Details
     // sidebar's Status + Priority pills render the correct labels
     // (Select maps the ticket's status_id / priority_id to an option
@@ -4365,8 +4363,8 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     // SPEC-9.6.10, SPEC-9.6.11
     let statuses_resource = use_resource(|| async {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-605: dual-planed, so the caller's own bearer picks the
-        // response. MAPPS-528: paged, so the list is never silently short.
+        // dual-planed, so the caller's own bearer picks the
+        // response. Paged, so the list is never silently short.
         crate::hooks::fetch::list_or_empty(
             "ticket status editor option",
             crate::hooks::fetch::api::get_all_authed_any::<RemoteTicketStatus>("/tickets/statuses")
@@ -4383,7 +4381,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
             .await,
         )
     });
-    // MAPPS-1222: tenant-wide lookups for the Type / Category / Team / SLA
+    // tenant-wide lookups for the Type / Category / Team / SLA
     // inline editors below, same shape and fetch pattern as the statuses /
     // priorities lookups above.
     let types_resource = use_resource(|| async {
@@ -4419,7 +4417,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                 .await,
         )
     });
-    // MAPPS-1222: Site and Contract are company-scoped, so these two track
+    // Site and Contract are company-scoped, so these two track
     // `ticket_resource` for the company id the same way `family_resource`
     // above tracks it for `parent_ticket_id` - `None` (loading / no company
     // yet) fetches nothing rather than hitting the unscoped list.
@@ -4465,44 +4463,44 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
             }
         }
     });
-    // PMS-359: per-field error message surfaced inline below the editor.
+    // per-field error message surfaced inline below the editor.
     // One signal is enough since at most one of the three editors fires
     // at a time and we always clear before the next attempt.
     let mut field_error = use_signal(String::new);
 
-    // PMS-182 description edit state. MAPPS-188 folds the title into the
+    // description edit state. The modal folds the title into the
     // same modal, so the edit form now carries both `e_title` and `e_desc`.
     let mut editing_desc = use_signal(|| false);
     let mut e_title = use_signal(String::new);
     let mut e_desc = use_signal(String::new);
-    // PMS-518: per-field inline errors for the in-page ticket editor's required
+    // per-field inline errors for the in-page ticket editor's required
     // Title + Description, surfaced in each field's own slot by the FormGuard
     // in `on_save`.
     let mut e_title_error = use_signal(String::new);
     let mut e_desc_error = use_signal(String::new);
-    // MAPPS-733: an image on its way into the description, and why one did not go.
+    // an image on its way into the description, and why one did not go.
     let desc_uploading = use_signal(|| false);
     let desc_upload_error = use_signal(String::new);
     let mut e_submitting = use_signal(|| false);
     let mut e_error = use_signal(String::new);
-    // MAPPS-594: Cancel asks first, but only when there is something to lose.
+    // Cancel asks first, but only when there is something to lose.
     let mut confirming_cancel = use_signal(|| false);
     // What the editor opened with, so "dirty" survives a refetch of the ticket
     // and so retyping a value back to what it was stops being dirty.
     let mut e_baseline_title = use_signal(String::new);
     let mut e_baseline_desc = use_signal(String::new);
-    // MAPPS-592: who `@handle` completes against in the description editor.
+    // who `@handle` completes against in the description editor.
     // Same list the renderer already resolves a chip from, so a mention typed
     // here is one the reader will see resolved.
     let mention_directory = crate::hooks::use_mention_directory(true);
-    // MAPPS-856: one directory fetch for the whole journal, not one per
+    // one directory fetch for the whole journal, not one per
     // entry. Every `TimelineItem` below gets this resolved list as a prop
     // instead of fetching its own copy of the same directory.
     let journal_people = crate::hooks::mention_people(&mention_directory);
     let id_for_save = props.id.clone();
 
-    // MAPPS-313: delete-ticket affordance on the detail page. The
-    // existing list bulk-delete (MAPPS-310) and the detail-page
+    // delete-ticket affordance on the detail page. The
+    // existing list bulk-delete and the detail-page
     // Delete here use the same `ConfirmDialog` shape; success
     // toasts and navigates back to the list.
     let mut confirming_ticket_delete = use_signal(|| false);
@@ -4511,7 +4509,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     let delete_nav = use_navigator();
     let id_for_delete = props.id.clone();
 
-    // MAPPS-198: keep the failure state distinct from the in-flight one.
+    // keep the failure state distinct from the in-flight one.
     // Each resource yields `Option<Option<T>>`: `None` while in flight,
     // `Some(None)` on a failed fetch (e.g. a 404 for a missing/deleted/
     // cross-tenant ticket). `.flatten()` collapses both to `None`, so on its
@@ -4519,9 +4517,9 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     // forever. Capture the failure before flattening and short-circuit to a
     // "Ticket not found" state, mirroring the explicit `Some(None)` arm on the
     // invoice/contract/company detail pages.
-    // MAPPS-594: `read_unchecked`, deliberately, and NOT because it is best.
+    // `read_unchecked`, deliberately, and NOT because it is best.
     //
-    // MAPPS-834: despite the name, `read_unchecked` DOES subscribe the
+    // despite the name, `read_unchecked` DOES subscribe the
     // current reactive scope, the same as `read` (dioxus-signals 0.7.7:
     // `Readable::read_unchecked` at `src/read.rs:96` subscribes; only `peek`
     // does not). So `restart()` refetching the ticket does re-render this
@@ -4541,20 +4539,20 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     let ticket_snapshot = ticket_resource.read_unchecked().clone();
     let ticket_fetch_failed = matches!(ticket_snapshot, Some(None));
     let ticket = ticket_snapshot.flatten();
-    // MAPPS-734: `None` while loading or after a failure, and the card
+    // `None` while loading or after a failure, and the card
     // falls back to the ticket's own SLA pair in both cases.
     let sla = sla_resource.read_unchecked().clone().flatten();
-    // MAPPS-357: split the failed-fetch case. A failure while the server is
+    // split the failed-fetch case. A failure while the server is
     // flagged down is an outage - render the honest ContentUnavailable state
     // (which keeps the nav + banner and auto-recovers on reconnect) instead of
     // the misleading "Ticket not found". A failure while the server is still
     // reachable is a real 404 (deleted / cross-tenant / bad link) and keeps the
     // existing not-found body below. Writes are blocked while down; `can_mutate`
     // disables every mutating control on the page.
-    // MAPPS-593: who is looking, so the journal knows which notes carry an Edit
+    // who is looking, so the journal knows which notes carry an Edit
     // control. Read once here rather than per entry.
     //
-    // MAPPS-602: this HAS to sit above the two early returns below. `use_auth`
+    // this HAS to sit above the two early returns below. `use_auth`
     // is `use_context`, which is a hook, and a hook after a `return` runs on
     // some renders and not others. The render where `ticket_fetch_failed` is
     // true then leaves the component one hook short, and the next render panics
@@ -4589,7 +4587,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     };
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
-    // MAPPS-366: set the tab title once, before the early returns (use_page_title
+    // set the tab title once, before the early returns (use_page_title
     // is a hook, so it must run on every render path). Mirrors the header label
     // used in the body: the ticket's "number: title" once loaded, "Loading…" in
     // flight, or "Ticket not found" on a 404.
@@ -4614,7 +4612,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     };
     use_page_title(&title);
 
-    // MAPPS-594: is there unsaved work in the in-page editor?
+    // is there unsaved work in the in-page editor?
     //
     // A `use_memo` whose body reads only a plain local computes once and never
     // again, because it has no reactive dependency to re-run on; the guard would
@@ -4643,7 +4641,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         };
     }
     if ticket_fetch_failed {
-        // MAPPS-1248: only a 404 is "not found"; see `ticket_failure_view`.
+        // only a 404 is "not found"; see `ticket_failure_view`.
         let (failure_title, failure_message) = failure_view;
         return rsx! {
             PageHeader { title: "{failure_title}" }
@@ -4663,7 +4661,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
             }
         };
     }
-    // MAPPS-517: each journal source is read as a snapshot first, so a failed
+    // each journal source is read as a snapshot first, so a failed
     // fetch (`Some(None)`) stays separable from an empty one and can be named
     // under the stream instead of reading as "nothing happened".
     // SPEC-9.6.14
@@ -4671,7 +4669,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     let history_failed = matches!(history_snap, Some(None));
     let history = history_snap.flatten().unwrap_or_default();
     let users = users_resource.read_unchecked().clone().unwrap_or_default();
-    // PMS-359: lookups for the inline editors. Empty until the fetches
+    // lookups for the inline editors. Empty until the fetches
     // land; the renderer falls back to a "Loading…" badge in that window.
     let statuses = statuses_resource
         .read_unchecked()
@@ -4710,7 +4708,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         .iter()
         .find(|e| e.action == "update" && e.changed_fields.iter().any(|f| f == "description"))
         .map(|e| {
-            // MAPPS-1248: the same resolution as the journal (`journal_actor`),
+            // the same resolution as the journal (`journal_actor`),
             // viewer included. Without the viewer, an empty roster made the
             // viewer's own edit read "Someone" here and by name in the journal.
             let viewer_pair = viewer_id.zip(viewer_name.as_deref());
@@ -4743,7 +4741,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     // SPEC-9.12.14
     let total_hours_label = format!("{:.1} hours", total_minutes as f64 / 60.0);
 
-    // MAPPS-594: the save path is unchanged from the modal it replaced;
+    // the save path is unchanged from the modal it replaced;
     // only where the fields live changed. Hoisted out of the modal block so
     // the Description card can drive it.
     let mut ticket_res = ticket_resource;
@@ -4755,10 +4753,10 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
             return;
         }
         e_error.set(String::new());
-        // PMS-518: validate the required Title + Description through
+        // validate the required Title + Description through
         // the shared FormGuard so both failures surface inline at
         // once and the first invalid field is focused. The ids match
-        // each field component's `name` prop. MAPPS-188: Title is
+        // each field component's `name` prop. Title is
         // still trimmed (the server validates length >= 1) so a
         // whitespace-only value never reaches the PUT.
         // SPEC-9.7.7
@@ -4779,7 +4777,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         spawn(async move {
             e_submitting.set(true);
             e_error.set(String::new());
-            // MAPPS-322: send the trimmed, guard-validated values.
+            // send the trimmed, guard-validated values.
             // `desc_v` is already non-empty (the FormGuard above
             // blocks a blank edit), so an edit can no longer blank
             // an existing description.
@@ -4789,7 +4787,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                 ..Default::default()
             };
             let path = format!("/tickets/{save_id}");
-            // MAPPS-609 (mokosh-contact-login): contact sessions hit
+            // (mokosh-contact-login): contact sessions hit
             // `PATCH /tickets/{id}` (server accepts only title + description
             // on that verb and verifies the caller is the reporter); staff
             // sessions keep the existing PUT so priority/status/etc callers
@@ -4835,7 +4833,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         });
     };
 
-    // MAPPS-517: one stream out of the three sources the page already holds.
+    // one stream out of the three sources the page already holds.
     let viewer_for_journal = viewer_id.zip(viewer_name.clone());
     let journal = build_journal(
         &notes,
@@ -4863,15 +4861,15 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     let note_is_public = note_type.read().as_str() == "public";
     let note_will_email = note_is_public && note_send_email();
 
-    // PMS-362: carry the ticket into the Log Time flow so the work-item picker
-    // opens preselected. MAPPS-683: a routed Link, which keeps the query
+    // carry the ticket into the Log Time flow so the work-item picker
+    // opens preselected. A routed Link, which keeps the query
     // verbatim (`Route::from_str` splits `?` off before it matches segments,
     // so the target parses and the whole string is what gets pushed). A raw
     // anchor resolved to `dioxus://index.html/...` and the desktop webview
     // refused it, leaving the button dead.
     let log_time_href = format!("/time/new?ticket_id={}", props.id);
 
-    // MAPPS-607: Reopen renders only when the ticket landed in a closed/
+    // Reopen renders only when the ticket landed in a closed/
     // resolved state AND the caller holds `tickets:reopen`. The status
     // check reuses the pure helper at the top of this file so the
     // "closed" / "resolved" name-match stays testable on the native
@@ -4888,7 +4886,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
             title: "{header_title}",
             // SPEC-9.1.10: the title/description editor edits the page content
             // in place; it never opens as a modal.
-            // MAPPS-594: while editing, the title is edited where the title is.
+            // while editing, the title is edited where the title is.
             // The reference in the report does exactly this, and it is what
             // makes an in-page edit read as editing the ticket rather than
             // editing a copy of it behind a scrim.
@@ -4907,17 +4905,17 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     },
                 }
             }),
-            // PMS-746: a route back to the list, matching ContractDetailPage.
+            // a route back to the list, matching ContractDetailPage.
             breadcrumbs: rsx! {
                 crate::components::Breadcrumbs {
                     // SPEC-9.6.5
                     items: crate::components::detail_breadcrumbs("Tickets", Route::TicketList {}, &header_title),
                 }
             },
-            // MAPPS-517: no "Add Note" button here any more. The composer is
+            // no "Add Note" button here any more. The composer is
             // open in the journal below, so a note takes typing, not a click
             // that opens a modal first.
-            // MAPPS-607: Reopen renders only when the ticket is in a closed
+            // Reopen renders only when the ticket is in a closed
             // state AND the caller holds `tickets:reopen`; staff always pass.
             actions: rsx! {
                 if show_reopen {
@@ -4925,7 +4923,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                         variant: ButtonVariant::Secondary,
                         // SPEC-9.8.3
                         loading: *reopen_submitting.read(),
-                        // MAPPS-357 parity: block reopening while the server is down.
+                        // Reopen parity: block reopening while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't reopen while the server is unreachable".to_string()),
                         onclick: move |_| {
@@ -4974,15 +4972,15 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     }
                 }
                 // mokosh-contact-login: the standalone "Add Note" button that
-                // opened `show_note_modal` retired here. MAPPS-610 moved the
+                // opened `show_note_modal` retired here. A later change moved the
                 // composer to the top of the Journal card below, so it is
                 // already the first thing on the page: a second button in the
                 // header that opens a modal wrapping the same composer would
-                // be a no-op the reader has to reason about. See the MAPPS-594
+                // be a no-op the reader has to reason about. See the
                 // test in `mapps594_in_page_edit_tests` for the pin. The
                 // `public` default for contacts moved into `note_type`'s
                 // initial value above.
-                // MAPPS-607: Attach file. Rendered next to the composer so
+                // Attach file. Rendered next to the composer so
                 // the composer surface holds every content-add control
                 // together. The button triggers the hidden
                 // `<input type="file">` further down (browser file
@@ -5020,7 +5018,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                 }
                 // SPEC-9.8.7
                 if staff_only {
-                    // MAPPS-683: a routed `Link`, not a raw anchor - see the
+                    // a routed `Link`, not a raw anchor - see the
                     // note on `log_time_href` above.
                     Link {
                         to: log_time_href.clone(),
@@ -5030,7 +5028,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                             "Log Time"
                         }
                     }
-                    // MAPPS-313: per-ticket Delete affordance, matching
+                    // per-ticket Delete affordance, matching
                     // the pattern on Company / Contract / Asset detail.
                     {
                         // SPEC-9.8.8
@@ -5039,8 +5037,8 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                         rsx! {
                             Button {
                                 variant: ButtonVariant::Danger,
-                                // MAPPS-357: block delete while the server is unreachable.
-                                // MAPPS-989: block delete below the server's manager floor.
+                                // block delete while the server is unreachable.
+                                // block delete below the server's manager floor.
                                 disabled: delete_disabled,
                                 title: delete_reason.map(|s| s.to_string()),
                                 onclick: move |_| {
@@ -5054,7 +5052,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                 }
             },
         }
-        // MAPPS-607: surface reopen / attach failures inline just below
+        // surface reopen / attach failures inline just below
         // the header actions so the caller does not lose their place
         // scrolling the sidebar. Success paths self-clear these signals
         // before the next click.
@@ -5064,7 +5062,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         if !attach_error.read().is_empty() {
             ErrorBanner { class: "mb-3", "{attach_error}" }
         }
-        // MAPPS-607: hidden file input backing the Attach button. The
+        // hidden file input backing the Attach button. The
         // button's `onclick` synthesises a click on this input, and its
         // `onchange` reads the FileData, base64-encodes the bytes, and
         // POSTs `/tickets/{id}/attachments`. Kept in the DOM (rather
@@ -5146,7 +5144,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                 },
             }
         }
-        // MAPPS-594: Cancel used to be a modal's footer button, and a modal
+        // Cancel used to be a modal's footer button, and a modal
         // cannot be navigated away from, so discarding was always deliberate.
         // Editing in the page removes that guarantee: a sidebar link, a
         // breadcrumb or a journal link would drop a reworked description with no
@@ -5176,7 +5174,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         }
 
 
-        // MAPPS-313: confirm-before-delete for the ticket. Success
+        // confirm-before-delete for the ticket. Success
         // toasts, navigates back to the list. Failure surfaces the
         // server message inline in the dialog so the user can
         // retry without losing their place.
@@ -5251,26 +5249,26 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
             }
         }
 
-        // MAPPS-693: the details column is a fixed 20rem track, not a third of
+        // the details column is a fixed 20rem track, not a third of
         // the window. Three Markdown editors live in the other column, and a
         // proportional split gave a wide monitor's spare width to dropdowns.
         div { class: "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]",
             // Main content
             div { class: "min-w-0 space-y-6",
-                // Description (real ticket description, editable - PMS-182)
+                // Description (real ticket description, editable)
                 {
                     let ticket_loaded = ticket.is_some();
                     let cur_desc = ticket
                         .as_ref()
                         .and_then(|t| t.description.clone())
                         .unwrap_or_default();
-                    // MAPPS-188: seed the title field from the saved ticket
+                    // seed the title field from the saved ticket
                     // so the edit modal opens with the current title too.
                     let cur_title = ticket
                         .as_ref()
                         .map(|t| t.title.clone())
                         .unwrap_or_default();
-                    // MAPPS-609: on a contact session, the Edit button
+                    // on a contact session, the Edit button
                     // is ownership-scoped - it renders only when this
                     // contact reported the ticket AND holds
                     // `tickets:edit_own`. Staff sessions bypass
@@ -5286,7 +5284,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                         crate::hooks::fetch::api::has_contact_session();
                     #[cfg(not(feature = "web"))]
                     let is_contact_session = false;
-                    // MAPPS-710: read the wire field (`contact_id`), not the
+                    // read the wire field (`contact_id`), not the
                     // invented `reporter_contact_id` the previous code named.
                     let reporter_contact_id =
                         ticket.as_ref().and_then(|t| t.contact_id);
@@ -5300,7 +5298,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     } else {
                         // Staff / platform-admin path: the button has
                         // always rendered here on staff sessions since
-                        // PMS-182, gated only on the ticket having loaded.
+                        // gated only on the ticket having loaded.
                         true
                     };
                     // SPEC-9.7.5
@@ -5318,24 +5316,24 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     rsx! {
                         Card {
                             title: "Description",
-                            // MAPPS-594: no Edit button while editing. The Save
+                            // no Edit button while editing. The Save
                             // and Cancel pair at the foot of the editor is the
                             // whole control surface for the edit, and a second
                             // way in from the header would be a no-op the reader
                             // has to reason about.
-                            // MAPPS-609: on a contact session, the Edit button
+                            // on a contact session, the Edit button
                             // is ownership-scoped via `show_edit`; staff always
                             // pass through. `show_edit` gates the button itself
                             // rather than the wrapping condition so the outer
                             // "actions slot open when the ticket is loaded and
                             // not being edited" invariant stays legible - see
-                            // the MAPPS-594 test in `mapps594_in_page_edit_tests`.
+                            // the test in `mapps594_in_page_edit_tests`.
                             actions: if ticket_loaded && !editing_desc() {
                                 if show_edit {
                                     Some(rsx! {
                                         Button {
                                             variant: ButtonVariant::Secondary,
-                                            // MAPPS-357: block editing while the server is down.
+                                            // block editing while the server is down.
                                             disabled: !can_mutate,
                                             // SPEC-9.7.4
                                             title: (!can_mutate).then(|| "Can't edit while the server is unreachable".to_string()),
@@ -5351,7 +5349,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 None
                             },
                             if editing_desc() {
-                                // MAPPS-594: the editor is here, in the page,
+                                // the editor is here, in the page,
                                 // where the description it replaces was. The
                                 // sidebar, the journal and the change history
                                 // stay readable beside it, which is the point:
@@ -5384,7 +5382,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                         error: e_desc_error.read().clone(),
                                         value: e_desc.read().clone(),
                                         people: crate::hooks::mention_people(&mention_directory),
-                                        // MAPPS-733: a picked or pasted image lands
+                                        // a picked or pasted image lands
                                         // in the description as it does in an article.
                                         on_file: {
                                             let ticket_id = props.id.clone();
@@ -5436,7 +5434,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                         Button {
                                             variant: ButtonVariant::Primary,
                                             loading: e_submitting(),
-                                            // MAPPS-357: block the save PUT while the server is down.
+                                            // block the save PUT while the server is down.
                                             disabled: !can_mutate,
                                             // SPEC-9.7.10
                                             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
@@ -5447,7 +5445,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 }
                             } else if let Some(t) = ticket.as_ref() {
                                 if let Some(desc) = t.description.as_ref().filter(|d| !d.trim().is_empty()) {
-                                    // PMS-309: render Markdown (sanitized). PMS-348:
+                                    // render Markdown (sanitized).
                                     // task-list checkboxes are clickable - toggling
                                     // flips the source marker and persists.
                                     {
@@ -5456,7 +5454,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                         rsx! {
                                             crate::components::Markdown {
                                                 content: desc.clone(),
-                                                // MAPPS-357: task-list checkboxes PUT on
+                                                // task-list checkboxes PUT on
                                                 // toggle, so drop interactivity while the
                                                 // server is unreachable (on_toggle is a
                                                 // no-op when not interactive) to block the
@@ -5516,8 +5514,8 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     }
                 }
 
-                // MAPPS-934: where this ticket sits in a multi-person client
-                // request (PMS-737). Rendered above the journal, because
+                // where this ticket sits in a multi-person client
+                // request. Rendered above the journal, because
                 // which request a ticket belongs to frames everything below
                 // it. Absent for an ordinary ticket, which is nearly all of
                 // them, so the card does not appear at all.
@@ -5568,12 +5566,12 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     None => rsx! {},
                 }
 
-                // PMS-486: ticket-detail Approvals section. Self-contained
+                // ticket-detail Approvals section. Self-contained
                 // component owns its own fetch, modal state, and refresh
                 // cycle; rendered above the journal so the open approval
                 // requests are immediately visible.
                 //
-                // MAPPS-606: hide the Approvals section entirely on a
+                // hide the Approvals section entirely on a
                 // contact session. The staff /approvals fetch + the
                 // /auth/users users_resource fetch both require a
                 // staff bearer (approvals is a staff workflow contacts
@@ -5586,11 +5584,11 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     ApprovalsSection { entity_id: props.id.clone() }
                 }
 
-                // MAPPS-517: the journal. The composer sits at the top of it,
+                // the journal. The composer sits at the top of it,
                 // open, and the stream below carries every source this page
                 // fetches rather than notes alone.
                 Card { title: "Journal",
-                    // MAPPS-1248: the composer is gated on `tickets:comment`. The
+                    // the composer is gated on `tickets:comment`. The
                     // flag was computed and never read, so a contact without the
                     // cap was offered a reply the server refuses. Staff bypass
                     // `use_capability`, so nothing changes for them.
@@ -5599,7 +5597,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                         if !note_error.read().is_empty() {
                             ErrorBanner { "{note_error}" }
                         }
-                        // MAPPS-610: the same editor as the description, so a
+                        // the same editor as the description, so a
                         // note can carry a list, a table or an `@handle`
                         // instead of being the one Markdown field on this page
                         // with no help writing it.
@@ -5616,7 +5614,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                             error: note_content_error.read().clone(),
                             value: note_content.read().clone(),
                             people: crate::hooks::mention_people(&mention_directory),
-                            // MAPPS-733: the image is stored against the ticket,
+                            // the image is stored against the ticket,
                             // so a note that does not exist yet can carry one.
                             on_file: {
                                 let ticket_id = props.id.clone();
@@ -5645,7 +5643,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                             p { class: "text-sm text-red-600 dark:text-red-400", "{note_upload_error}" }
                         }
                         div { class: "grid grid-cols-1 gap-4 sm:grid-cols-2",
-                            // MAPPS-1248: staff only. A contact can only send the
+                            // staff only. A contact can only send the
                             // default `public` type (prompt 008 rejects the rest),
                             // which is what the comment above `default_note_type`
                             // always said; the select rendered for them anyway.
@@ -5661,7 +5659,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     note_type_error.set(String::new());
                                     // Only a public note ever leaves the building,
                                     // whatever the flag says (mokosh-server
-                                    // `add_note`). MAPPS-613: the checkbox is now
+                                    // `add_note`). The checkbox is now
                                     // absent on every other type, so this clear is
                                     // what stops a flag set while public from
                                     // surviving into a note nobody can see it on.
@@ -5673,7 +5671,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 },
                             }
                             }
-                            // MAPPS-613: absent, not greyed, on a note that
+                            // absent, not greyed, on a note that
                             // cannot be emailed. The server has always refused
                             // to send one, but that refusal is invisible: a
                             // disabled control on an internal note still tells
@@ -5693,7 +5691,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 }
                             }
                         }
-                        // MAPPS-1034: PMS-1359's structured fields. All four are
+                        // structured fields. All four are
                         // optional, matching the server's own NULL default, and
                         // live on every note type: a time entry's own `TimeEntry`
                         // form covers the common "time + parts" case, but a
@@ -5708,7 +5706,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 min: "1".to_string(),
                                 value: note_time_minutes.read().clone(),
                                 error: note_time_minutes_error.read().clone(),
-                                // MAPPS-1042: `max: Some(i32::MAX as f64)` so a
+                                // `max: Some(i32::MAX as f64)` so a
                                 // live-typed over-i32 value shows a field error on
                                 // input, not just at submit.
                                 rules: vec![Rule::Number {
@@ -5760,7 +5758,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                             }
                         }
                         div { class: "flex items-center justify-end gap-3",
-                            // MAPPS-482 / docs/email-actions.md: this submit
+                            // / docs/email-actions.md: this submit
                             // mails a client whenever the toggle is on, so it
                             // carries the mail affordances exactly then.
                             // SPEC-9.10.4
@@ -5785,7 +5783,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                             Button {
                                 variant: ButtonVariant::Primary,
                                 loading: *note_submitting.read(),
-                                // MAPPS-357: block the add-note POST while the server is down.
+                                // block the add-note POST while the server is down.
                                 disabled: !can_mutate,
                                 // SPEC-9.10.10
                                 title: (!can_mutate).then(|| "Can't add a note while the server is unreachable".to_string()),
@@ -5793,7 +5791,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     let ticket_id_for_note = ticket_id_for_note.clone();
                                     move |_| {
                                     note_error.set(String::new());
-                                    // PMS-518: validate the required Content through
+                                    // validate the required Content through
                                     // the shared FormGuard before submitting so the
                                     // failure lands in the textarea's own inline slot
                                     // and the field is focused. Runs before
@@ -5801,7 +5799,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     // leaves it untouched.
                                     // SPEC-9.10.6
                                     let mut guard = FormGuard::new();
-                                    // MAPPS-1248: trimmed once, and the trimmed text is
+                                    // trimmed once, and the trimmed text is
                                     // what is validated AND posted, as the description
                                     // paths do. It used to validate the trim and post
                                     // the text as typed.
@@ -5812,11 +5810,11 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                         "Content",
                                         &[Rule::Required],
                                     ));
-                                    // MAPPS-1034: optional, but still validated through the
+                                    // optional, but still validated through the
                                     // same guard so a malformed minute count is reported
                                     // alongside a missing Content rather than posted anyway.
                                     //
-                                    // MAPPS-1042: cap at `i32::MAX` so an operator-pasted
+                                    // cap at `i32::MAX` so an operator-pasted
                                     // "99999999999" is rejected while the operator is still
                                     // in the form instead of silently saturating to
                                     // `i32::MAX` on the `as i32` cast below. The server's
@@ -5839,7 +5837,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     let id = ticket_id_for_note.clone();
                                     let type_v = note_type.read().clone();
                                     let email_v = type_v == "public" && note_send_email();
-                                    // MAPPS-686: the composer holds the wire tag as a
+                                    // the composer holds the wire tag as a
                                     // string; the shared `CreateNoteRequest` types it as
                                     // a `NoteType`, so it is parsed here. Runs before
                                     // `note_submitting` is set, so the bail path leaves
@@ -5854,11 +5852,11 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                         return;
                                     };
                                     note_type_error.set(String::new());
-                                    // MAPPS-1034: each sent only when the operator
+                                    // each sent only when the operator
                                     // filled it; `CreateNoteBody`'s `skip_serializing_if`
                                     // then omits whichever of these stays `None`.
                                     //
-                                    // MAPPS-1042: parse to `i32` directly (not `f64 as
+                                    // parse to `i32` directly (not `f64 as
                                     // i32` which saturates silently). A parse failure
                                     // here fires `note_time_minutes_error` naming the
                                     // offending value and returns without posting. The
@@ -5960,7 +5958,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     div { class: "mt-6 border-t border-line pt-6",
                         // SPEC-9.9.12
                         if journal.is_empty() {
-                            // MAPPS-517: an untouched ticket has no notes and no
+                            // an untouched ticket has no notes and no
                             // events, and that is an empty journal, not an error.
                             // A source that failed to load is a different thing
                             // and says so below instead of claiming this.
@@ -5974,7 +5972,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 ul { class: "-mb-8",
                                     // SPEC-9.9.2
                                     for (i , entry) in journal.iter().take(JOURNAL_LIMIT).enumerate() {
-                                        // MAPPS-593: keyed, and load-bearing now
+                                        // keyed, and load-bearing now
                                         // that an entry owns edit state. Without
                                         // a key Dioxus reuses component state
                                         // positionally, so a note arriving at the
@@ -6031,7 +6029,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 "This ticket's {journal_gaps_label} could not be loaded, so the journal is missing entries. Refresh the page to try again."
                             }
                         }
-                        // MAPPS-517: the journal is assembled here from three
+                        // the journal is assembled here from three
                         // endpoints because the server exposes no single feed
                         // for a ticket. Say what is missing rather than let the
                         // stream read as the whole record.
@@ -6045,16 +6043,16 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
 
             // Sidebar
             div { class: "space-y-6",
-                // MAPPS-609: contact-facing "Request approval" affordance.
+                // contact-facing "Request approval" affordance.
                 // Sits in its own Actions card at the top of the sidebar
-                // so it lives outside the staff Approvals section (MAPPS-606
+                // so it lives outside the staff Approvals section (
                 // hides that section entirely on contact sessions). Staff
                 // and platform-admin sessions bypass `use_capability`
                 // unconditionally, so the button also renders for them; the
                 // shared `post_authed_any_typed` endpoint accepts either
                 // bearer.
                 //
-                // mokosh-contact-login (MAPPS-594 pin): the request note used
+                // mokosh-contact-login (pin): the request note used
                 // to live in a separate Modal, which drifted the "only the
                 // approvals modal remains" count. The form now expands inline
                 // inside this Actions card: the same fields, same handler,
@@ -6095,7 +6093,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     Button {
                                         variant: ButtonVariant::Primary,
                                         loading: *request_approval_submitting.read(),
-                                        // MAPPS-357 parity: block the request POST while the server is down.
+                                        // parity: block the request POST while the server is down.
                                         disabled: !can_mutate,
                                         title: (!can_mutate).then(|| "Can't request an approval while the server is unreachable".to_string()),
                                         onclick: move |_| {
@@ -6160,7 +6158,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                             div { class: "flex flex-col gap-2",
                                 Button {
                                     variant: ButtonVariant::Primary,
-                                    // MAPPS-357 parity: block the request POST while the server is down.
+                                    // parity: block the request POST while the server is down.
                                     disabled: !can_mutate,
                                     title: (!can_mutate).then(|| "Can't request an approval while the server is unreachable".to_string()),
                                     onclick: move |_| {
@@ -6179,7 +6177,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     // SPEC-9.12.13
                     if let Some(t) = ticket.as_ref() {
                         dl { class: "space-y-4",
-                            // PMS-359: inline Status / Priority / Assigned To editors.
+                            // inline Status / Priority / Assigned To editors.
                             // Each renders a native Select bound to the
                             // currently-saved id; onchange fires a PUT
                             // /tickets/{id} with the matching field and
@@ -6207,7 +6205,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 let mut tr = ticket_resource;
                                 let mut hr = history_resource;
                                 let onchange = move |e: FormEvent| {
-                                    // MAPPS-1248: an unreadable option value is logged.
+                                    // an unreadable option value is logged.
                                     let Some(new_id) = inline_select_id(&e.value()) else {
                                         return;
                                     };
@@ -6252,7 +6250,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 label: "",
                                                 options: status_options,
                                                 value: current_status,
-                                                // MAPPS-357: this Select PUTs on change; block it while down.
+                                                // this Select PUTs on change; block it while down.
                                                 // Prompt 006: contacts see the value but cannot mutate it.
                                                 disabled: !can_mutate || !staff_only,
                                                 onchange,
@@ -6279,7 +6277,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 let mut tr = ticket_resource;
                                 let mut hr = history_resource;
                                 let onchange = move |e: FormEvent| {
-                                    // MAPPS-1248: an unreadable option value is logged.
+                                    // an unreadable option value is logged.
                                     let Some(new_id) = inline_select_id(&e.value()) else {
                                         return;
                                     };
@@ -6323,7 +6321,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 label: "",
                                                 options: priority_options,
                                                 value: current_priority,
-                                                // MAPPS-357: this Select PUTs on change; block it while down.
+                                                // this Select PUTs on change; block it while down.
                                                 // Prompt 006: contacts see the value but cannot mutate it.
                                                 disabled: !can_mutate || !staff_only,
                                                 onchange,
@@ -6360,7 +6358,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     let new_id: Option<uuid::Uuid> = if raw.is_empty() {
                                         None
                                     } else {
-                                        // MAPPS-1248: an unreadable option value is logged.
+                                        // an unreadable option value is logged.
                                         match inline_select_id(&raw) {
                                             Some(u) => Some(u),
                                             None => return,
@@ -6409,7 +6407,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 label: "",
                                                 options: user_options,
                                                 value: current_assignee,
-                                                // MAPPS-357: this Select PUTs on change; block it while down.
+                                                // this Select PUTs on change; block it while down.
                                                 // Prompt 006: contacts see the value but cannot mutate it.
                                                 disabled: !can_mutate || !staff_only,
                                                 onchange,
@@ -6423,7 +6421,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     "{field_error}"
                                 }
                             }
-                            // PMS-344: Asset row with inline AssetPicker.
+                            // Asset row with inline AssetPicker.
                             // Selecting an asset fires PUT /tickets/{id}
                             // with `asset_id`, the same shape the inline
                             // status/priority/assignee editors above use.
@@ -6476,7 +6474,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                         label: "Asset",
                                         value: rsx! {
                                             // SPEC-9.12.8
-                                            // MAPPS-357 / MAPPS-1248: the AssetPicker
+                                            // the AssetPicker
                                             // has no `disabled` prop, so it is gated by
                                             // rendering: under the same rule as the
                                             // Selects above (`!can_mutate ||
@@ -6487,7 +6485,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 span { "{asset_shown}" }
                                             } else {
                                             crate::components::AssetPicker {
-                                                // PMS-344 follow-up
+                                                // follow-up
                                                 // (layout): suppress
                                                 // the picker's own
                                                 // label here because
@@ -6504,7 +6502,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 onselect: move |(id, _name): (String, String)| {
                                                     match uuid::Uuid::parse_str(&id) {
                                                         Ok(uid) => put_asset_for_select(Some(uid)),
-                                                        // MAPPS-1248: logged, not dropped.
+                                                        // logged, not dropped.
                                                         Err(e) => tracing::warn!("asset picker returned {id:?}, not a UUID: {e}"),
                                                     }
                                                 },
@@ -6517,10 +6515,10 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     }
                                 }
                             }
-                            // MAPPS-1222: Type / Category / Contact / Site /
+                            // Type / Category / Contact / Site /
                             // Team / Contract / SLA inline editors. Each
                             // sends a PUT /tickets/{id} with only its own
-                            // field, matching every editor above; PMS-1565
+                            // field, matching every editor above;
                             // is what makes the server actually persist each
                             // one instead of silently dropping it.
                             {
@@ -6547,7 +6545,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     let new_id: Option<uuid::Uuid> = if raw.is_empty() {
                                         None
                                     } else {
-                                        // MAPPS-1248: an unreadable option value is logged.
+                                        // an unreadable option value is logged.
                                         match inline_select_id(&raw) {
                                             Some(u) => Some(u),
                                             None => return,
@@ -6624,7 +6622,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     let new_id: Option<uuid::Uuid> = if raw.is_empty() {
                                         None
                                     } else {
-                                        // MAPPS-1248: an unreadable option value is logged.
+                                        // an unreadable option value is logged.
                                         match inline_select_id(&raw) {
                                             Some(u) => Some(u),
                                             None => return,
@@ -6677,7 +6675,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     }
                                 }
                             }
-                            // MAPPS-1222 / MAPPS-710: the contact the ticket is
+                            // the contact the ticket is
                             // linked to, same shape as the Asset row above -
                             // `ContactPicker` scoped to the ticket's own
                             // company. `t.contact_id` / `t.contact_name` are
@@ -6732,7 +6730,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                         label: "Contact",
                                         value: rsx! {
                                             // SPEC-9.12.8
-                                            // MAPPS-357 / MAPPS-1248: gated the same way
+                                            // gated the same way
                                             // as the AssetPicker above.
                                             if !can_mutate || !staff_only {
                                                 span { "{contact_shown}" }
@@ -6745,7 +6743,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 onselect: move |(id, _name): (String, String)| {
                                                     match uuid::Uuid::parse_str(&id) {
                                                         Ok(uid) => put_contact_for_select(Some(uid)),
-                                                        // MAPPS-1248: logged, not dropped.
+                                                        // logged, not dropped.
                                                         Err(e) => tracing::warn!("contact picker returned {id:?}, not a UUID: {e}"),
                                                     }
                                                 },
@@ -6758,7 +6756,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     }
                                 }
                             }
-                            // MAPPS-1222 / MAPPS-1223: Site, Team, Contract and
+                            // Site, Team, Contract and
                             // SLA, bound to the saved id the response now
                             // carries, so a reload shows what is saved and a
                             // save shows the server's value after the refetch.
@@ -6786,7 +6784,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     let new_id: Option<uuid::Uuid> = if raw.is_empty() {
                                         None
                                     } else {
-                                        // MAPPS-1248: an unreadable option value is logged.
+                                        // an unreadable option value is logged.
                                         match inline_select_id(&raw) {
                                             Some(u) => Some(u),
                                             None => return,
@@ -6864,7 +6862,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     let new_id: Option<uuid::Uuid> = if raw.is_empty() {
                                         None
                                     } else {
-                                        // MAPPS-1248: an unreadable option value is logged.
+                                        // an unreadable option value is logged.
                                         match inline_select_id(&raw) {
                                             Some(u) => Some(u),
                                             None => return,
@@ -6942,7 +6940,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     let new_id: Option<uuid::Uuid> = if raw.is_empty() {
                                         None
                                     } else {
-                                        // MAPPS-1248: an unreadable option value is logged.
+                                        // an unreadable option value is logged.
                                         match inline_select_id(&raw) {
                                             Some(u) => Some(u),
                                             None => return,
@@ -7020,7 +7018,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     let new_id: Option<uuid::Uuid> = if raw.is_empty() {
                                         None
                                     } else {
-                                        // MAPPS-1248: an unreadable option value is logged.
+                                        // an unreadable option value is logged.
                                         match inline_select_id(&raw) {
                                             Some(u) => Some(u),
                                             None => return,
@@ -7073,7 +7071,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     }
                                 }
                             }
-                            // PMS-730 / MAPPS-529: the procedure article the
+                            // the procedure article the
                             // request form attached, read-only because the
                             // server has no update path for the column outside
                             // that flow. Absent on every other ticket, so the
@@ -7116,7 +7114,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     },
                                 }
                             }
-                            // MAPPS-1248: no read-only Contact row here; the
+                            // no read-only Contact row here; the
                             // Details card's Contact editor above is the one row.
                             if !t.queue_name.is_empty() {
                                 DetailItem { label: "Queue", value: rsx!(span { "{t.queue_name}" }) }
@@ -7132,7 +7130,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     DetailItem { label: "Created", value: rsx!(Phrases { parts: created }) }
                                 }
                             }
-                            // MAPPS-734: the SLA block. The badge follows the
+                            // the SLA block. The badge follows the
                             // route's state once it has loaded (the same rule
                             // as the ticket's own, so it only changes when the
                             // ticket did between the two reads), and each leg
@@ -7183,7 +7181,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                         p { class: "text-sm text-subtle", "Loading…" }
                     }
 
-                    // MAPPS-517: the Time Logged card folded in here as a total.
+                    // the Time Logged card folded in here as a total.
                     // Its per-entry list moved into the journal, where each
                     // logged entry sits in order beside the notes and the state
                     // changes instead of in a box of its own.
@@ -7202,7 +7200,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     }
                 }
 
-                // MAPPS-517: the Change History card (PMS-182) is gone. Its
+                // the Change History card is gone. Its
                 // entries are journal lines now, in one stream with the notes
                 // and the logged time rather than in a second box that a reader
                 // had to cross-reference by timestamp.
@@ -7211,15 +7209,15 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
 
         // mokosh-contact-login: the "Add Note" modal that used to live
         // here (`show_note_modal`) retired with the header button that
-        // opened it. MAPPS-610 moved the composer into the Journal card
+        // opened it. A later change moved the composer into the Journal card
         // above and swapped the bare Textarea for the shared
         // MarkdownEditor, which is now the only path for adding a
-        // note. The MAPPS-594 pin in `mapps594_in_page_edit_tests` allows
+        // note. The pin in `mapps594_in_page_edit_tests` allows
         // exactly three Modals in this file: the staff `ApprovalsSection`
         // request-approver picker and the list page's save-view and
-        // rename-view dialogs (MAPPS-1249: this said only one remained).
+        // rename-view dialogs (this said only one remained).
 
-        // mokosh-contact-login (MAPPS-594 pin): the standalone MAPPS-609
+        // mokosh-contact-login (pin): the standalone
         // "Request approval" Modal that used to live here retired with the
         // outer ticket-page cover. The same form (fields, handler,
         // dual-plane endpoint) now expands inline inside the sidebar
@@ -7238,9 +7236,9 @@ struct DetailItemProps {
 
 /// A value made of several phrases (a timestamp and who, a timestamp and
 /// its hint), laid out so a narrow card breaks the line BETWEEN phrases
-/// (MAPPS-731). Each phrase is a flex item, so it stays whole while it fits
+/// Each phrase is a flex item, so it stays whole while it fits
 /// on a line and only wraps inside itself when it alone is wider than the
-/// cell. PMS-181 had put `whitespace-nowrap` on the whole cell instead,
+/// cell. An earlier revision had put `whitespace-nowrap` on the whole cell instead,
 /// which kept the timestamp whole by forbidding the break that belongs
 /// after it, and a value wider than the sidebar was clipped at the card's
 /// edge: "Aug 28, 2026 12:39 PM (9 days overdue" with no closing bracket.
@@ -7266,12 +7264,12 @@ fn DetailItem(props: DetailItemProps) -> Element {
     // after the (shrink-0) label, instead of being sized to its content.
     // The Select-based inline editors stay visually unchanged because
     // their content is small and stays right-anchored by `text-right`,
-    // but the AssetPicker chip (PMS-344) can now `w-full` itself into
+    // but the AssetPicker chip can now `w-full` itself into
     // the dd cell and truncate its long asset name / uuid inline rather
     // than escaping the row and rendering on top of the next field.
     // `items-start` (instead of `items-baseline`) keeps a multi-line
     // value cell (chip + buttons) aligned to the label's top, not its
-    // baseline. The cell never carries `whitespace-nowrap` (MAPPS-731):
+    // baseline. The cell never carries `whitespace-nowrap`:
     // a multi-phrase value wraps through `Phrases` instead.
     // SPEC-9.16.1, SPEC-9.16.2, SPEC-9.16.3
     rsx! {
@@ -7285,11 +7283,11 @@ fn DetailItem(props: DetailItemProps) -> Element {
 #[derive(Props, Clone, PartialEq)]
 struct TimelineItemProps {
     user: String,
-    /// MAPPS-1037: hover text naming the unresolved id, empty when `user` is
+    /// hover text naming the unresolved id, empty when `user` is
     /// resolved or is the "System" placeholder.
     #[props(default)]
     user_tooltip: String,
-    /// MAPPS-1037: `user` is the "System" placeholder for a system-issued
+    /// `user` is the "System" placeholder for a system-issued
     /// row; rendered in the muted style used for other "not set" values.
     #[props(default = false)]
     user_muted: bool,
@@ -7299,36 +7297,36 @@ struct TimelineItemProps {
     /// attribute (N5).
     time_iso: String,
     content: Option<String>,
-    /// MAPPS-596: an edit's before/after, which collapses behind a `Details`
+    /// an edit's before/after, which collapses behind a `Details`
     /// toggle when it is large. Empty for a note or a time entry, whose text
     /// is the entry itself and always shows.
     #[props(default)]
     changes: Vec<ChangeLine>,
-    /// MAPPS-593: the note behind this entry, when THIS viewer may edit it.
+    /// the note behind this entry, when THIS viewer may edit it.
     /// `None` renders no control, which covers a change-history line, a time
     /// entry, and every note the viewer may not edit.
     #[props(default)]
     editable_note: Option<uuid::Uuid>,
-    /// MAPPS-593: the note has been edited since it was written.
+    /// the note has been edited since it was written.
     #[props(default = false)]
     edited: bool,
     /// Ticket the note belongs to, for the PUT path.
     #[props(default)]
     ticket_id: String,
-    /// Whether an edit may be attempted at all (MAPPS-357's write gate).
+    /// Whether an edit may be attempted at all ( write gate).
     #[props(default = true)]
     can_edit: bool,
     /// Fires after a successful save, so the host can refetch the journal.
     #[props(default)]
     on_saved: EventHandler<()>,
     is_last: bool,
-    /// MAPPS-856: the staff directory the inline note editor completes `@`
+    /// the staff directory the inline note editor completes `@`
     /// against and the entry's own body resolves a mention chip from,
     /// fetched once by the ticket detail page and handed down here instead
     /// of each of up to 50 journal entries fetching its own copy.
     #[props(default)]
     people: Vec<crate::utils::mentions::Mention>,
-    /// MAPPS-1034: PMS-1359's structured fields present on this note, as
+    /// structured fields present on this note, as
     /// (label, value) lines. Empty for a history line, a time entry, or a
     /// note carrying none of the four.
     #[props(default)]
@@ -7337,13 +7335,13 @@ struct TimelineItemProps {
 
 #[component]
 fn TimelineItem(props: TimelineItemProps) -> Element {
-    // MAPPS-593: the edit state belongs to this entry, so two open notes on one
+    // the edit state belongs to this entry, so two open notes on one
     // ticket do not share a draft. Component-per-entry is what makes that free.
     // SPEC-9.18.6: all edit state lives in this per-entry component.
     let mut editing = use_signal(|| false);
     let mut draft = use_signal(String::new);
     let mut edit_error = use_signal(String::new);
-    // MAPPS-733: an image on its way into the corrected note.
+    // an image on its way into the corrected note.
     let note_edit_uploading = use_signal(|| false);
     let note_edit_upload_error = use_signal(String::new);
     let mut saving = use_signal(|| false);
@@ -7374,7 +7372,7 @@ fn TimelineItem(props: TimelineItemProps) -> Element {
             }
             // SPEC-9.19.9: PUT carries only the trimmed content.
             let path = format!("/tickets/{ticket_id}/notes/{note_id}");
-            // MAPPS-1249: raised before the task spawns, as the note composer
+            // raised before the task spawns, as the note composer
             // and the approval request do. Set inside the task, two quick
             // clicks both passed the guard above and sent two PUTs.
             saving.set(true);
@@ -7416,7 +7414,7 @@ fn TimelineItem(props: TimelineItemProps) -> Element {
                     }
                 }
                 div { class: "relative flex space-x-3",
-                    // MAPPS-742: the shared disc, initials rather than a
+                    // the shared disc, initials rather than a
                     // generic icon, so two people's entries look like two
                     // people's entries.
                     div {
@@ -7434,7 +7432,7 @@ fn TimelineItem(props: TimelineItemProps) -> Element {
                                 " {props.action}"
                                 if props.edited {
                                     // SPEC-9.17.6
-                                    // MAPPS-593: an unmarked edit means the
+                                    // an unmarked edit means the
                                     // reader cannot tell that the text in front
                                     // of them is not what was written.
                                     span { class: "ml-1 text-xs text-subtle italic", "(edited)" }
@@ -7458,12 +7456,12 @@ fn TimelineItem(props: TimelineItemProps) -> Element {
                                 }
                             }
                             if editing() {
-                                // MAPPS-593: inline, not a modal. A note is
+                                // inline, not a modal. A note is
                                 // short and the thread around it is the context
                                 // for the edit; a modal would hide exactly what
                                 // the author is correcting against.
                                 div { class: "mt-2 space-y-2",
-                                    // MAPPS-610: the same editor the composer
+                                    // the same editor the composer
                                     // has. A correction is written the same way
                                     // the note was.
                                     // SPEC-9.19.1, SPEC-9.19.3
@@ -7486,7 +7484,7 @@ fn TimelineItem(props: TimelineItemProps) -> Element {
                                         value: draft.read().clone(),
                                         people: props.people.clone(),
                                         // SPEC-9.19.5
-                                        // MAPPS-733: a correction can carry an
+                                        // a correction can carry an
                                         // image the way the note could.
                                         on_file: {
                                             let ticket_id = props.ticket_id.clone();
@@ -7539,19 +7537,19 @@ fn TimelineItem(props: TimelineItemProps) -> Element {
                                     }
                                 }
                             } else if let Some(content) = &props.content {
-                                // MAPPS-610: Markdown, not raw text in a
+                                // Markdown, not raw text in a
                                 // `whitespace-pre-wrap` box. The composer now
                                 // has a formatting toolbar, and a toolbar over
                                 // a plain-text renderer posts `**bold**` and
                                 // shows `**bold**`. The description has
-                                // rendered this way since PMS-309.
+                                // rendered this way since.
                                 //
                                 // Consequence, taken deliberately: notes
                                 // written before this are now parsed as
                                 // Markdown, so a line that happens to start
                                 // with `#` reads as a heading. The output is
                                 // sanitized either way, and `@handle` now
-                                // resolves (MAPPS-578), which is the upside.
+                                // resolves, which is the upside.
                                 // SPEC-9.18.1, SPEC-9.18.2
                                 // SPEC-9.1.12: a rendered note displays through the
                                 // shared Markdown renderer, not as preformatted raw text.
@@ -7559,7 +7557,7 @@ fn TimelineItem(props: TimelineItemProps) -> Element {
                                     crate::components::Markdown { content: content.clone(), people: Some(props.people.clone()) }
                                 }
                             }
-                            // MAPPS-1034: PMS-1359's structured fields, parallel to
+                            // structured fields, parallel to
                             // how a time entry's own minutes/billable flag renders
                             // on its headline above - here as a small list under
                             // the note body, present only for a note that carries
@@ -7590,7 +7588,7 @@ fn TimelineItem(props: TimelineItemProps) -> Element {
 }
 
 // ============================================================================
-// PMS-486: Approvals section on the ticket-detail page.
+// Approvals section on the ticket-detail page.
 // ============================================================================
 
 #[derive(Clone, Debug, Deserialize)]
@@ -7601,19 +7599,19 @@ struct TicketApprovalRow {
     state: String,
     #[serde(default)]
     requested_by_name: Option<String>,
-    /// PMS-937: the portal contact who filed it, when a contact did.
+    /// the portal contact who filed it, when a contact did.
     #[serde(default)]
     requested_by_contact_name: Option<String>,
     #[serde(default)]
     approver_user_name: Option<String>,
     #[serde(default)]
     approver_role: Option<String>,
-    /// PMS-1084: the portal contact it is addressed to.
+    /// the portal contact it is addressed to.
     #[serde(default)]
     approver_contact_name: Option<String>,
     #[serde(default)]
     decided_by_name: Option<String>,
-    /// PMS-1084: the contact who decided it on the contact plane.
+    /// the contact who decided it on the contact plane.
     #[serde(default)]
     decided_by_contact_name: Option<String>,
     #[serde(default)]
@@ -7628,7 +7626,7 @@ struct TicketApprovalRow {
     decided_at: Option<DateTime<Utc>>,
 }
 
-/// PMS-675: the approvals surface is polymorphic server-side
+/// the approvals surface is polymorphic server-side
 /// (`target` = ticket | change_request | quote | time_entry), so this
 /// section is parameterised by entity rather than forked per entity.
 /// The defaults keep it a drop-in for its original ticket call site.
@@ -7674,7 +7672,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
             .ok()
         }
     });
-    // MAPPS-860: shared roster cache, not a per-page fetch.
+    // shared roster cache, not a per-page fetch.
     // SPEC-9.20.6
     let users_resource = crate::hooks::use_user_roster(true);
 
@@ -7685,17 +7683,17 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
     };
     let loading = snap.is_none();
     let fetch_failed = matches!(*snap, Some(None));
-    // SPEC-9.20.8: MAPPS-939, resolve once for the whole approvals list, not once per row.
+    // SPEC-9.20.8:, resolve once for the whole approvals list, not once per row.
     let users_snapshot = users_resource.read_unchecked().clone();
-    // MAPPS-1249: say beside the picker when the roster
+    // say beside the picker when the roster
     // gave it nothing, instead of an empty list that reads as "no users".
     let roster_note = approver_roster_note(users_snapshot.as_ref());
     let users = users_snapshot.unwrap_or_default();
-    // MAPPS-939: resolve once for the whole approvals list, not once per row.
+    // resolve once for the whole approvals list, not once per row.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
 
-    // MAPPS-357: this is a SECONDARY section embedded in the ticket-detail page,
+    // this is a SECONDARY section embedded in the ticket-detail page,
     // not a routed page - the parent already swaps in ContentUnavailable when the
     // ticket entity fails to load, so a failed approvals fetch keeps its inline
     // "could not load" message rather than blanking the page. But its write
@@ -7709,7 +7707,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
         let user_id = approver_user_id.read().trim().to_string();
         let role = approver_role.read().trim().to_string();
         let notes = request_notes.read().trim().to_string();
-        // PMS-518: the approver is an XOR rule (exactly one of a specific user
+        // the approver is an XOR rule (exactly one of a specific user
         // OR a role). Neither side owns an inline error slot, so a violation
         // goes to the form-level banner; `note_invalid` blocks the submit and
         // focuses the approver picker. Runs before `request_submitting` is set,
@@ -7734,7 +7732,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
         // `onclick` handler and must stay `FnMut`, so it cannot move the
         // captured segment out of itself.
         let segment = segment_for_submit.clone();
-        // MAPPS-1249: an approver id that is not a UUID stops here, logged and
+        // an approver id that is not a UUID stops here, logged and
         // shown, and nothing is sent. It used to be left out of the body, so
         // the request went with no approver and only the server's refusal
         // said anything.
@@ -7797,7 +7795,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
         });
     };
 
-    // MAPPS-870: read `u.display_name()` (`full_name`, else
+    // read `u.display_name` (`full_name`, else
     // `first_name last_name`, else `email`) instead of an unused `name`
     // field, matching every other consumer of the shared roster - the
     // actor_name / journal_actor site above, `/team`'s roster row, the
@@ -7822,7 +7820,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
             div { class: "flex justify-end mb-3",
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block requesting an approval while the server is down.
+                    // block requesting an approval while the server is down.
                     // SPEC-9.1.14: Request approval action is disabled while !can_mutate.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't request an approval while the server is unreachable".to_string()),
@@ -7836,7 +7834,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
             } else if fetch_failed {
                 ErrorBanner { "Could not load approvals for this {props.entity_noun}." }
             } else if rows.is_empty() {
-                // PMS-747: "No approvals requested yet" read as an obligation
+                // "No approvals requested yet" read as an obligation
                 // not yet met, which is how a ticket raised from a client's own
                 // request form looked like it was being held for sign-off.
                 // Nothing gates a ticket on an approval; one exists only if
@@ -7856,7 +7854,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
                                 _ => BadgeVariant::Yellow,
                             };
                             // SPEC-9.21.3, SPEC-9.21.4, SPEC-9.21.7
-                            // MAPPS-736: the same three labels the My Approvals
+                            // the same three labels the My Approvals
                             // queue prints, so a contact approver, requester or
                             // decider reads the same on both pages.
                             let approver_label = crate::pages::approvals::approver_label(
@@ -7961,7 +7959,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     loading: *request_submitting.read(),
-                    // SPEC-9.22.4: MAPPS-357, block the approval-request POST while the server is down.
+                    // SPEC-9.22.4:, block the approval-request POST while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't request an approval while the server is unreachable".to_string()),
                     onclick: on_submit,
@@ -8005,7 +8003,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
     }
 }
 
-/// MAPPS-607: pure-function tests for the Reopen button's visibility.
+/// pure-function tests for the Reopen button's visibility.
 /// Kept native-safe (no `web_sys`, no `use_signal`), so they run under
 /// `cargo test --lib`. Also pins the ticket-detail route resolution so
 /// a future rename of the URL shape doesn't silently 404 the reopen
@@ -8052,7 +8050,7 @@ mod mapps_607_tests {
         assert_eq!(TICKET_ATTACHMENT_MAX_BYTES, 5 * 1024 * 1024);
     }
 
-    // MAPPS-609: contact ownership gate for the Description-card Edit
+    // contact ownership gate for the Description-card Edit
     // button. Renders iff the contact holds `tickets:edit_own` AND the
     // ticket's reporter contact id matches the caller's own; every
     // other combination hides the button so a mis-configured JWT can
@@ -8081,8 +8079,8 @@ mod mapps_607_tests {
 
     #[test]
     fn edit_hidden_when_reporter_and_my_ids_missing() {
-        // A pre-PMS-937 server that omits `contact_id` and a
-        // pre-PMS-937 login response that never stashed `contact_id`
+        // A older server that omits `contact_id` and a
+        // older login response that never stashed `contact_id`
         // both fall through to `None`. Both must fail-closed.
         assert!(!contact_can_edit_ticket(None, None, true));
         let mine = uuid::Uuid::from_u128(0x1);
@@ -8140,7 +8138,7 @@ mod procedure_kb_tests {
 
     #[test]
     fn source_article_is_not_the_procedure() {
-        // PMS-452's `source_kb_article_id` is the article the ticket was
+        // `source_kb_article_id` is the article the ticket was
         // opened FROM; it must never feed the Procedure row.
         let t = detail(r#","source_kb_article_id":"22222222-2222-4222-8222-222222222222""#);
         assert!(t.procedure_kb_article_id.is_none());
@@ -8235,8 +8233,8 @@ mod mapps517_journal_tests {
         assert!(build_journal(&[], &[], &[], &users(), None, false).is_empty());
     }
 
-    /// MAPPS-749: an edit to one of the ticket's notes rides in this feed
-    /// (PMS-974). It says which record changed, and it carries the replaced
+    /// an edit to one of the ticket's notes rides in this feed
+    /// It says which record changed, and it carries the replaced
     /// text, which is the whole reason the edit is auditable.
     #[test]
     fn a_note_edit_reads_as_a_note_edit_and_carries_the_replaced_text() {
@@ -8306,7 +8304,7 @@ mod mapps517_journal_tests {
         );
     }
 
-    /// MAPPS-1034: PMS-1359's four structured fields render as (label, value)
+    /// four structured fields render as (label, value)
     /// lines on the note's journal entry, in the migration's own order, and a
     /// plain note (none of the four) carries no lines at all.
     #[test]
@@ -8357,7 +8355,7 @@ mod mapps517_journal_tests {
     }
 
     /// A FK swap the audit log records as two UUIDs carries no readable
-    /// before/after, and "(reference) → (reference)" is noise. MAPPS-596 moved
+    /// before/after, and "(reference) → (reference)" is noise. The audit pane moved
     /// the before/after off `body` and into `changes`, so it can collapse when
     /// it is large; the drop rule is unchanged and now lives in
     /// `ChangeLine::build`.
@@ -8388,7 +8386,7 @@ mod mapps517_journal_tests {
 
     /// An actor id present but matched by neither the server name, the
     /// viewer nor the roster reads as "Someone", never as the bare "-" the
-    /// change-history pane used in a column of its own (MAPPS-1037).
+    /// change-history pane used in a column of its own.
     #[test]
     fn an_unresolvable_actor_reads_as_someone() {
         let h = history(
@@ -8408,7 +8406,7 @@ mod mapps517_journal_tests {
     }
 
     /// A `None` `user_id` is a system-issued row, not an unresolvable actor:
-    /// it reads as "System", muted, with no tooltip (MAPPS-1037).
+    /// it reads as "System", muted, with no tooltip.
     #[test]
     fn a_none_actor_id_reads_as_system() {
         let h = history(
@@ -8427,7 +8425,7 @@ mod mapps517_journal_tests {
 
     /// The server-sent `user_name` on a history entry is preferred over the
     /// roster, so a history line renders correctly even with an empty
-    /// roster (MAPPS-1037 / PMS-1478).
+    /// roster.
     #[test]
     fn server_sent_user_name_wins_with_an_empty_roster() {
         let h = history(
@@ -8630,7 +8628,7 @@ mod mapps592_description_editor_tests {
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// MAPPS-592: both description fields are the KB write pane. MAPPS-610:
+    /// both description fields are the KB write pane.
     /// so are both note fields.
     ///
     /// A ticket description is Markdown, is rendered as Markdown by the same
@@ -8659,7 +8657,7 @@ mod mapps592_description_editor_tests {
         }
     }
 
-    /// MAPPS-610: a toolbar over a plain-text renderer posts `**bold**` and
+    /// a toolbar over a plain-text renderer posts `**bold**` and
     /// shows `**bold**`. The note renderer changes with the note editor.
     #[test]
     fn a_note_is_rendered_as_markdown_not_as_raw_text() {
@@ -8703,8 +8701,8 @@ mod mapps592_description_editor_tests {
     }
 
     /// The description editor follows the same write gate as its Save button.
-    /// MAPPS-357's rule: while the server is unreachable, a control that leads
-    /// to a PUT should not invite the click. MAPPS-594 moved it out of the modal
+    /// rule: while the server is unreachable, a control that leads
+    /// to a PUT should not invite the click. A later change moved it out of the modal
     /// and into the page; the gate came with it.
     #[test]
     fn the_description_editor_is_disabled_with_the_rest_of_the_form() {
@@ -8818,7 +8816,7 @@ mod mapps593_note_edit_tests {
         ));
     }
 
-    /// MAPPS-749: the server's own answer wins whenever it sends one. It knows
+    /// the server's own answer wins whenever it sends one. It knows
     /// the tenant's `tickets/note_editing` policy and this page does not, so a
     /// tenant that switched editing off must see no Edit control even on the
     /// notes the local rules would allow.
@@ -8843,7 +8841,7 @@ mod mapps593_note_edit_tests {
         assert!(note_is_editable(&other, Some(viewer()), false));
     }
 
-    /// A server that predates PMS-974 sends no `can_edit`, and the note still
+    /// A server that predates it sends no `can_edit`, and the note still
     /// decodes; the local rules answer, which is what this build did before.
     #[test]
     fn a_note_without_the_field_falls_back_to_the_local_rules() {
@@ -8926,7 +8924,7 @@ mod mapps593_note_edit_tests {
         assert!(journal[1].edited, "{:?}", journal[1]);
     }
 
-    /// A server that predates PMS-931 sends no `updated_at`. That has to decode
+    /// A server that predates it sends no `updated_at`. That has to decode
     /// as "never edited" rather than failing the whole notes list, which would
     /// empty the journal on a version skew.
     #[test]
@@ -8941,10 +8939,10 @@ mod mapps593_note_edit_tests {
         assert!(!journal[0].edited);
     }
 
-    /// MAPPS-593: the journal loop is keyed, and that became load-bearing the
+    /// the journal loop is keyed, and that became load-bearing the
     /// moment an entry started owning edit state. Dioxus reuses component state
     /// positionally, so an unkeyed loop hands a newly-prepended note the draft
-    /// of whatever used to be first. This is the same trap MAPPS-596 hit with
+    /// of whatever used to be first. This is the same trap hit with
     /// the change-history panes.
     #[test]
     fn the_journal_is_keyed_so_a_draft_cannot_follow_the_wrong_note() {
@@ -8988,7 +8986,7 @@ mod mapps593_note_edit_tests {
     }
 }
 
-/// MAPPS-989: pins the Delete button's disabled state at the server's
+/// pins the Delete button's disabled state at the server's
 /// `RequireManager` floor, across a technician session (no access) and a
 /// manager session (full access), matching the acceptance criteria for the
 /// parity gap this closes.
@@ -9040,7 +9038,7 @@ mod mapps594_in_page_edit_tests {
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// MAPPS-594: the edit modal is gone, not resized.
+    /// the edit modal is gone, not resized.
     ///
     /// `ModalSize::Full` exists and would have taken the panel to `max-w-7xl`
     /// in one enum value. That is the cheap answer and the wrong one: a wider
@@ -9058,7 +9056,7 @@ mod mapps594_in_page_edit_tests {
             !code.contains("ModalSize::Full"),
             "and it was not simply widened"
         );
-        // The approvals request modal predates this test; MAPPS-998 adds the
+        // The approvals request modal predates this test; adds the
         // save-view and rename-view modals, both short self-contained tasks
         // and what a modal is for, same as approvals. None of the three is
         // the old full-page Edit Ticket modal the asserts above rule out.
@@ -9327,7 +9325,7 @@ mod mapps613_note_type_and_email_affordance_tests {
     }
 }
 
-/// MAPPS-683: the prefill readers resolve their query string on the desktop
+/// the prefill readers resolve their query string on the desktop
 /// too, so these cover the parse against the string the router hands back.
 #[cfg(test)]
 mod prefill_tests {
@@ -9370,7 +9368,7 @@ mod prefill_tests {
     }
 }
 
-/// MAPPS-734: the SLA block on the ticket detail.
+/// the SLA block on the ticket detail.
 #[cfg(test)]
 mod mapps734_sla_panel_tests {
     // SPEC-9.27.1, SPEC-9.27.2, SPEC-9.27.3, SPEC-9.27.4, SPEC-9.27.7
@@ -9483,7 +9481,7 @@ mod mapps734_sla_panel_tests {
     }
 }
 
-/// MAPPS-731: a long Details value wraps between its phrases instead of
+/// a long Details value wraps between its phrases instead of
 /// being clipped at the card's edge.
 #[cfg(test)]
 mod mapps731_detail_row_tests {
@@ -9615,7 +9613,7 @@ mod mapps731_detail_row_tests {
 }
 
 /// MAPPS-686: the shared-DTO contract for this page's ticket and note writes,
-/// and for the payloads it decodes (MAPPS-698 added the time entry).
+/// and for the payloads it decodes (added the time entry).
 ///
 /// `mokosh_types::tickets` derives `Deserialize` on the request types and
 /// `Serialize` on the response types, which is the server's half of the wire
@@ -9624,14 +9622,14 @@ mod mapps731_detail_row_tests {
 /// DTO exhaustively and feeds the bindings into the struct this page actually
 /// sends or decodes, so a field added, removed, renamed or retyped on
 /// mokosh-server fails this build instead of drifting silently. They are never
-/// called; compiling them is the whole check. Same shape as the MAPPS-627 gate
+/// called; compiling them is the whole check. Same shape as the gate
 /// in `src/pages/time.rs`.
 ///
 /// The user, ticket-status, priority, type and category lookups this page also
 /// decodes are picker subsets (an id and a label) and are deliberately not
 /// gated; see the audit in `docs/client-server-integration.md`.
 ///
-/// MAPPS-1249: this doc sat above `mapps734_sla_panel_tests`.
+/// this doc sat above `mapps734_sla_panel_tests`.
 #[cfg(test)]
 mod mapps686_shared_dto_tests {
     // SPEC-9.28.1, SPEC-9.28.2, SPEC-9.28.3, SPEC-9.28.4, SPEC-9.28.5, SPEC-9.28.6
@@ -9717,7 +9715,7 @@ mod mapps686_shared_dto_tests {
             .expect("serialise the asset-clear body"),
             r#"{"asset_id":null}"#
         );
-        // MAPPS-1222: the seven new inline editors, each sending only its
+        // the seven new inline editors, each sending only its
         // own field, matching every editor above.
         assert_eq!(
             serde_json::to_string(&UpdateTicketBody {
@@ -9799,7 +9797,7 @@ mod mapps686_shared_dto_tests {
             .expect("serialise the note body"),
             r#"{"note_type":"public","content":"Replaced the PSU","send_email":true}"#
         );
-        // MAPPS-1034: the four structured fields, sent only when filled.
+        // the four structured fields, sent only when filled.
         assert_eq!(
             serde_json::to_string(&CreateNoteBody {
                 note_type: super::NoteType::Internal,
@@ -9839,7 +9837,7 @@ mod mapps686_shared_dto_tests {
             site_id,
             assigned_to_id,
             team_id,
-            // PMS-737: a child of a multi-person client request. The ticket
+            // a child of a multi-person client request. The ticket
             // form never creates one; the request form does.
             parent_ticket_id,
             contract_id,
@@ -9868,7 +9866,7 @@ mod mapps686_shared_dto_tests {
             assigned_to_id,
             scheduled_end,
             source_kb_article_id,
-            // PMS-791 phase 3 / MAPPS-464: the form's own team-routing input.
+            // phase 3 /: the form's own team-routing input.
             team_id,
         };
         // Deliberately not sent by the New Ticket form. The queue, the
@@ -9939,7 +9937,7 @@ mod mapps686_shared_dto_tests {
             // field and `null` here is the Unassign rather than an omission.
             assigned_to_id: Some(assigned_to_id),
             asset_id,
-            // MAPPS-1222: the seven fields PMS-1565 made the server persist,
+            // the seven fields made the server persist,
             // each with its own inline editor below.
             type_id,
             category_id,
@@ -9950,8 +9948,8 @@ mod mapps686_shared_dto_tests {
             sla_id,
         };
         // Editable on the ticket, but not from this page. Everything this page
-        // does edit is in `UpdateTicketBody` above (MAPPS-1222 added type,
-        // category, contact, site, team, contract and SLA; MAPPS-1249 fixed
+        // does edit is in `UpdateTicketBody` above (added type,
+        // category, contact, site, team, contract and SLA; fixed
         // this comment, which still listed four). `queue_id` is routing the
         // server resolves from the company, not an operator pick; the
         // schedule, estimate, billable flag, custom fields and tags are not
@@ -9976,7 +9974,7 @@ mod mapps686_shared_dto_tests {
             note_type,
             content,
             send_email,
-            // MAPPS-1034: wired into the note composer below.
+            // wired into the note composer below.
             time_minutes,
             work_summary,
             parts_used,
@@ -10009,7 +10007,7 @@ mod mapps686_shared_dto_tests {
         let mokosh_types::tickets::TicketResponse {
             id,
             ticket_number,
-            // MAPPS-934: read from the detail payload, not from a list row.
+            // read from the detail payload, not from a list row.
             parent_ticket_id,
             title,
             description,
@@ -10025,7 +10023,7 @@ mod mapps686_shared_dto_tests {
             company_name,
             contact_id,
             contact_name,
-            // MAPPS-1223: the editable lookups, id and name each.
+            // the editable lookups, id and name each.
             site_id,
             site_name,
             team_id,
@@ -10091,7 +10089,7 @@ mod mapps686_shared_dto_tests {
             updated_at,
         };
         let _ = RemoteTicketDetail {
-            // MAPPS-934: the detail carries it, and the page reads it.
+            // the detail carries it, and the page reads it.
             parent_ticket_id,
             ticket_number,
             title,
@@ -10099,12 +10097,12 @@ mod mapps686_shared_dto_tests {
             company_id: Some(company_id),
             company_name,
             contact_name,
-            // MAPPS-710: the field is `contact_id` on the wire; this test
+            // the field is `contact_id` on the wire; this test
             // fixture leaves it None so the surrounding assertions do not
             // depend on the ownership gate. Populate it (Some(uuid)) in a
             // test that needs to exercise the gate through this fixture.
             contact_id: None,
-            // MAPPS-1223: each inline editor binds to the id; the name labels a
+            // each inline editor binds to the id; the name labels a
             // saved value the option list no longer offers.
             type_id,
             type_name,
@@ -10156,7 +10154,7 @@ mod mapps686_shared_dto_tests {
             status_color,
             status_is_closed,
             priority_color,
-            // MAPPS-1223: nullable on the contract; the editor labels by name,
+            // nullable on the contract; the editor labels by name,
             // as the contract picker does.
             contract_number,
         );
@@ -10177,7 +10175,7 @@ mod mapps686_shared_dto_tests {
             created_at,
             updated_at,
             can_edit,
-            // MAPPS-1034: wired into the note's read view below.
+            // wired into the note's read view below.
             time_minutes,
             work_summary,
             parts_used,
@@ -10200,8 +10198,8 @@ mod mapps686_shared_dto_tests {
             created_by_contact_id,
             created_at,
             updated_at: Some(updated_at),
-            // MAPPS-749: the server's own answer to whether this caller may
-            // edit this note (PMS-974). `Option` here for the same stated
+            // the server's own answer to whether this caller may
+            // edit this note. `Option` here for the same stated
             // tolerance as the two above: a server that predates the field
             // sends nothing, and `note_is_editable` falls back to its local
             // rules rather than hiding every Edit control.
@@ -10213,9 +10211,9 @@ mod mapps686_shared_dto_tests {
         };
     }
 
-    /// MAPPS-698: the ticket page's own narrowing of a time entry. Not a
+    /// the ticket page's own narrowing of a time entry. Not a
     /// picker subset: `duration_minutes` is summed into the Time Logged total
-    /// and the rest feeds the MAPPS-517 journal, so it gets the same gate as
+    /// and the rest feeds the journal, so it gets the same gate as
     /// the wider read in `src/pages/time.rs`.
     #[allow(dead_code)]
     fn time_entry_response_fields_this_page_reads(
@@ -10300,7 +10298,7 @@ mod mapps686_shared_dto_tests {
     }
 }
 
-/// MAPPS-733: images from the author's machine reach a ticket the way they
+/// images from the author's machine reach a ticket the way they
 /// reach an article.
 #[cfg(test)]
 mod mapps733_inline_image_tests {
@@ -10336,7 +10334,7 @@ mod mapps733_inline_image_tests {
     /// The three editors on the detail page take a file; the create form,
     /// which has no ticket to store one against yet, keeps the URL field
     /// only. Every upload goes to the inline route and says the link is
-    /// public, which is the PMS-941 bargain.
+    /// public, which is the bargain.
     #[test]
     fn every_detail_page_editor_uploads_and_the_create_form_does_not() {
         let src = include_str!("tickets.rs");
@@ -10380,7 +10378,7 @@ mod mapps733_inline_image_tests {
     }
 }
 
-/// MAPPS-934: a multi-person client request (PMS-737) is visible from both
+/// a multi-person client request is visible from both
 /// ends of the ticket it produced.
 #[cfg(test)]
 mod request_family_tests {
@@ -10392,7 +10390,7 @@ mod request_family_tests {
     }
 
     /// A child names the request it belongs to, and a parent lists its people.
-    /// Both come from the PMS-1368 filter rather than from reading every
+    /// Both come from the filter rather than from reading every
     /// ticket.
     #[test]
     fn the_page_shows_both_ends_of_a_request() {
@@ -10511,7 +10509,7 @@ mod mapps997_queue_filter_tests {
     }
 }
 
-/// MAPPS-998: per-user saved views on the Tickets list filter card. Source
+/// per-user saved views on the Tickets list filter card. Source
 /// scan tests, same shape as [`mapps997_queue_filter_tests`] above: no DOM,
 /// so these pin the structural invariants the acceptance criteria actually
 /// name (Views to the left of Search, saves going to the saved-views
@@ -10682,7 +10680,7 @@ mod mapps1042_note_structured_tests {
     }
 }
 
-/// MAPPS-1223: the ticket detail editors bind to the ids the server's
+/// the ticket detail editors bind to the ids the server's
 /// `TicketResponse` now carries, instead of matching Type and Category by name
 /// and holding Site, Team, Contract and SLA in session-only signals that a
 /// reload forgot.
@@ -10721,7 +10719,7 @@ mod mapps1223_saved_lookup_tests {
         assert_eq!(t.contract_name.as_deref(), Some("Managed services"));
     }
 
-    /// A server from before MAPPS-1223 sends none of them; the page reads that
+    /// A server from sends none of them; the page reads that
     /// as nothing saved rather than failing to decode the ticket.
     #[test]
     fn an_older_server_reads_as_nothing_saved() {

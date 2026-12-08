@@ -1,6 +1,6 @@
 # Copy style
 
-PMS-1335 writes this down so new customer-facing copy does not regress.
+This document writes down the copy-style rules so new customer-facing copy does not regress.
 Read it before authoring a banner, a confirm dialog, an inline notice, an
 email subject, or a help string. These rules apply across the SPA
 (mokosh-apps) and anything mokosh-server emits that reaches a customer
@@ -28,7 +28,7 @@ A statement that stops mid-clause reads as a bug. If the message does not
 fit the available space, shorten the message, do not truncate it. The
 2026-08-21 regression where a 409 handler returned "This form has been
 retired and is no longer accepting submissions. An active form" is the
-worked example of what this rule prevents (PMS-838).
+worked example of what this rule prevents.
 
 ## Delete sentences the user does not need
 
@@ -51,7 +51,7 @@ explanation rather than inlining it. The link target lives in the
 knowledge base; a surface that would otherwise carry a paragraph gets a
 `?` icon + a one-line summary + an anchor the KB article defines.
 
-Pending the KB landing (PMS-800, PMS-1049), the first pass of this rule
+Pending the KB landing, the first pass of this rule
 is to SHORTEN the inline text and skip the link; add the link once an
 article exists at the target.
 
@@ -64,7 +64,7 @@ No em-dashes, en-dashes, or decorative quotes.
 - Curly quotes become straight quotes.
 
 The one Unicode punctuation character this rule DOES allow is the
-horizontal ellipsis (U+2026, "Loading..."), per the MAPPS-410
+horizontal ellipsis (U+2026, "Loading..."), per the ellipsis-glyph
 convention and the `check-ellipsis-glyph` guard.
 
 A grep over the SPA should return no em-dash or en-dash. The
@@ -98,7 +98,6 @@ global rule in `~/.claude/CLAUDE.md`.
 
 ## Related
 
-- PMS-1335: this file's parent issue.
-- PMS-838: a specific statement that stopped mid-clause.
-- PMS-1049 / PMS-800: the KB article mechanism the question-mark link
-  points at.
+- The parent issue for this rule set lives in the server-side tracker.
+- A specific statement that stopped mid-clause motivated the "keep each statement whole" rule.
+- The KB article mechanism the question-mark link points at is tracked separately.

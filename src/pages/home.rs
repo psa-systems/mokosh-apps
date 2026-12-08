@@ -9,10 +9,10 @@ use crate::Route;
 /// Landing page component
 #[component]
 pub fn HomePage() -> Element {
-    // Derive the copyright year at render so it never goes stale (MAPPS-229).
+    // Derive the copyright year at render so it never goes stale.
     let current_year = chrono::Utc::now().year();
-    // MAPPS-509: brand from runtime config so an operator's deployment
-    // presents as their own product without a rebuild.
+    // Brand from runtime config so an operator's deployment presents as
+    // their own product without a rebuild.
     let brand = crate::branding::product_name();
     let hero = crate::branding::hero_src();
     let hero_alt = crate::branding::hero_alt();
@@ -27,25 +27,22 @@ pub fn HomePage() -> Element {
                 div { class: "flex items-center justify-between",
                     span { class: "text-2xl font-bold text-white", "{brand}" }
                     div { class: "flex items-center space-x-4",
-                        // MAPPS-520: unified sign-in. The mokosh
-                        // operator and the MSP tenant admin/user
-                        // both sign in at `/login` (`Route::Login`);
-                        // the page tries the platform credential
-                        // first and falls back to the tenant
+                        // Unified sign-in. The mokosh operator and the MSP
+                        // tenant admin/user both sign in at `/login`
+                        // (`Route::Login`); the page tries the platform
+                        // credential first and falls back to the tenant
                         // credential on 401.
                         //
-                        // MAPPS-572 (prompt 010) / MAPPS-589 (prompt
-                        // 011): "Client portal" rejoins the nav as a
-                        // secondary affordance beside the staff
-                        // sign-in. Post-011 it hops to the generic
-                        // three-field password page (Portal ID +
-                        // email + password), which reveals nothing
-                        // pre-auth about any specific Company or
-                        // portal (heading is neutral, no branding
-                        // fetch happens without a Portal ID), so
-                        // putting it back on the marketing landing
-                        // does not leak the enumeration signal the
-                        // MAPPS-520 collapse was worried about.
+                        // "Client portal" rejoins the nav as a secondary
+                        // affordance beside the staff sign-in. It hops to
+                        // the generic three-field password page (Portal ID
+                        // + email + password), which reveals nothing
+                        // pre-auth about any specific Company or portal
+                        // (heading is neutral, no branding fetch happens
+                        // without a Portal ID), so putting it back on the
+                        // marketing landing does not leak the enumeration
+                        // signal the earlier staff-only collapse was
+                        // worried about.
                         Link {
                             to: Route::ContactGenericLogin {},
                             class: "text-white border border-white/60 px-4 py-2 rounded-md font-medium hover:bg-white/10 transition-colors", // theme-guard-allow: marketing hero CTA on brand gradient
@@ -60,7 +57,7 @@ pub fn HomePage() -> Element {
                 }
             }
 
-            // Hero section - two-column: copy + mascot (MAPPS-327)
+            // Hero section - two-column: copy + mascot.
             div { class: "container mx-auto px-6 py-16 lg:py-24",
                 div { class: "grid items-center gap-12 lg:grid-cols-2",
                     // Copy + CTAs
@@ -80,11 +77,11 @@ pub fn HomePage() -> Element {
                                 class: "bg-white text-blue-600 px-6 py-3 rounded-md font-semibold hover:bg-blue-50 transition-colors text-center", // theme-guard-allow: marketing hero CTA on brand gradient
                                 "Get Started"
                             }
-                            // MAPPS-683: scrolled, not linked. `href: "#features"`
-                            // resolves to `dioxus://index.html#features` in the
-                            // desktop webview, whose navigation handler refuses
-                            // every `dioxus://` target after the first load, so
-                            // the button did nothing there.
+                            // Scrolled, not linked. `href: "#features"` resolves
+                            // to `dioxus://index.html#features` in the desktop
+                            // webview, whose navigation handler refuses every
+                            // `dioxus://` target after the first load, so the
+                            // button did nothing there.
                             // SPEC-6.1.23: scroll via script, never an anchor href.
                             button {
                                 r#type: "button",
