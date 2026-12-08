@@ -8613,7 +8613,7 @@ mod void_tests {
         let with = VoidInvoiceBody {
             reason: Some("Raised against the wrong company".to_string()),
         };
-        let json = serde_json::to_string(&).expect("serialize");
+        let json = serde_json::to_string(&with).expect("serialize");
         assert!(json.contains("Raised against the wrong company"), "{json}");
         let without = VoidInvoiceBody { reason: None };
         assert_eq!(serde_json::to_string(&without).expect("serialize"), "{}");
