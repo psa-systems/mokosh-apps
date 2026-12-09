@@ -1718,7 +1718,7 @@ fn approver_roster_note(snapshot: Option<&Vec<UserOpt>>) -> Option<&'static str>
     match snapshot {
         None => Some("The people who can approve are still on their way…"),
         Some(users) if users.is_empty() => Some(
-            "The list of people could not be loaded, so no approver can be picked. Enter a role instead, or reload the page.",
+            "The list of people could not be loaded, so no approver can be picked. Enter a role instead, or refresh the page.",
         ),
         Some(_) => None,
     }
