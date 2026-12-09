@@ -1,4 +1,4 @@
-//! Durable per-user key/value storage (MAPPS-504).
+//! Durable per-user key/value storage.
 //!
 //! Browser: `localStorage`. Desktop: a JSON file under the per-user
 //! config directory, which is what gives the desktop build the property
@@ -15,8 +15,8 @@
 #[cfg(target_arch = "wasm32")]
 // SPEC-3.42.11
 pub fn get(key: &str) -> Option<String> {
-    // MAPPS-1242: an unreachable store answers `None` like an unset key, so
-    // the caller's default takes over; it is now logged with the key, as a
+    // An unreachable store answers `None` like an unset key, so the
+    // caller's default takes over; it is now logged with the key, as a
     // failed write already was.
     let storage = local_storage(key)?;
     match storage.get_item(key) {
@@ -191,8 +191,8 @@ pub fn remove(key: &str) {
     native::remove(key);
 }
 
-/// MAPPS-1242: an unreachable browser store is logged with the key on read,
-/// write and remove. Pinned in source; the browser half needs a DOM.
+/// An unreachable browser store is logged with the key on read, write
+/// and remove. Pinned in source; the browser half needs a DOM.
 #[cfg(test)]
 mod storage_trace_tests {
     #[test]

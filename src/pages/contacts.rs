@@ -11,7 +11,7 @@ use crate::components::{
     TableHead, TableHeader, TableLoading, TableRow,
 };
 use crate::modules::contacts::{Address, CompanyStatus, CompanyType, ContactType, PhoneType};
-// PMS-1344: the invoices list's own wording for an overdue badge, reused
+// the invoices list's own wording for an overdue badge, reused
 // rather than restated, so the two surfaces cannot drift into saying it
 // differently.
 use crate::pages::billing::overdue_label;
@@ -25,7 +25,7 @@ use crate::Route;
 // SPEC-7.3.1: list pages must page at this exact size.
 const PER_PAGE: usize = 25;
 
-/// PMS-581: US states / territories for the company Address State dropdown.
+/// US states / territories for the company Address State dropdown.
 /// `(USPS code, name)`; the stored value is the code. The product is US-only,
 /// so this is the canonical region list.
 // SPEC-7.3.4: exactly these 55 states/territories/DC, keyed by USPS code.
@@ -88,7 +88,7 @@ const US_STATES: &[(&str, &str)] = &[
     ("VI", "U.S. Virgin Islands"),
 ];
 
-/// PMS-601: one row of the company-industry lookup, used to populate the
+/// one row of the company-industry lookup, used to populate the
 /// Industry combobox's suggestions from the tenant's editable list. The
 /// canonical defaults now live server-side (seeded per tenant), not in a
 /// frontend constant; the field stays free text for the long tail.
@@ -101,7 +101,7 @@ struct IndustryOption {
 
 /// Sortable columns on the company list (F3).
 ///
-/// MAPPS-527: only columns whose sort key is in `COMPANY_SORT_KEYS` belong
+/// only columns whose sort key is in `COMPANY_SORT_KEYS` belong
 /// here. `Type` mapped to `company_type`, which the server discards, so the
 /// header rendered a sort the rows never had; its affordance is gone until
 /// the server allow-lists the key.
@@ -120,7 +120,7 @@ impl CompanySortKey {
 
 /// Sortable columns on the contact list (F3).
 ///
-/// MAPPS-527: `Company` mapped to `company_name`, which is absent from
+/// `Company` mapped to `company_name`, which is absent from
 /// `CONTACT_SORT_KEYS`, so it is no longer offered.
 // SPEC-7.1.10: Name is the only sortable column the contact list exposes.
 #[derive(Clone, Copy, PartialEq)]
@@ -197,7 +197,7 @@ fn contact_sort_query(
 /// US address stays short and foreign addresses still identify themselves.
 ///
 /// Returns an empty vec when every field is empty; callers hide the whole
-/// block in that case (matching the pre-MAPPS-994 `!address_parts.is_empty()`
+/// block in that case (matching the earlier `!address_parts.is_empty`
 /// guard).
 fn format_mailing_address(address: &Address) -> Vec<String> {
     let non_empty = |o: &Option<String>| -> Option<String> {
@@ -247,7 +247,7 @@ fn humanize_company_type(raw: &str) -> String {
         "prospect" => "Prospect".to_string(),
         "vendor" => "Vendor".to_string(),
         "partner" => "Partner".to_string(),
-        // MAPPS-383: the tenant's own company (PMS-413). Without this arm it
+        // the tenant's own company. Without this arm it
         // rendered as the raw lowercase tag.
         "internal" => "Internal".to_string(),
         other => other.to_string(),
@@ -264,7 +264,7 @@ struct RemoteCompany {
     name: String,
     #[serde(default)]
     company_type: String,
-    // MAPPS-575: `active` | `inactive` | `prospect`. Absent on an older server,
+    // `active` | `inactive` | `prospect`. Absent on an older server,
     // which `#[serde(default)]` renders as empty and the UI treats as active.
     #[serde(default)]
     status: String,
@@ -274,15 +274,15 @@ struct RemoteCompany {
     open_ticket_count: Option<i64>,
 }
 
-/// PMS-926 `GET /contacts/companies/{id}/deletion-preview`.
+/// `GET /contacts/companies/{id}/deletion-preview`.
 ///
 /// The client deliberately holds no list of which tables block a delete. It
-/// held one until MAPPS-577, and that copy went stale the moment PMS-919
+/// held one earlier, and that copy went stale the moment the server
 /// changed the rules: the dialog kept warning about projects, appointments and
 /// sub-companies long after those started unlinking instead of blocking.
 ///
-/// The wire type lives in `mokosh_types::contacts` (see MAPPS-891 /
-/// mokosh-server #942), so the server and this client share one definition.
+/// The wire type lives in `mokosh_types::contacts` (mokosh-server #942), so
+/// the server and this client share one definition.
 use mokosh_types::contacts::{CompanyDeletionPreview as DeletionPreview, DeletionRecords};
 
 /// Server-side paginated envelope (`PaginatedResponse<CompanyResponse>`).
@@ -299,7 +299,7 @@ struct PaginationMeta {
     total: u64,
 }
 
-/// MAPPS-481: one entry of a contact's `phones` array (PMS-806's
+/// one entry of a contact's `phones` array (the
 /// `contact_phones`). The array already arrives in `sort_order`, so the SPA
 /// keeps the server's order rather than re-deriving it.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -314,7 +314,7 @@ struct RemotePhone {
     is_primary: bool,
 }
 
-/// MAPPS-481: one entry of a contact's `companies` array (PMS-806's
+/// one entry of a contact's `companies` array (the
 /// `contact_companies`). `title` is the role at THIS company; the contact's
 /// own `title` stays their default.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -352,7 +352,7 @@ struct RemoteContact {
     email: Option<String>,
     #[serde(default)]
     phone: Option<String>,
-    // PMS-368: the list "Role" column used to render `title` (a free-text job
+    // the list "Role" column used to render `title` (a free-text job
     // title like "IT Manager"), which mismatched its header. `contact_type` is
     // the field that actually classifies the contact's role (Primary /
     // Technical / Billing / Other) and is what the column now binds. Server
@@ -360,13 +360,13 @@ struct RemoteContact {
     // still shown on the contact detail page, which decodes its own struct.
     #[serde(default)]
     contact_type: Option<String>,
-    /// MAPPS-456: whether the contact can sign in to the client portal.
+    /// whether the contact can sign in to the client portal.
     /// Server always sends this on `ContactResponse` (mokosh-types
     /// contacts::ContactResponse). Default false keeps decoding safe if
     /// an older server variant ever omits it.
     #[serde(default)]
     is_portal_user: bool,
-    // MAPPS-481: `#[serde(default)]` so a server that predates PMS-806 still
+    // `#[serde(default)]` so a server that predates still
     // deserializes; the `phone` / `company_id` mirrors above cover that case.
     // SPEC-7.2.2: these lists are authoritative; the mirror fields are read
     // only as a fallback when empty.
@@ -374,11 +374,11 @@ struct RemoteContact {
     phones: Vec<RemotePhone>,
     #[serde(default)]
     companies: Vec<RemoteCompanyLink>,
-    /// MAPPS-811 (PMS-1260): where an imported contact came from, `None` for
+    /// where an imported contact came from, `None` for
     /// one entered by hand. `#[serde(default)]` so an older server decodes.
     #[serde(default)]
     imported_from: Option<crate::pages::contact_provenance::ImportedFrom>,
-    /// MAPPS-1044: server-resolved portal role display names joined by
+    /// server-resolved portal role display names joined by
     /// mokosh-server (`ContactResponse::portal_role_names`). Preferred
     /// over the per-row `GET /contacts/contacts/{id}/portal-roles`
     /// fetch so the list stops paying for one HTTP call per contact
@@ -396,7 +396,7 @@ struct PaginatedContacts {
     meta: PaginationMeta,
 }
 
-// ---- MAPPS-687: the bodies this page sends -------------------------------
+// ---- the bodies this page sends -------------------------------
 //
 // SPEC-7.2.3: each body struct below must mirror its mokosh-types request
 // DTO field for field, enforced at compile time by the shared_dto_tests
@@ -407,8 +407,7 @@ struct PaginatedContacts {
 // structs are the substitute: each mirrors the shared request DTO field for
 // field, typed as that DTO types it, and the destructuring functions in the
 // tests module below turn a field added, removed, renamed or retyped on
-// mokosh-server into a compile error here. Same pattern as `src/pages/time.rs`
-// (MAPPS-627).
+// mokosh-server into a compile error here. Same pattern as `src/pages/time.rs`.
 
 /// `POST /contacts/companies` and `PUT /contacts/companies/{id}`, both sent by
 /// the company form, which writes the whole record either way. One struct for
@@ -427,14 +426,14 @@ struct CompanyFormBody {
     // explicit null, unlike every other optional field on this body.
     fax: Option<String>,
     address: Address,
-    /// MAPPS-614: always a string, never null, which is why this is a `String`
+    /// always a string, never null, which is why this is a `String`
     /// where the DTO has `Option<String>`. See `clearable_string`.
     notes: String,
 }
 
 /// The one-field `PUT /contacts/companies/{id}` writes: Archive on the delete
-/// dialog (MAPPS-575), the billing-contact picker (MAPPS-644), the tier-2
-/// portal toggle (MAPPS-651) and the per-Company branding patch (MAPPS-619). A
+/// dialog, the billing-contact picker, the tier-2
+/// portal toggle and the per-Company branding patch. A
 /// field the control that fired did not set is omitted rather than sent as
 /// null, which is what the `json!` literals these replaced sent.
 // SPEC-7.2.4: a field the firing control did not set is omitted via
@@ -445,11 +444,11 @@ struct UpdateCompanyBody {
     status: Option<CompanyStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     default_billing_contact_id: Option<uuid::Uuid>,
-    /// MAPPS-651 / MAPPS-648: tier-2 of the portal enablement chain.
+    /// tier-2 of the portal enablement chain.
     #[serde(skip_serializing_if = "Option::is_none")]
     portal_enabled: Option<bool>,
-    /// MAPPS-619: a PATCH document, not a whole branding block, for the same
-    /// reason `UpdateTenantRequest.branding` is (PMS-758): more than one caller
+    /// a PATCH document, not a whole branding block, for the same
+    /// reason `UpdateTenantRequest.branding` is: more than one caller
     /// writes this column, and sending the whole struct would delete the other
     /// caller's keys. `CompanyBranding` skips its `None`s for exactly that, so
     /// the typed value IS the merge document the DTO's raw JSON expects.
@@ -468,9 +467,9 @@ struct GrantPortalAccessBody {
     role_ids: Vec<uuid::Uuid>,
 }
 
-/// MAPPS-775 / PMS-1187: `POST /contacts/contacts/access-requests/{id}/resolve`.
+/// `POST /contacts/contacts/access-requests/{id}/resolve`.
 ///
-/// A typed body rather than a `json!` literal, which the MAPPS-685 guard on
+/// A typed body rather than a `json!` literal, which the guard on
 /// this page enforces: a literal compiles clean against any DTO, so the field
 /// name and the server's are only ever in step by luck.
 #[derive(Debug, Serialize)]
@@ -481,7 +480,7 @@ struct ResolveAccessRequestBody {
 }
 
 /// `POST /contacts/companies` sent by the contact page's "Create this company"
-/// recovery (MAPPS-484), which has a typed name and nothing else.
+/// recovery, which has a typed name and nothing else.
 #[derive(Debug, Serialize)]
 struct CreateCompanyFromNameBody {
     name: String,
@@ -498,17 +497,17 @@ struct ContactFormBody {
     title: Option<String>,
     department: Option<String>,
     contact_type: ContactType,
-    /// PMS-806: both lists are authoritative when present, and both are always
+    /// both lists are authoritative when present, and both are always
     /// sent, so removing the last row really unlinks.
     phones: Vec<ContactPhoneBody>,
     companies: Vec<ContactCompanyLinkBody>,
-    /// MAPPS-251: the freeform typed name is the no-linked-company case. Sent
+    /// the freeform typed name is the no-linked-company case. Sent
     /// as `""` whenever a company is linked, so it is a `String` where the DTO
     /// has `Option<String>`.
     company_name: String,
-    /// MAPPS-614: always a string, never null. See `clearable_string`.
+    /// always a string, never null. See `clearable_string`.
     notes: String,
-    /// MAPPS-396 / PMS-729: opt-in single-shot "create + grant portal access".
+    /// opt-in single-shot "create + grant portal access".
     /// Only on Create - `UpdateContactRequest` declares no such field, and the
     /// detail page's Portal Access card owns the grant / revoke after that - so
     /// it is omitted rather than sent as `false` on the PUT.
@@ -538,7 +537,7 @@ struct ContactCompanyLinkBody {
 }
 
 /// The one-field `PUT /contacts/contacts/{id}` writes: the company attach on
-/// company detail, the link half of "Create this company" (MAPPS-484), and the
+/// company detail, the link half of "Create this company", and the
 /// portal grant / revoke. Omitted rather than null, as the literals were.
 #[derive(Debug, Default, Serialize)]
 struct UpdateContactBody {
@@ -569,7 +568,7 @@ struct SiteFormBody {
 pub fn CompanyListPage() -> Element {
     let mut search = use_signal(String::new);
     let mut type_filter = use_signal(String::new);
-    // MAPPS-575: default to active, which is what makes archiving worth doing.
+    // default to active, which is what makes archiving worth doing.
     // The Select renders this value, so the default is STATED rather than
     // silently applied: a user who cannot find a company they archived can see
     // that the list is filtered and change it, instead of concluding it was
@@ -597,7 +596,7 @@ pub fn CompanyListPage() -> Element {
     let current_page = (*page.read()).max(1);
     let sort_snapshot = *sort.read();
 
-    // MAPPS-148: read every reactive input (page, search, type filter,
+    // read every reactive input (page, search, type filter,
     // sort) INSIDE the resource closure. Dioxus `use_resource` only
     // re-runs when a signal read within the closure changes; values
     // captured by value (the old `*_for_resource` snapshots) never
@@ -606,7 +605,7 @@ pub fn CompanyListPage() -> Element {
     // signals here subscribes the resource so a page change fetches and
     // binds the requested page. `active_tenant_generation` stays read so
     // an org switch / token swap still re-fetches.
-    // MAPPS-855: debounce the search dependency so a burst of keystrokes
+    // debounce the search dependency so a burst of keystrokes
     // fires one full-page refetch per pause in typing rather than one per
     // keystroke.
     // SPEC-7.6.3: 300ms debounce; search/filter changes reset page to 1.
@@ -619,7 +618,7 @@ pub fn CompanyListPage() -> Element {
         let current_page = (*page.read()).max(1);
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the list auto-refetches
+            // subscribe to reachability so the list auto-refetches
             // the instant the server comes back (paired with the recovery poll).
             let _reachable = crate::hooks::use_server_reachable();
             let token = crate::hooks::fetch::api::current_access_token()?;
@@ -679,7 +678,7 @@ pub fn CompanyListPage() -> Element {
 
     use_page_title("Companies");
 
-    // MAPPS-357: `companies_resource` is this page's primary resource. It
+    // `companies_resource` is this page's primary resource. It
     // stays a hand-rolled `use_resource` (rather than `use_remote_resource`)
     // because the page needs the loading / failed / `meta.total` distinction
     // from the `Option<PaginatedCompanies>` envelope (which is not `Default`).
@@ -711,7 +710,7 @@ pub fn CompanyListPage() -> Element {
             },
         }
 
-        // MAPPS-388: de-boxed. Search + type controls sit directly on the
+        // de-boxed. Search + type controls sit directly on the
         // page; the surrounding Card was much larger than the controls it held.
         div { class: "mb-6",
             div { class: "flex flex-col sm:flex-row gap-4",
@@ -780,7 +779,7 @@ pub fn CompanyListPage() -> Element {
                     TableLoading { columns: 4, rows: 5 }
                 } else if page_rows.is_empty() {
                     if has_filters {
-                        // Filtered to nothing: MAPPS-291 "Clear filters"
+                        // Filtered to nothing: "Clear filters"
                         // affordance so the user does not have to find
                         // every control and reset each one to recover.
                         TableEmpty {
@@ -841,7 +840,7 @@ struct CompanyRowProps {
     id: String,
     name: String,
     company_type: String,
-    /// MAPPS-575: raw `companies.status`. Only `inactive` renders anything, so
+    /// raw `companies.status`. Only `inactive` renders anything, so
     /// an older server that omits the field reads as active.
     status: String,
     primary_contact: String,
@@ -870,7 +869,7 @@ fn CompanyRow(props: CompanyRowProps) -> Element {
                     class: "font-medium text-accent hover:opacity-90",
                     "{props.name}"
                 }
-                // MAPPS-575: an archived company is reachable from "Any status",
+                // an archived company is reachable from "Any status",
                 // and once it is on screen it has to be distinguishable from an
                 // active one. Beside the name rather than in its own column: the
                 // default view is active-only, so a whole column would be empty
@@ -898,7 +897,7 @@ fn CompanyRow(props: CompanyRowProps) -> Element {
 // SPEC-7.1.2: renders the shared CompanyForm in Create mode.
 #[component]
 pub fn CompanyNewPage() -> Element {
-    // MAPPS-357: N/A for a ContentUnavailable state - this page fetches no
+    // N/A for a ContentUnavailable state - this page fetches no
     // primary entity (it is a blank create form). The one write control (the
     // Create submit) is disabled while the server is down inside `CompanyForm`,
     // which owns the button and is shared with the edit page.
@@ -928,7 +927,7 @@ pub fn CompanyEditPage(props: CompanyEditPageProps) -> Element {
         let id = id_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the edited entity
+            // subscribe to reachability so the edited entity
             // auto-refetches once the server comes back.
             let _reachable = crate::hooks::use_server_reachable();
             crate::hooks::fetch::api::get_authed::<CompanyEditPayload>(&format!(
@@ -941,7 +940,7 @@ pub fn CompanyEditPage(props: CompanyEditPageProps) -> Element {
     });
     let snap = detail_resource.read_unchecked();
     use_page_title("Edit Company");
-    // MAPPS-357: the fetched company is this edit page's primary resource. A
+    // the fetched company is this edit page's primary resource. A
     // failed load while the server is flagged down is an outage, not a missing
     // record - render the honest unavailable state instead of "Could not load
     // company" (which is kept below for a 4xx while still reachable). The
@@ -953,7 +952,7 @@ pub fn CompanyEditPage(props: CompanyEditPageProps) -> Element {
             crate::components::ContentUnavailable { title: "Edit Company".to_string() }
         };
     }
-    // PMS-1339: same missing trail as Edit Contact next door.
+    // same missing trail as Edit Contact next door.
     let record_label = match &*snap {
         Some(Some(payload)) => payload.name.clone(),
         _ => "Company".to_string(),
@@ -983,7 +982,7 @@ pub fn CompanyEditPage(props: CompanyEditPageProps) -> Element {
         }
         match &*snap {
             None => rsx! {
-                crate::components::DetailSkeleton {} // PMS-353
+                crate::components::DetailSkeleton {}
             },
             Some(None) => rsx! {
                 Card {
@@ -1043,7 +1042,7 @@ struct CompanyEditPayload {
     fax: Option<String>,
     #[serde(default)]
     address: Address,
-    // MAPPS-614 / PMS-952: the free-text note, held and rendered as Markdown.
+    // the free-text note, held and rendered as Markdown.
     #[serde(default)]
     notes: Option<String>,
 }
@@ -1088,9 +1087,9 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
         initial.company_type.clone()
     };
 
-    // MAPPS-575: archiving is what an operator almost always wants when they
+    // archiving is what an operator almost always wants when they
     // reach for Delete on a company that has history, and it is the alternative
-    // the server's own delete refusal names (PMS-920). The column and the API
+    // the server's own delete refusal names. The column and the API
     // have carried it since migration 004; only the form was missing.
     let initial_status = if initial.status.is_empty() {
         "active".to_string()
@@ -1101,7 +1100,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     let mut company_type = use_signal(|| initial_type.clone());
     let mut status = use_signal(|| initial_status.clone());
     let mut industry = use_signal(|| initial.industry.clone());
-    // PMS-601: industry suggestions come from the tenant's editable lookup
+    // industry suggestions come from the tenant's editable lookup
     // (Settings > Company Industries), not a hardcoded list. Active names only.
     let industry_options = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
@@ -1135,26 +1134,26 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     let mut notes = use_signal(|| initial.notes.clone());
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // Per-field inline validation errors (MAPPS-177, MAPPS-213, MAPPS-265).
+    // Per-field inline validation errors.
     let mut name_err = use_signal(String::new);
-    // MAPPS-687: the two selects whose value is an enum on the request DTO.
+    // the two selects whose value is an enum on the request DTO.
     let mut type_err = use_signal(String::new);
     let mut status_err = use_signal(String::new);
     let mut website_err = use_signal(String::new);
     let mut phone_err = use_signal(String::new);
     let mut fax_err = use_signal(String::new);
     let mut postal_err = use_signal(String::new);
-    // MAPPS-480: advisory note under the Website field carrying the background
+    // advisory note under the Website field carrying the background
     // probe's state, and the value that probe was last fired for so tabbing
     // through an unchanged field does not re-fire it.
     let mut website_note = use_signal(String::new);
     let mut website_probed = use_signal(String::new);
-    // PMS-581: inline errors for the previously-unvalidated address text fields.
+    // inline errors for the previously-unvalidated address text fields.
     let mut line1_err = use_signal(String::new);
     let mut line2_err = use_signal(String::new);
     let mut city_err = use_signal(String::new);
 
-    // MAPPS-292: install a `beforeunload` guard while the user has typed
+    // install a `beforeunload` guard while the user has typed
     // anything into the form. The Company form has roughly ten fields so
     // a tab close after half-filling it lost everything silently; the
     // browser now prompts before discarding. The dirty signal compares
@@ -1188,7 +1187,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     });
     crate::hooks::use_unsaved_guard(dirty.into());
 
-    // MAPPS-383: `CompanyType::Internal` is provisioned server-side for the
+    // `CompanyType::Internal` is provisioned server-side for the
     // tenant's own company and is not user-selectable, but editing such a
     // company must not silently retype it. Preserve the current value as its
     // own option when it is outside the customer-facing list (same idiom as
@@ -1210,7 +1209,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
         opts
     };
 
-    // MAPPS-575: the three values `companies_status_check` allows. Preserve any
+    // the three values `companies_status_check` allows. Preserve any
     // value outside the list as its own option, the same way `type_options`
     // does, so editing a company never silently retypes it.
     let status_options = {
@@ -1226,7 +1225,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
         opts
     };
 
-    // PMS-581: US-state dropdown options. Leading blank = "no state". Preserve
+    // US-state dropdown options. Leading blank = "no state". Preserve
     // any existing non-code value (legacy free text) as its own option so an
     // edit never silently drops it.
     let state_options = {
@@ -1242,7 +1241,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
         opts
     };
 
-    // PMS-581: US-only country. Offer United States; preserve any existing
+    // US-only country. Offer United States; preserve any existing
     // non-US value so editing a legacy company keeps it. A blank country is
     // sent as "US" at submit time (see handle_submit).
     let country_options = {
@@ -1255,7 +1254,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     };
 
     let navigator = use_navigator();
-    // MAPPS-357: block the Create / Save submit while the server is
+    // block the Create / Save submit while the server is
     // unreachable so a write cannot silently fail (edits are discarded, not
     // queued). Reactive: re-enables on reconnect.
     let can_mutate = crate::hooks::use_can_mutate();
@@ -1263,13 +1262,13 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
         CompanyFormMode::Create => "Create Company",
         CompanyFormMode::Edit { .. } => "Save Changes",
     };
-    // MAPPS-423: Cancel returns to what the user was editing, not to the list.
+    // Cancel returns to what the user was editing, not to the list.
     let cancel_route = match &mode {
         CompanyFormMode::Create => Route::CompanyList {},
         CompanyFormMode::Edit { id } => Route::CompanyDetail { id: id.clone() },
     };
 
-    // MAPPS-480: resolve what a typed domain actually serves, in the background,
+    // resolve what a typed domain actually serves, in the background,
     // while the user finishes the rest of the form. Fired on blur only, so one
     // completed value costs one request instead of one per keystroke. Advisory
     // throughout: it never gates validation and never blocks or delays submit,
@@ -1343,8 +1342,8 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
         line1_err.set(String::new());
         line2_err.set(String::new());
         city_err.set(String::new());
-        // PMS-518: validate the formatted/structured fields inline before submit
-        // (MAPPS-177, MAPPS-213) and report ALL failures at once, each in its own
+        // validate the formatted/structured fields inline before submit
+        // and report ALL failures at once, each in its own
         // inline slot, then focus the first invalid field. The bespoke validators
         // parse-and-return the typed values the body uses, so they are kept; the
         // results are carried past the single bail and unwrapped once validation
@@ -1357,7 +1356,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
             name_err.set(msg.clone());
             guard.note_invalid(Some("name"));
         }
-        // MAPPS-687: the request DTO types these as enums, so the select's
+        // the request DTO types these as enums, so the select's
         // string is read here rather than sent for the server to reject.
         let type_res = parse_company_type(&company_type.read());
         if let Err(msg) = &type_res {
@@ -1391,7 +1390,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
             postal_err.set(msg.clone());
             guard.note_invalid(Some("address_postal_code"));
         }
-        // PMS-581: bound the free-text address fields and reject control chars,
+        // bound the free-text address fields and reject control chars,
         // matching the inline-validation standard of the rest of the form.
         if let Err(msg) = validate_address_text(&line1.read(), "Street", 255) {
             line1_err.set(msg);
@@ -1415,7 +1414,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
         let phone_value = phone_res.expect("phone validated above");
         let fax_value = fax_res.expect("fax validated above");
         let postal_value = postal_res.expect("postal validated above");
-        // PMS-581: US-only. A blank country defaults to "US"; a preserved
+        // US-only. A blank country defaults to "US"; a preserved
         // legacy value passes through unchanged.
         let country_value = {
             let c = country.read().trim().to_string();
@@ -1445,7 +1444,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
             notes: clearable_string(&notes.read()),
         };
         let mode = mode.clone();
-        // MAPPS-293: clone the mode again for the post-success toast so the
+        // clone the mode again for the post-success toast so the
         // outer `mode` is still available in case of an Err branch.
         let mode_for_toast = mode.clone();
         spawn(async move {
@@ -1471,7 +1470,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                 };
                 match result {
                     Ok(id) => {
-                        // MAPPS-293: confirming success toast. The mode tells
+                        // confirming success toast. The mode tells
                         // us whether the user created vs. saved an edit.
                         let msg = match mode_for_toast {
                             CompanyFormMode::Create => "Company created.",
@@ -1481,7 +1480,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                         navigator.push(Route::CompanyDetail { id });
                     }
                     Err(err) => {
-                        // MAPPS-246: a duplicate company name comes back as a
+                        // a duplicate company name comes back as a
                         // 409 from the create/edit endpoint (b3 work). Route the
                         // server's conflict message onto the Company Name field
                         // inline instead of the generic banner. Detect it by
@@ -1502,10 +1501,10 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                             is_submitting.set(false);
                             return;
                         }
-                        // MAPPS-265: map every server-side field error from the
+                        // map every server-side field error from the
                         // 422 `errors[]` envelope back onto its own inline field
                         // (e.g. a Website scheme rule the client did not mirror,
-                        // MAPPS-210 / MAPPS-213) so each cue persists after the
+                        // /) so each cue persists after the
                         // failed submit. Unmatched fields, or a non-422 failure,
                         // fall back to the top-of-form banner.
                         // SPEC-7.5.3: a named 422 field routes inline; an
@@ -1579,7 +1578,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                         label: "Status",
                         options: status_options,
                         error: status_err(),
-                        // MAPPS-575: say what archiving DOES, because the
+                        // say what archiving DOES, because the
                         // alternative the user was reaching for is Delete, and
                         // the difference that matters to them is whether the
                         // company's history survives.
@@ -1605,7 +1604,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                         maxlength: 255,
                         value: website.read().clone(),
                         error: website_err(),
-                        // MAPPS-480: the probe's note. `Input` renders `help`
+                        // the probe's note. `Input` renders `help`
                         // only when no error is showing, so an inline
                         // validation error takes precedence with no extra
                         // logic here.
@@ -1683,16 +1682,16 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                     Select {
                         name: "address_country",
                         label: "Country",
-                        // PMS-581: US-only. A blank value displays/saves as US.
+                        // US-only. A blank value displays/saves as US.
                         options: country_options,
                         value: country.read().clone(),
                         onchange: move |e: FormEvent| country.set(e.value()),
                     }
                 }
 
-                // MAPPS-614: David's ask, and the reason it is the shared
+                // David's ask, and the reason it is the shared
                 // editor rather than a textarea: every other Markdown surface
-                // in the app went through MAPPS-610 to get here, and a second
+                // in the app went through to get here, and a second
                 // implementation would be the one thing that ticket exists to
                 // prevent.
                 crate::components::MarkdownEditor {
@@ -1716,7 +1715,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // MAPPS-357: block the submit while the server is down.
+                        // block the submit while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         "{submit_label}"
@@ -1727,11 +1726,11 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     }
 }
 
-/// MAPPS-614: a field the user must be able to empty again.
+/// a field the user must be able to empty again.
 ///
 /// `optional_string` below sends JSON null for a blank field, and the server's
 /// company and contact updates add `notes = $n` to the UPDATE only when the
-/// key carries a value (PMS-952 pins this). A null therefore means "leave it
+/// key carries a value (the server pins this). A null therefore means "leave it
 /// alone", not "erase it": a user who deletes their notes and saves would get
 /// a 200 and find the old text still there. An empty string is what clears it.
 ///
@@ -1750,11 +1749,11 @@ fn optional_string(value: &str) -> Option<String> {
     }
 }
 
-// ---- MAPPS-687: the form values the request DTOs do not type as strings ----
+// ---- the form values the request DTOs do not type as strings ----
 //
 // Each select below offers the wire values and, where a record can carry one
-// outside them, the value the server sent for this record (MAPPS-383,
-// MAPPS-575). A parse failure therefore means the server grew a variant this
+// outside them, the value the server sent for this record. A parse failure
+// therefore means the server grew a variant this
 // client does not know, which is worth saying on the field rather than sending
 // for the server to reject.
 
@@ -1779,7 +1778,7 @@ fn parse_contact_type(raw: &str) -> Result<ContactType, String> {
         .ok_or_else(|| format!("\"{trimmed}\" is not a contact type this app can save."))
 }
 
-// ---- MAPPS-177: client-side field validation, mirroring the PMS-325 server
+// ---- client-side field validation, mirroring the server
 // rules so the user gets immediate per-field feedback instead of a server error.
 
 /// Validate an optional phone field. Blank -> `Ok(None)`. Otherwise strips
@@ -1790,9 +1789,9 @@ fn parse_contact_type(raw: &str) -> Result<ContactType, String> {
 /// `validate_company_name` rule (PMS / b3 work): trim, reject empty or
 /// whitespace-only input, and reject control characters. On success returns the
 /// trimmed name so the client surfaces the "Company name is required" cue inline
-/// (MAPPS-246) before any request instead of bouncing off an opaque server 422.
+/// before any request instead of bouncing off an opaque server 422.
 ///
-/// MAPPS-582: `is_control` is true only for `Cc`, so it let U+200B and U+FEFF
+/// `is_control` is true only for `Cc`, so it let U+200B and U+FEFF
 /// through and the app stored them, making `Acme\u{200B}` a second record
 /// indistinguishable from `Acme` on screen. The invisibles are stripped rather
 /// than rejected, because the user cannot see the character and so cannot act
@@ -1809,7 +1808,7 @@ fn validate_name_field(raw: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
-/// MAPPS-283: render a stored canonical phone number with readable
+/// render a stored canonical phone number with readable
 /// separators so contacts and companies don't display as a raw run of
 /// digits. The server stores phone numbers as the trimmed-formatting
 /// output of [`validate_phone_field`] (digits with an optional leading
@@ -1840,7 +1839,7 @@ pub fn format_phone(raw: &str) -> String {
 }
 
 fn validate_phone_field(raw: &str, label: &str) -> Result<Option<String>, String> {
-    // MAPPS-582: `clean_strict` removes the characters that render as nothing
+    // `clean_strict` removes the characters that render as nothing
     // (U+200B, U+FEFF, the soft hyphen, the bidi marks) and folds every exotic
     // space onto a plain one. The strip set below then drops whitespace via
     // `char::is_whitespace` rather than the three hardcoded space characters it
@@ -1870,9 +1869,9 @@ fn validate_phone_field(raw: &str, label: &str) -> Result<Option<String>, String
     }
 }
 
-// ---- MAPPS-481 / PMS-806: a contact's typed phone list and company links.
+// ---- a contact's typed phone list and company links.
 
-/// The five `contact_phones.phone_type` values PMS-806's CHECK constraint
+/// The five `contact_phones.phone_type` values the CHECK constraint
 /// allows, paired with their labels and in the order the form offers them.
 // SPEC-7.3.5: exactly these five values, in this order.
 const PHONE_TYPES: &[(&str, &str)] = &[
@@ -1885,7 +1884,7 @@ const PHONE_TYPES: &[(&str, &str)] = &[
 
 /// Coerce a form value onto one of the wire values. Anything unrecognized
 /// becomes `other`, which is the server's own default for the column, and is
-/// why this coercion is not a refusal like the other MAPPS-687 parses: the
+/// why this coercion is not a refusal like the other parses: the
 /// select's own options are `PHONE_TYPES` and `PhoneType::default()` is `Other`.
 fn normalize_phone_type(raw: &str) -> PhoneType {
     PhoneType::from_str(raw).unwrap_or_default()
@@ -1903,7 +1902,7 @@ fn humanize_phone_type(raw: &str) -> String {
 }
 
 /// Render one phone entry as the read surfaces show it: the number with
-/// separators (MAPPS-283) and its extension when it has one.
+/// separators and its extension when it has one.
 fn format_phone_entry(number: &str, extension: Option<&str>) -> String {
     let base = format_phone(number);
     match extension.map(str::trim).filter(|e| !e.is_empty()) {
@@ -1913,7 +1912,7 @@ fn format_phone_entry(number: &str, extension: Option<&str>) -> String {
 }
 
 /// The entry a list view shows for a contact: the one flagged primary, else
-/// the first. PMS-806 promotes the first entry when none is flagged, so this
+/// the first. promotes the first entry when none is flagged, so this
 /// mirrors what the server stored.
 fn primary_entry<T>(entries: &[T], is_primary: impl Fn(&T) -> bool) -> Option<&T> {
     entries
@@ -1924,7 +1923,7 @@ fn primary_entry<T>(entries: &[T], is_primary: impl Fn(&T) -> bool) -> Option<&T
 
 /// The contacts-list Phone cell: the primary number with its type, e.g.
 /// "Mobile (904) 210-8340". Falls back to the `phone` mirror when the server
-/// sent no list, so a pre-PMS-806 response still fills the column.
+/// sent no list, so a earlier response still fills the column.
 fn primary_phone_label(phones: &[RemotePhone], fallback: &str) -> String {
     match primary_entry(phones, |p| p.is_primary) {
         Some(entry) => {
@@ -1941,7 +1940,7 @@ fn primary_phone_label(phones: &[RemotePhone], fallback: &str) -> String {
 }
 
 /// The row index in a server field name of the form `phones[2].number`, which
-/// is how PMS-806 identifies the entry that failed. `None` for any other field
+/// is how identifies the entry that failed. `None` for any other field
 /// name, which keeps the existing mapping untouched.
 fn phone_row_index(field: &str) -> Option<usize> {
     let (index, _) = field.strip_prefix("phones[")?.split_once(']')?;
@@ -1960,9 +1959,9 @@ fn extra_company_suffix(total: usize) -> String {
 
 /// Validate an optional ISO 3166-1 alpha-2 country code. Blank -> `Ok(None)`.
 /// Requires exactly two ASCII letters (normalized to uppercase). The server
-/// (PMS-325) checks membership against the official set.
+/// checks membership against the official set.
 fn validate_country_field(raw: &str) -> Result<Option<String>, String> {
-    // MAPPS-582: a country code admits no invisible character anywhere.
+    // a country code admits no invisible character anywhere.
     let cleaned = crate::utils::text::clean_strict(raw);
     let trimmed = cleaned.as_str();
     if trimmed.is_empty() {
@@ -1975,12 +1974,12 @@ fn validate_country_field(raw: &str) -> Result<Option<String>, String> {
     }
 }
 
-/// PMS-581: validate an optional free-text address field. Blank is accepted.
+/// validate an optional free-text address field. Blank is accepted.
 /// Otherwise it must be within `max` characters and free of control characters
 /// (which includes NUL, rejected by Postgres anyway). Gating only - the body
 /// keeps sending the `optional_string` form.
 fn validate_address_text(raw: &str, label: &str, max: usize) -> Result<(), String> {
-    // MAPPS-582: `is_control` covers only `Cc`, so an invisible `Cf` character
+    // `is_control` covers only `Cc`, so an invisible `Cf` character
     // used to pass this gate and get stored. Strip those first, then keep
     // rejecting the real control characters.
     let cleaned = crate::utils::text::strip_invisible(raw);
@@ -2000,7 +1999,7 @@ fn validate_address_text(raw: &str, label: &str, max: usize) -> Result<(), Strin
 /// Validate an optional postal code. Blank -> `Ok(None)`. Otherwise 2-12
 /// characters of letters, digits, spaces, or hyphens.
 fn validate_postal_field(raw: &str) -> Result<Option<String>, String> {
-    // MAPPS-582: the charset below is ASCII-only, so an invisible character
+    // the charset below is ASCII-only, so an invisible character
     // rejected the code with a message naming characters the user cannot see.
     let cleaned = crate::utils::text::clean_strict(raw);
     let trimmed = cleaned.as_str();
@@ -2020,18 +2019,18 @@ fn validate_postal_field(raw: &str) -> Result<Option<String>, String> {
 
 /// Validate an optional Website URL. Blank -> `Ok(None)`. An explicit
 /// `http`/`https` scheme passes through unchanged; a scheme-less value is
-/// treated as a bare host and normalized to `https://<value>` (MAPPS-480),
-/// which is what the server's own deserializer does (PMS-805). Any other
+/// treated as a bare host and normalized to `https://<value>`,
+/// which is what the server's own deserializer does. Any other
 /// scheme (`javascript:`, `data:`, `vbscript:`, `mailto:`, ...) and any value
 /// carrying whitespace or control characters is still rejected with an inline
 /// message *before* any request, so the user learns Website is the problem
-/// instead of hitting an opaque server 422 (MAPPS-213). The scheme check
+/// instead of hitting an opaque server 422. The scheme check
 /// reuses `utils::url::scheme_of`, the same whitespace-collapsing detection
 /// `safe_href` applies at render time, so `java\tscript:` cannot slip through.
 // SPEC-7.4.1: rejects whitespace/control chars, non-http(s) schemes, and an
 // empty host; normalizes a host-shaped value to https://, else MSG below.
 fn validate_website_field(raw: &str) -> Result<Option<String>, String> {
-    // MAPPS-582: an invisible character never belongs in a URL either, and it
+    // an invisible character never belongs in a URL either, and it
     // is one more way a scheme can disguise itself from the check below.
     let cleaned = crate::utils::text::clean_strict(raw);
     let trimmed = cleaned.as_str();
@@ -2185,9 +2184,9 @@ fn website_unreachable_note(normalized: &str, reason: &str) -> String {
 
 /// Validate an optional IANA time zone. Blank -> `Ok(None)`. A light client
 /// check (must look like `Area/Location` with no spaces) that catches the
-/// common `America/New York` mistake; the server (PMS-325) is authoritative.
+/// common `America/New York` mistake; the server is authoritative.
 fn validate_timezone_field(raw: &str) -> Result<Option<String>, String> {
-    // MAPPS-582: an IANA name is ASCII, so strip the invisibles before the
+    // an IANA name is ASCII, so strip the invisibles before the
     // "no spaces, has a slash" shape check.
     let cleaned = crate::utils::text::clean_strict(raw);
     let trimmed = cleaned.as_str();
@@ -2224,7 +2223,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
     let company_id_for_delete = company_id_str.clone();
     let company_id_for_documentation = company_id_str.clone();
 
-    // MAPPS-357: the company record is this detail page's primary resource
+    // the company record is this detail page's primary resource
     // (the child-list resources below are secondary and keep degrading to
     // their own empty/error cards). Subscribe to reachability so it
     // auto-refetches on reconnect.
@@ -2249,7 +2248,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
             // bare `Vec`. Decoding into `Vec<RemoteContact>` always fails
             // here and `.ok()` swallowed it as `None`, rendering the
             // "Could not load contacts" empty state.
-            // MAPPS-247: cap the preview fetch (was uncapped) so a company
+            // cap the preview fetch (was uncapped) so a company
             // with many contacts no longer pulls every row inline. The card
             // shows the first 5 in a collapsible and `meta.total` reports the
             // full count.
@@ -2265,14 +2264,14 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
         let id = company_id_for_sites.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-316: fetch every site for the company. The 5-row
-            // preview cap from MAPPS-247 combined with the 3-row
+            // fetch every site for the company. The 5-row
+            // preview cap combined with the 3-row
             // render cap below hid sites past the third one with no
             // "View all" link to escape to (unlike Contacts /
             // Tickets / Contracts on the same page). Sites per
             // company are small in practice (typical 1-20), so
             // every site renders inline, no separate list page
-            // needed. MAPPS-528: paged, because the old
+            // needed. paged, because the old
             // `per_page=200` was clamped to 100 by the server.
             crate::hooks::fetch::api::get_all_authed::<SiteSummary>(&format!(
                 "/contacts/companies/{id}/sites"
@@ -2296,7 +2295,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
             .ok()
         }
     });
-    // MAPPS-195: surface the company's other first-class relationships
+    // surface the company's other first-class relationships
     // (contracts, projects, invoices, assets) alongside contacts/sites/tickets.
     // Each reuses the module's existing `company_id` list filter; `meta.total`
     // from the same envelope feeds the Statistics counts so no extra count
@@ -2350,7 +2349,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
         }
     });
     // Asset rows carry only `asset_type_id`; the shared cache resolves it to
-    // a human-readable type name in the Assets card (MAPPS-940).
+    // a human-readable type name in the Assets card.
     let asset_types_resource = crate::hooks::use_asset_types(true);
 
     let company_id_for_backup = company_id_str.clone();
@@ -2383,7 +2382,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
         }
     });
 
-    // MAPPS-619: tenant branding defaults so the per-Company branding
+    // tenant branding defaults so the per-Company branding
     // card can render "Inherits from MSP default: X" hints per field.
     // The response is the full Tenant DTO; we only need the `branding`
     // block off it, so a lightweight local decode is enough.
@@ -2408,7 +2407,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
     let asset_count = paginated_total(&assets_resource);
 
     let company_snapshot = company_resource.read_unchecked();
-    // MAPPS-278: while the record is loading, show "Loading…" instead
+    // while the record is loading, show "Loading…" instead
     // of the generic entity type ("Company"). The previous fallback
     // briefly flashed a generic header until the resource resolved,
     // which read as the wrong company before settling. A loading label
@@ -2426,7 +2425,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
     let documentation_company_id = company_id_for_documentation.clone();
     let delete_id = company_id_for_delete.clone();
     let mut confirming_delete = use_signal(|| false);
-    // MAPPS-577: what a delete would actually do, from the server (PMS-926).
+    // what a delete would actually do, from the server.
     // NOT derived from the Statistics card: `open_ticket_count` counts only
     // open tickets while the delete guard counts every one, so a company with
     // closed tickets and none open reads as deletable there and is refused.
@@ -2452,14 +2451,14 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
             .ok()
         }
     });
-    // MAPPS-574: why the last delete attempt was refused. The server answers a
+    // why the last delete attempt was refused. The server answers a
     // blocked delete with 400 and an actionable message ("Cannot delete company
-    // with existing tickets", or the PMS-170 related-records list); this holds
+    // with existing tickets", or the related-records list); this holds
     // it for the dialog.
     let mut delete_error = use_signal(String::new);
-    // MAPPS-577: the archive alternative offered when a delete is refused.
+    // the archive alternative offered when a delete is refused.
     let mut archiving = use_signal(|| false);
-    // MAPPS-644: the billing contact, read on its own. The Contacts card
+    // the billing contact, read on its own. The Contacts card
     // preview is capped, so the billing contact need not be in it. The
     // company is read INSIDE the closure so the fetch re-runs once the
     // company has loaded and again after a change.
@@ -2477,7 +2476,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
             .ok()
     });
     let mut show_set_billing = use_signal(|| false);
-    // MAPPS-357: gate the destructive Delete while the server is unreachable.
+    // gate the destructive Delete while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
     let on_confirm_delete = move |_: ()| {
         if *deleting.read() {
@@ -2490,7 +2489,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
             #[cfg(feature = "app")]
             {
                 let path = format!("/contacts/companies/{id}");
-                // MAPPS-574: a refusal is a normal outcome here, not an edge
+                // a refusal is a normal outcome here, not an edge
                 // case - a company with a single ticket or project cannot be
                 // deleted - so it has to be reported. The previous
                 // `.is_ok()` discarded the message and closed the dialog, which
@@ -2514,12 +2513,12 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
         });
     };
 
-    // MAPPS-357: a failed load of the primary company while the server is
+    // a failed load of the primary company while the server is
     // flagged down is an outage, not a missing record - render the honest
     // unavailable state instead of "Could not load company" (kept below for a
     // 4xx while still reachable).
     let fetch_failed = matches!(*company_snapshot, Some(None));
-    // MAPPS-575: read here rather than inside the body's match, because the
+    // read here rather than inside the body's match, because the
     // banner renders above the header and outside that arm.
     let archived_banner = matches!(&*company_snapshot, Some(Some(c)) if c.status == "inactive");
     let reachable = crate::hooks::use_server_reachable();
@@ -2532,7 +2531,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
     rsx! {
         {
             let snapshot = deletion_preview.read_unchecked().clone().flatten();
-            // MAPPS-577 AC7: a preview that has not arrived, or failed, must
+            // AC7: a preview that has not arrived, or failed, must
             // not block the delete. With none, the dialog behaves exactly as it
             // did before this change: a generic warning, the phrase gate, an
             // attempt, and the server's own refusal if it is refused. The
@@ -2541,7 +2540,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
             let known = snapshot.is_some();
             let blocked = known && !preview.can_delete;
 
-            // MAPPS-577 AC1: no hardcoded list of tables. Everything specific
+            // AC1: no hardcoded list of tables. Everything specific
             // comes from the server, so the two cannot drift again.
             let message = if !known {
                 "Delete this company? Its sites are removed and its contacts are unlinked, and this cannot be undone."
@@ -2584,7 +2583,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                     // AC5: withheld while blocked, so nobody types a company
                     // name to enable a button that cannot work.
                     blocked,
-                    // PMS-369: the delete unlinks and removes, so gate it behind
+                    // the delete unlinks and removes, so gate it behind
                     // typing the company name.
                     confirm_phrase: header_title.clone(),
                     error: delete_error.read().clone(),
@@ -2691,7 +2690,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                 }
             }
         }
-        // MAPPS-575: an archived company is out of the default lists and
+        // an archived company is out of the default lists and
         // pickers, so anyone who reaches this page has arrived by a link or a
         // deliberate filter change. Say so at the top: a field in the sidebar
         // is easy to miss, and the consequence (it will not appear where they
@@ -2720,7 +2719,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                 }
             },
             actions: rsx! {
-                // MAPPS-455: per-client documentation view. Reaches
+                // per-client documentation view. Reaches
                 // assets, credential references and runbooks on one
                 // screen so a technician working a ticket does not
                 // have to visit three pages for the same question.
@@ -2741,7 +2740,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: *deleting.read(),
-                    // MAPPS-357: block delete while the server is down.
+                    // block delete while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                     onclick: move |_| {
@@ -2756,7 +2755,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
 
         match &*company_snapshot {
             None => rsx! {
-                crate::components::DetailSkeleton {} // PMS-353
+                crate::components::DetailSkeleton {}
             },
             Some(None) => rsx! {
                 Card {
@@ -2788,7 +2787,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                 let fax = company.fax.clone();
                 let industry = company.industry.clone();
                 let am_name = company.account_manager_name.clone();
-                // MAPPS-644: the billing contact's row, once its read lands.
+                // the billing contact's row, once its read lands.
                 let billing_contact_row = billing_contact_resource.read_unchecked().clone().flatten();
                 let notes = company.notes.clone().unwrap_or_default();
                 let open_tickets = company.open_ticket_count.unwrap_or(0).max(0);
@@ -2804,7 +2803,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                 billing_contact_id: company.default_billing_contact_id,
                                 contacts_resource,
                             }
-                            // MAPPS-644: set or change the billing contact.
+                            // set or change the billing contact.
                             if show_set_billing() {
                                 SetBillingContactModal {
                                     company_id: company_id_str.clone(),
@@ -2821,7 +2820,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                     },
                                 }
                             }
-                            // MAPPS-456: company-level entry point for
+                            // company-level entry point for
                             // enabling portal access on multiple contacts
                             // from one screen (previously required drilling
                             // into each contact detail page). Fetches its
@@ -2835,7 +2834,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                 portal_enabled: company.portal_enabled,
                                 company_resource,
                             }
-                            // MAPPS-590 (prompt 012): Company-scoped
+                            // (prompt 012): Company-scoped
                             // portal roles. Sits right after the
                             // Contacts + Portal Access cards since
                             // roles are what portal-access grants;
@@ -2856,29 +2855,29 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                 company_name: company.name.clone(),
                                 tickets_resource,
                             }
-                            // Contracts (MAPPS-195)
+                            // Contracts
                             CompanyContractsCard {
                                 company_id: company_id_str.clone(),
                                 contracts_resource,
                             }
-                            // Projects (MAPPS-195)
+                            // Projects
                             CompanyProjectsCard {
                                 company_id: company_id_str.clone(),
                                 projects_resource,
                             }
-                            // Invoices (MAPPS-195)
+                            // Invoices
                             CompanyInvoicesCard {
                                 company_id: company_id_str.clone(),
                                 invoices_resource,
                             }
-                            // PMS-730: request forms sent to this client,
+                            // request forms sent to this client,
                             // and the control to send another. Self-fetching,
                             // so it needs no resource threaded from here.
                             crate::pages::request_links::CompanyRequestFormsCard {
                                 company_id: company_id_str.clone(),
                                 company_name: company.name.clone(),
                             }
-                            // Assets (MAPPS-195)
+                            // Assets
                             CompanyAssetsCard {
                                 company_id: company_id_str.clone(),
                                 assets_resource,
@@ -2893,7 +2892,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                             CompanyKbCard {
                                 company_id: company_id_str.clone(),
                             }
-                            // MAPPS-619: per-Company branding overrides.
+                            // per-Company branding overrides.
                             // Reads current values off the Company detail
                             // response + tenant defaults for the "Inherits
                             // from MSP default: X" hints. Save PUTs the
@@ -2904,7 +2903,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                 tenant_defaults_resource: tenant_branding_resource,
                                 company_resource,
                             }
-                            // MAPPS-614: near the bottom of the record, which
+                            // near the bottom of the record, which
                             // is where David asked for it. Rendered through
                             // the shared component, so it is sanitised by the
                             // same path as every other Markdown surface.
@@ -2925,7 +2924,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                         dt { class: "text-sm text-muted", "Type" }
                                         dd { Badge { variant: BadgeVariant::Green, "{type_label}" } }
                                     }
-                                    // MAPPS-575: the field the archive lives in,
+                                    // the field the archive lives in,
                                     // shown for every value rather than only the
                                     // archived one, so "Active" is a fact the
                                     // page states rather than an absence the
@@ -2951,7 +2950,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                         if !phone.is_empty() {
                                             div { class: "flex justify-between",
                                                 dt { class: "text-sm text-muted", "Phone" }
-                                                // MAPPS-283: render with separators.
+                                                // render with separators.
                                                 dd { class: "text-sm", {format_phone(&phone)} }
                                             }
                                         }
@@ -2971,7 +2970,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                                 dd {
                                                     // Only render a live link when the value carries a
                                                     // safe URL scheme; `javascript:`/`data:`/`vbscript:`
-                                                    // values fall back to plain text (MAPPS-149).
+                                                    // values fall back to plain text.
                                                     // SPEC-7.4.2: gates this link even for a value that
                                                     // slipped past SPEC-7.4.1 (an older stored record).
                                                     if let Some(href) = safe_href(&website) {
@@ -2997,10 +2996,10 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                             }
                                         }
                                     }
-                                    // MAPPS-644: who invoices go to. Always
+                                    // who invoices go to. Always
                                     // rendered, because "not set" is the state
                                     // that has to be visible: a send is refused
-                                    // until there is one (PMS-992).
+                                    // until there is one.
                                     div { class: "flex justify-between gap-4",
                                         dt { class: "text-sm text-muted shrink-0", "Billing Contact" }
                                         dd { class: "text-sm text-right min-w-0",
@@ -3104,7 +3103,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                         span { class: "text-sm text-muted", "Sites" }
                                         span { class: "font-medium", "{site_count}" }
                                     }
-                                    // MAPPS-195: counts for the newly surfaced relationships.
+                                    // counts for the newly surfaced relationships.
                                     div { class: "flex justify-between",
                                         span { class: "text-sm text-muted", "Contracts" }
                                         span { class: "font-medium", "{contract_count}" }
@@ -3136,8 +3135,8 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
 #[derive(Clone, Debug, Deserialize)]
 struct CompanyDetail {
     name: String,
-    /// MAPPS-644: who invoices are emailed to when the invoice names no
-    /// contact of its own (PMS-992).
+    /// who invoices are emailed to when the invoice names no
+    /// contact of its own.
     #[serde(default)]
     default_billing_contact_id: Option<uuid::Uuid>,
     #[serde(default)]
@@ -3156,7 +3155,7 @@ struct CompanyDetail {
     address: Address,
     #[serde(default)]
     account_manager_name: Option<String>,
-    // MAPPS-614 / PMS-952: rendered as Markdown in the Notes card.
+    // rendered as Markdown in the Notes card.
     #[serde(default)]
     notes: Option<String>,
     #[serde(default)]
@@ -3165,21 +3164,21 @@ struct CompanyDetail {
     site_count: Option<i64>,
     #[serde(default)]
     open_ticket_count: Option<i64>,
-    /// MAPPS-619: per-Company branding overrides. Populated by the
-    /// server since MAPPS-617 lands; missing on a legacy response
+    /// per-Company branding overrides. Populated by the
+    /// server since this landed; missing on a legacy response
     /// deserializes to `CompanyBranding::default()` (all `None`) via
     /// the `#[serde(default)]` on every field of the client-side
     /// `CompanyBranding` type.
     #[serde(default)]
     branding: crate::hooks::branding::CompanyBranding,
-    /// MAPPS-635 B: portal identifiers exposed on the wire since the
+    /// portal identifiers exposed on the wire since the
     /// same-numbered server change. `None` until the Company has
     /// been through at least one grant.
     #[serde(default)]
     portal_id: Option<i64>,
     #[serde(default)]
     portal_slug: Option<String>,
-    /// MAPPS-651 / MAPPS-648 (PMS-915): tier-2 of the portal
+    /// tier-2 of the portal
     /// enablement chain. `false` here means grants on this Company
     /// will be refused by the server; the toggle in
     /// `CompanyPortalAccessCard` mutates this via
@@ -3205,7 +3204,7 @@ struct SiteSummary {
 #[derive(Clone, Debug, Deserialize)]
 struct PaginatedTicketSummaries {
     data: Vec<TicketSummary>,
-    // MAPPS-249: the capped preview fetch carries the full count in
+    // the capped preview fetch carries the full count in
     // `meta.total` so the tickets card can show the same count badge as the
     // other collapsible relationship cards.
     #[serde(default)]
@@ -3231,7 +3230,7 @@ struct TicketStatusBadge {
     is_closed: bool,
 }
 
-/// MAPPS-249: per-row hover actions for the company context cards.
+/// per-row hover actions for the company context cards.
 ///
 /// A three-dot (`⋯`) trigger that stays hidden until the row is hovered (the
 /// row carries the Tailwind `group` class) and opens a small dropdown offering
@@ -3254,16 +3253,16 @@ fn RowActions(
     /// Fired after a successful delete so the caller can refresh its resource.
     on_deleted: EventHandler<()>,
 ) -> Element {
-    // MAPPS-508: shared keyboard contract via use_dropdown_nav in menu
+    // shared keyboard contract via use_dropdown_nav in menu
     // mode - Escape closes, Up/Down move the internal highlight.
     let mut nav = crate::hooks::dropdown_nav::use_dropdown_nav("row-actions").menu();
     // Two menu rows: Edit + Delete.
     const ROW_ACTION_ROWS: usize = 2;
     let mut confirming = use_signal(|| false);
     let mut deleting = use_signal(|| false);
-    // MAPPS-574: the server's reason for refusing this row's delete.
+    // the server's reason for refusing this row's delete.
     let mut delete_error = use_signal(String::new);
-    // MAPPS-357: gate the row Delete while the server is unreachable. Edit is
+    // gate the row Delete while the server is unreachable. Edit is
     // pure navigation and stays enabled.
     let can_mutate = crate::hooks::use_can_mutate();
 
@@ -3286,7 +3285,7 @@ fn RowActions(
         spawn(async move {
             #[cfg(feature = "app")]
             {
-                // MAPPS-574: this row menu deletes whatever `delete_path`
+                // this row menu deletes whatever `delete_path`
                 // points at, so it inherits every refusal the detail pages get.
                 // It used to leave the dialog open on failure with the spinner
                 // simply stopped, which reads as a hung request rather than a
@@ -3344,7 +3343,7 @@ fn RowActions(
                         r#type: "button",
                         role: "menuitem",
                         class: "px-3 py-1.5 text-left text-sm text-red-600 dark:text-red-400 hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
-                        // MAPPS-357: block delete while the server is down.
+                        // block delete while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                         onclick: move |e: MouseEvent| {
@@ -3381,24 +3380,24 @@ fn RowActions(
 fn CompanyContactsCard(
     company_id: String,
     company_name: String,
-    /// MAPPS-644: the company's billing contact, marked in its row.
+    /// the company's billing contact, marked in its row.
     billing_contact_id: Option<uuid::Uuid>,
     mut contacts_resource: Resource<Option<PaginatedContacts>>,
 ) -> Element {
     let snap = contacts_resource.read_unchecked();
-    // MAPPS-247: full count from the capped preview envelope feeds the
+    // full count from the capped preview envelope feeds the
     // collapsible header badge.
     let count = match &*snap {
         Some(Some(page)) => Some(page.meta.total),
         _ => None,
     };
-    // MAPPS-207: "Add Contact" now opens a picker that can attach an
+    // "Add Contact" now opens a picker that can attach an
     // *existing* contact to this company (search/select), with create-new
     // still offered inside the same modal.
     let mut show_add = use_signal(|| false);
     let navigator = use_navigator();
-    // MAPPS-249: "View All" stays inside this company by carrying its id to the
-    // scoped contact list. MAPPS-683: a routed `Link`, like every other
+    // "View All" stays inside this company by carrying its id to the
+    // scoped contact list. a routed `Link`, like every other
     // query-param navigation in this file; a raw anchor is inert in the
     // desktop webview.
     let view_all_href = format!("/contacts?company_id={}", urlencoding_minimal(&company_id));
@@ -3408,8 +3407,8 @@ fn CompanyContactsCard(
     // this is a first-class button so the create path is one click,
     // not two.
     //
-    // PMS-1331: the hard-nav `window.location.set_href` that MAPPS-207
-    // reached for is what made this feel like a full page refresh -
+    // The earlier hard-nav `window.location.set_href` is what made this
+    // feel like a full page refresh -
     // the whole bundle reparses, scroll and view state go with it, and
     // the "server unresponsive" banner used to flash on the way through.
     // Client-side navigation via the router is one lifecycle instead.
@@ -3470,7 +3469,7 @@ fn CompanyContactsCard(
                         TableEmpty { columns: 5, message: "No contacts at this company yet.".to_string() }
                     },
                     Some(Some(page)) => {
-                        // MAPPS-249: cap the preview at three rows; "View All" is
+                        // cap the preview at three rows; "View All" is
                         // the path to the full set.
                         let rows: Vec<_> = page.data.iter().take(3).cloned().collect();
                         rsx! {
@@ -3482,7 +3481,7 @@ fn CompanyContactsCard(
                                         let delete_path = format!("/contacts/contacts/{id}");
                                         let name = format!("{} {}", contact.first_name, contact.last_name).trim().to_string();
                                         let email = contact.email.clone().unwrap_or_default();
-                                        // MAPPS-481: the same primary-with-its-type cell as the
+                                        // the same primary-with-its-type cell as the
                                         // contacts list, so every Phone column reads alike.
                                         let phone = primary_phone_label(
                                             &contact.phones,
@@ -3500,7 +3499,7 @@ fn CompanyContactsCard(
                                                         class: "font-medium text-accent hover:opacity-90",
                                                         "{name}"
                                                     }
-                                                    // MAPPS-644: where this company's invoices go.
+                                                    // where this company's invoices go.
                                                     if is_billing {
                                                         Badge { variant: BadgeVariant::Blue, class: "ml-2", "Billing" }
                                                     }
@@ -3541,7 +3540,7 @@ fn CompanyContactsCard(
     }
 }
 
-/// MAPPS-456: company-level entry point for granting / revoking client-portal
+/// company-level entry point for granting / revoking client-portal
 /// access. Lists every contact under the company with a per-row toggle so an
 /// admin onboarding a customer with several employees does not need to drill
 /// into each contact detail page in turn. Both grant and revoke fire the same
@@ -3563,7 +3562,7 @@ fn CompanyPortalAccessCard(
     company_resource: Resource<Option<CompanyDetail>>,
 ) -> Element {
     let id_for_resource = company_id.clone();
-    // MAPPS-528 / per_page-cap guard: walk the whole roster through the
+    // per_page-cap guard: walk the whole roster through the
     // shared pager rather than passing `per_page=200` (server clamps to
     // 100 and returns a truncated page, so the operator would see only
     // the first hundred contacts of a large Company without knowing).
@@ -3590,7 +3589,7 @@ fn CompanyPortalAccessCard(
             }
         }
     });
-    // MAPPS-608: tenant portal-role lookup used to translate the per-
+    // tenant portal-role lookup used to translate the per-
     // contact role_id lists into readable role names. Fetched once for
     // the whole card. Uses the double-nested URL prompt 003 shipped
     // (matches server route `.route("/contacts/portal-roles")` inside
@@ -3617,13 +3616,13 @@ fn CompanyPortalAccessCard(
         Some(Some(rows)) => Some(rows.len() as u64),
         _ => None,
     };
-    // MAPPS-635 B: Portal ID + copy-link affordance rendered whenever
+    // Portal ID + copy-link affordance rendered whenever
     // the Company has been through at least one grant. Before this
     // fix, staff could only see the Portal ID + setup URL on the
     // response to a fresh grant/roles-edit mutation - a routine
     // "what's their portal URL?" question required re-issuing the
-    // setup email. Sourced from the CompanyResponse (server-side
-    // MAPPS-635) so it stays visible after any page reload.
+    // setup email. Sourced from the CompanyResponse (server-side)
+    // so it stays visible after any page reload.
     let portal_login_path = portal_id
         .map(|pid| format!("/portal/{pid}/login"))
         .or_else(|| {
@@ -3646,7 +3645,7 @@ fn CompanyPortalAccessCard(
     });
     let portal_login_for_copy = portal_login_absolute.clone();
 
-    // MAPPS-651 / MAPPS-648 (PMS-915): tier-2 toggle. PATCHes
+    // tier-2 toggle. PATCHes
     // `portal_enabled` on this Company and refetches so the toggle
     // reflects server truth. The server refuses tier-2 = TRUE while
     // tier-1 is FALSE (400 with an actionable message); we surface
@@ -3694,7 +3693,7 @@ fn CompanyPortalAccessCard(
             title: "Portal Access",
             count,
             padding: false,
-            // MAPPS-651: tier-2 toggle sits above the Company ID +
+            // tier-2 toggle sits above the Company ID +
             // grant-per-contact rows since it gates whether any of
             // those affordances mean anything at all.
             div { class: "px-6 py-3 border-b border-line",
@@ -3759,7 +3758,7 @@ fn CompanyPortalAccessCard(
                         TableHeader { "Contact" }
                         TableHeader { "Email" }
                         TableHeader { "Status" }
-                        // MAPPS-608: assigned portal roles per contact
+                        // assigned portal roles per contact
                         // so the operator can see who holds Billing /
                         // Support / Read-Only / any Company-scoped
                         // custom role without opening the contact
@@ -3809,7 +3808,7 @@ fn CompanyPortalAccessCard(
                                                         ContactRoleBadges {
                                                             contact_id: contact_id_str.clone(),
                                                             all_roles: all_roles_snap.clone(),
-                                                            // MAPPS-1044: server-sent names
+                                                            // server-sent names
                                                             // skip the per-row portal-roles
                                                             // fetch. Empty vec means an older
                                                             // server; the component falls back
@@ -3918,13 +3917,13 @@ fn CompanyPortalAccessCard(
     }
 }
 
-/// MAPPS-706: per-row "Edit roles" affordance on the Company Portal
+/// per-row "Edit roles" affordance on the Company Portal
 /// Access card. Opens a modal seeded with the contact's currently
 /// assigned role_ids and POSTs the new set to
 /// `/contacts/contacts/{id}/grant-portal-access`. Server's grant path
 /// fast-forwards through the token / setup-email work when the contact
 /// is already credentialled and just rewrites `contact_role_assignments`
-/// (MAPPS-635 C), so a role-only edit never re-emails.
+/// so a role-only edit never re-emails.
 #[component]
 fn EditPortalRolesButton(
     contact_id: String,
@@ -4089,7 +4088,7 @@ fn EditPortalRolesButton(
     }
 }
 
-/// MAPPS-608: render the assigned portal roles for one contact as a
+/// render the assigned portal roles for one contact as a
 /// row of small blue badges. Fetches the contact's role_ids inline via
 /// `GET /contacts/contacts/{id}/portal-roles`, translates them against
 /// the parent's tenant-role snapshot (name lookup by id). Rendering "-"
@@ -4103,7 +4102,7 @@ fn ContactRoleBadges(
     #[props(default)] sent_names: Vec<String>,
 ) -> Element {
     let contact_id_for_resource = contact_id.clone();
-    // MAPPS-1044: when the parent passes `sent_names` from the
+    // when the parent passes `sent_names` from the
     // server-sent `portal_role_names`, skip the per-row fetch
     // entirely. Empty means an older server; fall through to the
     // fetch so the badge still fills.
@@ -4116,7 +4115,7 @@ fn ContactRoleBadges(
                 return Vec::<uuid::Uuid>::new();
             }
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-635 F: subscribe to the per-role-write generation
+            // subscribe to the per-role-write generation
             // so a successful "Update roles" / "Grant + send email"
             // / "Revoke" forces this badge row to refetch. Without
             // it, the resource ran once on mount and never repainted.
@@ -4161,7 +4160,7 @@ fn ContactRoleBadges(
     }
 }
 
-/// MAPPS-590 (prompt 012): Company detail page's Roles section.
+/// (prompt 012): Company detail page's Roles section.
 ///
 /// Reads `GET /api/v1/contacts/companies/{company_id}/portal-roles`
 /// (the union of tenant-wide + this Company's scoped roles), then
@@ -4288,7 +4287,7 @@ fn CompanyRoleRow(props: CompanyRoleRowProps) -> Element {
     let company_id = props.company_id.clone();
 
     let mut deleting = use_signal(|| false);
-    // MAPPS-436: destructive-confirm guard requires the DELETE to fire
+    // destructive-confirm guard requires the DELETE to fire
     // from a ConfirmDialog's `onconfirm`, never from a bare `onclick`.
     let mut confirming = use_signal(|| false);
     let mut delete_error = use_signal(String::new);
@@ -4447,12 +4446,12 @@ fn truncate_capability_list_for_row(caps: &[String]) -> String {
     out
 }
 
-/// MAPPS-207: "Add Contact" modal for a company. Lets the user search and
+/// "Add Contact" modal for a company. Lets the user search and
 /// select an existing contact (attaching it to this company via a PUT that
 /// sets `company_id`), or fall through to the full new-contact form with
 /// the company pre-filled.
-/// MAPPS-644: set or change the company's billing contact, the fallback
-/// recipient for every invoice that names no contact of its own (PMS-992).
+/// set or change the company's billing contact, the fallback
+/// recipient for every invoice that names no contact of its own.
 ///
 /// Scoped to the company's contacts, because a billing contact at another
 /// company would be a foreign address on this company's invoices. No clear:
@@ -4582,7 +4581,7 @@ fn AddContactModal(
     let mut selected_name = use_signal(String::new);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-357: block the attach write while the server is unreachable.
+    // block the attach write while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
     let new_href = format!(
@@ -4664,7 +4663,7 @@ fn AddContactModal(
                 Button {
                     variant: ButtonVariant::Primary,
                     loading: saving(),
-                    // MAPPS-357: block attach while the server is down.
+                    // block attach while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't attach while the server is unreachable".to_string()),
                     onclick: on_attach,
@@ -4692,11 +4691,11 @@ fn AddContactModal(
                     "Search for a contact to attach to this company. Attaching moves the contact to this company."
                 }
                 div { class: "border-t border-line pt-3",
-                    // MAPPS-632: a routed `Link`, not a raw `<a href>` - the
+                    // a routed `Link`, not a raw `<a href>` - the
                     // desktop webview refuses an internal navigation, so the
                     // link would silently do nothing there.
                     //
-                    // The wasm arm of the `onclick` below keeps MAPPS-664's
+                    // The wasm arm of the `onclick` below keeps the
                     // hard nav on the web: the Dioxus 0.7 router
                     // `history.replaceState()`s the query away on mount for a
                     // route whose pattern declares none, so only a full page
@@ -4732,11 +4731,11 @@ fn CompanySitesCard(
     // The Statistics counters (Sites, Contacts, Open Tickets) read denormalized
     // counts off `company_resource`, not the child table resources. Restart it
     // after an add so the Sites counter refreshes in the same render cycle
-    // instead of staying stale until a manual reload (PMS-363).
+    // instead of staying stale until a manual reload.
     mut company_resource: Resource<Option<CompanyDetail>>,
 ) -> Element {
     let snap = sites_resource.read_unchecked();
-    // MAPPS-528: every site is fetched, so the row count IS the full count
+    // every site is fetched, so the row count IS the full count
     // that feeds the collapsible header badge.
     let count = match &*snap {
         Some(Some(rows)) => Some(rows.len() as u64),
@@ -4747,7 +4746,7 @@ fn CompanySitesCard(
     rsx! {
         CollapsibleCard {
             title: "Sites",
-            // MAPPS-597: say what a site IS, on the card that introduces them.
+            // say what a site IS, on the card that introduces them.
             // The word was read as "web sites", which this page invites by
             // carrying a Website field a few inches away. "Site" stays because
             // it is what ConnectWise, HaloPSA and Atera call this and so is the
@@ -4782,7 +4781,7 @@ fn CompanySitesCard(
                     None => rsx! { TableLoading { columns: 4, rows: 2 } },
                     Some(None) => rsx! { TableEmpty { columns: 4, message: "Could not load sites.".to_string() } },
                     Some(Some(page)) if page.is_empty() => rsx! {
-                        // MAPPS-597: an empty state is where a reader who does
+                        // an empty state is where a reader who does
                         // not know what a site is meets the word. Saying only
                         // that there are none teaches them nothing; this says
                         // what to add and why they would.
@@ -4793,7 +4792,7 @@ fn CompanySitesCard(
                         }
                     },
                     Some(Some(page)) => {
-                        // MAPPS-316: render every site the fetch
+                        // render every site the fetch
                         // returned. Sites per company are small;
                         // the previous `.take(3)` capped the user
                         // out of seeing the rest because Sites has
@@ -4967,12 +4966,12 @@ fn SiteFormModal(props: SiteFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // Per-field inline validation errors (MAPPS-177).
+    // Per-field inline validation errors.
     let mut phone_err = use_signal(String::new);
     let mut tz_err = use_signal(String::new);
     let mut postal_err = use_signal(String::new);
     let mut country_err = use_signal(String::new);
-    // MAPPS-357: block the site create / save / delete writes while the server
+    // block the site create / save / delete writes while the server
     // is unreachable. Reactive: re-enables on reconnect.
     let can_mutate = crate::hooks::use_can_mutate();
 
@@ -4989,7 +4988,7 @@ fn SiteFormModal(props: SiteFormModalProps) -> Element {
         tz_err.set(String::new());
         postal_err.set(String::new());
         country_err.set(String::new());
-        // PMS-518: validate all fields and report every failure at once, then
+        // validate all fields and report every failure at once, then
         // focus the first invalid (in on-screen order). Name has no inline slot,
         // so it stays on the banner; the rest use their per-field slots. The
         // bespoke validators that parse-and-return are kept and unwrapped past
@@ -5001,7 +5000,7 @@ fn SiteFormModal(props: SiteFormModalProps) -> Element {
             error.set("Site name is required.".to_string());
             guard.note_invalid(Some("site_name"));
         }
-        // MAPPS-687: `CreateSiteRequest::company_id` is a `Uuid`. The value is
+        // `CreateSiteRequest::company_id` is a `Uuid`. The value is
         // this modal's own route parameter rather than a field, so a failure
         // has no inline slot and goes to the banner.
         let company_res = uuid::Uuid::parse_str(&save_state.company_id);
@@ -5089,7 +5088,7 @@ fn SiteFormModal(props: SiteFormModalProps) -> Element {
 
     let delete_id = initial.site_id.clone();
     let can_delete = delete_id.is_some();
-    // MAPPS-189: Delete opens the styled ConfirmDialog; the DELETE runs
+    // Delete opens the styled ConfirmDialog; the DELETE runs
     // from `on_confirm_delete` once the user confirms.
     let mut confirming_delete = use_signal(|| false);
     let handle_delete = move |_| {
@@ -5124,7 +5123,7 @@ fn SiteFormModal(props: SiteFormModalProps) -> Element {
             Button {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
-                // MAPPS-357: block delete while the server is down.
+                // block delete while the server is down.
                 disabled: !can_mutate,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: handle_delete,
@@ -5140,7 +5139,7 @@ fn SiteFormModal(props: SiteFormModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // MAPPS-357: block save while the server is down.
+            // block save while the server is down.
             disabled: !can_mutate,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             onclick: handle_save,
@@ -5156,7 +5155,7 @@ fn SiteFormModal(props: SiteFormModalProps) -> Element {
             onclose: move |_| onclose.call(()),
             footer,
             div { class: "space-y-4",
-                // MAPPS-597: the same sentence the card carries, once, where
+                // the same sentence the card carries, once, where
                 // somebody is about to type an address into the form. Only on
                 // the create path: an edit already has the answer in front of it.
                 if !is_edit {
@@ -5273,7 +5272,7 @@ fn CompanyTicketsCard(
         _ => None,
     };
     let navigator = use_navigator();
-    // MAPPS-207: offer a "New Ticket" path straight from the company so a
+    // offer a "New Ticket" path straight from the company so a
     // user no longer has to leave for the global ticket list to start one.
     // The query params pre-fill the company on the New Ticket form.
     let new_ticket_href = format!(
@@ -5281,7 +5280,7 @@ fn CompanyTicketsCard(
         urlencoding_minimal(&company_id),
         urlencoding_minimal(&company_name)
     );
-    // MAPPS-249: "View All" stays scoped to this company.
+    // "View All" stays scoped to this company.
     let view_all_href = format!("/tickets?company_id={}", urlencoding_minimal(&company_id));
     rsx! {
         CollapsibleCard {
@@ -5315,7 +5314,7 @@ fn CompanyTicketsCard(
                         TableEmpty { columns: 3, message: "No tickets for this company yet.".to_string() }
                     },
                     Some(Some(page)) => {
-                        // MAPPS-249: cap the preview at three rows.
+                        // cap the preview at three rows.
                         let rows: Vec<_> = page.data.iter().take(3).cloned().collect();
                         rsx! {
                             TableBody {
@@ -5370,7 +5369,7 @@ fn CompanyTicketsCard(
 }
 
 // ============================================================================
-// MAPPS-195: company-scoped relationship cards (Contracts, Projects, Invoices,
+// company-scoped relationship cards (Contracts, Projects, Invoices,
 // Assets). Each decodes a lightweight subset of its module's list response.
 // Status/money helpers are kept local (the per-module versions are private)
 // so this stays a single-file change.
@@ -5438,8 +5437,8 @@ struct InvoiceSummary {
     status: String,
     #[serde(default, deserialize_with = "de_money_opt")]
     balance_due: Option<String>,
-    /// PMS-1344: overdue is DERIVED by the server and is not a `status`
-    /// (server PMS-1037): `status` stays `sent` while the balance goes past
+    /// overdue is DERIVED by the server and is not a `status`
+    /// (server): `status` stays `sent` while the balance goes past
     /// its due date, so a panel that read only `status` showed "Sent" for an
     /// invoice weeks overdue, and a user on this page could not tell an issued
     /// invoice from an overdue one. These two are what carries it, and they
@@ -5587,7 +5586,7 @@ fn CompanyOpportunitiesCard(resource: Resource<Option<Vec<OpportunityWire>>>) ->
 }
 
 /// Articles scoped to this company. Self-fetching with the `?company_id=`
-/// filter PMS-816 added, so the detail page does not have to thread a
+/// filter added, so the detail page does not have to thread a
 /// resource through for it. Shows the first few; a "View all" link opens
 /// the per-company KB view (`/kb/companies/:id`).
 #[component]
@@ -5752,7 +5751,7 @@ fn CompanyContractsCard(
     };
     let navigator = use_navigator();
     let view_all_href = format!("/contracts?company_id={}", urlencoding_minimal(&company_id));
-    // MAPPS-300: "New Contract" CTA pre-fills this company on the create form
+    // "New Contract" CTA pre-fills this company on the create form
     // (Company appears in the create URL as `?company_id=<uuid>` and the
     // destination form reads it - see `ContractNewPage`).
     let new_contract_href = format!(
@@ -5848,7 +5847,7 @@ fn CompanyProjectsCard(
     };
     let navigator = use_navigator();
     let view_all_href = format!("/projects?company_id={}", urlencoding_minimal(&company_id));
-    // MAPPS-300: "New Project" CTA pre-fills this company on the create form.
+    // "New Project" CTA pre-fills this company on the create form.
     let new_project_href = format!(
         "/projects/new?company_id={}",
         urlencoding_minimal(&company_id)
@@ -5942,12 +5941,12 @@ fn CompanyInvoicesCard(
     };
     let navigator = use_navigator();
     let view_all_href = format!("/invoices?company_id={}", urlencoding_minimal(&company_id));
-    // MAPPS-300: "New Invoice" CTA pre-fills this company on the create form.
+    // "New Invoice" CTA pre-fills this company on the create form.
     let new_invoice_href = format!(
         "/invoices/new?company_id={}",
         urlencoding_minimal(&company_id)
     );
-    // MAPPS-639: the company's account over a period, seeded with this
+    // the company's account over a period, seeded with this
     // company the same way View All is.
     let statement_href = format!(
         "/statements?company_id={}",
@@ -6066,7 +6065,7 @@ fn CompanyAssetsCard(
     };
     let navigator = use_navigator();
     let view_all_href = format!("/assets?company_id={}", urlencoding_minimal(&company_id));
-    // MAPPS-300: "New Asset" CTA pre-fills this company on the create form.
+    // "New Asset" CTA pre-fills this company on the create form.
     let new_asset_href = format!(
         "/assets/new?company_id={}",
         urlencoding_minimal(&company_id)
@@ -6163,7 +6162,7 @@ fn CompanyAssetsCard(
     }
 }
 
-/// MAPPS-619 (mokosh-branding prompt 003): per-Company branding
+/// (mokosh-branding prompt 003): per-Company branding
 /// editor rendered as a card on the Company detail page. Loads the
 /// tenant defaults so the shared `BrandingEditor` can render the
 /// "Inherits from MSP default: X" hints per field. Save PUTs the
@@ -6203,7 +6202,7 @@ fn CompanyBrandingCard(
             .await
             {
                 Ok(_) => {
-                    // MAPPS-635 G: shared toast infra.
+                    // shared toast infra.
                     crate::hooks::toast::push_toast(
                         crate::components::AlertType::Success,
                         "Branding saved.".to_string(),
@@ -6248,7 +6247,7 @@ pub fn ContactListPage() -> Element {
     let mut search = use_signal(String::new);
     let mut contact_type_filter = use_signal(String::new);
     let mut portal_filter = use_signal(String::new);
-    // MAPPS-811: where the contact came from (PMS-1260 `origin`).
+    // where the contact came from (the `origin` field).
     let mut origin_filter = use_signal(String::new);
     let mut sort = use_signal(|| None::<(ContactSortKey, SortDirection)>);
     let mut page = use_signal(|| 1usize);
@@ -6268,7 +6267,7 @@ pub fn ContactListPage() -> Element {
     let origin_options = vec![
         SelectOption::new("", "Any source"),
         SelectOption::new("google", "Imported from Google"),
-        // MAPPS-916: an uploaded .vcf file (PMS-1290).
+        // an uploaded.vcf file.
         SelectOption::new("vcard", "Imported from a vCard file"),
         SelectOption::new("manual", "Entered in Mokosh"),
     ];
@@ -6280,11 +6279,11 @@ pub fn ContactListPage() -> Element {
     let current_page = (*page.read()).max(1);
     let sort_snapshot = *sort.read();
 
-    // MAPPS-148: read page/filters/sort INSIDE the resource closure so the
+    // read page/filters/sort INSIDE the resource closure so the
     // resource subscribes to them and re-fetches when they change. Values
     // captured by value never re-trigger a Dioxus resource, which is why
     // paging only moved the footer label and never loaded the next page.
-    // MAPPS-855: debounce the search dependency so a burst of keystrokes
+    // debounce the search dependency so a burst of keystrokes
     // fires one full-page refetch per pause in typing rather than one per
     // keystroke.
     // SPEC-7.6.3: 300ms debounce; search/filter changes reset page to 1.
@@ -6298,14 +6297,14 @@ pub fn ContactListPage() -> Element {
         let current_page = (*page.read()).max(1);
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the list auto-refetches
+            // subscribe to reachability so the list auto-refetches
             // the instant the server comes back (paired with the recovery poll).
             let _reachable = crate::hooks::use_server_reachable();
             let token = crate::hooks::fetch::api::current_access_token()?;
             // SPEC-7.7.2: contact pages' endpoint set, listed in full at
             // the spec id, not repeated at every call site below.
             let mut path = format!("/contacts/contacts?page={current_page}&per_page={PER_PAGE}");
-            // MAPPS-249: scope to one company when a context card's "View All"
+            // scope to one company when a context card's "View All"
             // passes `?company_id=<uuid>`.
             if let Some(company_id) = crate::utils::url::current_query_param("company_id") {
                 path.push_str(&format!("&company_id={}", urlencoding_minimal(&company_id)));
@@ -6349,7 +6348,7 @@ pub fn ContactListPage() -> Element {
 
     use_page_title("Contacts");
 
-    // MAPPS-357: `contacts_resource` is this page's primary resource. It stays
+    // `contacts_resource` is this page's primary resource. It stays
     // a hand-rolled `use_resource` (rather than `use_remote_resource`) because
     // the page needs the loading / failed / `meta.total` distinction from the
     // `Option<PaginatedContacts>` envelope (which is not `Default`). A failed
@@ -6369,7 +6368,7 @@ pub fn ContactListPage() -> Element {
             title: "Contacts",
             subtitle: "Manage customer contacts",
             actions: rsx! {
-                // MAPPS-810: shown only while Google contacts wait for review.
+                // shown only while Google contacts wait for review.
                 div { class: "flex flex-wrap items-center gap-3",
                 crate::pages::contact_sync_review::ImportReviewLink {}
                 Link {
@@ -6384,12 +6383,12 @@ pub fn ContactListPage() -> Element {
             },
         }
 
-        // MAPPS-321: scope indicator.
+        // scope indicator.
         crate::components::ContextFilterBanner {
             scope: crate::components::ContextFilterScope::Contacts,
         }
 
-        // MAPPS-388: de-boxed. Search + type controls sit directly on the
+        // de-boxed. Search + type controls sit directly on the
         // page; the surrounding Card was much larger than the controls it held.
         div { class: "mb-6",
             div { class: "flex flex-col sm:flex-row gap-4",
@@ -6465,7 +6464,7 @@ pub fn ContactListPage() -> Element {
                     TableLoading { columns: 5, rows: 5 }
                 } else if page_rows.is_empty() {
                     if has_filters {
-                        // MAPPS-291 "Clear filters" affordance on the
+                        // "Clear filters" affordance on the
                         // contacts list mirrors the companies list.
                         TableEmpty {
                             columns: 5,
@@ -6504,7 +6503,7 @@ pub fn ContactListPage() -> Element {
                 } else {
                     TableBody {
                         for contact in page_rows.iter().cloned() {
-                            // MAPPS-481: the Company cell shows the primary
+                            // the Company cell shows the primary
                             // link plus a "+N" for the rest, and the Phone cell
                             // the primary number with its type. Both fall back
                             // to the `company_id` / `phone` mirrors, which is
@@ -6554,15 +6553,15 @@ struct ContactRowProps {
     name: String,
     company: String,
     company_id: String,
-    /// MAPPS-481: "+N" for the company links beyond the one shown; empty when
+    /// "+N" for the company links beyond the one shown; empty when
     /// the contact links at most one.
     company_extra: String,
     email: String,
-    /// MAPPS-481: the primary number already rendered with its type and
+    /// the primary number already rendered with its type and
     /// separators, because the cell shows one of a list rather than a field.
     phone: String,
     role: String,
-    /// MAPPS-811: the provenance badge after the name.
+    /// the provenance badge after the name.
     #[props(default)]
     origin: Option<crate::pages::contact_provenance::ImportedFrom>,
 }
@@ -6585,7 +6584,7 @@ fn ContactRow(props: ContactRowProps) -> Element {
                 crate::pages::contact_provenance::ProvenanceBadge { origin: props.origin.clone() }
             }
             TableCell {
-                // MAPPS-251: a freeform-only contact carries an empty company_id;
+                // a freeform-only contact carries an empty company_id;
                 // render its company name as plain text (no CompanyDetail link).
                 if !props.company_id.is_empty() {
                     Link {
@@ -6595,21 +6594,21 @@ fn ContactRow(props: ContactRowProps) -> Element {
                     }
                 } else {
                     span { class: "text-muted", "{props.company}" }
-                    // MAPPS-484: say the name is a typed string, not a company
+                    // say the name is a typed string, not a company
                     // record. Link colour alone was the only signal before.
                     if !props.company.is_empty() {
                         span { class: "text-subtle ml-1", "(typed)" }
                     }
                 }
-                // MAPPS-481: the contact links more companies than the one
+                // the contact links more companies than the one
                 // shown; the detail page lists them all.
                 if !props.company_extra.is_empty() {
                     span { class: "text-subtle ml-1", "{props.company_extra}" }
                 }
             }
             TableCell { "{props.email}" }
-            // MAPPS-481: the primary number with its type, already formatted
-            // by `primary_phone_label` (which keeps the MAPPS-283 separators).
+            // the primary number with its type, already formatted
+            // by `primary_phone_label` (which keeps the separators).
             TableCell { "{props.phone}" }
             TableCell { "{props.role}" }
         }
@@ -6623,7 +6622,7 @@ fn ContactRow(props: ContactRowProps) -> Element {
 // SPEC-7.1.6: renders ContactForm in Create mode with the resolved prefill.
 #[component]
 pub fn ContactNewPage() -> Element {
-    // MAPPS-357: N/A for a ContentUnavailable state - this page fetches no
+    // N/A for a ContentUnavailable state - this page fetches no
     // primary entity (it is a blank create form; the company prefill below is
     // read from the URL, not the server). The one write control (the Create
     // submit) is disabled while the server is down inside `ContactForm`, which
@@ -6636,7 +6635,7 @@ pub fn ContactNewPage() -> Element {
     let prefill = use_signal(read_company_prefill_from_url);
     let prefill = prefill.read().clone();
 
-    // MAPPS-481: the prefill seeds the first row of the company list rather
+    // the prefill seeds the first row of the company list rather
     // than a single company field.
     let initial = ContactFormValues {
         companies: company_rows_from_remote(
@@ -6648,7 +6647,7 @@ pub fn ContactNewPage() -> Element {
         ..ContactFormValues::default()
     };
 
-    // MAPPS-207: when prefilled from a company, the breadcrumb points back
+    // when prefilled from a company, the breadcrumb points back
     // to that company so "Create a new contact" leaves a way back.
     let crumbs = if prefill.id.is_empty() {
         vec![
@@ -6708,14 +6707,14 @@ struct CompanyPrefill {
 fn read_company_prefill_from_url() -> CompanyPrefill {
     #[cfg(feature = "app")]
     {
-        // PMS-1331: sessionStorage handoff from a client-side navigation
+        // sessionStorage handoff from a client-side navigation
         // (the company page's "+ New Contact" button, see
         // `stash_contact_new_prefill`). Read once and clear, so a later
         // unrelated visit to `/contacts/new` does not see it.
         if let Some(prefill) = take_stashed_contact_new_prefill() {
             return prefill;
         }
-        // MAPPS-683: off the router, so the desktop reads the same
+        // off the router, so the desktop reads the same
         // prefill the link carried.
         if let Some(search) = crate::platform::location::current_query() {
             let prefill = company_prefill_from(&search);
@@ -6723,7 +6722,7 @@ fn read_company_prefill_from_url() -> CompanyPrefill {
                 return prefill;
             }
         }
-        // MAPPS-664: on the web the live location can already be empty. The
+        // on the web the live location can already be empty. The
         // Dioxus 0.7 router calls `history.replaceState()` on mount for routes
         // whose `#[route(...)]` pattern declares no query params
         // (`Route::ContactNew` is `#[route("/contacts/new")]`), which erases
@@ -6748,7 +6747,7 @@ const CONTACT_NEW_PREFILL_KEY: &str = "mokosh:contact-new-prefill";
 /// Write the company prefill into `sessionStorage` so the next
 /// `/contacts/new` mount reads it. Best-effort: a browser with sessionStorage
 /// disabled logs at `warn` and the destination falls back to the URL / OIDC
-/// snapshot readers below, which is the pre-PMS-1331 shape.
+/// snapshot readers below, which is the earlier shape.
 // SPEC-7.3.2: written before navigation so a stripped query string on
 // mount still carries the prefill.
 #[cfg_attr(not(feature = "app"), allow(dead_code))]
@@ -6830,7 +6829,7 @@ pub fn ContactEditPage(props: ContactEditPageProps) -> Element {
         let id = id_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the edited entity
+            // subscribe to reachability so the edited entity
             // auto-refetches once the server comes back.
             let _reachable = crate::hooks::use_server_reachable();
             crate::hooks::fetch::api::get_authed::<ContactEditPayload>(&format!(
@@ -6843,7 +6842,7 @@ pub fn ContactEditPage(props: ContactEditPageProps) -> Element {
     });
     let snap = detail.read_unchecked();
     use_page_title("Edit Contact");
-    // MAPPS-357: the fetched contact is this edit page's primary resource. A
+    // the fetched contact is this edit page's primary resource. A
     // failed load while the server is flagged down is an outage, not a missing
     // record - render the honest unavailable state instead of "Could not load
     // contact" (kept below for a 4xx while still reachable). The Save submit is
@@ -6855,7 +6854,7 @@ pub fn ContactEditPage(props: ContactEditPageProps) -> Element {
             crate::components::ContentUnavailable { title: "Edit Contact".to_string() }
         };
     }
-    // PMS-1339: the trail this screen never had. Edit Contact was reachable from
+    // the trail this screen never had. Edit Contact was reachable from
     // the detail page and offered no way back up: the only exit was scrolling to
     // the bottom of the form and pressing Cancel, which reads as "discard" rather
     // than "go back". The record's own name appears once it loads; until then the
@@ -6902,7 +6901,7 @@ pub fn ContactEditPage(props: ContactEditPageProps) -> Element {
         }
         match &*snap {
             None => rsx! {
-                crate::components::DetailSkeleton {} // PMS-353
+                crate::components::DetailSkeleton {}
             },
             Some(None) => rsx! {
                 Card {
@@ -6917,7 +6916,7 @@ pub fn ContactEditPage(props: ContactEditPageProps) -> Element {
                 }
             },
             Some(Some(payload)) => {
-                // MAPPS-481: the child lists round-trip; the freeform name is
+                // the child lists round-trip; the freeform name is
                 // seeded only when the contact links no company, which is the
                 // one case it can be set in (a link plus a freeform name is a
                 // 422 on the server).
@@ -6980,16 +6979,16 @@ struct ContactEditPayload {
     department: Option<String>,
     #[serde(default)]
     contact_type: String,
-    // MAPPS-614 / PMS-952: the free-text note, held and rendered as Markdown.
+    // the free-text note, held and rendered as Markdown.
     #[serde(default)]
     notes: Option<String>,
-    // MAPPS-251: optional so a freeform-company contact (company_name only,
+    // optional so a freeform-company contact (company_name only,
     // no FK) deserializes without a null/absent company_id panicking.
     #[serde(default)]
     company_id: Option<uuid::Uuid>,
     #[serde(default)]
     company_name: Option<String>,
-    // MAPPS-481: `#[serde(default)]` so a pre-PMS-806 response still decodes
+    // `#[serde(default)]` so a earlier response still decodes
     // and the form falls back to the scalar mirrors above.
     #[serde(default)]
     phones: Vec<RemotePhone>,
@@ -6997,7 +6996,7 @@ struct ContactEditPayload {
     companies: Vec<RemoteCompanyLink>,
 }
 
-/// MAPPS-481: one editable row of the contact form's phone list. `error` is
+/// one editable row of the contact form's phone list. `error` is
 /// the row's own inline slot, so one bad number never masks another's message
 /// (see the repeating-child-row rules in `docs/form-conventions.md`).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -7009,7 +7008,7 @@ struct PhoneRow {
     error: String,
 }
 
-/// MAPPS-481: one editable row of the contact form's company list. Always a
+/// one editable row of the contact form's company list. Always a
 /// linked CRM company; the freeform typed name is the no-linked-company case
 /// and lives in its own signal.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -7028,7 +7027,7 @@ struct ContactFormValues {
     title: String,
     department: String,
     contact_type: String,
-    /// MAPPS-481: the freeform typed company name (MAPPS-251), which is the
+    /// the freeform typed company name, which is the
     /// no-linked-company case and so is only ever set while `companies` is
     /// empty.
     company_name: String,
@@ -7037,7 +7036,7 @@ struct ContactFormValues {
     notes: String,
 }
 
-/// MAPPS-481: seed the form's phone rows from a loaded contact. The PMS-806
+/// seed the form's phone rows from a loaded contact. The
 /// list wins; a response that carries none (a server that predates it) falls
 /// back to the `phone` / `mobile` mirrors so an edit does not silently drop
 /// the numbers already on the record.
@@ -7073,8 +7072,8 @@ fn phone_rows_from_remote(
     rows
 }
 
-/// MAPPS-481: seed the form's company rows from a loaded contact. As with
-/// phones, the PMS-806 list wins and the single `company_id` mirror is the
+/// seed the form's company rows from a loaded contact. As with
+/// phones, the list wins and the single `company_id` mirror is the
 /// fallback. A freeform-only contact has neither and stays on the typed-name
 /// path.
 fn company_rows_from_remote(
@@ -7106,7 +7105,7 @@ fn company_rows_from_remote(
     }
 }
 
-/// MAPPS-481: validate every phone row and build the request's `phones`
+/// validate every phone row and build the request's `phones`
 /// array. Evaluates ALL rows before bailing and returns one message per row
 /// (empty where the row passed), so no row's failure masks another's, per the
 /// every-required-field rule in `docs/form-conventions.md`.
@@ -7114,7 +7113,7 @@ fn company_rows_from_remote(
 /// A row whose number is blank is dropped rather than rejected: an added row
 /// the user left empty is not a number, and a contact with none is valid.
 /// The surviving entries keep their form order, which is the `sort_order`
-/// PMS-806 derives from the array index, and exactly one carries
+/// derives from the array index, and exactly one carries
 /// `is_primary` - the flagged row, or the first when none is flagged.
 fn validate_phone_rows(rows: &[PhoneRow]) -> Result<Vec<ContactPhoneBody>, Vec<String>> {
     let mut errors = vec![String::new(); rows.len()];
@@ -7153,10 +7152,10 @@ fn validate_phone_rows(rows: &[PhoneRow]) -> Result<Vec<ContactPhoneBody>, Vec<S
     Ok(entries)
 }
 
-/// MAPPS-481: build the request's `companies` array from the form's rows,
+/// build the request's `companies` array from the form's rows,
 /// applying the same single-primary rule as [`validate_phone_rows`]. Rows carry
 /// an already-picked company id, so the only thing left to check is that it
-/// reads as the `Uuid` `ContactCompanyLinkInput` declares (MAPPS-687). The
+/// reads as the `Uuid` `ContactCompanyLinkInput` declares. The
 /// picker cannot produce anything else, so a failure names the row for the
 /// banner rather than getting a slot of its own.
 fn company_link_entries(rows: &[CompanyRow]) -> Result<Vec<ContactCompanyLinkBody>, String> {
@@ -7187,16 +7186,16 @@ fn company_link_entries(rows: &[CompanyRow]) -> Result<Vec<ContactCompanyLinkBod
     Ok(entries)
 }
 
-/// MAPPS-484: marks a company name that is a typed string rather than a
+/// marks a company name that is a typed string rather than a
 /// `companies` row, so link colour is not the only signal.
 ///
-/// MAPPS-757 took the path that CREATES one of these off the contact form, so
+/// took the path that CREATES one of these off the contact form, so
 /// this note now only ever describes a name saved by an earlier release. Both
 /// places that render it sit beside the one click that turns the name into a
 /// real company.
 const FREEFORM_COMPANY_NOTE: &str = "Typed name - not a company record.";
 
-/// MAPPS-757: what the one company control on the contact form does, said
+/// what the one company control on the contact form does, said
 /// once under the box. Search, pick a match, or create the company you typed:
 /// three outcomes of one interaction rather than three controls.
 const COMPANY_SEARCH_HELP: &str =
@@ -7230,7 +7229,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
             initial.contact_type.clone()
         }
     });
-    // MAPPS-757: a typed company name saved by an earlier release, kept so
+    // a typed company name saved by an earlier release, kept so
     // that editing any other field cannot silently drop it. The form offers
     // no way to enter a NEW one; what it offers is keeping or removing the
     // one already on the record, and the detail page's "Create this company"
@@ -7242,7 +7241,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
             String::new()
         }
     });
-    // MAPPS-396 / PMS-729: single-shot "create contact + grant portal
+    // single-shot "create contact + grant portal
     // access" checkbox. Only wired in Create mode (Edit uses the
     // dedicated ContactPortalCard toggle on the detail page, which the
     // server already mints a setup token from on the false->true
@@ -7250,21 +7249,21 @@ fn ContactForm(props: ContactFormProps) -> Element {
     // `create_portal_access: true` and the server mints the setup token
     // and dispatches the auth.welcome email in the same transaction.
     let mut create_portal_access = use_signal(|| false);
-    // MAPPS-481: the two child collections. Row order is the order the server
+    // the two child collections. Row order is the order the server
     // stores (it derives `sort_order` from the array index).
     let mut phones = use_signal(|| initial.phones.clone());
     let mut companies = use_signal(|| initial.companies.clone());
     let mut notes = use_signal(|| initial.notes.clone());
-    // MAPPS-481: the inline note for picking a company already in the list.
+    // the inline note for picking a company already in the list.
     let mut company_add_note = use_signal(String::new);
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // Per-field inline validation errors (MAPPS-177, MAPPS-265). Phone errors
-    // live on their own row (MAPPS-481), not in a shared slot.
+    // Per-field inline validation errors. Phone errors
+    // live on their own row, not in a shared slot.
     let mut first_name_err = use_signal(String::new);
     let mut last_name_err = use_signal(String::new);
     let mut email_err = use_signal(String::new);
-    // MAPPS-687: the select whose value is an enum on the request DTO.
+    // the select whose value is an enum on the request DTO.
     let mut contact_type_err = use_signal(String::new);
 
     let type_options = vec![
@@ -7279,14 +7278,14 @@ fn ContactForm(props: ContactFormProps) -> Element {
         .collect();
 
     let navigator = use_navigator();
-    // MAPPS-357: block the Create / Save submit while the server is
+    // block the Create / Save submit while the server is
     // unreachable. Reactive: re-enables on reconnect.
     let can_mutate = crate::hooks::use_can_mutate();
     let submit_label = match &mode {
         ContactFormMode::Create => "Create Contact",
         ContactFormMode::Edit { .. } => "Save Changes",
     };
-    // MAPPS-423: Cancel returns to what the user was editing, not to the list.
+    // Cancel returns to what the user was editing, not to the list.
     let cancel_route = match &mode {
         ContactFormMode::Create => Route::ContactList {},
         ContactFormMode::Edit { id } => Route::ContactDetail { id: id.clone() },
@@ -7299,26 +7298,26 @@ fn ContactForm(props: ContactFormProps) -> Element {
         last_name_err.set(String::new());
         email_err.set(String::new());
         contact_type_err.set(String::new());
-        // MAPPS-481: clear every phone row's own slot, same as the fixed
+        // clear every phone row's own slot, same as the fixed
         // fields it replaced.
         for row in phones.write().iter_mut() {
             row.error.clear();
         }
 
-        // MAPPS-281: trim required name fields client-side so a
+        // trim required name fields client-side so a
         // whitespace-only value cannot satisfy the browser's native
         // `required` check (which passes any non-empty string, including
         // "   "). Without this the request reached the server and surfaced
         // a raw 422 banner with no field-level error. Reject inline first
         // so the user sees which field failed.
-        // PMS-518: validate every field and report all failures at once, then
+        // validate every field and report all failures at once, then
         // focus the first invalid field (in on-screen order). note_invalid keeps
         // the first id it is given, so the calls below run in field order.
         // SPEC-7.5.2: collect every field's failure in one pass, then focus
         // the first invalid field in on-screen order.
         let mut guard = FormGuard::new();
 
-        // MAPPS-281: trim required names so a whitespace-only value cannot satisfy
+        // trim required names so a whitespace-only value cannot satisfy
         // the browser's native `required` (which passes any non-empty string).
         if first_name.read().trim().is_empty() {
             first_name_err.set("First name is required.".to_string());
@@ -7329,7 +7328,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
             guard.note_invalid(Some("last_name"));
         }
 
-        // MAPPS-687: the request DTO types this as `ContactType`, so the
+        // the request DTO types this as `ContactType`, so the
         // select's string is read here rather than sent for the server to
         // reject.
         let type_res = parse_contact_type(&contact_type.read());
@@ -7339,13 +7338,13 @@ fn ContactForm(props: ContactFormProps) -> Element {
             guard.note_invalid(Some("contact_type"));
         }
 
-        // MAPPS-251 / MAPPS-481: company is optional - any number of linked
-        // companies, or nothing. MAPPS-757: the form can no longer produce the
+        // company is optional - any number of linked
+        // companies, or nothing. the form can no longer produce the
         // typed-name-plus-link pair the server 422s on, because linking one
         // drops the carried-over name (see the picker's `onselect` below).
         let company_rows = companies.read().clone();
 
-        // MAPPS-481: every phone row is validated and every failure lands in
+        // every phone row is validated and every failure lands in
         // that row's own slot before the submit bails once.
         let phone_rows = phones.read().clone();
         let phone_entries = match validate_phone_rows(&phone_rows) {
@@ -7363,7 +7362,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
             }
         };
 
-        // MAPPS-687: the picked company ids, read as the `Uuid` the DTO
+        // the picked company ids, read as the `Uuid` the DTO
         // declares. The failure has no slot of its own, so it goes to the
         // banner alongside the XOR message above.
         let company_entries = match company_link_entries(&company_rows) {
@@ -7384,7 +7383,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
         is_submitting.set(true);
 
         let has_links = !company_entries.is_empty();
-        // MAPPS-396 / PMS-729: opt-in single-shot "create + grant portal
+        // opt-in single-shot "create + grant portal
         // access". Only sent on Create (the PUT's DTO has no such field; the
         // detail page's Portal Access card owns the grant / revoke there).
         let create_portal_access = (matches!(mode, ContactFormMode::Create)
@@ -7399,9 +7398,9 @@ fn ContactForm(props: ContactFormProps) -> Element {
             contact_type: type_value,
             phones: phone_entries,
             companies: company_entries,
-            // MAPPS-251: the typed name is the no-linked-company case. Sent as
+            // the typed name is the no-linked-company case. Sent as
             // `""` whenever a company is linked, which clears any name stored
-            // by an earlier save (a link plus a name is a 422). MAPPS-757: the
+            // by an earlier save (a link plus a name is a 422). the
             // only value this can carry now is one an earlier release stored,
             // resent unchanged so that editing a phone number does not wipe it.
             company_name: if has_links {
@@ -7437,7 +7436,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
                 };
                 match result {
                     Ok(id) => {
-                        // MAPPS-293: confirming success toast.
+                        // confirming success toast.
                         let msg = match mode_for_toast {
                             ContactFormMode::Create => "Contact created.",
                             ContactFormMode::Edit { .. } => "Contact saved.",
@@ -7446,7 +7445,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
                         navigator.push(Route::ContactDetail { id });
                     }
                     Err(err) => {
-                        // MAPPS-265: map server-side field errors from the 422
+                        // map server-side field errors from the 422
                         // `errors[]` envelope onto their inline fields so the cue
                         // persists after a failed submit; unmatched fields or a
                         // non-422 failure fall back to the top-of-form banner.
@@ -7458,7 +7457,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
                         } else {
                             let mut leftover = Vec::new();
                             for fe in fields {
-                                // MAPPS-481: PMS-806 names a bad entry
+                                // names a bad entry
                                 // `phones[i].number`, so route it to that row's
                                 // own slot rather than the banner.
                                 if let Some(index) = phone_row_index(&fe.field) {
@@ -7489,7 +7488,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
         });
     };
 
-    // MAPPS-481: snapshots, so the rsx below holds no signal borrow while a
+    // snapshots, so the rsx below holds no signal borrow while a
     // row handler writes back into the same signal.
     let phone_rows = phones.read().clone();
     let company_rows = companies.read().clone();
@@ -7558,7 +7557,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
                     }
                 }
 
-                // MAPPS-481: the phone list. Any number of typed numbers, each
+                // the phone list. Any number of typed numbers, each
                 // with its own type, extension, primary radio and remove
                 // control, and each with its own error slot so one bad number
                 // never masks another's message. Zero rows is valid.
@@ -7652,7 +7651,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
                     }
                 }
 
-                // MAPPS-757: one control. The search box is always there;
+                // one control. The search box is always there;
                 // picking a match links that company, and a query that matches
                 // nothing offers to create a company under exactly what was
                 // typed. The four affordances this replaces - "Add a company",
@@ -7661,13 +7660,12 @@ fn ContactForm(props: ContactFormProps) -> Element {
                 // sounded like each other and three of them existed only to
                 // choose between paths the user should not have to know about.
                 //
-                // MAPPS-481: a contact can link several companies, one of them
+                // a contact can link several companies, one of them
                 // primary, each with its title at THAT company. Primary is a
                 // question only once there are two, so the control appears
                 // then; the first company linked is primary in silence, which
                 // is also what `company_link_entries` falls back to, so a
-                // contact can never end up with a mirror and no link
-                // (PMS-806 / PMS-1069).
+                // contact can never end up with a mirror and no link.
                 fieldset { class: "space-y-2",
                     legend { class: "block text-sm font-medium text-content", "Companies" }
                     for (index, row) in company_rows.iter().cloned().enumerate() {
@@ -7682,7 +7680,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
                                     onclick: move |_| {
                                         let mut rows = companies.write();
                                         rows.remove(index);
-                                        // MAPPS-757: removing the primary link
+                                        // removing the primary link
                                         // must not leave the list without one,
                                         // or the radio would render with
                                         // nothing checked while the save
@@ -7724,7 +7722,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
                             }
                         }
                     }
-                    // MAPPS-757: a typed name stored by an earlier release.
+                    // a typed name stored by an earlier release.
                     // Shown so the person editing this contact can see what is
                     // on the record and drop it deliberately, rather than
                     // having it disappear on the first save of an unrelated
@@ -7750,11 +7748,11 @@ fn ContactForm(props: ContactFormProps) -> Element {
                     crate::components::CompanyPicker {
                         value: String::new(),
                         selected_id: None,
-                        // MAPPS-251: company is no longer mandatory; a contact
+                        // company is no longer mandatory; a contact
                         // can be saved with no company at all.
                         required: false,
                         label: String::new(),
-                        // PMS-352 / MAPPS-653: the dropdown's create row is the
+                        // the dropdown's create row is the
                         // third outcome of the one interaction - it opens
                         // seeded with what was typed, so a query that matches
                         // nothing becomes the name of a real `companies` row.
@@ -7790,7 +7788,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
                     }
                 }
 
-                // MAPPS-396 / PMS-729: single-shot portal-grant option. Only
+                // single-shot portal-grant option. Only
                 // rendered on Create; Edit uses the ContactPortalCard on the
                 // detail page (which already fires the same setup-email
                 // dispatch on the false->true transition).
@@ -7817,7 +7815,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
                     }
                 }
 
-                // MAPPS-614: the same field and the same editor as the company
+                // the same field and the same editor as the company
                 // form, because David asked for description-type fields across
                 // the system rather than for one record.
                 crate::components::MarkdownEditor {
@@ -7841,7 +7839,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // MAPPS-357: block the submit while the server is down.
+                        // block the submit while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         "{submit_label}"
@@ -7852,7 +7850,7 @@ fn ContactForm(props: ContactFormProps) -> Element {
     }
 }
 
-/// MAPPS-484: the part of the created company's `CompanyResponse` the
+/// the part of the created company's `CompanyResponse` the
 /// "Create this company" recovery needs to link the contact. Serde drops
 /// the rest.
 #[derive(Clone, Debug, Deserialize)]
@@ -7874,20 +7872,20 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
     let contact_id_str = props.id.clone();
     let id_for_resource = contact_id_str.clone();
     let id_for_tickets = contact_id_str.clone();
-    // MAPPS-568: the id the ticket-notes feed is read for.
+    // the id the ticket-notes feed is read for.
     let id_for_notes = contact_id_str.clone();
     let id_for_edit = contact_id_str.clone();
     let id_for_delete = contact_id_str.clone();
     let id_for_portal = contact_id_str.clone();
-    // MAPPS-484: the id the "Create this company" recovery links the new
+    // the id the "Create this company" recovery links the new
     // company to.
     let id_for_create_company = contact_id_str.clone();
 
-    // MAPPS-357: the contact record is this detail page's primary resource
+    // the contact record is this detail page's primary resource
     // (the tickets list below is secondary and keeps degrading to its own
     // card). Subscribe to reachability so it auto-refetches on reconnect.
-    // MAPPS-811: where the contact came from and which fields are locked
-    // (PMS-1214). Its own resource: a hand-entered contact answers an empty
+    // where the contact came from and which fields are locked.
+    // Its own resource: a hand-entered contact answers an empty
     // link list, and the card and the lock markers both read it.
     let id_for_provenance = contact_id_str.clone();
     let mut provenance = use_resource(move || {
@@ -7927,7 +7925,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
             .ok()
         }
     });
-    // MAPPS-568: the notes written on this contact's tickets (PMS-468's agent
+    // the notes written on this contact's tickets (the agent
     // feed). Secondary like the tickets list above, but the `Result` is kept
     // rather than `.ok()`-ed so the card can report a failed read instead of
     // rendering it as an empty history.
@@ -7944,7 +7942,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
     });
 
     let snap = contact.read_unchecked();
-    // MAPPS-278: prefer an honest "Loading…" over the generic entity
+    // prefer an honest "Loading…" over the generic entity
     // type while the fetch is in flight; reserve a distinct "Contact not
     // found" for a confirmed-empty resource so the user does not see a
     // blank "Contact" header that briefly looked correct.
@@ -7956,7 +7954,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
         Some(None) => "Contact not found".to_string(),
     };
     use_page_title(&header_title);
-    // MAPPS-882: mokosh-server locks `first_name`/`last_name` the same way as
+    // mokosh-server locks `first_name`/`last_name` the same way as
     // the 5 fields already marked below (`contact_sync/sync.rs`'s
     // `fields::ALL`), so the name needs the same on-page indicator.
     let name_locked = provenance
@@ -7968,22 +7966,22 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
     let navigator = use_navigator();
     let mut deleting = use_signal(|| false);
     let portal_toggling = use_signal(|| false);
-    // MAPPS-484: state for "Create this company", the recovery path for a
+    // state for "Create this company", the recovery path for a
     // contact whose company is a typed name.
     let mut creating_company = use_signal(|| false);
     let mut create_company_error = use_signal(String::new);
     // Holds the company created by a first attempt whose link then failed, so
-    // the retry links that row instead of creating a duplicate. MAPPS-687:
+    // the retry links that row instead of creating a duplicate.:
     // held as the `Uuid` the link request declares, so the id is never a string
     // that has to be re-read on the way back out.
     let mut created_company_id = use_signal(|| None::<uuid::Uuid>);
     let edit_id = id_for_edit.clone();
     let delete_id = id_for_delete.clone();
     let mut confirming_delete = use_signal(|| false);
-    // MAPPS-574: same swallow the company delete had - hold the server's reason
+    // same swallow the company delete had - hold the server's reason
     // instead of discarding it.
     let mut delete_error = use_signal(String::new);
-    // MAPPS-357: gate the destructive Delete while the server is unreachable.
+    // gate the destructive Delete while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
     let on_confirm_delete = move |_: ()| {
         if *deleting.read() {
@@ -8012,7 +8010,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
         });
     };
 
-    // MAPPS-357: a failed load of the primary contact while the server is
+    // a failed load of the primary contact while the server is
     // flagged down is an outage, not a missing record - render the honest
     // unavailable state instead of "Could not load contact" (kept below for a
     // 4xx while still reachable).
@@ -8044,7 +8042,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
         }
         PageHeader {
             title: "{header_title}",
-            // MAPPS-882: mirror the default `h1` PageHeader renders so the
+            // mirror the default `h1` PageHeader renders so the
             // name gets the same lock marker the other locked fields show,
             // without changing how the loading/not-found titles render.
             title_slot: matches!(*snap, Some(Some(_))).then(|| rsx! {
@@ -8053,7 +8051,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                     crate::pages::contact_provenance::LockMarker { locked: name_locked }
                 }
             }),
-            // PMS-746: a route back to the list, matching CompanyDetailPage.
+            // a route back to the list, matching CompanyDetailPage.
             // The trail stays flat (`Contacts > <name>`) even though a contact
             // also belongs to a company: a company-aware parent would have to
             // depend on how the page was reached, which is a separate change.
@@ -8070,7 +8068,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: *deleting.read(),
-                    // MAPPS-357: block delete while the server is down.
+                    // block delete while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                     onclick: move |_| {
@@ -8085,7 +8083,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
 
         match &*snap {
             None => rsx! {
-                crate::components::DetailSkeleton {} // PMS-353
+                crate::components::DetailSkeleton {}
             },
             Some(None) => rsx! {
                 Card {
@@ -8111,7 +8109,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                 let notes = c.notes.clone().unwrap_or_default();
                 let is_portal_user = c.is_portal_user;
                 let portal_id = id_for_portal.clone();
-                // MAPPS-811: locked-field markers and the import card.
+                // locked-field markers and the import card.
                 let prov = provenance.read().clone().flatten();
                 let locked = |field: &str| prov.as_ref().is_some_and(|p| p.is_locked(field));
                 let (lock_email, lock_phones, lock_title, lock_department, lock_company) = (
@@ -8121,7 +8119,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                     locked("department"),
                     locked("company_name"),
                 );
-                // MAPPS-916: an imported NOTE is lockable too (PMS-1288).
+                // an imported NOTE is lockable too.
                 let lock_notes = locked("notes");
                 // A note that still holds what an import wrote came from an
                 // untrusted file or account, so it renders as text, never as
@@ -8131,12 +8129,12 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                     .as_ref()
                     .is_some_and(|p| !p.links.is_empty() && !p.is_locked("notes"));
                 let provenance_contact_id = id_for_portal.clone();
-                // MAPPS-481: every phone and every company link, each as its
-                // own row. Empty lists keep the pre-PMS-806 scalar rendering
-                // below, which is also the freeform-company path (MAPPS-484).
+                // every phone and every company link, each as its
+                // own row. Empty lists keep the earlier scalar rendering
+                // below, which is also the freeform-company path.
                 let phone_entries = c.phones.clone();
                 let company_entries = c.companies.clone();
-                // MAPPS-484: turn a typed company name into a real `companies`
+                // turn a typed company name into a real `companies`
                 // row and link the contact to it. Two calls, each reported: the
                 // create, then the link. A create that succeeds with a failed
                 // link says so, naming both facts, so the half-state is never
@@ -8219,11 +8217,11 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                     div { class: "grid grid-cols-1 @5xl:grid-cols-3 gap-6",
                         div { class: "@5xl:col-span-2 space-y-6",
                             ContactTicketsCard { tickets_resource: tickets }
-                            // MAPPS-568: beside Recent Tickets, because the two
+                            // beside Recent Tickets, because the two
                             // answer different questions - which tickets exist,
                             // and what was said on them.
                             ContactNotesCard { notes_resource }
-                            // MAPPS-614: near the bottom of the record, the
+                            // near the bottom of the record, the
                             // Google Contacts placement David described.
                             // Hidden when empty, like the company card.
                             if !notes.trim().is_empty() {
@@ -8262,7 +8260,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                             }
                                         }
                                     }
-                                    // MAPPS-481: one row per phone, labelled
+                                    // one row per phone, labelled
                                     // with its type and marking the primary.
                                     if !phone_entries.is_empty() {
                                         for (index, entry) in phone_entries.iter().cloned().enumerate() {
@@ -8274,7 +8272,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                                     }
                                                     crate::pages::contact_provenance::LockMarker { locked: lock_phones }
                                                 }
-                                                // MAPPS-283: render with separators.
+                                                // render with separators.
                                                 dd { class: "mt-1",
                                                     {format_phone_entry(&entry.number, entry.extension.as_deref())}
                                                 }
@@ -8285,7 +8283,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                             if !phone.is_empty() {
                                                 div {
                                                     dt { class: "text-sm text-muted", "Phone" }
-                                                    // MAPPS-283: render with separators.
+                                                    // render with separators.
                                                     dd { class: "mt-1", {format_phone(&phone)} }
                                                 }
                                             }
@@ -8294,7 +8292,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                             if !mobile.is_empty() {
                                                 div {
                                                     dt { class: "text-sm text-muted", "Mobile" }
-                                                    // MAPPS-283: render with separators.
+                                                    // render with separators.
                                                     dd { class: "mt-1", {format_phone(&mobile)} }
                                                 }
                                             }
@@ -8328,7 +8326,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                             }
                                         }
                                     }
-                                    // MAPPS-481: one row per linked company,
+                                    // one row per linked company,
                                     // each with its role at THAT company and
                                     // the primary marked.
                                     if !company_entries.is_empty() {
@@ -8364,7 +8362,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                                 crate::pages::contact_provenance::LockMarker { locked: lock_company }
                                             }
                                             dd { class: "mt-1",
-                                                // MAPPS-251: link only when an FK-linked CRM
+                                                // link only when an FK-linked CRM
                                                 // company exists; a freeform company name has
                                                 // no `companies` row to navigate to.
                                                 if let Some(cid) = company_id.clone() {
@@ -8375,7 +8373,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                                     }
                                                 } else {
                                                     span { class: "text-content", "{company_name}" }
-                                                    // MAPPS-484: say what the name is, and
+                                                    // say what the name is, and
                                                     // offer the one click that turns it into
                                                     // a real `companies` row. Before this the
                                                     // only way out was retyping the name on
@@ -8405,7 +8403,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                 }
                             }
 
-                            // MAPPS-811: where it came from, what is locked,
+                            // where it came from, what is locked,
                             // and Unlink / Remove imported data. Nothing for a
                             // hand-entered contact.
                             crate::pages::contact_provenance::ImportCard {
@@ -8418,7 +8416,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                             }
                             ContactPortalCard {
                                 contact_id: portal_id.clone(),
-                                // MAPPS-590 (prompt 012): thread the
+                                // (prompt 012): thread the
                                 // contact's Company id so the role
                                 // picker fetches the scope-aware
                                 // union endpoint. `None` on an
@@ -8429,7 +8427,7 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                 toggling: portal_toggling,
                                 on_change: move |_| { contact.restart(); },
                             }
-                            // PMS-1326: assigning the billing contact is
+                            // assigning the billing contact is
                             // a company FK, not a portal grant: no email
                             // and no account required. Hidden on a
                             // contact with no linked Company (the FK
@@ -8477,17 +8475,17 @@ struct ContactDetail {
     department: Option<String>,
     #[serde(default)]
     contact_type: String,
-    // MAPPS-614 / PMS-952: rendered as Markdown in the Notes card.
+    // rendered as Markdown in the Notes card.
     #[serde(default)]
     notes: Option<String>,
     #[serde(default)]
     is_portal_user: bool,
-    // MAPPS-251: optional FK; `None` for a freeform-company contact.
+    // optional FK; `None` for a freeform-company contact.
     #[serde(default)]
     company_id: Option<uuid::Uuid>,
     #[serde(default)]
     company_name: Option<String>,
-    // MAPPS-481: `#[serde(default)]` so a pre-PMS-806 response still decodes
+    // `#[serde(default)]` so a earlier response still decodes
     // and the page keeps rendering the scalar mirrors above.
     #[serde(default)]
     phones: Vec<RemotePhone>,
@@ -8568,8 +8566,8 @@ fn ContactTicketsCard(tickets_resource: Resource<Option<PaginatedTicketSummaries
     }
 }
 
-/// MAPPS-568: one note off `GET /contacts/{id}/notes`, the agent-side "all
-/// comments from this contact" feed PMS-468 added.
+/// one note off `GET /contacts/{id}/notes`, the agent-side "all
+/// comments from this contact" feed added.
 ///
 /// Read-only on this page: a note belongs to a ticket, so there is no
 /// `POST /contacts/{id}/notes` and writing one still happens on ticket detail.
@@ -8582,7 +8580,7 @@ struct ContactNote {
     content: String,
     #[serde(default)]
     created_by_name: String,
-    /// PMS-449 phase 2: set when a portal contact wrote it. `is_some()` is the
+    /// set when a portal contact wrote it. `is_some` is the
     /// Customer / Agent distinction, the same one the portal conversation
     /// draws, rather than a name-equality guess.
     #[serde(default)]
@@ -8623,7 +8621,7 @@ fn note_author_name(note: &ContactNote) -> String {
 }
 
 /// Absolute timestamp for a note line, honouring the per-user format pref the
-/// same way the ticket journal's `fmt_datetime` does. MAPPS-939: takes
+/// same way the ticket journal's `fmt_datetime` does. takes
 /// `pref`/`tz` explicitly so the notes card resolves the user's timezone
 /// once per render pass instead of once per note.
 fn fmt_datetime(
@@ -8634,7 +8632,7 @@ fn fmt_datetime(
     crate::utils::datetime::fmt_user_dt_in(dt, pref, tz, None)
 }
 
-/// MAPPS-568: the public comments this contact has posted on tickets, so an
+/// the public comments this contact has posted on tickets, so an
 /// agent reads the customer's side of the conversation without opening each
 /// ticket.
 ///
@@ -8647,7 +8645,7 @@ fn fmt_datetime(
 // SPEC-7.5.5: renders a load-error message distinct from "no notes yet".
 #[component]
 fn ContactNotesCard(notes_resource: Resource<Result<Vec<ContactNote>, String>>) -> Element {
-    // MAPPS-939: resolve once for the whole notes list, not once per note.
+    // resolve once for the whole notes list, not once per note.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     let snap = notes_resource.read_unchecked();
@@ -8680,7 +8678,7 @@ fn ContactNotesCard(notes_resource: Resource<Result<Vec<ContactNote>, String>>) 
                                         BadgeVariant::Gray
                                     };
                                     let when = fmt_datetime(note.created_at, pref.as_deref(), tz);
-                                    // MAPPS-409: machine-readable form for the `<time>` wrapper.
+                                    // machine-readable form for the `<time>` wrapper.
                                     let when_iso = note.created_at.to_rfc3339();
                                     rsx! {
                                         li { key: "{key}", class: "rounded-md border border-line bg-surface-2 p-4",
@@ -8712,12 +8710,12 @@ fn ContactNotesCard(notes_resource: Resource<Result<Vec<ContactNote>, String>>) 
 #[derive(Props, Clone, PartialEq)]
 struct ContactPortalCardProps {
     contact_id: String,
-    /// MAPPS-590 (prompt 012): the contact's owning Company id, used
+    /// (prompt 012): the contact's owning Company id, used
     /// to fetch the scope-aware union of portal roles
     /// (`/contacts/companies/{company_id}/portal-roles`) so the picker
     /// sees tenant-wide + this Company's own scoped roles. `None` for
     /// an unaffiliated contact (`ContactResponse.company_id = null`);
-    /// the picker falls back to the pre-PMS-929 tenant-wide endpoint
+    /// the picker falls back to the earlier tenant-wide endpoint
     /// so the operator still sees the built-in roles even though an
     /// unaffiliated contact cannot hold a Company-scoped role.
     company_id: Option<String>,
@@ -8730,9 +8728,9 @@ struct ContactPortalCardProps {
 /// /contacts/contacts/{id}/grant-portal-access. Mirrors the server's
 /// `PortalGrantOutcome`.
 ///
-/// MAPPS-589 (prompt 011): `portal_id` is an `Option<i64>` so the
-/// deserialiser accepts both a pre-PMS-928 body (field absent) and a
-/// post-PMS-928 body carrying the 9-digit numeric Portal ID assigned
+/// (prompt 011): `portal_id` is an `Option<i64>` so the
+/// deserialiser accepts both a earlier body (field absent) and a
+/// newer body carrying the 9-digit numeric Portal ID assigned
 /// to the Company by `ensure_portal_id`. When `None`, the card falls
 /// back to the legacy slug-based setup URL.
 // SPEC-7.4.8: no setup link or other credential-bearing field on this wire.
@@ -8756,9 +8754,9 @@ struct PortalGrantOutcomeWire {
 /// /contacts/companies/{company_id}/portal-roles. Mirrors the server's
 /// `PortalRoleSummary`.
 ///
-/// MAPPS-590 (prompt 012): `company_id` distinguishes tenant-wide rows
+/// (prompt 012): `company_id` distinguishes tenant-wide rows
 /// (`None`) from Company-scoped rows (`Some(<uuid>)`). Absent from
-/// pre-PMS-929 server responses; `#[serde(default)]` handles the
+/// earlier server responses; `#[serde(default)]` handles the
 /// transition. `contacts_count` is likewise optional so the
 /// CompanyRolesCard renders a "-" when the server has not shipped
 /// the field yet.
@@ -8781,7 +8779,7 @@ pub(crate) struct PortalRoleSummaryWire {
 /// configured". `None` is the roles resource still pending, not an
 /// empty-and-error-free resolution, so it must read false like the
 /// `Err` case rather than falling through to the same `true` an
-/// actually-empty catalog produces (MAPPS-1021).
+/// actually-empty catalog produces.
 // SPEC-7.5.7: false while pending or failed; true only once resolved empty.
 fn assign_portal_roles_no_roles_configured(
     roles_snap: &Option<Result<Vec<PortalRoleSummaryWire>, String>>,
@@ -8792,25 +8790,25 @@ fn assign_portal_roles_no_roles_configured(
     }
 }
 
-/// MAPPS-757: the action is an invitation, not a grant of access.
+/// the action is an invitation, not a grant of access.
 ///
 /// What changed is the words and nothing else. The button said "Grant
 /// portal access", the modal's confirm said "Grant + send email", and the
 /// explanation was written from the server's side ("mints a random Company
 /// slug, assigns one or more portal roles, and emails the contact a
 /// magic-link setup URL"). None of that is what the MSP is doing: they are
-/// inviting their customer into the portal. The copy rule is MAPPS-755's -
+/// inviting their customer into the portal. The copy rule is the -
 /// speak as the MSP to their customer, state the fact and stop.
 ///
 /// The open question on that issue was whether an invitation could be
 /// issued WITHOUT sending an email, for a contact who is already in touch
 /// another way. The answer is no, and it stays no: the setup link is a
-/// 72-hour magic link (PMS-136) and the email is the only thing that
+/// 72-hour magic link and the email is the only thing that
 /// carries it to the person, so an invitation that sends none leaves a
 /// contact holding access they cannot reach. Nothing here is a behaviour
 /// change, which is also why this card still calls the same
 /// `grant-portal-access` endpoint under its new label.
-/// MAPPS-764: what a portal role lets the customer DO, in their terms.
+/// what a portal role lets the customer DO, in their terms.
 ///
 /// A role is stored as a capability list, and the picker showed only its name.
 /// An MSP setting the portal up for the first time had no way to tell which
@@ -8842,7 +8840,7 @@ const ROLE_ABILITY_LIMIT: usize = 4;
 /// One sentence naming what `capabilities` lets a customer do.
 ///
 /// Empty when a role carries nothing a customer would notice, so the caller
-/// renders no line rather than "Can ." - the PMS-1171 lesson applied to a
+/// renders no line rather than "Can." - the lesson applied to a
 /// sentence assembled here instead of in a template.
 pub(crate) fn role_summary(capabilities: &[String]) -> String {
     let named: Vec<&str> = ROLE_ABILITIES
@@ -8866,7 +8864,7 @@ pub(crate) fn role_summary(capabilities: &[String]) -> String {
     format!("Can {list}.")
 }
 
-/// MAPPS-775 / PMS-1187: one access request as the server sends it.
+/// one access request as the server sends it.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
 struct AccessRequestWire {
     id: uuid::Uuid,
@@ -8879,7 +8877,7 @@ struct AccessRequestWire {
     status: String,
 }
 
-/// MAPPS-775: how one request reads on the contact record.
+/// how one request reads on the contact record.
 ///
 /// An open request is a question waiting on the MSP and says so; a resolved
 /// one is history and is stated flatly. Kept as a pure function because the
@@ -8895,7 +8893,7 @@ pub(crate) fn access_request_line(area: &str, status: &str) -> String {
     }
 }
 
-/// MAPPS-775 / PMS-1187: what this contact has asked for, and the one press
+/// what this contact has asked for, and the one press
 /// that answers it.
 ///
 /// Granting from here assigns the area's role and closes the request in one
@@ -9022,11 +9020,11 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
     // + the contact's current assigned role_ids so the modal below can
     // pre-check the correct boxes.
     //
-    // MAPPS-590 (prompt 012): the fetch now targets the scope-aware
+    // (prompt 012): the fetch now targets the scope-aware
     // union endpoint (`/contacts/companies/{company_id}/portal-roles`)
     // so a contact of Company X sees every role available to Company X
     // (tenant-wide + Company-X-scoped). For an unaffiliated contact
-    // (`props.company_id == None`) the pre-PMS-929 tenant-wide endpoint
+    // (`props.company_id == None`) the earlier tenant-wide endpoint
     // is used as a fallback: an unaffiliated contact cannot be granted
     // a Company-scoped role anyway (the server would reject it), so
     // showing the built-in tenant-wide trio is the useful outcome.
@@ -9081,7 +9079,7 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
         Some(Err(e)) => Some(e.to_string()),
         _ => None,
     };
-    // MAPPS-1021: `None` means the roles resource is still pending, not
+    // `None` means the roles resource is still pending, not
     // that the catalog resolved empty; the modal must keep showing a
     // loading state (and the submit button disabled) rather than the
     // "no roles configured" title until the fetch actually resolves.
@@ -9095,9 +9093,9 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
     let mut modal_open = use_signal(|| false);
     let mut picked: Signal<Vec<uuid::Uuid>> = use_signal(Vec::new);
     let mut error = use_signal(String::new);
-    // MAPPS-589 (prompt 011): captured from the grant response so the
+    // (prompt 011): captured from the grant response so the
     // card can render "Company ID: 555556666" alongside the setup link
-    // once PMS-928 lands. `None` when the server response pre-dates
+    // once lands. `None` when the server response pre-dates
     // the field (the card falls back to showing the slug-based setup
     // link on its own).
     let mut last_portal_id: Signal<Option<i64>> = use_signal(|| None);
@@ -9148,7 +9146,7 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                         crate::components::AlertType::Success,
                         toast_msg,
                     );
-                    // MAPPS-635 F: bump the roles generation so the
+                    // bump the roles generation so the
                     // Portal Access card's ContactRoleBadges rows
                     // (each fetching per-contact role assignments)
                     // refresh with the new set on the very next
@@ -9216,7 +9214,7 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                         crate::components::AlertType::Success,
                         "Portal access revoked.".to_string(),
                     );
-                    // MAPPS-635 F: repaint role badges on the same
+                    // repaint role badges on the same
                     // render as the toast.
                     crate::hooks::fetch::bump_portal_roles_generation();
                     on_change.call(());
@@ -9254,11 +9252,11 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                             }
                         }
                     }
-                    // MAPPS-589 (prompt 011): render the Portal ID
+                    // (prompt 011): render the Portal ID
                     // beside the setup link so the operator can read
                     // it back to the customer over the phone. Only
                     // shown when the grant response carried a
-                    // `portal_id` (post-PMS-928); pre-PMS-928
+                    // `portal_id` (newer); earlier
                     // responses fall through to the setup-link-only
                     // shape below.
                     if let Some(pid) = *last_portal_id.read() {
@@ -9276,7 +9274,7 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                     p { class: "text-xs text-muted",
                         "This contact can sign in to your client portal. The invitation link is emailed and works for 72 hours; use Resend invitation if they never received it."
                     }
-                    // MAPPS-775 / PMS-1187: what this customer has asked to
+                    // what this customer has asked to
                     // see. The gap this closes was invisible from here: a
                     // contact could be designated the billing contact, mailed
                     // an invoice, and be unable to open it, with nothing on
@@ -9320,7 +9318,7 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                     Button {
                         variant: ButtonVariant::Primary,
                         disabled: !can_mutate || *mutating.read(),
-                        // MAPPS-357: say why the button is dead, rather than
+                        // say why the button is dead, rather than
                         // leaving the operator with a control that ignores them.
                         title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
                         onclick: open_modal,
@@ -9366,7 +9364,7 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                         p { class: "text-xs text-muted",
                             "Pick every role this contact should hold. They get everything the picked roles allow, combined."
                         }
-                        // MAPPS-764: the two things an MSP cannot work out
+                        // the two things an MSP cannot work out
                         // from this screen and has to discover by experiment.
                         p { class: "text-xs text-muted",
                             "Invoice access is company-wide: a contact who can see invoices sees every invoice for their company, not only the ones addressed to them."
@@ -9375,7 +9373,7 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                             "Paying an invoice needs a role that allows it, such as Billing Contact. That is separate from the company's billing contact, who is simply the person invoices are emailed to."
                         }
                         if roles_snap.is_none() {
-                            crate::components::DetailSkeleton { rows: 2 } // MAPPS-1021
+                            crate::components::DetailSkeleton { rows: 2 }
                         } else if let Some(err_msg) = roles_fetch_error.as_deref() {
                             p { role: "alert", class: "text-sm text-red-600 dark:text-red-400",
                                 "Could not load portal roles: {err_msg}"
@@ -9414,7 +9412,7 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                                                     if role.is_builtin {
                                                         span { class: "ml-2 text-xs text-muted", "(built-in)" }
                                                     }
-                                                    // MAPPS-590 (prompt 012): label
+                                                    // (prompt 012): label
                                                     // Company-scoped rows so the
                                                     // operator can tell them apart
                                                     // from tenant-wide rows in the
@@ -9422,7 +9420,7 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                                                     if role.company_id.is_some() {
                                                         span { class: "ml-2 text-xs text-muted", "(Company only)" }
                                                     }
-                                                    // MAPPS-764: what the role
+                                                    // what the role
                                                     // actually lets them do.
                                                     {
                                                         let summary = role_summary(&role.capabilities);
@@ -9451,7 +9449,7 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
     }
 }
 
-/// PMS-1326: the sidebar card that lets a contact be made the Company's
+/// the sidebar card that lets a contact be made the Company's
 /// billing contact without granting portal access. Fetches the Company's
 /// current `default_billing_contact_id` and offers a "Make billing
 /// contact" button when this contact is not it; renders a static "Billing
@@ -9584,7 +9582,7 @@ fn BillingContactCard(props: BillingContactCardProps) -> Element {
     }
 }
 
-/// MAPPS-1053: names the resource's three real states before computing
+/// names the resource's three real states before computing
 /// `is_billing`, so a pending or failed fetch cannot fall through to the same
 /// `false` result as "fetch resolved but the ids don't match" and render a
 /// permanently-wrong "Not set" badge.
@@ -9635,7 +9633,7 @@ mod billing_contact_card_tests {
         );
     }
 
-    /// MAPPS-1053: the pending (`None`) and failed (`Some(None)`) resource
+    /// the pending (`None`) and failed (`Some(None)`) resource
     /// states must not be silently treated as "fetch resolved, ids don't
     /// match" - each gets its own flag so the card can't render "Not set"
     /// while loading or after a fetch error.
@@ -9695,7 +9693,7 @@ mod company_type_tests {
         }
     }
 
-    /// MAPPS-383: every `CompanyType` the shared crate can send gets a
+    /// every `CompanyType` the shared crate can send gets a
     /// title-case label, including the added `Internal`.
     #[test]
     fn every_shared_variant_has_a_title_case_label() {
@@ -9896,7 +9894,7 @@ mod validation_tests {
         assert!(validate_website_field("data:text/html,<script>").is_err());
         assert!(validate_website_field("vbscript:msgbox(1)").is_err());
         // Non-http schemes are rejected; a scheme-less host is accepted and
-        // normalized (MAPPS-480).
+        // normalized.
         assert!(validate_website_field("mailto:a@example.com").is_err());
         assert_eq!(
             validate_website_field("example.com").unwrap(),
@@ -9912,7 +9910,7 @@ mod validation_tests {
 
     #[test]
     fn website_normalizes_a_scheme_less_host() {
-        // MAPPS-480: a bare domain gets the scheme the product wants.
+        // a bare domain gets the scheme the product wants.
         assert_eq!(
             validate_website_field("DentalArtsPractice.com").unwrap(),
             Some("https://DentalArtsPractice.com".to_string())
@@ -9965,7 +9963,7 @@ mod validation_tests {
             "Resolved to https://example.com/ (www removed)"
         );
         // A chain the server stopped following is reported as unsettled
-        // rather than presented as canonical (MAPPS-486).
+        // rather than presented as canonical.
         let mut probe = reached("https://www.example.com/");
         probe.redirect_truncated = true;
         assert_eq!(
@@ -10010,7 +10008,7 @@ mod validation_tests {
         assert!(validate_phone_field("0412 345 678", "Phone").is_err());
     }
 
-    /// MAPPS-581 was reported as "Phone rejects 919-397-4144". The value was
+    /// was reported as "Phone rejects 919-397-4144". The value was
     /// always valid; the message on screen was a stale one from an earlier
     /// submit that the field never cleared. This pins the value so a future
     /// change to the rule cannot make the original report true after the fact.
@@ -10050,7 +10048,7 @@ mod validation_tests {
         assert!(validate_timezone_field("notazone").is_err());
     }
 
-    // PMS-368: the list "Role" column binds humanized `contact_type`
+    // the list "Role" column binds humanized `contact_type`
     // (the role classification) instead of the free-text `title`.
     #[test]
     fn contact_type_humanizes_canonical_set() {
@@ -10064,7 +10062,7 @@ mod validation_tests {
         assert_eq!(humanize_contact_type(""), "");
     }
 
-    // ---- MAPPS-582: invisible characters never reach a validator, and never
+    // ---- invisible characters never reach a validator, and never
     // get stored under a name that looks clean.
 
     /// The reported defect: `919-397-4144` with an invisible character
@@ -10186,7 +10184,7 @@ mod validation_tests {
     }
 }
 
-/// MAPPS-764: the picker says what a role lets a customer do.
+/// the picker says what a role lets a customer do.
 #[cfg(test)]
 mod role_summary_tests {
     use super::{role_summary, ROLE_ABILITIES, ROLE_ABILITY_LIMIT};
@@ -10240,7 +10238,7 @@ mod role_summary_tests {
     }
 
     /// A role carrying nothing a customer would notice renders NO line, never
-    /// `Can .` - the same rule PMS-1171 had to learn about a footer: a
+    /// `Can.` - the same rule had to learn about a footer: a
     /// sentence with a hole in it is worse than no sentence.
     #[test]
     fn a_role_with_nothing_notable_says_nothing() {
@@ -10277,7 +10275,7 @@ mod company_source_tests {
         assert!(FREEFORM_COMPANY_NOTE.contains("not a company record"));
     }
 
-    /// MAPPS-757: the help under the one company control names all three
+    /// the help under the one company control names all three
     /// outcomes of the one interaction, because a search box that quietly
     /// creates records has to say so before it does.
     #[test]
@@ -10291,7 +10289,7 @@ mod company_source_tests {
         }
     }
 
-    /// PMS-1332 / MAPPS-757: the company decision on the contact form is ONE
+    /// the company decision on the contact form is ONE
     /// search box, and the three affordances it replaced cannot drift back.
     ///
     /// Asserted over `ContactForm`'s own body, minus comment lines: the body
@@ -10302,7 +10300,7 @@ mod company_source_tests {
     /// controls again for one decision) and `allow_inline_create`, which is
     /// what makes "create the company you typed" the third outcome of the one
     /// interaction rather than a separate control. The picker's own "+ New
-    /// company" button needs no guard here: PMS-1332 deleted the prop, so a
+    /// company" button needs no guard here: deleted the prop, so a
     /// form asking for it does not compile.
     #[test]
     fn the_company_control_is_one_search_box() {
@@ -10353,7 +10351,7 @@ mod company_source_tests {
     }
 }
 
-/// MAPPS-481: the contact form's two repeating child collections. The rules
+/// the contact form's two repeating child collections. The rules
 /// under test are the ones `docs/form-conventions.md` states for any repeating
 /// child row: validate every row, exactly one primary, order preserved.
 #[cfg(test)]
@@ -10400,7 +10398,7 @@ mod contact_child_row_tests {
     }
 
     /// Exactly one entry is sent primary: the flagged row, or the first when
-    /// none is flagged (which is also PMS-806's own promotion rule).
+    /// none is flagged (which is also the own promotion rule).
     #[test]
     fn exactly_one_entry_is_primary() {
         let entries = validate_phone_rows(&[
@@ -10420,7 +10418,7 @@ mod contact_child_row_tests {
         assert!(!promoted[1].is_primary);
     }
 
-    /// Row order is the payload order, which is the `sort_order` PMS-806
+    /// Row order is the payload order, which is the `sort_order`
     /// derives from the array index, and the type/extension travel with it.
     #[test]
     fn payload_keeps_row_order_and_fields() {
@@ -10481,7 +10479,7 @@ mod contact_child_row_tests {
         assert!(rows[1].is_primary);
     }
 
-    /// A server that predates PMS-806 sends no list, so the scalar mirrors
+    /// A server that predates sends no list, so the scalar mirrors
     /// seed the rows instead of the edit silently dropping the numbers.
     #[test]
     fn phone_rows_fall_back_to_the_scalar_mirrors() {
@@ -10552,10 +10550,10 @@ mod contact_child_row_tests {
         assert!(company_link_entries(&[]).expect("no rows").is_empty());
     }
 
-    /// MAPPS-757: the Primary control is hidden while a contact links one
+    /// the Primary control is hidden while a contact links one
     /// company, so nothing flags that link and the fallback is what gives the
     /// contact its primary. A contact left with a mirror and no primary link
-    /// is the PMS-1069 defect, so this is the rule that makes hiding the
+    /// is the defect, so this is the rule that makes hiding the
     /// control safe rather than a saving of one line of UI.
     #[test]
     fn a_single_link_is_primary_without_anyone_saying_so() {
@@ -10588,7 +10586,7 @@ mod contact_child_row_tests {
         assert!(entries[0].is_primary, "the first link is the one promoted");
     }
 
-    /// MAPPS-687: `ContactCompanyLinkInput::company_id` is a `Uuid`, so a row
+    /// `ContactCompanyLinkInput::company_id` is a `Uuid`, so a row
     /// that does not carry one is refused here rather than sent as a string
     /// the server has to reject.
     #[test]
@@ -10643,7 +10641,7 @@ mod contact_child_row_tests {
         assert_eq!(extra_company_suffix(3), "+2");
     }
 
-    /// PMS-806 names a rejected entry `phones[i].number`, so the message can
+    /// names a rejected entry `phones[i].number`, so the message can
     /// land in that row's own slot instead of the form-level banner.
     #[test]
     fn server_phone_field_names_resolve_to_a_row() {
@@ -10655,7 +10653,7 @@ mod contact_child_row_tests {
     }
 
     /// The DTOs carry both lists with `#[serde(default)]`, so a response from
-    /// a server that predates PMS-806 still deserializes.
+    /// a server that predates still deserializes.
     #[test]
     fn contact_dtos_decode_without_the_child_lists() {
         let body = serde_json::json!({
@@ -10672,7 +10670,7 @@ mod contact_child_row_tests {
     }
 }
 
-/// MAPPS-481: the create/edit round trip. A contact saved with three phones
+/// the create/edit round trip. A contact saved with three phones
 /// and two companies reloads into the form with the same rows, types, order
 /// and primary flags. Exercised over the pure edges of the trip (form rows ->
 /// request payload, and server response -> form rows) with the payload echoed
@@ -10688,7 +10686,7 @@ mod contact_round_trip_tests {
     /// Turn the request entries back into the response shape the server sends
     /// for the same contact, so the reload starts from real wire values.
     ///
-    /// MAPPS-687: routed through the entry's own `Serialize`, so the round trip
+    /// routed through the entry's own `Serialize`, so the round trip
     /// also pins that the keys the body writes are the keys the read structs
     /// look for.
     fn echo_phones(entries: &[ContactPhoneBody]) -> Vec<RemotePhone> {
@@ -10788,7 +10786,7 @@ mod contact_round_trip_tests {
     }
 }
 
-/// MAPPS-527: every sort key these lists can send must be one the server
+/// every sort key these lists can send must be one the server
 /// allow-lists, or the header renders a sort the rows never got.
 #[cfg(test)]
 mod sort_key_tests {
@@ -10821,7 +10819,7 @@ mod sort_key_tests {
         }
     }
 
-    /// The two keys MAPPS-527 withdrew. Neither is accepted, so neither may
+    /// The two keys withdrew. Neither is accepted, so neither may
     /// come back as a column affordance without a server change first.
     #[test]
     fn the_withdrawn_keys_are_still_not_accepted() {
@@ -10830,7 +10828,7 @@ mod sort_key_tests {
     }
 }
 
-/// MAPPS-575: archiving a company is only useful if it actually takes the
+/// archiving a company is only useful if it actually takes the
 /// company out of day-to-day use, and only safe if its history stays reachable.
 /// Those two pull in opposite directions at every call site that lists
 /// companies, so which ones narrow to `status=active` is the decision this
@@ -10929,7 +10927,7 @@ mod archive_scope_tests {
     }
 }
 
-/// MAPPS-577: the delete dialog's decisions, none of which a rendered snapshot
+/// the delete dialog's decisions, none of which a rendered snapshot
 /// shows. Source scans for the same reason the other page suites use them: the
 /// preview fetch and the archive PUT only run under the `app` feature.
 #[cfg(test)]
@@ -10955,8 +10953,8 @@ mod delete_dialog_tests {
             .join(" ")
     }
 
-    /// AC1, and the defect MAPPS-577 reported. The client held an English copy
-    /// of the server's blocking rules; PMS-919 changed them and the copy went
+    /// AC1, and the defect reported. The client held an English copy
+    /// of the server's blocking rules; changed them and the copy went
     /// stale, so the dialog kept warning that projects, appointments and
     /// sub-companies block a delete long after they started unlinking.
     #[test]
@@ -11012,7 +11010,7 @@ mod delete_dialog_tests {
     }
 
     /// AC7. The delete path never depends on the preview arriving. An unknown
-    /// preview degrades to the pre-MAPPS-577 behaviour rather than blocking the
+    /// preview degrades to the earlier behaviour rather than blocking the
     /// dialog or disabling the delete.
     #[test]
     fn an_absent_preview_does_not_block_the_delete() {
@@ -11061,7 +11059,7 @@ mod mapps597_site_wording_tests {
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// MAPPS-597: the word stays, and the card says what it means.
+    /// the word stays, and the card says what it means.
     ///
     /// "Site" is what ConnectWise, HaloPSA and Atera call a customer's physical
     /// location, so it is the word staff arriving from those tools already
@@ -11152,7 +11150,7 @@ mod mapps614_notes_as_markdown_tests {
     /// exists beside `optional_string` instead of reusing it.
     ///
     /// The server adds `notes = $n` to its UPDATE only when the request
-    /// carries a value (PMS-952 pins that from the other side), so a null is
+    /// carries a value (the server pins that from the other side), so a null is
     /// "leave it alone" and not "erase it". Sent through `optional_string`, a
     /// user who selects their notes, deletes them and saves would get a
     /// success toast and find the old text still on the record.
@@ -11168,7 +11166,7 @@ mod mapps614_notes_as_markdown_tests {
         );
         // A real value is trimmed and sent as itself, so nothing else changes.
         assert_eq!(clearable_string("  Renews in March.  "), "Renews in March.");
-        // MAPPS-687: and the two still land as the JSON they always did, which
+        // and the two still land as the JSON they always did, which
         // is the fact the body structs must not have changed.
         assert_eq!(
             serde_json::to_value(clearable_string("")).unwrap(),
@@ -11180,7 +11178,7 @@ mod mapps614_notes_as_markdown_tests {
     /// Both records edit the note in the shared editor, so the toolbar, the
     /// shortcuts and the Write/Preview/Split switcher come with it. A bare
     /// textarea would be the same syntax with none of the help, which is the
-    /// state MAPPS-610 moved every other Markdown surface out of.
+    /// state moved every other Markdown surface out of.
     #[test]
     fn both_records_edit_their_note_in_the_shared_editor() {
         let code = code_only();
@@ -11368,7 +11366,7 @@ mod mapps568_contact_notes_tests {
     }
 }
 
-/// MAPPS-692: a fetch that fails says why, in the log, before the `Option` that
+/// a fetch that fails says why, in the log, before the `Option` that
 /// drives the empty state replaces it.
 // SPEC-7.5.6: enforces no .ok()-discarded fetch Result without .inspect_err.
 #[cfg(test)]
@@ -11426,7 +11424,7 @@ mod mapps692_fetch_error_logging_tests {
     }
 }
 
-/// MAPPS-683: the New Contact prefill resolves its query string on the
+/// the New Contact prefill resolves its query string on the
 /// desktop too, so this covers the parse against what the router hands back.
 #[cfg(test)]
 mod prefill_tests {
@@ -11453,7 +11451,7 @@ mod prefill_tests {
     }
 }
 
-/// MAPPS-687: the shared-DTO contract for this page's company, contact and
+/// the shared-DTO contract for this page's company, contact and
 /// site traffic.
 ///
 /// `mokosh-types` derives `Deserialize` on the request DTOs and `Serialize` on
@@ -11463,7 +11461,7 @@ mod prefill_tests {
 /// and feeds the bindings into the struct this page actually sends or decodes,
 /// so a field added, removed, renamed or retyped on mokosh-server fails this
 /// build instead of drifting silently into a 422 in front of a user. They are
-/// never called; compiling them is the whole check. Same shape as MAPPS-627 in
+/// never called; compiling them is the whole check. Same shape as in
 /// `src/pages/time.rs`.
 ///
 /// The ticket-summary and company-industry decodes on this page are picker
@@ -11508,10 +11506,10 @@ mod shared_dto_tests {
             phone,
             fax,
             address: address.unwrap_or_default(),
-            // MAPPS-614: sent as a string so an emptied note clears the record.
+            // sent as a string so an emptied note clears the record.
             notes: notes.unwrap_or_default(),
         };
-        // The "Create this company" recovery on contact detail (MAPPS-484),
+        // The "Create this company" recovery on contact detail,
         // which has a typed name and nothing else.
         let _ = CreateCompanyFromNameBody { name };
         // Deliberately not sent by this form: the company hierarchy and
@@ -11572,7 +11570,7 @@ mod shared_dto_tests {
             company_type: company_type.unwrap_or_default(),
             status: status.unwrap_or_default(),
             industry,
-            // PMS-1392: `website` / `phone` / `fax` grew a second `Option`
+            // `website` / `phone` / `fax` grew a second `Option`
             // layer so a PATCH can distinguish "leave alone" (`None`) from
             // "clear" (`Some(None)`) from "set" (`Some(Some(_))`). This page's
             // PUT always sends a value for all three, so both layers collapse
@@ -11583,26 +11581,25 @@ mod shared_dto_tests {
             address: address.unwrap_or_default(),
             notes: notes.unwrap_or_default(),
         };
-        // The one-field PUTs: Archive (MAPPS-575), the billing-contact picker
-        // (MAPPS-644), the tier-2 portal toggle (MAPPS-651) and the branding
-        // patch (MAPPS-619).
+        // The one-field PUTs: Archive, the billing-contact picker,
+        // the tier-2 portal toggle and the branding patch.
         let _ = UpdateCompanyBody {
             status,
             default_billing_contact_id,
             portal_enabled,
-            // MAPPS-619 / PMS-758: the DTO's half is a raw merge document, so
+            // the DTO's half is a raw merge document, so
             // the annotation below is what pins its type; the typed value this
             // page actually sends omits its `None`s to the same effect.
             branding: None,
         };
         let _branding: Option<serde_json::Value> = branding;
-        // MAPPS-635: `role_ids` on the grant route. mokosh-types exports no
+        // `role_ids` on the grant route. mokosh-types exports no
         // request DTO for it at the pinned server rev, so this names the shape
         // without gating it. Tracked separately.
         let _ = GrantPortalAccessBody {
             role_ids: Vec::new(),
         };
-        // MAPPS-775: the resolve body. `mokosh-types` exports no DTO for it at
+        // the resolve body. `mokosh-types` exports no DTO for it at
         // the pinned server rev either, so this names the shape the way the
         // grant body above does.
         let _ = ResolveAccessRequestBody { grant: true };
@@ -11625,11 +11622,11 @@ mod shared_dto_tests {
         );
     }
 
-    /// MAPPS-988: company `fax` set, clear and display, the same coverage
+    /// company `fax` set, clear and display, the same coverage
     /// `phone` has above. `validate_phone_field` is shared with Phone (it
     /// takes the field's label only for its error message), and
     /// `CompanyFormBody` has no `#[serde(skip_serializing_if)]` on `fax`, so a
-    /// cleared field always serializes as `"fax": null` per PMS-1392's
+    /// cleared field always serializes as `"fax": null`'s
     /// double-option contract, never an omitted key or an empty string.
     #[test]
     fn company_fax_sets_clears_and_serializes_like_phone() {
@@ -11743,7 +11740,7 @@ mod shared_dto_tests {
             portal_enabled,
             portal_id,
             portal_slug,
-            // MAPPS-619: the page's own mirror of the wire shape, held in
+            // the page's own mirror of the wire shape, held in
             // `hooks::branding` while the client still shadows these types.
             branding: crate::hooks::branding::CompanyBranding::default(),
         };
@@ -11804,18 +11801,18 @@ mod shared_dto_tests {
             // their own functions rather than through this one.
             phones: Vec::new(),
             companies: Vec::new(),
-            // MAPPS-251: sent as `""` rather than null when a company is
+            // sent as `""` rather than null when a company is
             // linked, so it clears a name an earlier save stored.
             company_name: company_name.unwrap_or_default(),
             notes: notes.unwrap_or_default(),
-            // MAPPS-396: the form's create-time portal-access checkbox. Sent
+            // the form's create-time portal-access checkbox. Sent
             // only when it is on, hence the `Option` where the DTO has a
             // `#[serde(default)]` `bool`.
             create_portal_access: create_portal_access.then_some(true),
         };
         let _phones: Option<Vec<mokosh_types::contacts::ContactPhoneInput>> = phones;
         let _companies: Option<Vec<mokosh_types::contacts::ContactCompanyLinkInput>> = companies;
-        // Deliberately not sent by this form: `company_id` is the pre-PMS-806
+        // Deliberately not sent by this form: `company_id` is the earlier
         // single-company mirror and `companies` above is authoritative, the
         // scalar `phone` / `mobile` / `fax` are the mirrors of `phones`, and
         // the rest has no editor on this page.
@@ -11878,7 +11875,7 @@ mod shared_dto_tests {
         let _phones: Option<Vec<mokosh_types::contacts::ContactPhoneInput>> = phones;
         let _companies: Option<Vec<mokosh_types::contacts::ContactCompanyLinkInput>> = companies;
         // The one-field PUTs: the company attach on company detail, the link
-        // half of "Create this company" (MAPPS-484), and the portal grant /
+        // half of "Create this company", and the portal grant /
         // revoke. Neither field is a double `Option` on the shared DTO, and
         // neither control sends an explicit null, so absent is the only "leave
         // it alone" this page needs.
@@ -11977,12 +11974,12 @@ mod shared_dto_tests {
             // Widened: the DTO always carries a type, and the list holds it as
             // a tag so an unknown one renders rather than failing the decode.
             contact_type: Some(contact_type.as_str().to_string()),
-            // MAPPS-456: the list's Portal Access column reads the same flag
+            // the list's Portal Access column reads the same flag
             // the detail page's card does.
             is_portal_user,
             phones: Vec::new(),
             companies: Vec::new(),
-            // MAPPS-811: the list's provenance badge (PMS-1260), decoded into
+            // the list's provenance badge, decoded into
             // its own struct field for field so a server rename fails here.
             imported_from: imported_from.map(|o| {
                 let mokosh_types::contacts::ContactOrigin {
@@ -12068,7 +12065,7 @@ mod shared_dto_tests {
         };
         // The array already arrives in `sort_order`, so the page keeps the
         // server's order rather than re-deriving it, and the row's own id is
-        // never sent back: PMS-806 replaces the list wholesale.
+        // never sent back: replaces the list wholesale.
         let _ = (id, sort_order);
     }
 
@@ -12145,7 +12142,7 @@ mod shared_dto_tests {
             company_id,
             name: name.unwrap_or_default(),
             address: address.unwrap_or_default(),
-            // PMS-1392: see the `website` / `phone` comment on the company
+            // see the `website` / `phone` comment on the company
             // form body above; this modal's PUT always sends a value too.
             phone: phone.flatten(),
             is_primary: is_primary.unwrap_or_default(),
@@ -12206,7 +12203,7 @@ mod shared_dto_tests {
     }
 }
 
-/// MAPPS-687: the two facts the gate rests on, enforced rather than reviewed.
+/// the two facts the gate rests on, enforced rather than reviewed.
 ///
 /// A source scan for the same reason the other suites on this page use one:
 /// every write here runs inside a `#[cfg(feature = "app")]` block that no host
@@ -12263,7 +12260,7 @@ mod shared_dto_guard_tests {
 
     /// Nothing this page sends is a hand-built JSON literal any more. A body
     /// built that way compiles clean against any DTO, which is the whole defect
-    /// MAPPS-685 exists to close, so its return is a failure rather than a
+    /// exists to close, so its return is a failure rather than a
     /// review note.
     #[test]
     fn no_request_body_is_a_json_literal() {
@@ -12305,10 +12302,10 @@ mod shared_dto_guard_tests {
         }
     }
 
-    /// MAPPS-701: the company read gate binds `default_billing_contact_id` off
+    /// the company read gate binds `default_billing_contact_id` off
     /// the response rather than feeding the detail struct a literal. A
     /// placeholder here compiles clean and silently puts the Billing Contact
-    /// card (MAPPS-644) back to reading "not set" for every company, which is
+    /// card back to reading "not set" for every company, which is
     /// exactly the defect that survived unnoticed until the gate was written.
     ///
     /// It WAS a placeholder for one commit: `CompanyResponse` did not declare
@@ -12338,7 +12335,7 @@ mod shared_dto_guard_tests {
     }
 }
 
-/// MAPPS-882: mokosh-server locks `first_name`/`last_name` on the same
+/// mokosh-server locks `first_name`/`last_name` on the same
 /// footing as the 5 fields already marked (`email`, `phones`, `title`,
 /// `department`, `company_name`), so the header needs the same `LockMarker`.
 #[cfg(test)]
@@ -12418,7 +12415,7 @@ mod portal_role_modal_tests {
         );
     }
 
-    /// MAPPS-1021: a pending roles resource (`None`) is not the same as an
+    /// a pending roles resource (`None`) is not the same as an
     /// empty, error-free resolution. Until the fetch resolves, the modal
     /// must not claim "no roles configured".
     #[test]

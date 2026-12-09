@@ -1,15 +1,14 @@
-//! MAPPS-619/620/621 (mokosh-branding prompts 003-005): client-side
-//! branding wire types + fetch helpers + a global signal the
-//! `AuthLayout` painter (prompt 005) reads on every render.
+//! Client-side branding wire types plus fetch helpers and a global
+//! signal the `AuthLayout` painter reads on every render.
 //!
 //! Types are shadowed here rather than pulled from the `mokosh-types`
 //! crate because the client and server crates are still built and
 //! released independently (the `Cargo.toml` pin followed the server's
-//! `mokosh-contact-login` branch during MAPPS-617 through MAPPS-621's
-//! rollout and now follows `main` again per MAPPS-726). Wire shape is
-//! the SAME `EffectiveBranding` / `TenantBranding` / `CompanyBranding`
-//! the server returns; `serde(default)` on every field lets a legacy
-//! response deserialize cleanly.
+//! `mokosh-contact-login` branch during the contact-login rollout and
+//! now follows `main` again). Wire shape is the SAME `EffectiveBranding`
+//! / `TenantBranding` / `CompanyBranding` the server returns;
+//! `serde(default)` on every field lets a legacy response deserialize
+//! cleanly.
 
 #![allow(dead_code)]
 
@@ -24,7 +23,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq, Hash)]
 // SPEC-4.10.1: the 19 optional fields; SPEC-4.10.2: None is never serialized.
 pub struct EffectiveBranding {
-    // MAPPS-618 phase B: skip_serializing_if=Option::is_none on every
+    // skip_serializing_if=Option::is_none on every
     // field. The BrandingEditor submits its FULL local state on
     // every save; the JSONB merge on the server treats a JSON null
     // as "clear this key" and an absent key as "leave untouched".
@@ -55,12 +54,11 @@ pub struct EffectiveBranding {
     pub display_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub company_name: Option<String>,
-    // MAPPS-1024: the five identity keys that drive the invoice "From"
-    // block (PMS-911 issuer::resolve: legal_name -> company_name ->
-    // tenant display name) and the invoice template choice (PMS-1006).
-    // Server already accepts them under `branding` on PUT
-    // /tenants/current; invoice_template is tenant-only per
-    // TENANT_ONLY_KEYS on the server.
+    // The five identity keys that drive the invoice "From" block
+    // (issuer::resolve: legal_name -> company_name -> tenant display
+    // name) and the invoice template choice. Server already accepts
+    // them under `branding` on PUT /tenants/current; invoice_template
+    // is tenant-only per TENANT_ONLY_KEYS on the server.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub legal_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -121,20 +119,19 @@ pub fn set_effective_branding(next: EffectiveBranding) {
     *EFFECTIVE_BRANDING.write() = next;
 }
 
-/// MAPPS-767: [`versioned_asset_url`], absolute against the API origin.
+/// [`versioned_asset_url`], absolute against the API origin.
 ///
-/// `branding.logo_url` is a PATH by design - the server's write validator
-/// pins it to `/api/v1/public/tenants/` - and the API is on a different host
+/// `branding.logo_url` is a PATH by design (the server's write validator
+/// pins it to `/api/v1/public/tenants/`) and the API is on a different host
 /// from the SPA on every deployed environment. A page rendering the path
 /// directly resolves it against its OWN origin and gets a 404, which is what
 /// the portal sign-in page did: `https://msp.a8n.systems/api/v1/public/...`
 /// where the logo lives on `api.msp.a8n.systems`.
 ///
-/// PMS-758 settled the rule and `api_origin` is the helper for it (it strips
-/// the `/api/v1` suffix, because the stored value carries its own). This
-/// wraps the two steps together so a render site cannot do one and forget the
-/// other, which is how the auth layout came to version a URL it had not yet
-/// made absolute.
+/// `api_origin` is the helper for that rule (it strips the `/api/v1` suffix,
+/// because the stored value carries its own). This wraps the two steps
+/// together so a render site cannot do one and forget the other, which is
+/// how the auth layout came to version a URL it had not yet made absolute.
 ///
 /// Empty in, empty out, so a caller with no logo renders nothing rather than
 /// a bare origin.
@@ -158,19 +155,18 @@ pub fn absolute_versioned_asset_url(url: &str, brand: &EffectiveBranding) -> Str
     }
 }
 
-/// MAPPS-635 A: append a version query param to a brand-asset URL so
-/// the browser cache misses whenever the underlying brand changes.
-/// The server serves brand assets with `Cache-Control: public,
-/// max-age=3600` + no ETag; without a version param an upload would
-/// not repaint until the hour expires. Version is a stable
-/// content-derived hash of the whole `EffectiveBranding` block, so
-/// same block → same URL → cache hit, any field change → new URL →
-/// cache miss.
+/// Append a version query param to a brand-asset URL so the browser
+/// cache misses whenever the underlying brand changes. The server
+/// serves brand assets with `Cache-Control: public, max-age=3600` +
+/// no ETag; without a version param an upload would not repaint
+/// until the hour expires. Version is a stable content-derived hash
+/// of the whole `EffectiveBranding` block, so same block → same URL
+/// → cache hit, any field change → new URL → cache miss.
 ///
 /// URL is passed through unchanged when empty or already carrying a
 /// query string with a `v` parameter (defensive: never double-tag).
-/// MAPPS-1238: that means a `v` KEY in the query, not the substring
-/// `v=` anywhere, which skipped `?rev=2` and any path containing `v=`. A
+/// That means a `v` KEY in the query, not the substring `v=`
+/// anywhere, which skipped `?rev=2` and any path containing `v=`. A
 /// bare url `/api/v1/public/tenants/{id}/logo` becomes
 /// `/api/v1/public/tenants/{id}/logo?v=<hash>`.
 pub fn versioned_asset_url(url: &str, brand: &EffectiveBranding) -> String {
@@ -202,8 +198,8 @@ fn has_version_param(url: &str) -> bool {
         .any(|pair| pair.split('=').next() == Some("v"))
 }
 
-/// What a brand without a primary or background colour has to undo
-/// (MAPPS-1238). `--accent` and `--bg` are only ever hijacked together with
+/// What a brand without a primary or background colour has to undo.
+/// `--accent` and `--bg` are only ever hijacked together with
 /// their `--brand-*` alias, so a non-empty alias means the previous brand's
 /// value is still painted and has to go, or a later brand that sets no colour
 /// keeps showing the old one until sign-out.
@@ -220,8 +216,8 @@ fn stale_brand_overrides(
     )
 }
 
-/// Write one inline style property, logging a refusal (MAPPS-1238: every
-/// result here used to be discarded).
+/// Write one inline style property, logging a refusal (every result
+/// here used to be discarded).
 #[cfg(target_arch = "wasm32")]
 fn set_style(style: &web_sys::CssStyleDeclaration, name: &str, value: &str) {
     if let Err(e) = style.set_property(name, value) {
@@ -246,7 +242,7 @@ pub fn clear_effective_branding() {
     clear_brand_css_vars();
 }
 
-/// MAPPS-621 CSS pipeline: inline the brand colors as CSS custom
+/// CSS pipeline: inline the brand colors as CSS custom
 /// properties on `<html>`. Mirrors the `hooks::theme::apply_now`
 /// pattern (accent picker uses the same lever). When
 /// `primary_color` is set the whole `text-accent` / `bg-accent` /
@@ -311,10 +307,10 @@ pub fn apply_brand_css_vars(brand: &EffectiveBranding) {
         set_style(&style, "--brand-bg", bg);
     } else {
         remove_style(&style, "--brand-bg");
-        // MAPPS-1238: the theme never writes `--bg` inline (it comes from
-        // the stylesheet, driven by the `dark` class), so the only inline
-        // `--bg` is a previous brand's. Removing it is what reverts to the
-        // theme; leaving it kept the old brand's background.
+        // The theme never writes `--bg` inline (it comes from the
+        // stylesheet, driven by the `dark` class), so the only inline
+        // `--bg` is a previous brand's. Removing it is what reverts to
+        // the theme; leaving it kept the old brand's background.
         if drop_bg {
             remove_style(&style, "--bg");
         }
@@ -328,8 +324,8 @@ pub fn apply_brand_css_vars(brand: &EffectiveBranding) {
     if let Some(body) = doc.body() {
         let body_style = body.style();
         if let Some(url) = brand.background_url.as_deref().filter(|s| !s.is_empty()) {
-            // MAPPS-767: absolute, for the same reason the logo is - a CSS
-            // `url()` resolves against the document, not the API.
+            // Absolute, for the same reason the logo is: a CSS `url()`
+            // resolves against the document, not the API.
             let versioned = absolute_versioned_asset_url(url, brand);
             let escaped = versioned.replace('"', "%22");
             set_style(
@@ -345,8 +341,8 @@ pub fn apply_brand_css_vars(brand: &EffectiveBranding) {
             remove_body_background(&body_style);
         }
     }
-    // MAPPS-1238: `--accent` is the theme's own inline value, so a previous
-    // brand's primary is undone by re-applying the user's accent, as
+    // `--accent` is the theme's own inline value, so a previous brand's
+    // primary is undone by re-applying the user's accent, as
     // `clear_brand_css_vars` does on sign-out.
     if restore_accent {
         crate::hooks::theme::apply_now();
@@ -431,7 +427,7 @@ pub fn use_apply_brand() {
     });
 }
 
-/// MAPPS-635 D1: point the browser tab title at the brand's
+/// Point the browser tab title at the brand's
 /// `display_name` (or `company_name` as a fallback) whenever the
 /// signal changes. On clear, restore the coded default "Mokosh
 /// Platform" so a returning visitor on a signed-out page reads the
@@ -464,7 +460,7 @@ pub fn apply_document_title(_brand: &EffectiveBranding) {}
 // SPEC-4.12.6: no DOM outside wasm32.
 pub fn use_apply_brand() {}
 
-/// MAPPS-621: point every `<link rel="icon">` at
+/// Point every `<link rel="icon">` at
 /// `branding.favicon_url` so the browser tab icon reflects the
 /// current brand. Falls back to the SPA's coded default (a
 /// `/favicon.svg` + `/favicon.ico` pair from `index.html`) by
@@ -498,8 +494,8 @@ pub fn apply_favicon(brand: &EffectiveBranding) {
             continue;
         };
         if let Some(url) = target {
-            // MAPPS-767: absolute, or the browser asks the SPA origin for a
-            // favicon the API serves.
+            // Absolute, or the browser asks the SPA origin for a favicon
+            // the API serves.
             let versioned = absolute_versioned_asset_url(url, brand);
             let _ = el.set_attribute("href", &versioned);
             // Clear the type hint; whatever mime the server serves
@@ -522,8 +518,8 @@ pub fn apply_favicon(brand: &EffectiveBranding) {
 // SPEC-4.12.6: no DOM outside wasm32.
 pub fn apply_favicon(_brand: &EffectiveBranding) {}
 
-/// MAPPS-767: a branding asset URL has to name the host that serves it.
-/// MAPPS-1238: the version check, the stale-override decision and the style
+/// A branding asset URL has to name the host that serves it. Covers
+/// the version check, the stale-override decision and the style
 /// writes that used to be discarded.
 #[cfg(test)]
 mod mapps_1238_tests {
@@ -662,7 +658,7 @@ mod asset_url_tests {
     }
 
     /// The versioning half is unchanged: same brand, same URL, so the browser
-    /// cache still hits between renders (MAPPS-635).
+    /// cache still hits between renders.
     #[test]
     fn the_version_is_stable_for_one_brand() {
         let b = brand();
