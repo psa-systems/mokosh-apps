@@ -27,8 +27,8 @@ API calls at all on the day of the audit; most pages call an authed
 fetch helper today. Anything below that reads as present tense is
 2026-05-06 present tense.
 
-Line-number citations have been removed rather than corrected
-(MAPPS-540). A `file.rs:line` pointer into a tree that has moved on by
+Line-number citations have been removed rather than corrected. A
+`file.rs:line` pointer into a tree that has moved on by
 a year sends a reader to the wrong code with the confidence of a
 precise reference; the file name alone is honest about what it can
 offer.
@@ -231,7 +231,7 @@ facing and should be fixed before any v1 ship; P2 / P3 are polish.
     (currently looks identical to the active ">").
 23. **Hover state on `clickable` rows** has no bg-color change,
     only cursor-pointer. Hover affordance is too subtle.
-24. **Notification bell** is wired (MAPPS-132): it fetches the in-app
+24. **Notification bell** is wired: it fetches the in-app
     inbox from `GET /notifications`, shows a dropdown panel, drives the
     red dot off the real unread count, and marks items read via
     `POST /notifications/{id}/read`.
@@ -295,8 +295,8 @@ end-to-end.
 | `/settings/notifications` | NotificationSettingsPage | `pages/settings.rs` | partial (5 email-template dead links) |
 | `/settings/integrations` | IntegrationSettingsPage | `pages/settings.rs` | partial (Connect / Configure all dead) |
 | `/settings/billing` | BillingSettingsPage | `pages/settings.rs` | partial (Manage Subscription dead) |
-| `/admin/team` | TeamPage | `pages/team.rs` | working (invite + revoke wired; PMS-247). Role picker hidden behind `ROLE_ASSIGNMENT_ENABLED=false` until full RBAC lands - invites go out as Technician (PMS-513) |
-| `/admin/tenants` | TenantManagementPage (since removed) | `pages/admin.rs` (since deleted) | retired: the route left the router with the Clients tab (`mokosh-contact-login` prompt 001) and MAPPS-944 deleted the page and `pages/admin.rs`. At the walk it was partial (dead row clicks) |
+| `/admin/team` | TeamPage | `pages/team.rs` | working (invite + revoke wired). Role picker hidden behind `ROLE_ASSIGNMENT_ENABLED=false` until full RBAC lands - invites go out as Technician |
+| `/admin/tenants` | TenantManagementPage (since removed) | `pages/admin.rs` (since deleted) | retired: the route left the router with the Clients tab (`mokosh-contact-login` prompt 001) and a later change deleted the page and `pages/admin.rs`. At the walk it was partial (dead row clicks) |
 | `/portal` | PortalHomePage | `pages/portal.rs` | working |
 | `/portal/tickets` | PortalTicketListPage | `pages/portal.rs` | partial (rows fully inert - no inner Link either) |
 | `/portal/tickets/new` | PortalTicketNewPage | `pages/portal.rs` | **broken (P0 GET-leak)** |
@@ -348,7 +348,7 @@ TableRow {
 Apply caller-side fix to: `dashboard.rs`, `tickets.rs`,
 `time.rs`, `contacts.rs`,
 `contracts.rs`, `billing.rs`, `assets.rs`,
-`knowledge_base.rs`, `admin.rs` (since deleted, MAPPS-944), `portal.rs` (since retired).
+`knowledge_base.rs`, `admin.rs` (since deleted), `portal.rs` (since retired).
 
 ### F2. `/tickets` row-click empty closure
 
