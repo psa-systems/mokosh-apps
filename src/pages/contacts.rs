@@ -1947,6 +1947,18 @@ fn phone_row_index(field: &str) -> Option<usize> {
     index.parse().ok()
 }
 
+/// Translate a server field name like `phones[0].number` into the UI row
+/// index that produced that posted entry. `row_indexes[i]` is the UI row
+/// index of the entry at posted position `i`; a blank row that was dropped
+/// before send has no posted position, so a 422 on `phones[0]` can refer
+/// to a UI row other than 0. Returns `None` when the field is not a phones
+/// index or when the server index has no mapping, which lets the caller
+/// fall through to the top-of-form banner.
+fn mapped_phone_row_index(field: &str, row_indexes: &[usize]) -> Option<usize> {
+    let server_index = phone_row_index(field)?;
+    row_indexes.get(server_index).copied()
+}
+
 /// The contacts-list Company cell suffix: "+N" for the links beyond the one
 /// shown, empty when the contact links at most one company.
 fn extra_company_suffix(total: usize) -> String {
@@ -7115,9 +7127,19 @@ fn company_rows_from_remote(
 /// The surviving entries keep their form order, which is the `sort_order`
 /// derives from the array index, and exactly one carries
 /// `is_primary` - the flagged row, or the first when none is flagged.
-fn validate_phone_rows(rows: &[PhoneRow]) -> Result<Vec<ContactPhoneBody>, Vec<String>> {
+/// The surviving entries plus the UI row index each one was built from.
+/// `row_indexes[i]` is the UI row index that produced `entries[i]`, so a
+/// server 422 on `phones[i]` can be routed back to the row the user sees.
+#[derive(Debug, Default)]
+struct ValidatedPhones {
+    entries: Vec<ContactPhoneBody>,
+    row_indexes: Vec<usize>,
+}
+
+fn validate_phone_rows(rows: &[PhoneRow]) -> Result<ValidatedPhones, Vec<String>> {
     let mut errors = vec![String::new(); rows.len()];
     let mut entries: Vec<ContactPhoneBody> = Vec::new();
+    let mut row_indexes: Vec<usize> = Vec::new();
     let mut primary_at: Option<usize> = None;
 
     for (index, row) in rows.iter().enumerate() {
@@ -7137,6 +7159,7 @@ fn validate_phone_rows(rows: &[PhoneRow]) -> Result<Vec<ContactPhoneBody>, Vec<S
                     extension: optional_string(&row.extension),
                     is_primary: false,
                 });
+                row_indexes.push(index);
             }
         }
     }
@@ -7149,7 +7172,10 @@ fn validate_phone_rows(rows: &[PhoneRow]) -> Result<Vec<ContactPhoneBody>, Vec<S
     if let Some(index) = primary_at.or(if entries.is_empty() { None } else { Some(0) }) {
         entries[index].is_primary = true;
     }
-    Ok(entries)
+    Ok(ValidatedPhones {
+        entries,
+        row_indexes,
+    })
 }
 
 /// build the request's `companies` array from the form's rows,
@@ -7347,8 +7373,8 @@ fn ContactForm(props: ContactFormProps) -> Element {
         // every phone row is validated and every failure lands in
         // that row's own slot before the submit bails once.
         let phone_rows = phones.read().clone();
-        let phone_entries = match validate_phone_rows(&phone_rows) {
-            Ok(entries) => Some(entries),
+        let phone_validated = match validate_phone_rows(&phone_rows) {
+            Ok(validated) => Some(validated),
             Err(messages) => {
                 let mut rows = phones.write();
                 for (index, message) in messages.iter().enumerate() {
@@ -7377,7 +7403,10 @@ fn ContactForm(props: ContactFormProps) -> Element {
         if guard.blocked() {
             return;
         }
-        let phone_entries = phone_entries.expect("phone rows validated above");
+        let ValidatedPhones {
+            entries: phone_entries,
+            row_indexes: phone_row_indexes,
+        } = phone_validated.expect("phone rows validated above");
         let company_entries = company_entries.expect("company rows read above");
         let type_value = type_res.expect("contact type validated above");
         is_submitting.set(true);
@@ -7458,11 +7487,16 @@ fn ContactForm(props: ContactFormProps) -> Element {
                             let mut leftover = Vec::new();
                             for fe in fields {
                                 // names a bad entry
-                                // `phones[i].number`, so route it to that row's
-                                // own slot rather than the banner.
-                                if let Some(index) = phone_row_index(&fe.field) {
+                                // `phones[i].number`, so translate the posted
+                                // index through the submit-time map to the UI
+                                // row that produced it and mark that row's own
+                                // slot. Blank rows are dropped before send, so
+                                // the posted index is not always the UI index.
+                                if let Some(ui_index) =
+                                    mapped_phone_row_index(&fe.field, &phone_row_indexes)
+                                {
                                     let mut rows = phones.write();
-                                    if let Some(row) = rows.get_mut(index) {
+                                    if let Some(row) = rows.get_mut(ui_index) {
                                         row.error = fe.message.clone();
                                         continue;
                                     }
@@ -10358,9 +10392,9 @@ mod company_source_tests {
 mod contact_child_row_tests {
     use super::{
         company_link_entries, company_rows_from_remote, extra_company_suffix, humanize_phone_type,
-        normalize_phone_type, phone_row_index, phone_rows_from_remote, primary_phone_label,
-        validate_phone_rows, CompanyRow, ContactDetail, PhoneRow, PhoneType, RemoteCompanyLink,
-        RemoteContact, RemotePhone,
+        mapped_phone_row_index, normalize_phone_type, phone_row_index, phone_rows_from_remote,
+        primary_phone_label, validate_phone_rows, CompanyRow, ContactDetail, PhoneRow, PhoneType,
+        RemoteCompanyLink, RemoteContact, RemotePhone,
     };
 
     fn row(phone_type: &str, number: &str, is_primary: bool) -> PhoneRow {
@@ -10392,30 +10426,33 @@ mod contact_child_row_tests {
     /// empty is not a number rather than an error.
     #[test]
     fn no_rows_and_blank_rows_both_save() {
-        assert!(validate_phone_rows(&[]).expect("valid").is_empty());
-        let entries = validate_phone_rows(&[row("work", "   ", false)]).expect("valid");
-        assert!(entries.is_empty());
+        let empty = validate_phone_rows(&[]).expect("valid");
+        assert!(empty.entries.is_empty());
+        assert!(empty.row_indexes.is_empty());
+        let validated = validate_phone_rows(&[row("work", "   ", false)]).expect("valid");
+        assert!(validated.entries.is_empty());
+        assert!(validated.row_indexes.is_empty());
     }
 
     /// Exactly one entry is sent primary: the flagged row, or the first when
     /// none is flagged (which is also the own promotion rule).
     #[test]
     fn exactly_one_entry_is_primary() {
-        let entries = validate_phone_rows(&[
+        let validated = validate_phone_rows(&[
             row("work", "+14155551234", false),
             row("mobile", "+14155559999", true),
         ])
         .expect("valid");
-        assert!(!entries[0].is_primary);
-        assert!(entries[1].is_primary);
+        assert!(!validated.entries[0].is_primary);
+        assert!(validated.entries[1].is_primary);
 
         let promoted = validate_phone_rows(&[
             row("work", "+14155551234", false),
             row("mobile", "+14155559999", false),
         ])
         .expect("valid");
-        assert!(promoted[0].is_primary);
-        assert!(!promoted[1].is_primary);
+        assert!(promoted.entries[0].is_primary);
+        assert!(!promoted.entries[1].is_primary);
     }
 
     /// Row order is the payload order, which is the `sort_order`
@@ -10432,14 +10469,45 @@ mod contact_child_row_tests {
             },
             row("pager", "+14155559999", false),
         ];
-        let entries = validate_phone_rows(&rows).expect("valid");
-        assert_eq!(entries[0].phone_type, PhoneType::Work);
+        let validated = validate_phone_rows(&rows).expect("valid");
+        assert_eq!(validated.entries[0].phone_type, PhoneType::Work);
         // `validate_phone_field` strips the separators and keeps what was typed.
-        assert_eq!(entries[0].number, "4155551234");
-        assert_eq!(entries[0].extension.as_deref(), Some("220"));
+        assert_eq!(validated.entries[0].number, "4155551234");
+        assert_eq!(validated.entries[0].extension.as_deref(), Some("220"));
         // An unknown type falls back to the server's own default.
-        assert_eq!(entries[1].phone_type, PhoneType::Other);
-        assert_eq!(entries[1].extension, None);
+        assert_eq!(validated.entries[1].phone_type, PhoneType::Other);
+        assert_eq!(validated.entries[1].extension, None);
+        assert_eq!(validated.row_indexes, vec![0, 1]);
+    }
+
+    /// A 422 on `phones[0].number` must mark the UI row that produced the
+    /// 0th posted entry, which with a blank row at position 0 is UI row 1.
+    /// Without the index map, the error would land on the blank row the
+    /// user never touched.
+    #[test]
+    fn mapped_phone_row_index_skips_dropped_blank_rows() {
+        let rows = [
+            row("work", "   ", false),
+            row("mobile", "+1 415 555 0100", false),
+        ];
+        let validated = validate_phone_rows(&rows).expect("valid");
+        assert_eq!(validated.entries.len(), 1);
+        assert_eq!(validated.row_indexes, vec![1]);
+        assert_eq!(
+            mapped_phone_row_index("phones[0].number", &validated.row_indexes),
+            Some(1),
+            "a 422 on the 0th posted entry routes to the UI row that produced it",
+        );
+        assert_eq!(
+            mapped_phone_row_index("phones[1].number", &validated.row_indexes),
+            None,
+            "an out-of-range server index falls through to the top-of-form banner",
+        );
+        assert_eq!(
+            mapped_phone_row_index("first_name", &validated.row_indexes),
+            None,
+            "a non-phones field name is not a phone mapping",
+        );
     }
 
     #[test]
@@ -10767,14 +10835,17 @@ mod contact_round_trip_tests {
             },
         ];
 
-        let phone_entries = validate_phone_rows(&saved_phones).expect("valid");
+        let phone_validated = validate_phone_rows(&saved_phones).expect("valid");
         let company_entries = company_link_entries(&saved_companies).expect("valid");
-        assert_eq!(phone_entries.len(), 3);
+        assert_eq!(phone_validated.entries.len(), 3);
         assert_eq!(company_entries.len(), 2);
 
         // The mirrors the server derives are ignored once the lists arrive.
-        let reloaded_phones =
-            phone_rows_from_remote(&echo_phones(&phone_entries), Some("+14155559999"), None);
+        let reloaded_phones = phone_rows_from_remote(
+            &echo_phones(&phone_validated.entries),
+            Some("+14155559999"),
+            None,
+        );
         assert_eq!(reloaded_phones, saved_phones);
 
         let reloaded_companies = company_rows_from_remote(
