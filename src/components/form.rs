@@ -4,10 +4,10 @@ use dioxus::html::{FileData, HasFileData};
 use dioxus::prelude::*;
 use std::rc::Rc;
 
-/// A [`FormEvent`]'s payload with its `value()` replaced by the sanitized one
-/// (MAPPS-582). Everything else (`valid`, `values`, `files`) delegates to the
-/// event the browser raised, so the wrapper is invisible to a call site that
-/// reads anything other than the value.
+/// A [`FormEvent`]'s payload with its `value()` replaced by the sanitized one.
+/// Everything else (`valid`, `values`, `files`) delegates to the event the
+/// browser raised, so the wrapper is invisible to a call site that reads
+/// anything other than the value.
 struct SanitizedFormData {
     value: String,
     inner: Rc<FormData>,
@@ -38,7 +38,7 @@ impl HasFileData for SanitizedFormData {
 }
 
 /// Strip invisible characters from a text event's value before it reaches the
-/// call site (MAPPS-582). This is the single choke point: every text-entry
+/// call site. This is the single choke point: every text-entry
 /// surface in the app routes through the components in this file, so a value
 /// that renders as nothing can never be read out of `e.value()` and stored.
 ///
@@ -60,7 +60,7 @@ fn sanitized(e: FormEvent) -> FormEvent {
     e.map(move |_| FormData::new(data))
 }
 
-/// Whether an `<input>` of this type gets its value sanitized (MAPPS-582).
+/// Whether an `<input>` of this type gets its value sanitized.
 ///
 /// Everything does except a password. A password may legitimately contain any
 /// character, and silently rewriting one turns a correct credential into a
@@ -71,7 +71,7 @@ fn sanitizes(field_type: &str) -> bool {
     field_type != "password"
 }
 
-/// Bind a text field so editing it clears its inline error slot (MAPPS-581).
+/// Bind a text field so editing it clears its inline error slot.
 /// An inline error describes the value that was submitted, so the next
 /// keystroke invalidates it; leaving it on screen reads as the app rejecting
 /// what the user just typed.
@@ -90,10 +90,10 @@ pub fn clear_on_edit(
     }
 }
 
-/// MAPPS-694: Enter commits an inline-create modal.
+/// Enter commits an inline-create modal.
 ///
-/// Attach to the modal BODY, never to [`Input`] - MAPPS-347 keeps handlers off
-/// the shared field, and a handler on the body means Enter commits from any
+/// Attach to the modal BODY, never to [`Input`] - the shared field keeps
+/// handlers off itself, and a handler on the body means Enter commits from any
 /// field in the modal rather than only the one it was wired to.
 /// `prevent_default` runs first, so the key never reaches the form the modal
 /// opened on top of. Opt-in per call site: a modal that does not attach this
@@ -136,7 +136,7 @@ pub struct InputProps {
     /// `maxlength` attribute for text inputs. A client-side UX nicety that
     /// stops the field from exceeding a known server limit (e.g. ticket
     /// Title at 500, contract Name at 200, company fields at 255); the server
-    /// stays the source of truth (MAPPS-210 / MAPPS-211 / MAPPS-213).
+    /// stays the source of truth.
     #[props(default)]
     maxlength: Option<i64>,
     /// Placeholder text
@@ -155,12 +155,12 @@ pub struct InputProps {
     /// always wins over the component's own rule-based validation below.
     #[props(default)]
     error: String,
-    /// Validation rules evaluated against `value` once the field is touched
-    /// (PMS-516). The first failing rule's message renders in the inline error
-    /// slot. Empty by default, so existing call sites are unaffected until they
-    /// opt in. `error` overrides these. Submit-time validation (forcing every
-    /// field to evaluate even if never focused) lands with the form submit
-    /// guard (PMS-517); this component validates on blur and on subsequent input.
+    /// Validation rules evaluated against `value` once the field is touched.
+    /// The first failing rule's message renders in the inline error slot.
+    /// Empty by default, so existing call sites are unaffected until they opt
+    /// in. `error` overrides these. Submit-time validation (forcing every
+    /// field to evaluate even if never focused) lives in the form submit
+    /// guard; this component validates on blur and on subsequent input.
     #[props(default)]
     rules: Vec<crate::utils::validation::Rule>,
     /// Help text
@@ -172,7 +172,7 @@ pub struct InputProps {
     /// Change handler
     #[props(default)]
     oninput: EventHandler<FormEvent>,
-    /// Blur passthrough (MAPPS-480). Called after the component's own
+    /// Blur passthrough. Called after the component's own
     /// `touched` bookkeeping, so a call site can act on "the user finished
     /// with this field" (the Website field probes the value it was given)
     /// without taking over the validation state. Defaults to a no-op, so a
@@ -182,13 +182,13 @@ pub struct InputProps {
     /// Stable selector for browser-automation tests (PMC-111).
     #[props(default)]
     data_testid: Option<String>,
-    /// MAPPS-314: optional `aria-label` for visually-unlabeled inputs
+    /// Optional `aria-label` for visually-unlabeled inputs
     /// (e.g. `GlobalSearch` which renders a placeholder + magnifier
     /// only). Skipped when empty so the existing per-field visible
     /// `<label for>` keeps doing the work for the common case.
     #[props(default)]
     aria_label: String,
-    /// MAPPS-694: focus this field as soon as it mounts, for a modal that
+    /// Focus this field as soon as it mounts, for a modal that
     /// opens mid-keystroke with the value already prefilled. Default false, so
     /// every existing call site is unchanged and nothing else in the app gains
     /// a focus grab.
@@ -204,10 +204,10 @@ pub struct InputProps {
 /// Text input component
 #[component]
 pub fn Input(props: InputProps) -> Element {
-    // PMS-516: component-owned validation. The field is "touched" once the user
-    // blurs it; from then on it re-validates on every keystroke so the error
-    // clears as the value is corrected. An explicit `error` prop (server field
-    // error) always wins over the rule-based message.
+    // Component-owned validation. The field is "touched" once the user blurs
+    // it; from then on it re-validates on every keystroke so the error clears
+    // as the value is corrected. An explicit `error` prop (server field error)
+    // always wins over the rule-based message.
     let mut touched = use_signal(|| false);
     // SPEC-5.26.3: explicit error, else rule message once touched.
     let shown_error = if !props.error.is_empty() {
@@ -227,10 +227,10 @@ pub fn Input(props: InputProps) -> Element {
 
     let class = format!("{} {}", input_class, props.class);
 
-    // MAPPS-582: read the field type once, out here, so the `oninput` closure
-    // captures a bool rather than the prop.
+    // Read the field type once, out here, so the `oninput` closure captures a
+    // bool rather than the prop.
     let sanitize = sanitizes(&props.r#type);
-    // MAPPS-694: same reason - the mount handler captures these, not the props.
+    // Same reason - the mount handler captures these, not the props.
     let autofocus = props.autofocus;
     let focus_name = props.name.clone();
 
@@ -248,15 +248,15 @@ pub fn Input(props: InputProps) -> Element {
                 }
             }
             // SPEC-5.26.2, SPEC-5.26.6: attribute passthrough; no HTML `required`.
-            // MAPPS-277: stop attaching the HTML5 `required` attribute, which
-            // surfaces the browser-native "Please fill out this field" tooltip
-            // on submit. Forms now route every required-field check through
-            // their own per-field validators (e.g. `validate_name_field`,
-            // MAPPS-281 trim-and-set inline error), so the cue surfaces as a
-            // styled inline error message under the field instead of the OS
-            // bubble. Keep `aria-required` so assistive tech still announces
-            // the field as required, and keep the visible asterisk in the
-            // label for sighted users.
+            // Stop attaching the HTML5 `required` attribute, which surfaces
+            // the browser-native "Please fill out this field" tooltip on
+            // submit. Forms now route every required-field check through their
+            // own per-field validators (e.g. `validate_name_field`, which
+            // trims and sets an inline error), so the cue surfaces as a styled
+            // inline error message under the field instead of the OS bubble.
+            // Keep `aria-required` so assistive tech still announces the field
+            // as required, and keep the visible asterisk in the label for
+            // sighted users.
             input {
                 id: "{props.name}",
                 name: "{props.name}",
@@ -275,7 +275,7 @@ pub fn Input(props: InputProps) -> Element {
                 aria_invalid: if shown_error.is_empty() { "false" } else { "true" },
                 aria_describedby: if shown_error.is_empty() { None } else { Some(format!("{}-error", props.name)) },
                 "data-testid": props.data_testid.as_deref(),
-                // MAPPS-694: the focus a dynamically-inserted field actually
+                // The focus a dynamically-inserted field actually
                 // gets. Same mechanism the modal panel uses to take focus on
                 // mount (`modal.rs`), so the field wins the race by mounting
                 // after the panel that would otherwise keep it.
@@ -318,7 +318,7 @@ pub fn Input(props: InputProps) -> Element {
     }
 }
 
-/// Shared date-field props (MAPPS-204). The single date-input pattern for the
+/// Shared date-field props. The single date-input pattern for the
 /// whole app: a native `<input type="date">` (calendar picker) with consistent
 /// `min`/`max` bounds so an out-of-range date is rejected by the picker rather
 /// than silently saved.
@@ -327,9 +327,9 @@ pub fn Input(props: InputProps) -> Element {
 /// - The native picker only ever yields a complete date or an empty string, so
 ///   a half-entered date can't be saved.
 /// - `required: true` marks the field with an asterisk + `aria_required` (the
-///   native HTML `required` attribute is NOT set - MAPPS-277 removed it because
-///   every form `prevent_default`s, so it would never fire). Enforcement comes
-///   from passing `rules` (PMS-516, e.g. `[Rule::Required]`), which the
+///   native HTML `required` attribute is NOT set - earlier work dropped it
+///   because every form `prevent_default`s, so it would never fire).
+///   Enforcement comes from passing `rules` (e.g. `[Rule::Required]`), which the
 ///   underlying [`Input`] validates on blur and drives into the inline error
 ///   slot; otherwise the form's submit handler is responsible for rejecting an
 ///   empty value.
@@ -347,7 +347,7 @@ pub struct DateFieldProps {
     disabled: bool,
     #[props(default)]
     error: String,
-    /// Validation rules (PMS-516); forwarded to the underlying [`Input`].
+    /// Validation rules; forwarded to the underlying [`Input`].
     #[props(default)]
     rules: Vec<crate::utils::validation::Rule>,
     #[props(default)]
@@ -363,7 +363,7 @@ pub struct DateFieldProps {
     oninput: EventHandler<FormEvent>,
 }
 
-/// The single date input used across the app (MAPPS-204). Thin wrapper over
+/// The single date input used across the app. Thin wrapper over
 /// [`Input`] that fixes `type="date"` and applies consistent bounds, so every
 /// screen's date selection looks and behaves the same.
 #[component]
@@ -405,12 +405,12 @@ pub struct TextareaProps {
     disabled: bool,
     #[props(default)]
     error: String,
-    /// Validation rules (PMS-516); see [`InputProps::rules`]. `error` overrides.
+    /// Validation rules; see [`InputProps::rules`]. `error` overrides.
     #[props(default)]
     rules: Vec<crate::utils::validation::Rule>,
     #[props(default)]
     help: String,
-    /// MAPPS-592: keep the label out of the flow while still using it.
+    /// Keep the label out of the flow while still using it.
     ///
     /// A Markdown field is a toolbar sitting directly on top of the box, and
     /// the label belongs above BOTH. Rendering it here puts it between the two,
@@ -427,7 +427,7 @@ pub struct TextareaProps {
     maxlength: Option<i64>,
     #[props(default)]
     class: String,
-    /// PMS-939: classes on the wrapper `div` around label, field and error.
+    /// Classes on the wrapper `div` around label, field and error.
     ///
     /// A field that has to fill a flex column cannot do it from the `<textarea>`
     /// alone: the wrapper is the flex item, so a `flex-1` on the field inside it
@@ -436,7 +436,7 @@ pub struct TextareaProps {
     wrapper_class: String,
     #[props(default)]
     oninput: EventHandler<FormEvent>,
-    /// MAPPS-579: keyboard shortcuts. The editor toolbar needs Cmd/Ctrl+B, I
+    /// Keyboard shortcuts. The editor toolbar needs Cmd/Ctrl+B, I
     /// and K on the body field, and the handler has to sit on the textarea
     /// itself so a shortcut only fires while the author is typing in it.
     #[props(default)]
@@ -445,7 +445,7 @@ pub struct TextareaProps {
 
 #[component]
 pub fn Textarea(props: TextareaProps) -> Element {
-    // PMS-516: component-owned validation (see `Input`). `error` overrides.
+    // Component-owned validation (see `Input`). `error` overrides.
     // SPEC-5.27.5: same error precedence and styling as Input.
     let mut touched = use_signal(|| false);
     let shown_error = if !props.error.is_empty() {
@@ -479,7 +479,7 @@ pub fn Textarea(props: TextareaProps) -> Element {
                     }
                 }
             }
-            // MAPPS-277: drop HTML5 `required` so the browser-native tooltip
+            // Drop HTML5 `required` so the browser-native tooltip
             // doesn't fire; keep `aria-required` for assistive tech and the
             // asterisk in the label for sighted users. Forms validate
             // required textareas (e.g. ticket description) in their submit
@@ -495,9 +495,9 @@ pub fn Textarea(props: TextareaProps) -> Element {
                 aria_invalid: if shown_error.is_empty() { "false" } else { "true" },
                 aria_describedby: if shown_error.is_empty() { None } else { Some(format!("{}-error", props.name)) },
                 disabled: props.disabled,
-                // MAPPS-582: same choke point as `Input`. A textarea has no
-                // password variant, so there is nothing to exempt.
-                // MAPPS-585: the value is an ATTRIBUTE, never a child.
+                // Same choke point as `Input`. A textarea has no password
+                // variant, so there is nothing to exempt.
+                // The value is an ATTRIBUTE, never a child.
                 //
                 // A `<textarea>`'s text child is its DEFAULT value: the browser
                 // copies it into `.value` only while the element is still
@@ -570,7 +570,7 @@ pub struct SelectProps {
     disabled: bool,
     #[props(default)]
     error: String,
-    /// Validation rules (PMS-516); see [`InputProps::rules`]. `error` overrides.
+    /// Validation rules; see [`InputProps::rules`]. `error` overrides.
     /// Typically `[Rule::Required]` or `[Rule::Uuid]` for a picker `<select>`.
     #[props(default)]
     rules: Vec<crate::utils::validation::Rule>,
@@ -584,7 +584,7 @@ pub struct SelectProps {
 
 #[component]
 pub fn Select(props: SelectProps) -> Element {
-    // PMS-516: component-owned validation (see `Input`). `error` overrides.
+    // Component-owned validation (see `Input`). `error` overrides.
     // SPEC-5.27.5: same error precedence and styling as Input.
     let mut touched = use_signal(|| false);
     let shown_error = if !props.error.is_empty() {
@@ -617,7 +617,7 @@ pub fn Select(props: SelectProps) -> Element {
                 }
             }
             // SPEC-5.27.6, SPEC-5.27.8: element-level value binding; change and blur wiring.
-            // MAPPS-270: bind the saved value to the `<select>` element
+            // Bind the saved value to the `<select>` element
             // itself (not just per-option `selected` attributes) so the
             // displayed choice follows the controlled `props.value` after
             // an external mutation (e.g. the ticket detail inline editors
@@ -634,7 +634,7 @@ pub fn Select(props: SelectProps) -> Element {
                 id: "{props.name}",
                 name: "{props.name}",
                 class: "{class}",
-                // MAPPS-277: aria-required only; the HTML5 `required` attr
+                // Aria-required only; the HTML5 `required` attr
                 // would surface the browser-native tooltip on submit, which
                 // the form's own validation already replaces inline.
                 aria_required: if props.required { "true" } else { "false" },
@@ -702,9 +702,9 @@ pub fn Checkbox(props: CheckboxProps) -> Element {
     // @tailwindcss/forms base layer paints the :checked state as a white
     // checkmark SVG over a `currentColor` (accent) fill, but the `bg-surface`
     // utility outranks that base rule and keeps the background light, so in
-    // light mode the white check renders white-on-white and is invisible
-    // (PMS-577). Re-assert the accent fill (and drop the border) on :checked
-    // so the checkmark has contrast in both themes.
+    // light mode the white check renders white-on-white and is invisible.
+    // Re-assert the accent fill (and drop the border) on :checked so the
+    // checkmark has contrast in both themes.
     let class = format!(
         "h-4 w-4 rounded border-line text-accent focus:ring-accent bg-surface checked:bg-accent checked:border-transparent {}",
         props.class
@@ -748,7 +748,7 @@ pub fn Checkbox(props: CheckboxProps) -> Element {
     }
 }
 
-/// File input props (MAPPS-440). The one input type `form.rs` had no component
+/// File input props. The one input type `form.rs` had no component
 /// for, so its 130-character `file:` class recipe sat copied verbatim across the
 /// onboarding logo field, the settings logo field and the JSON import picker,
 /// with nothing keeping the three in step.
@@ -776,7 +776,7 @@ pub struct FileFieldProps {
     /// Optional content between the label and the input (e.g. the current
     /// logo and its Remove button).
     preview: Option<Element>,
-    /// MAPPS-607 (kit-adoption): the picker is triggered by a synthesised
+    /// Kit-adoption: the picker is triggered by a synthesised
     /// click on this input from a sibling button. Safari discards synthetic
     /// clicks on detached inputs, so the input has to stay in the DOM but
     /// invisible. `hidden: true` renders JUST the raw input with
@@ -788,7 +788,7 @@ pub struct FileFieldProps {
     onchange: EventHandler<FormEvent>,
 }
 
-/// The single file input used across the app (MAPPS-440). Mirrors [`Input`]'s
+/// The single file input used across the app. Mirrors [`Input`]'s
 /// label + help + error structure and owns the `file:` class recipe.
 #[component]
 pub fn FileField(props: FileFieldProps) -> Element {
@@ -887,7 +887,7 @@ pub fn SearchInput(props: SearchInputProps) -> Element {
                 class: "{class}",
                 placeholder: "{props.placeholder}",
                 value: "{props.value}",
-                // MAPPS-582: a query carrying an invisible character matches
+                // A query carrying an invisible character matches
                 // nothing and reads as "the record is gone".
                 oninput: move |e: FormEvent| props.oninput.call(sanitized(e)),
                 // SPEC-5.28.7
@@ -1004,7 +1004,7 @@ mod tests {
         assert!(out.files().is_empty());
     }
 
-    /// MAPPS-582: a password may legitimately contain any character, and
+    /// A password may legitimately contain any character, and
     /// silently rewriting one turns a correct credential into a failed login
     /// with no diagnosis. `Input` gates the sanitizing on the field type, which
     /// is what exempts every password / secret / API-key field at once.
@@ -1054,7 +1054,7 @@ mod tests {
         );
     }
 
-    // -- MAPPS-694: the inline-create modal keyboard path ------------------
+    // -- the inline-create modal keyboard path ----------------------------
 
     /// A keydown as the browser delivers one, so [`submit_on_enter`] is driven
     /// rather than read.
@@ -1107,7 +1107,7 @@ mod tests {
         )
     }
 
-    /// MAPPS-694: Enter in an inline-create modal runs the create action, and
+    /// Enter in an inline-create modal runs the create action, and
     /// the key stops there. Without the `prevent_default` the same Enter is
     /// also the implicit submit of the form the modal opened on top of, so one
     /// keystroke would create the company AND submit the half-filled ticket
@@ -1169,7 +1169,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-694: the field a modal opens on says so in the markup, and every
+    /// The field a modal opens on says so in the markup, and every
     /// other field in the app is unchanged because the prop defaults off.
     #[test]
     fn autofocus_marks_only_the_field_that_asked_for_it() {
@@ -1198,7 +1198,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-966: every radio in the app is round. One `rounded` shared with
+    /// Every radio in the app is round. One `rounded` shared with
     /// the checkbox rule made each radio a small square that read as a checkbox.
     #[test]
     fn a_radio_is_round_and_a_checkbox_is_not() {
@@ -1231,7 +1231,7 @@ mod tests {
     }
 }
 
-/// MAPPS-1212: what a [`Checkbox`] bound to server state can and cannot fix.
+/// What a [`Checkbox`] bound to server state can and cannot fix.
 ///
 /// A checkbox is not a controlled input in the browser. A click toggles the DOM
 /// node's own `checked` property immediately, whatever the `checked` the vdom
