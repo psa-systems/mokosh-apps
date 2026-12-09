@@ -2323,8 +2323,10 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         spawn(async move {
             #[cfg(feature = "app")]
             {
-                // `other` carries the note; email / postal store NULL on
-                // the server, so omit it rather than send empty.
+                // SPEC-10.8.5: `note` is sent only for `other`. The server
+                // stores a trimmed note for `postal` and `other` and ignores
+                // it for `email`; `postal` has no note field in the UI per
+                // SPEC-10.8.3, so this dialog never sends one for `postal`.
                 let delivery = if method == "other" {
                     serde_json::json!({ "method": method, "note": note })
                 } else {
