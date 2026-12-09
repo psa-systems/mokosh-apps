@@ -33,7 +33,7 @@ use crate::Route;
 // SPEC-10.1.5
 const PER_PAGE: usize = 25;
 
-// Money formatting is centralized in `crate::utils::money` (MAPPS-197).
+// Money formatting is centralized in `crate::utils::money`.
 // `format_money_str` parses the server's decimal string and renders it with
 // grouped thousands + two decimals, matching projects and contracts.
 // SPEC-10.1.4
@@ -41,7 +41,7 @@ use crate::utils::money::format_money_str;
 
 /// Map the server's snake_case `PaymentMethod` tag to a readable label.
 ///
-/// MAPPS-936: parses through `mokosh_types::billing::PaymentMethod` so the
+/// parses through `mokosh_types::billing::PaymentMethod` so the
 /// vocabulary is shared with the server. An unknown value (older or newer
 /// enum variant) falls through to the raw string; the enum's `from_str`
 /// returning `None` is the "didn't match" signal.
@@ -56,7 +56,7 @@ pub(crate) fn humanize_payment_method(raw: &str) -> String {
         Some(PaymentMethod::Cash) => "Cash".to_string(),
         Some(PaymentMethod::Paypal) => "PayPal".to_string(),
         Some(PaymentMethod::Other) => "Other".to_string(),
-        // MAPPS-1228: a method this build does not know reads with its
+        // a method this build does not know reads with its
         // underscores spaced and the first letter raised, the same on every
         // page, instead of the raw token.
         None => {
@@ -82,10 +82,10 @@ fn optional_string(value: &str) -> serde_json::Value {
     }
 }
 
-/// The clear-me-explicitly helper for UPDATE bodies (MAPPS-832; matches
+/// The clear-me-explicitly helper for UPDATE bodies (matches
 /// `contacts::clearable_string`). Every update path in `billing::service` that
 /// gates on `COALESCE($n, col)` or `.is_some()` treats a JSON `null` as
-/// "leave the column alone" (PMS-952), so a `PUT` that carries `null` for a
+/// "leave the column alone", so a `PUT` that carries `null` for a
 /// user-emptied field silently keeps the old value. Returning a bare empty
 /// string here sends `""` on the wire, which is what the same server
 /// contract treats as "clear this value".
@@ -93,7 +93,7 @@ fn optional_string(value: &str) -> serde_json::Value {
 /// Use on UPDATE forms where the field is meant to be clearable. Use
 /// [`optional_string`] on CREATE forms and on UPDATE fields whose "clear"
 /// intent is deliberately not exposed (`billing_contact_id` on an invoice
-/// keeps its recipient once sent under PMS-1004).
+/// keeps its recipient once sent).
 // SPEC-10.1.3: "" clears a field on update, null leaves it unchanged.
 fn clearable_string(value: &str) -> String {
     value.trim().to_string()
@@ -106,7 +106,7 @@ fn clearable_string(value: &str) -> String {
 /// Subset of `InvoiceResponse` rendered in the list rollup. `lines` is
 /// omitted on the list endpoint, so it is not modelled here.
 /// A company option for the billing company pickers and for resolving a
-/// `company_id` to a display name (PMS-186). Sourced from
+/// `company_id` to a display name. Sourced from
 /// `GET /api/v1/contacts/companies`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct CompanyOption {
@@ -115,7 +115,7 @@ struct CompanyOption {
     name: String,
 }
 
-/// Load the tenant's companies for the billing pickers (PMS-186).
+/// Load the tenant's companies for the billing pickers.
 /// Best-effort: an empty list on error so a form still renders.
 // SPEC-10.1.16
 async fn load_companies() -> Vec<CompanyOption> {
@@ -126,13 +126,13 @@ async fn load_companies() -> Vec<CompanyOption> {
 }
 
 /// The tenant's default rate, the one the server applies when a body names
-/// none (PMS-1029): active and flagged default.
+/// none: active and flagged default.
 // SPEC-10.2.1
 fn default_tax_rate(rates: &[RemoteTaxRate]) -> Option<&RemoteTaxRate> {
     rates.iter().find(|r| r.is_default && r.is_active)
 }
 
-/// The label of the empty picker entry (MAPPS-712). Picking nothing sends no
+/// The label of the empty picker entry. Picking nothing sends no
 /// rate, and the server then applies the tenant's default, so the entry says
 /// which rate that is; a tenant with no default really gets no tax.
 // SPEC-10.2.2
@@ -144,7 +144,7 @@ fn unset_tax_rate_label(rates: &[RemoteTaxRate]) -> String {
 }
 
 /// Build `[("", default-or-no-tax), (id, "name (rate%)"), ...]` select options
-/// from a loaded tax-rate list, keeping only active rates (MAPPS-192).
+/// from a loaded tax-rate list, keeping only active rates.
 // SPEC-10.2.3
 fn tax_rate_select_options(rates: &[RemoteTaxRate]) -> Vec<SelectOption> {
     let mut opts = vec![SelectOption::new("", unset_tax_rate_label(rates))];
@@ -157,10 +157,10 @@ fn tax_rate_select_options(rates: &[RemoteTaxRate]) -> Vec<SelectOption> {
 }
 
 /// Compute a tax amount from a taxable line subtotal and a selected tax rate
-/// (MAPPS-192). `rate_id` is matched against `rates`; an empty id is the
-/// tenant's default rate, the one the server applies (MAPPS-712); an unknown
+///`rate_id` is matched against `rates`; an empty id is the
+/// tenant's default rate, the one the server applies; an unknown
 /// id, no default, or an unparseable subtotal/rate yields an empty string (no
-/// tax). Rates are stored as a percentage (PMS-339), so tax = subtotal * rate
+/// tax). Rates are stored as a percentage, so tax = subtotal * rate
 /// / 100, rounded to two decimals. A PREVIEW only: the server's figure is the
 /// one shown once the invoice is saved.
 // SPEC-10.2.4
@@ -173,7 +173,7 @@ fn computed_tax_amount(rates: &[RemoteTaxRate], rate_id: &str, subtotal: &str) -
     let Some(rate) = rate else {
         return String::new();
     };
-    // MAPPS-1228: an unparseable rate or subtotal is "no tax", as documented,
+    // an unparseable rate or subtotal is "no tax", as documented,
     // not a zero amount that reads as a computed figure.
     let (Ok(rate_pct), Ok(sub)) = (
         Decimal::from_str(rate.rate.trim()),
@@ -186,15 +186,15 @@ fn computed_tax_amount(rates: &[RemoteTaxRate], rate_id: &str, subtotal: &str) -
         );
         return String::new();
     };
-    // Half away from zero, the server's rounding (PMS-1029), so the preview
+    // Half away from zero, the server's rounding, so the preview
     // and the saved figure agree on a half cent.
     ((sub * rate_pct) / Decimal::from(100))
         .round_dp_with_strategy(2, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
         .to_string()
 }
 
-/// The tax half of an invoice body (MAPPS-712). The server derives the tax
-/// from a rate over the taxable lines (PMS-1029), and a given amount wins and
+/// The tax half of an invoice body. The server derives the tax
+/// from a rate over the taxable lines, and a given amount wins and
 /// records no rate, so a body names ONE of the two or neither.
 #[derive(Debug, PartialEq)]
 struct TaxBody {
@@ -223,7 +223,7 @@ fn tax_body_fields(rate_id: &str, override_amount: Option<&str>) -> TaxBody {
 }
 
 /// The totals row label: `Tax (13%)` when the invoice recorded a rate, the
-/// way the document prints it (PMS-1029), and a bare `Tax` when it carries a
+/// way the document prints it, and a bare `Tax` when it carries a
 /// given amount or none. The percent drops its trailing zeros (`13.0000` is
 /// `13`, `7.25` stays).
 // SPEC-10.2.6
@@ -256,11 +256,11 @@ struct RemoteInvoice {
     id: uuid::Uuid,
     #[serde(default)]
     invoice_number: String,
-    /// Resolved company display name (PMS-186); the client never shows the
+    /// Resolved company display name; the client never shows the
     /// raw `company_id` UUID.
     #[serde(default)]
     company_name: Option<String>,
-    /// MAPPS-764 / PMS-1173: who the invoice was addressed to. `None` against
+    /// who the invoice was addressed to. `None` against
     /// a server that predates the field, and on an invoice that names nobody,
     /// which the list renders the same way: there is no one to point at.
     #[serde(default)]
@@ -275,7 +275,7 @@ struct RemoteInvoice {
     total: String,
     #[serde(default)]
     balance_due: String,
-    /// PMS-1037 (MAPPS-728): derived by the server in the tenant's day, so
+    /// derived by the server in the tenant's day, so
     /// the page never computes overdue from the browser's clock.
     #[serde(default)]
     is_overdue: bool,
@@ -283,8 +283,8 @@ struct RemoteInvoice {
     days_overdue: i64,
 }
 
-/// MAPPS-728: the badge text for an overdue invoice. The day count is the
-/// server's (`days_overdue`, PMS-1037), never derived here.
+/// the badge text for an overdue invoice. The day count is the
+/// server's (`days_overdue`), never derived here.
 // SPEC-10.1.6
 pub(crate) fn overdue_label(days: i64) -> String {
     match days {
@@ -293,7 +293,7 @@ pub(crate) fn overdue_label(days: i64) -> String {
     }
 }
 
-/// MAPPS-728: the `overdue` query the list sends for the filter's three
+/// the `overdue` query the list sends for the filter's three
 /// states: everything, overdue only, not overdue.
 // SPEC-10.1.7
 pub(crate) fn overdue_query(filter: &str) -> Option<&'static str> {
@@ -304,7 +304,7 @@ pub(crate) fn overdue_query(filter: &str) -> Option<&'static str> {
     }
 }
 
-/// Load a single company's invoices for the Record Payment picker (MAPPS-191).
+/// Load a single company's invoices for the Record Payment picker.
 /// Hits `GET /invoices?company_id=<id>` (the `InvoiceFilter.company_id`
 /// filter). Best-effort: an empty list on error so the picker still renders
 /// the "(Unapplied payment)" choice.
@@ -320,7 +320,7 @@ async fn load_company_invoices(company_id: uuid::Uuid) -> Vec<RemoteInvoice> {
         })
 }
 
-/// Build the Record Payment invoice options (MAPPS-191): a leading explicit
+/// Build the Record Payment invoice options: a leading explicit
 /// "(Unapplied payment)" blank choice followed by each invoice keyed by UUID
 /// and labelled with its human number, amount, and status. Selecting from this
 /// list can only ever yield a valid UUID or the explicit blank, so the old
@@ -338,7 +338,7 @@ fn invoice_select_options(invoices: &[RemoteInvoice]) -> Vec<SelectOption> {
 /// Shared "no finance permission" state rendered by every billing list page
 /// when the current user lacks the `can_manage_billing` role set
 /// (super_admin / admin / finance). A friendly locked state rather than a
-/// bare error sentence (MAPPS-133): an icon, a clear heading, who has
+/// bare error sentence: an icon, a clear heading, who has
 /// access, and the viewer's current role for context.
 #[component]
 // SPEC-10.3.1
@@ -374,7 +374,7 @@ pub(crate) fn NoFinancePermission(title: String) -> Element {
     }
 }
 
-/// MAPPS-1228: who reaches an invoice page. `use_capability("invoices:read")`
+/// who reaches an invoice page. `use_capability("invoices:read")`
 /// is true for every staff bearer, so on its own it let a technician through to
 /// a finance-gated fetch that then failed as "Could not load invoices.". The
 /// capability answers for a contact; for staff it is the finance role.
@@ -429,18 +429,18 @@ fn use_invoice_gate() -> InvoiceGate {
 #[component]
 pub fn InvoiceListPage() -> Element {
     // mokosh-contact-login prompt 006: a contact with `invoices:read`
-    // reaches the list too; staff need the finance role (MAPPS-1228).
+    // reaches the list too; staff need the finance role.
     let gate = use_invoice_gate();
     use_page_title("Invoices");
     // SPEC-10.3.2
     // SPEC-10.3.3: customers and staff are refused with different wording.
-    // MAPPS-775: a customer and a technician are refused for different
+    // a customer and a technician are refused for different
     // reasons and need different words. `NoFinancePermission` says
     // "restricted to administrator and finance roles. Ask an
     // administrator", which is true of a technician and false of a
     // customer: they have no administrator, and the person who can change
     // this is the MSP they hired. The portal state names the MSP and
-    // offers the ask (PMS-1187).
+    // offers the ask.
     match gate {
         InvoiceGate::Open => rsx! { InvoiceListBody {} },
         InvoiceGate::PortalAccessRequired => rsx! {
@@ -460,18 +460,18 @@ fn InvoiceListBody() -> Element {
     // not exist in the codebase today; skipped gracefully.
     let staff_only =
         crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
-    // MAPPS-249: seed the company filter from `?company_id=<uuid>` so a context
+    // seed the company filter from `?company_id=<uuid>` so a context
     // card's "View All" lands here scoped to that company.
     // SPEC-10.4.1
     let mut company_filter =
         use_signal(|| crate::utils::url::current_query_param("company_id").unwrap_or_default());
     let mut status_filter = use_signal(String::new);
-    // MAPPS-728: the overdue filter, sent as `overdue=true|false` (PMS-1037).
+    // the overdue filter, sent as `overdue=true|false`.
     let mut overdue_filter = use_signal(String::new);
-    // MAPPS-1111: free-text search; the server already accepts `q` on
+    // free-text search; the server already accepts `q` on
     // `InvoiceFilter`, matching invoice number and company name.
     let mut search = use_signal(|| crate::utils::url::current_query_param("q").unwrap_or_default());
-    // MAPPS-855: debounce the search dependency so a burst of keystrokes
+    // debounce the search dependency so a burst of keystrokes
     // fires one full-page refetch per pause in typing rather than one per
     // keystroke, matching the pattern on every other list page (e.g.
     // `tickets.rs`).
@@ -491,7 +491,7 @@ fn InvoiceListBody() -> Element {
         "All companies",
     );
 
-    // MAPPS-670 (mokosh-invoices P1e): the server hides drafts from a
+    // (mokosh-invoices P1e): the server hides drafts from a
     // Contact caller, so the dropdown drops the option too - offering
     // it would let the portal filter to an always-empty list.
     // SPEC-10.4.6
@@ -526,10 +526,10 @@ fn InvoiceListBody() -> Element {
         async move {
             // SPEC-10.4.5
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the list auto-refetches
+            // subscribe to reachability so the list auto-refetches
             // the instant the server comes back (paired with the recovery poll).
             let _reachable = crate::hooks::use_server_reachable();
-            // MAPPS-604: allow either staff or contact bearer; the server
+            // allow either staff or contact bearer; the server
             // `RequireCallerContext` filters `company_id` to
             // `contact.company_scope()` when the caller is a Contact,
             // so a contact sees only their own invoices without touching
@@ -574,7 +574,7 @@ fn InvoiceListBody() -> Element {
         Some(Some(resp)) => (resp.data.clone(), resp.meta.total),
         _ => (Vec::new(), 0),
     };
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // a failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (which keeps the
     // nav + banner) instead of an empty invoices table. A fetch that fails while
     // still reachable (a 4xx) keeps the inline banner below. This page's only
@@ -619,7 +619,7 @@ fn InvoiceListBody() -> Element {
             },
         }
 
-        // MAPPS-321: scope indicator.
+        // scope indicator.
         crate::components::ContextFilterBanner {
             scope: crate::components::ContextFilterScope::Invoices,
         }
@@ -657,7 +657,7 @@ fn InvoiceListBody() -> Element {
                         page.set(1);
                     },
                 }
-                // MAPPS-728: overdue is the server's call (PMS-1037), so the
+                // overdue is the server's call, so the
                 // chip is a query filter rather than a client-side sort.
                 Select {
                     name: "overdue",
@@ -706,7 +706,7 @@ fn InvoiceListBody() -> Element {
                 if is_loading {
                     TableLoading { columns: 7, rows: 5 }
                 } else if rows.is_empty() && has_filters {
-                    // MAPPS-291 "Clear filters" affordance on the
+                    // "Clear filters" affordance on the
                     // invoices list.
                     TableEmpty {
                         columns: 7,
@@ -719,7 +719,7 @@ fn InvoiceListBody() -> Element {
                                     company_filter.set(String::new());
                                     status_filter.set(String::new());
                                     overdue_filter.set(String::new());
-                                    // MAPPS-1228: `has_filters` counts the
+                                    // `has_filters` counts the
                                     // search, so clearing must too.
                                     search.set(String::new());
                                 },
@@ -754,7 +754,7 @@ fn InvoiceListBody() -> Element {
                                 key: "{invoice.id}",
                                 id: invoice.id.to_string(),
                                 number: invoice.invoice_number,
-                                // MAPPS-764: on the contact plane the company
+                                // on the contact plane the company
                                 // is the same on every row, so the column
                                 // answers "is this one mine" instead.
                                 company: if staff_only {
@@ -781,7 +781,7 @@ fn InvoiceListBody() -> Element {
 struct InvoiceRowProps {
     id: String,
     number: String,
-    /// MAPPS-764: the Company column for staff, and who the invoice is billed
+    /// the Company column for staff, and who the invoice is billed
     /// to for a customer. One column, because on the contact plane every
     /// invoice belongs to the SAME company, so that value carries no
     /// information there while "is this one mine" is the only question the
@@ -792,7 +792,7 @@ struct InvoiceRowProps {
     total: String,
     balance: String,
     status: String,
-    /// MAPPS-728: `Some(days)` when the server says the invoice is overdue.
+    /// `Some(days)` when the server says the invoice is overdue.
     #[props(default)]
     overdue_days: Option<i64>,
 }
@@ -850,8 +850,8 @@ fn InvoiceRow(props: InvoiceRowProps) -> Element {
     }
 }
 
-/// MAPPS-735: one payment on the invoice, as `GET /invoices/{id}/payments`
-/// (server PMS-1088) lists it. The amounts are decimal strings, the way
+/// one payment on the invoice, as `GET /invoices/{id}/payments`
+/// (server) lists it. The amounts are decimal strings, the way
 /// every money field on this page arrives.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct RemoteLedgerPayment {
@@ -867,7 +867,7 @@ struct RemoteLedgerPayment {
     reference_number: Option<String>,
 }
 
-/// MAPPS-735: one refund against a payment on the invoice.
+/// one refund against a payment on the invoice.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct RemoteLedgerRefund {
     #[serde(default)]
@@ -880,7 +880,7 @@ struct RemoteLedgerRefund {
     created_at: String,
 }
 
-/// MAPPS-735: the ledger behind `amount_paid` and `balance_due`, newest
+/// the ledger behind `amount_paid` and `balance_due`, newest
 /// first, with the server's own sums so the card adds nothing. Dual-plane:
 /// a contact reads its own company's invoice on the contact bearer, and
 /// nothing internal (gateway ids, fees, notes) is in it, so one struct
@@ -898,7 +898,7 @@ struct RemoteInvoiceLedger {
 }
 
 /// The line under an invoice's number saying who issued it, or empty for
-/// one Mokosh issued (MAPPS-1147).
+/// one Mokosh issued.
 ///
 /// Empty rather than "Issued by Mokosh", because that is every invoice on
 /// every deployment that has not delegated and a line saying so on all of
@@ -933,8 +933,8 @@ pub(crate) fn issued_elsewhere_line(
 struct InvoiceDetail {
     #[serde(default)]
     invoice_number: String,
-    /// MAPPS-1147: the provider that issued this invoice, when the tenant
-    /// delegated invoicing (MAPPS-1099). `None` is "Mokosh issued it",
+    /// the provider that issued this invoice, when the tenant
+    /// delegated invoicing. `None` is "Mokosh issued it",
     /// which is every invoice on a deployment that has not turned the
     /// feature on.
     #[serde(default)]
@@ -950,7 +950,7 @@ struct InvoiceDetail {
     company_name: Option<String>,
     #[serde(default)]
     billing_contact_id: Option<uuid::Uuid>,
-    /// MAPPS-768 / PMS-1173: who the invoice is billed to, by name. The
+    /// who the invoice is billed to, by name. The
     /// contact plane gets no link to the staff contact page, so the name is
     /// the whole answer there. `None` against a server that predates it.
     #[serde(default)]
@@ -961,7 +961,7 @@ struct InvoiceDetail {
     invoice_date: Option<String>,
     #[serde(default)]
     due_date: Option<String>,
-    // MAPPS-170/PMS-333: payment terms are now a lookup FK; the response
+    // payment terms are now a lookup FK; the response
     // carries the id (for editing) and the joined name (for display).
     #[serde(default)]
     payment_term_id: Option<String>,
@@ -977,7 +977,7 @@ struct InvoiceDetail {
     total: String,
     #[serde(default)]
     amount_paid: String,
-    /// MAPPS-638: what has been credited back, so the page can say what is
+    /// what has been credited back, so the page can say what is
     /// left to credit and offer a credit note only while something is.
     #[serde(default)]
     amount_credited: String,
@@ -989,10 +989,10 @@ struct InvoiceDetail {
     notes: Option<String>,
     #[serde(default)]
     po_number: Option<String>,
-    /// PMS-1462 (MAPPS-1031): how, when and by whom the invoice was sent.
-    /// `delivery_method` is `None` on a draft and on a pre-PMS-1462 sent row
+    /// how, when and by whom the invoice was sent.
+    /// `delivery_method` is `None` on a draft and on a older sent row
     /// with no recorded delivery; `sent_at` covers all three methods (the
-    /// old email-only `emailed_at` is gone from the client, PMS-992's
+    /// old email-only `emailed_at` is gone from the client,
     /// `emailed_to` with it, now that the recipient comes from
     /// `delivery-options` instead).
     #[serde(default)]
@@ -1003,19 +1003,19 @@ struct InvoiceDetail {
     delivery_note: Option<String>,
     #[serde(default)]
     delivered_by_name: Option<String>,
-    /// PMS-1029: the rate the tax was derived from, frozen on the invoice;
+    /// the rate the tax was derived from, frozen on the invoice;
     /// both absent when the tax was a given amount.
     #[serde(default)]
     tax_rate_id: Option<uuid::Uuid>,
     /// The percent as the server's decimal string, e.g. `13.0000`.
     #[serde(default)]
     tax_rate: Option<String>,
-    /// PMS-1037 (MAPPS-728): the server's overdue call, in the tenant's day.
+    /// the server's overdue call, in the tenant's day.
     #[serde(default)]
     is_overdue: bool,
     #[serde(default)]
     days_overdue: i64,
-    /// PMS-1036 (MAPPS-727): the write-off, when there was one. The amount
+    /// the write-off, when there was one. The amount
     /// is the balance at that moment, frozen; `written_off_by_name` is the
     /// server's joined display name and absent from an older server.
     #[serde(default)]
@@ -1026,9 +1026,9 @@ struct InvoiceDetail {
     write_off_reason: Option<String>,
     #[serde(default)]
     write_off_amount: Option<String>,
-    /// PMS-1333 (MAPPS-937): the void, when there was one. No amount beside
+    /// the void, when there was one. No amount beside
     /// it, unlike the write-off above: a void says nothing was ever owed.
-    /// Absent from a server that predates PMS-1333.
+    /// Absent from a server that predates it.
     #[serde(default)]
     voided_at: Option<String>,
     #[serde(default)]
@@ -1039,11 +1039,11 @@ struct InvoiceDetail {
     lines: Option<Vec<InvoiceLine>>,
 }
 
-/// MAPPS-727: whether the server would accept a write-off. PMS-1036 moves a
+/// whether the server would accept a write-off. moves a
 /// `sent` or `partially_paid` invoice to `written_off` and refuses every other
 /// status with a 409.
 ///
-/// PMS-1334 changed what this decides rather than what it answers. It used to
+/// changed what this decides rather than what it answers. It used to
 /// decide whether the button was on the page at all, on the stance that "a
 /// control that can never work should not be on the page". The stance is now the
 /// opposite, for every action on this invoice: the control stays, greyed, with a
@@ -1054,7 +1054,7 @@ pub(crate) fn can_write_off(status: &str) -> bool {
     matches!(status, "sent" | "partially_paid")
 }
 
-/// PMS-1334: why an invoice action is unavailable, or `None` when it is
+/// why an invoice action is unavailable, or `None` when it is
 /// available. One function per action, each returning the operator-facing reason
 /// that matches what the server would refuse with, because a tooltip that
 /// disagrees with the 409 is worse than no tooltip.
@@ -1063,7 +1063,7 @@ pub(crate) fn can_write_off(status: &str) -> bool {
 /// Cloud as the reference: the item stays visible and says why. The alternative
 /// the page used was to render nothing, which is indistinguishable from a
 /// feature that does not exist.
-/// MAPPS-1005: a draft or pending invoice renders live, so its PDF opens in a
+/// a draft or pending invoice renders live, so its PDF opens in a
 /// new tab rather than saving a file; once sent, the stored bytes are a
 /// record and the button downloads them. Mirrors the `editable` check that
 /// also gates Edit and Record Payment, kept as its own function so a test
@@ -1074,7 +1074,7 @@ pub(crate) fn invoice_pdf_previews(status: &str) -> bool {
 }
 
 // SPEC-10.7.2
-/// MAPPS-1228: the typed partial-payment amount. Blank is `None`, the full
+/// the typed partial-payment amount. Blank is `None`, the full
 /// balance; a positive decimal is sent as typed; anything else is refused on
 /// the field before any request, and only that error is the field's. The
 /// server's range refusals (above the balance, below the floor) are the
@@ -1090,7 +1090,7 @@ fn parse_pay_amount(typed: &str) -> Result<Option<String>, String> {
     }
 }
 
-/// MAPPS-1228: whether a failed send is the mail relay refusing it. The
+/// whether a failed send is the mail relay refusing it. The
 /// server maps that refusal to 502 (`AppError::external_service("mail", ..)`);
 /// a 500 is a server fault and must not read as "the email was not sent".
 fn is_relay_refusal(code: u16) -> bool {
@@ -1103,7 +1103,7 @@ pub(crate) fn edit_unavailable(status: &str, paid: bool, credited: bool) -> Opti
     match status {
         "draft" | "pending" => None,
         "void" => Some("Already replaced. Amend the invoice that replaced it.".to_string()),
-        // MAPPS-1228: "Amend it" only while Amend is on offer. Otherwise Edit
+        // "Amend it" only while Amend is on offer. Otherwise Edit
         // gives Amend's own reason, so the two greyed controls never point at
         // each other.
         _ => Some(
@@ -1114,12 +1114,12 @@ pub(crate) fn edit_unavailable(status: &str, paid: bool, credited: bool) -> Opti
     }
 }
 
-/// PMS-1334: amend replaces a sent invoice with a linked draft, and the server
+/// amend replaces a sent invoice with a linked draft, and the server
 /// refuses it for anything else. `paid` and `credited` are whether either amount
 /// is above zero on the invoice, which is what makes a void wrong.
 // SPEC-10.7.3
 pub(crate) fn amend_unavailable(status: &str, paid: bool, credited: bool) -> Option<String> {
-    // PMS-1335: one statement per state. The badge handles the status; this
+    // one statement per state. The badge handles the status; this
     // helper names the next action.
     match status {
         "draft" | "pending" => Some("Not sent yet. Edit it directly.".to_string()),
@@ -1136,7 +1136,7 @@ pub(crate) fn amend_unavailable(status: &str, paid: bool, credited: bool) -> Opt
     }
 }
 
-/// MAPPS-638 / PMS-1334: a credit note corrects a frozen invoice, and only while
+/// a credit note corrects a frozen invoice, and only while
 /// something is left to credit. `left_to_credit` is the total less what is
 /// already credited, and deliberately NOT less what was paid: a paid invoice can
 /// be credited in full, which is the case where the customer is owed money back.
@@ -1150,7 +1150,7 @@ pub(crate) fn credit_note_unavailable(status: &str, left_to_credit: bool) -> Opt
     }
 }
 
-/// PMS-1036: a write-off says the customer owes this and will not pay, which is
+/// a write-off says the customer owes this and will not pay, which is
 /// only a question for an invoice that is owed.
 // SPEC-10.7.5
 pub(crate) fn write_off_unavailable(status: &str) -> Option<String> {
@@ -1164,7 +1164,7 @@ pub(crate) fn write_off_unavailable(status: &str) -> Option<String> {
     }
 }
 
-/// PMS-1333: voiding is the pre-send back-out, and PMS-1334 is the only other
+/// voiding is the pre-send back-out, is the only other
 /// way an invoice reaches `void`: sending the amendment that replaces it. So the
 /// control itself stays pre-send only, and says which instrument takes over.
 // SPEC-10.7.6
@@ -1177,9 +1177,9 @@ pub(crate) fn void_unavailable(status: &str) -> Option<String> {
     }
 }
 
-/// PMS-1334: the reason a control is greyed, with the server being unreachable
+/// the reason a control is greyed, with the server being unreachable
 /// taking precedence over any status reason, because nothing can be saved at all
-/// until it is back (MAPPS-357).
+/// until it is back.
 // SPEC-10.7.7
 pub(crate) fn action_block(
     can_mutate: bool,
@@ -1193,10 +1193,10 @@ pub(crate) fn action_block(
     }
 }
 
-/// MAPPS-727: the Details row for a written-off invoice: the amount, the
+/// the Details row for a written-off invoice: the amount, the
 /// date part of the timestamp, and who, when the server named them.
 // SPEC-10.1.8
-/// MAPPS-1228: the write-off amount as the Details row shows it. A server
+/// the write-off amount as the Details row shows it. A server
 /// that sends `written_off_at` without `write_off_amount` used to render as a
 /// real $0.00 write-off; the absence is said instead, and logged.
 pub(crate) fn write_off_amount_label(raw: Option<&str>) -> String {
@@ -1213,8 +1213,8 @@ pub(crate) fn write_off_line(amount: &str, at: Option<&str>, by: Option<&str>) -
     format!("{amount}{}", stamped_by(at, by))
 }
 
-/// MAPPS-937: the same stamp with no amount in front of it, for a void.
-/// PMS-1333 freezes no amount on a void, because nothing was ever owed, so
+/// the same stamp with no amount in front of it, for a void.
+/// freezes no amount on a void, because nothing was ever owed, so
 /// the line is the date and the person and nothing else. An empty result
 /// means the server predates the columns, and the caller renders no row.
 // SPEC-10.1.8
@@ -1240,7 +1240,7 @@ fn stamped_by(at: Option<&str>, by: Option<&str>) -> String {
 }
 
 // SPEC-10.1.9
-/// MAPPS-735: a payment method as the Payments card labels it. MAPPS-1228:
+/// a payment method as the Payments card labels it.:
 /// the same words the payments list uses (`humanize_payment_method`), so
 /// `credit_card` is "Credit Card" and `ach` is "ACH Transfer" on both pages.
 /// An empty token reads as "Payment" rather than as a blank.
@@ -1285,26 +1285,26 @@ pub(crate) fn is_zero_amount(raw: &str) -> bool {
     t.is_empty() || t.chars().all(|c| c == '0' || c == '.')
 }
 
-/// MAPPS-1031 (PMS-1462): the Details row for how an invoice or quote
+/// the Details row for how an invoice or quote
 /// reached the customer, covering the three delivery methods plus the
 /// no-record case. `None` on a draft (no `sent_at_display`);
 /// `Some("Delivery not recorded")` on a sent document from before
-/// PMS-1462 tracked the method (the server's own description of that
+/// tracked the method (the server's own description of that
 /// case, mokosh-server `src/modules/billing/models.rs`). Takes only the
-/// four fields MAPPS-1014 named: `delivery_method`, `delivery_note`,
+/// four fields named: `delivery_method`, `delivery_note`,
 /// `delivered_by_name`, `sent_at_display`; the recipient address now
 /// lives in the Send dialog's preview via `delivery-options`, not this
 /// row.
 ///
-/// MAPPS-1041: the date is PRE-FORMATTED by the caller (via
+/// the date is PRE-FORMATTED by the caller (via
 /// `fmt_user_dt_in` with the viewer's timezone + format preference), not
 /// built from the ISO UTC string here. Slicing the first 10 chars of an
 /// RFC 3339 UTC stamp returns the UTC date, which for a late-evening
 /// write-off in a non-UTC viewer's timezone rendered as the next day.
 /// `stamped_by` still slices for `write_off_line` and `voided_line`;
 /// their callers passed the raw ISO string and the dates stayed UTC in
-/// their rows, which is out of scope for MAPPS-1041 and left unchanged.
-/// MAPPS-1041: shared helper for both the invoice and quote callers. Parses
+/// their rows, which is out of scope for and left unchanged.
+/// shared helper for both the invoice and quote callers. Parses
 /// an ISO 8601 UTC string and formats it through the viewer's `tz` + format
 /// `pref` (via `fmt_user_dt_in`). Date-only fallback `"%b %d, %Y"` when no
 /// pref is set, matching the previous rendering shape (which was
@@ -1378,7 +1378,7 @@ struct InvoiceLine {
     id: uuid::Uuid,
     /// Line type as stored (e.g. `service`, `time_entry`). Carried through the
     /// edit modal so re-saving keeps a time/product line's original type
-    /// instead of flattening every line to `service` (MAPPS-234).
+    /// instead of flattening every line to `service`.
     #[serde(default)]
     line_type: String,
     #[serde(default)]
@@ -1389,12 +1389,12 @@ struct InvoiceLine {
     unit_price: String,
     #[serde(default)]
     total: String,
-    /// MAPPS-640: the catalog product this line sells, when it names one.
+    /// the catalog product this line sells, when it names one.
     /// Carried through the edit modal so re-saving keeps the reference; the
     /// price is never read back through it.
     #[serde(default)]
     product_id: Option<uuid::Uuid>,
-    /// PMS-1029: whether the rate applies to this line. Defaulted so an older
+    /// whether the rate applies to this line. Defaulted so an older
     /// server reads taxable, the server's own default.
     #[serde(default = "default_true")]
     is_taxable: bool,
@@ -1404,13 +1404,13 @@ fn default_true() -> bool {
     true
 }
 
-/// MAPPS-642: what Send mails, described from the server's own template.
+/// what Send mails, described from the server's own template.
 ///
 /// The invoice "Pay Now" mail is built in mokosh-server's billing service
-/// (`notify_invoice_pay_now`, PMS-711 and PMS-761), not by a notification
-/// rule, so `POST /notifications/preview` renders nothing for it. MAPPS-539
+/// (`notify_invoice_pay_now`), not by a notification
+/// rule, so `POST /notifications/preview` renders nothing for it.
 /// put a note under the empty response; an operator read "nothing will be
-/// sent" as "email is not configured" and filed MAPPS-642. So the page now
+/// sent" as "email is not configured" and filed. So the page now
 /// mirrors the template here and names the server's three conditions as
 /// blockers when the page can see they fail: a billing contact, an email on
 /// that contact, and a connected payment gateway. The two the page cannot
@@ -1440,15 +1440,15 @@ pub(crate) fn invoice_pay_now_preview(
     } else {
         currency.trim()
     };
-    // MAPPS-1014 (PMS-1462): the pre-send blockers banner is gone - the
+    // the pre-send blockers banner is gone - the
     // server owns the "can this invoice be emailed" rule now, and the
     // dialog's Email option carries the reason. The preview is purely
     // informational; it never predicts a refusal.
     let mut notes = Vec::new();
-    // MAPPS-1031 (PMS-1462): `recipient` comes from `GET
+    // `recipient` comes from `GET
     // /invoices/{id}/delivery-options`, which names the real billing-contact
     // address; a failed or not-yet-loaded fetch falls back to the generic
-    // label rather than blocking the preview, per MAPPS-1014's own stated
+    // label rather than blocking the preview, its own stated
     // fallback.
     let recipient = recipient
         .map(str::trim)
@@ -1472,7 +1472,7 @@ pub(crate) fn invoice_pay_now_preview(
             false
         }
     };
-    // Mirrors the server's `compose_invoice_sent` (PMS-991): the same
+    // Mirrors the server's `compose_invoice_sent`: the same
     // paragraphs in the same order, the pay paragraph only with a gateway.
     let pay = if pay_link {
         "Review the invoice and pay online here:\n\n{{portal_link}}\n\n"
@@ -1507,7 +1507,7 @@ pub(crate) fn invoice_pay_now_preview(
 }
 
 /// The billing contact: the address for the preview's recipient line, and
-/// the name for the editor's picker chip (PMS-1004).
+/// the name for the editor's picker chip.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct RemoteContactEmail {
     #[serde(default)]
@@ -1526,7 +1526,7 @@ impl RemoteContactEmail {
     }
 }
 
-/// MAPPS-1031 (PMS-1462): one method's slot in the Send dialog, from `GET
+/// one method's slot in the Send dialog, from `GET
 /// /invoices/{id}/delivery-options` (quotes: `/quotes/{id}/delivery-options`).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub(crate) struct DeliveryOption {
@@ -1547,9 +1547,9 @@ pub(crate) struct DeliveryOptionsResponse {
 }
 
 /// The slot for `method`, or `None` when the fetch failed, has not loaded,
-/// or the response did not name it (a server predating PMS-1462 sends an
+/// or the response did not name it (a server predating sends an
 /// empty list). `None` means "no opinion": the caller leaves the method
-/// selectable with no tooltip, MAPPS-1014's stated fallback.
+/// selectable with no tooltip, stated fallback.
 // SPEC-10.8.15
 pub(crate) fn find_delivery_option<'a>(
     options: Option<&'a [DeliveryOption]>,
@@ -1558,7 +1558,7 @@ pub(crate) fn find_delivery_option<'a>(
     options?.iter().find(|o| o.method == method)
 }
 
-/// The path the invoice **send** transition writes to (MAPPS-539).
+/// The path the invoice **send** transition writes to.
 ///
 /// A named helper rather than an inline `format!`, because it is what
 /// `scripts/check-email-affordance.sh` keys on. The URL shape cannot be the
@@ -1576,7 +1576,7 @@ fn invoice_send_path(id: &str) -> String {
 }
 
 /// Invoice detail page. GET `/invoices/{id}` with `lines` populated.
-/// MAPPS-643: what the page says in place of Edit, Cancel and Void once an
+/// what the page says in place of Edit, Cancel and Void once an
 /// invoice is sent. One sentence per state, in the reader's order: what
 /// the invoice is now, why nothing on it can change, then what they can do
 /// from this page. The earlier wording opened with "finalized record", said
@@ -1585,11 +1585,11 @@ fn invoice_send_path(id: &str) -> String {
 /// The actions named are the ones on this page: Record Payment and Write
 /// off in the header (write-off is finance only, so it is offered as a
 /// possibility rather than a button), and the Credit Notes card below. A
-/// written-off invoice's late payment is a recovery (PMS-1036), so that
+/// written-off invoice's late payment is a recovery, so that
 /// state says so instead of "cannot be reinstated".
 // SPEC-10.6.12
 pub(crate) fn locked_invoice_note(status: &str) -> Option<&'static str> {
-    // PMS-1335: one statement per state, no explanatory assertion. The
+    // one statement per state, no explanatory assertion. The
     // locked status reads from the badge; this note says what the actor
     // can do about it next. See docs/copy-style.md.
     match status {
@@ -1617,7 +1617,7 @@ pub struct InvoiceDetailPageProps {
     pub id: String,
 }
 
-/// MAPPS-937: the body `POST /invoices/{id}/void` takes (PMS-1333). Typed
+/// the body `POST /invoices/{id}/void` takes. Typed
 /// rather than a `json!` literal so a rename on the server is a compile error
 /// here. The reason is optional, and omitted entirely when blank.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -1627,7 +1627,7 @@ struct VoidInvoiceBody {
     reason: Option<String>,
 }
 
-/// MAPPS-666 (mokosh-invoices P1a): SPA shadow of the server's
+/// (mokosh-invoices P1a): SPA shadow of the server's
 /// `InvoicePaymentReadinessResponse`. Serde defaults everywhere so a
 /// server that predates P1a decodes to an all-off shape and the Pay
 /// button stays hidden.
@@ -1637,7 +1637,7 @@ struct PaymentReadiness {
     gateway_ready: bool,
     #[serde(default)]
     button_label: Option<String>,
-    /// MAPPS-771 / PMS-1179: every way this invoice can be paid. Empty against
+    /// every way this invoice can be paid. Empty against
     /// a server that predates the choice, which is why `button_label` is still
     /// read: `pay_options` falls back to it.
     #[serde(default)]
@@ -1646,13 +1646,13 @@ struct PaymentReadiness {
     invoice_payable: bool,
     #[serde(default)]
     balance_due_display: String,
-    /// MAPPS-673: `true` iff the caller holds `invoices:pay_partial` (or is
+    /// `true` iff the caller holds `invoices:pay_partial` (or is
     /// staff) AND the invoice is payable AND a gateway is ready. Serde default
-    /// keeps a pre-MAPPS-673 server decoding to `false`, so the amount input
+    /// keeps a older server decoding to `false`, so the amount input
     /// never renders against an old server.
     #[serde(default)]
     partial_payment_allowed: bool,
-    /// MAPPS-673: currency-formatted minimum partial-payment amount in the
+    /// currency-formatted minimum partial-payment amount in the
     /// invoice's own currency (e.g. `$1.00`, `1.00 EUR`). Rendered as help
     /// text under the amount input so the customer sees the floor before
     /// they type. `None` when partial pay is not allowed on this invoice.
@@ -1660,7 +1660,7 @@ struct PaymentReadiness {
     min_partial_amount_display: Option<String>,
 }
 
-/// MAPPS-771 / PMS-1179: one way the customer can pay, as the server sends it.
+/// one way the customer can pay, as the server sends it.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
 pub(crate) struct RemotePaymentProvider {
     #[serde(default)]
@@ -1669,9 +1669,9 @@ pub(crate) struct RemotePaymentProvider {
     pub(crate) label: String,
 }
 
-/// MAPPS-771: one Pay button.
+/// one Pay button.
 ///
-/// `provider` is `None` only against a server that predates PMS-1179, where
+/// `provider` is `None` only against a server that predates it, where
 /// the pay request names nothing and the server resolves its single active
 /// gateway - which is exactly what every client did before the choice existed.
 #[derive(Clone, Debug, PartialEq)]
@@ -1680,7 +1680,7 @@ pub(crate) struct PayOption {
     pub(crate) label: String,
 }
 
-/// MAPPS-774: whether THIS Pay button is the one starting a payment.
+/// whether THIS Pay button is the one starting a payment.
 ///
 /// One flag used to answer both "a payment is starting" and "this button is
 /// starting it", which was the same fact while there was one button. With one
@@ -1689,14 +1689,14 @@ pub(crate) struct PayOption {
 /// payment through both providers.
 ///
 /// Identified by position rather than by provider or label: the provider is
-/// absent against a server that predates PMS-1179, and two providers may carry
+/// absent against a server that predates it, and two providers may carry
 /// the same admin-set label, so neither identifies a button.
 // SPEC-10.10.3
 pub(crate) fn pay_button_loading(pending: Option<usize>, index: usize) -> bool {
     pending == Some(index)
 }
 
-/// MAPPS-771: what to render right now, including before readiness lands.
+/// what to render right now, including before readiness lands.
 ///
 /// An empty list would mean no button at all while the readiness fetch is in
 /// flight, which is a button that appears late rather than one that is
@@ -1716,14 +1716,14 @@ pub(crate) fn pay_options_for_render(
     choices.to_vec()
 }
 
-/// MAPPS-771: the Pay buttons this invoice offers.
+/// the Pay buttons this invoice offers.
 ///
 /// One per provider the tenant has connected, in the order the server sends
 /// them, each labelled by the server (the MSP's own override where they set
 /// one). The client never names a provider itself, so adding a third one is a
 /// server change alone.
 ///
-/// A server that predates PMS-1179 sends no list and one `button_label`; that
+/// A server that predates it sends no list and one `button_label`; that
 /// becomes a single option naming no provider, which is the request every
 /// client sent before the choice existed. No labels at all means nothing to
 /// offer, and the caller renders no button rather than one that cannot work.
@@ -1752,18 +1752,18 @@ pub(crate) fn pay_options(
     }
 }
 
-/// MAPPS-668 (mokosh-invoices P1c): body sent to POST /invoices/{id}/pay.
+/// (mokosh-invoices P1c): body sent to POST /invoices/{id}/pay.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 // SPEC-10.10.4: provider and amount are omitted when not chosen or typed.
 struct PayInvoiceBody {
     success_url: String,
     cancel_url: String,
-    /// MAPPS-771: which provider the customer pressed. Omitted entirely when
+    /// which provider the customer pressed. Omitted entirely when
     /// there is nothing to choose between, so the request stays byte-identical
     /// to what the server has always accepted.
     #[serde(skip_serializing_if = "Option::is_none")]
     provider: Option<String>,
-    /// MAPPS-673: partial-payment amount as a decimal string (e.g. `"25.00"`).
+    /// partial-payment amount as a decimal string (e.g. `"25.00"`).
     /// Omitted for the full-balance click, so a customer clicking Pay Now
     /// without touching the amount input still sends the byte-identical
     /// request the server accepted before this ticket. `String` on the wire
@@ -1773,14 +1773,14 @@ struct PayInvoiceBody {
     amount: Option<String>,
 }
 
-/// MAPPS-668: what the server returns from POST /invoices/{id}/pay.
+/// what the server returns from POST /invoices/{id}/pay.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct PayInvoiceResp {
     #[serde(default)]
     checkout_url: String,
 }
 
-/// MAPPS-775: the page an emailed invoice link opens, gated for a customer
+/// the page an emailed invoice link opens, gated for a customer
 /// who cannot read invoices before any of the detail's hooks run.
 ///
 /// This is where a customer actually lands. The invoice email carries a link
@@ -1797,7 +1797,7 @@ struct PayInvoiceResp {
 #[component]
 pub fn InvoiceDetailPage(props: InvoiceDetailPageProps) -> Element {
     // SPEC-10.3.4: gated before the body mounts, so no detail fetch is issued.
-    // MAPPS-1228: the list's gate, so a technician following an invoice link
+    // the list's gate, so a technician following an invoice link
     // gets the explained refusal rather than "Could not load invoice.".
     match use_invoice_gate() {
         InvoiceGate::Open => rsx! { InvoiceDetailBody { ..props } },
@@ -1824,7 +1824,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
     // exist in the codebase today; skipped gracefully.
     let staff_only =
         crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
-    // MAPPS-727: writing off is finance only on the server (PMS-1036), so
+    // writing off is finance only on the server, so
     // the action is gated on the role and not only on the staff plane; a
     // technician sees no button rather than a 403.
     // SPEC-10.3.7
@@ -1834,17 +1834,17 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         .as_ref()
         .map(|u| u.role.can_manage_billing())
         .unwrap_or(false);
-    // MAPPS-607: PMS-936 exposes `GET /invoices/{id}/pdf` behind the
+    // exposes `GET /invoices/{id}/pdf` behind the
     // `invoices:download_pdf` cap. Staff / platform sessions bypass
     // unconditionally via `use_capability`, so this button renders for
     // them without a role grant.
     let can_download_pdf = crate::hooks::capabilities::use_capability("invoices:download_pdf");
-    // MAPPS-668 (P1c): the Pay Now cap. Any caller with this can pay a
+    // (P1c): the Pay Now cap. Any caller with this can pay a
     // payable invoice; the button also gates on the readiness fetch
     // and the invoice status, so a contact without the cap sees nothing
     // and a contact with the cap on a Draft sees an inline note instead
     // of a button.
-    // MAPPS-707: Pay Now is contact-plane only. `use_capability` bypasses
+    // Pay Now is contact-plane only. `use_capability` bypasses
     // the cap check for staff/platform sessions (so admins can see every
     // read affordance), which is right for Download PDF and wrong for Pay
     // Now - clicking it as a staff caller would mint a hosted-checkout
@@ -1857,12 +1857,12 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
     let pdf_error = use_signal(String::new);
     let _id_for_pdf = props.id.clone();
     let id_for_resource = props.id.clone();
-    // MAPPS-669 (P1d): post-checkout splash flag. Read `?paid=1` off
-    // the boot-time search snapshot (the MAPPS-664 fix: the Dioxus
+    // (P1d): post-checkout splash flag. Read `?paid=1` off
+    // the boot-time search snapshot (the fix: the Dioxus
     // router strips the query on mount, so live window.location.search
     // is empty by the time this component renders).
     //
-    // MAPPS-707: only the contact plane can pay, so only the contact
+    // only the contact plane can pay, so only the contact
     // plane can land back with `?paid=1`. Gating the flag on
     // `use_is_contact_session` keeps the polling loop and the splash
     // arm off the staff detail page even if a staff caller manually
@@ -1882,7 +1882,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
             false
         }
     };
-    // MAPPS-669: polling state. When `is_paid_landing`, restart the
+    // polling state. When `is_paid_landing`, restart the
     // invoice resource every 2s until status = 'paid' or the 30s
     // budget elapses.
     let mut poll_tick = use_signal(|| 0u32);
@@ -1903,16 +1903,16 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
     });
     let mut invoice_resource = use_resource(move || {
         let id = id_for_resource.clone();
-        // MAPPS-669: read the tick so a poll_tick write restarts this
+        // read the tick so a poll_tick write restarts this
         // resource. The value itself is unused; the read is the
         // subscribe.
         let _tick = poll_tick();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the invoice auto-refetches
+            // subscribe to reachability so the invoice auto-refetches
             // the instant the server comes back (paired with the recovery poll).
             let _reachable = crate::hooks::use_server_reachable();
-            // MAPPS-665: pair with the invoice-list fetch at line 329
+            // pair with the invoice-list fetch at line 329
             // which already uses `get_authed_any` (contact-preferred
             // bearer). The detail fetch had stayed on the staff-only
             // `get_authed`, so a portal contact clicking through from
@@ -1929,7 +1929,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         }
     });
 
-    // MAPPS-1031 (PMS-1462): the Send dialog's per-method availability,
+    // the Send dialog's per-method availability,
     // recipient and refusal reason. Staff-only, the same gate as the Send
     // button itself. Reads `invoice_resource` so a restart of the invoice
     // (after Send, Void, etc.) restarts this too, the same subscribe-by-read
@@ -1954,7 +1954,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         }
     });
 
-    // MAPPS-638: the credit notes raised against this invoice. Restarted with
+    // the credit notes raised against this invoice. Restarted with
     // the invoice after one is issued, so the card and the balance agree.
     let id_for_notes = props.id.clone();
     let mut credit_notes_resource = use_resource(move || {
@@ -1966,8 +1966,8 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         }
     });
 
-    // MAPPS-735: the payments and refunds behind the balance (server
-    // PMS-1088). `get_authed_any` for the same reason the invoice uses it:
+    // the payments and refunds behind the balance.
+    // `get_authed_any` for the same reason the invoice uses it:
     // a contact reads its own invoice on the contact bearer. Reading the
     // invoice resource here subscribes this one to it, so every restart
     // the page already does (a recorded payment, a credit note, a
@@ -1992,18 +1992,18 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         }
     });
 
-    // MAPPS-158: detail-page lifecycle actions. `PUT /invoices/{id}`
+    // detail-page lifecycle actions. `PUT /invoices/{id}`
     // freezes header/line/status edits once an invoice leaves
     // draft/pending (`InvoiceStatus::is_frozen`), so Edit, Send and Void are
     // surfaced only while the invoice is editable. Record Payment
     // (`POST /payments`) is offered whenever a balance can still be
     // collected. The backend exposes no route to delete, un-send, or email an
-    // invoice, and editing line items requires a credit note (MAPPS-638, below),
+    // invoice, and editing line items requires a credit note (below),
     // so those actions are intentionally not surfaced here.
     let mut show_edit = use_signal(|| false);
     let mut show_payment = use_signal(|| false);
     let mut show_credit_note = use_signal(|| false);
-    // MAPPS-727: the write-off dialog, its required reason, and its own
+    // the write-off dialog, its required reason, and its own
     // error so a refusal lands beside the button that produced it.
     let mut show_write_off = use_signal(|| false);
     let mut write_off_reason = use_signal(String::new);
@@ -2011,44 +2011,44 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
     let id_for_write_off = props.id.clone();
     let mut busy = use_signal(|| false);
     let mut action_error = use_signal(String::new);
-    // MAPPS-672: which template to render the draft preview under. Empty
+    // which template to render the draft preview under. Empty
     // means the tenant's own setting (no `?template=` sent), matching the
-    // preview before this control existed. PMS-1006 honours `?template=`
+    // preview before this control existed. honours `?template=`
     // only while the invoice is still editable.
     let mut preview_template = use_signal(String::new);
-    // MAPPS-668 (P1c): Pay Now click state. `pay_saving` gates the button
+    // (P1c): Pay Now click state. `pay_saving` gates the button
     // while the checkout-session round trip is in flight; `pay_error`
     // surfaces a failure inline the way `action_error` and `pdf_error`
     // do.
     let mut pay_saving = use_signal(|| false);
-    // MAPPS-774: WHICH button was pressed. With one Pay button, "a payment is
+    // WHICH button was pressed. With one Pay button, "a payment is
     // starting" and "this button is starting it" were the same fact and one
-    // flag said both. MAPPS-771 made the button one per connected provider and
+    // flag said both. made the button one per connected provider and
     // kept the one flag, so pressing Pay with PayPal spun the card button too,
     // which reads as the page starting two payments.
     let mut pay_pending = use_signal(|| None::<usize>);
     let mut pay_error = use_signal(String::new);
-    // MAPPS-1228: the amount field's own error (an amount that is not a
+    // the amount field's own error (an amount that is not a
     // number), kept apart from `pay_error`, which is the banner's. Sharing
     // one signal showed every checkout failure twice and pinned it on the
     // amount field.
     let mut pay_amount_error = use_signal(String::new);
     let id_for_pay = props.id.clone();
-    // MAPPS-673: the partial-payment amount, as the customer types it. Empty
-    // = full balance (the pre-MAPPS-673 default). Kept as a String rather
+    // the partial-payment amount, as the customer types it. Empty
+    // = full balance (the older default). Kept as a String rather
     // than an f64 because JSON floats round-trip badly through Decimal and
     // the server parses the same string with the same crate; the field is
     // sanity-parsed here for the disabled-button check but the wire value
     // is what the customer typed.
     let mut pay_amount = use_signal(String::new);
 
-    // MAPPS-669 (P1d): drive the post-checkout poll. When the browser
+    // (P1d): drive the post-checkout poll. When the browser
     // lands with `?paid=1` and the invoice still reads as unpaid,
     // increment `poll_tick` every 2s for up to 30s so the invoice
     // resource restarts until the Stripe webhook has landed the
     // payment. The loop always runs; it no-ops when `is_paid_landing`
     // is false so the hook count stays stable.
-    // MAPPS-772: whether the wait is over. `is_paid_landing` reads the
+    // whether the wait is over. `is_paid_landing` reads the
     // boot-time query snapshot and stays true for the life of the page, so
     // without this the "Processing your payment" arm below kept matching after
     // the budget ran out and the spinner span forever. A customer who had just
@@ -2071,15 +2071,15 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         Some(Some(inv)) => Some(inv.clone()),
         _ => None,
     };
-    // MAPPS-642: the two conditions of the pay-now email the page can check,
+    // the two conditions of the pay-now email the page can check,
     // so Preview email can say whether Send will mail anyone. Both hooks sit
-    // before the early returns below (MAPPS-602).
-    // MAPPS-644: the invoice is read INSIDE the closure. Capturing the id
+    // before the early returns below.
+    // the invoice is read INSIDE the closure. Capturing the id
     // outside froze the value from the first render, before the invoice had
     // loaded, so the read never ran and the preview always reported the
     // contact as having no address.
     let contact_resource = use_resource(move || async move {
-        // MAPPS-772: staff only. `/contacts/contacts/{id}` is a staff route,
+        // staff only. `/contacts/contacts/{id}` is a staff route,
         // and this fetch is for the staff email preview, so on the portal
         // plane it 401d on every render - and once per poll tick during the
         // post-payment wait, which is what filled the customer's console.
@@ -2102,7 +2102,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         .ok()
     });
     let gateway_resource = use_resource(move || async move {
-        // MAPPS-772: staff only, for the same reason. A customer learns
+        // staff only, for the same reason. A customer learns
         // whether they can pay from `payment-readiness`, which serves both
         // planes; `/payment-gateways` is finance-gated and 401s for them.
         // SPEC-10.6.8
@@ -2138,7 +2138,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         .as_ref()
         .map(|i| i.status.clone())
         .unwrap_or_default();
-    // MAPPS-936: parse the server's status once through the shared enum, so
+    // parse the server's status once through the shared enum, so
     // the editable/collectible/frozen decisions below cannot drift from the
     // vocabulary mokosh-server owns (`InvoiceStatus`). An unknown value
     // (older/newer server variant) resolves to `None`, which means the
@@ -2146,7 +2146,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
     // stay off rather than guessing.
     // SPEC-10.6.9
     let parsed_status = mokosh_types::billing::InvoiceStatus::from_str(status.as_str());
-    // MAPPS-1147: issued by a provider rather than by Mokosh. The number
+    // issued by a provider rather than by Mokosh. The number
     // the customer holds is theirs, and there is no Mokosh document for it.
     let delegated_by = invoice
         .as_ref()
@@ -2173,19 +2173,19 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                 | mokosh_types::billing::InvoiceStatus::PartiallyPaid
         )
     );
-    // PMS-1334: no `write_offable` binding any more. The write-off button is on
+    // no `write_offable` binding any more. The write-off button is on
     // the page for every status now, and `write_off_unavailable` asks
     // `can_write_off` itself to decide whether it is greyed and what the reason
     // says, so a second copy of that question here would be the drift the one
     // helper exists to prevent.
-    // MAPPS-638: a credit note corrects a frozen invoice, and only while
+    // a credit note corrects a frozen invoice, and only while
     // something is left to credit: the total less what is already credited,
     // and NOT less what was paid, because a paid invoice can be credited in
     // full (that is the case where the customer is owed money back). Absent
     // rather than disabled on a draft: the server refuses to credit a
     // document that can still be edited, and a control that can never work
     // should not be on the page.
-    // MAPPS-936: use the shared `is_frozen` rule rather than re-listing its
+    // use the shared `is_frozen` rule rather than re-listing its
     // five arms here, so moving a status into or out of the frozen set is
     // one edit in mokosh-types instead of a silent drift between repos.
     let frozen = parsed_status.is_some_and(|s| s.is_frozen());
@@ -2201,12 +2201,12 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         .unwrap_or(Decimal::ZERO);
     let creditable = frozen && remaining_to_credit > Decimal::ZERO;
 
-    // PMS-580: a frozen invoice (sent and beyond) is a finalized financial
+    // a frozen invoice (sent and beyond) is a finalized financial
     // record. There is no edit / cancel / void once sent; correction goes
-    // through a credit note (MAPPS-638, the Credit Notes card). Say so inline so the
+    // through a credit note (the Credit Notes card). Say so inline so the
     // missing actions read as intentional rather than broken. Draft / pending
     // show nothing here (their actions, including Void, are available above).
-    // MAPPS-772: the locked-invoice note speaks to the MSP ("sent to your
+    // the locked-invoice note speaks to the MSP ("sent to your
     // customer", "Record a payment", "write it off"), and every action it
     // names is staff-only. A customer was being told to write off their own
     // invoice.
@@ -2220,39 +2220,39 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         .map(|c| c.to_string())
         .unwrap_or_default();
     let id_for_send = props.id.clone();
-    // PMS-1334: the amend POST needs the id inside its own spawn.
+    // the amend POST needs the id inside its own spawn.
     let id_for_amend = props.id.clone();
 
     let id_for_void = props.id.clone();
     let act_err = action_error.read().clone();
 
-    // PMS-1004: a Send the server refused with a 409 (no billing contact, or
-    // one with no address, PMS-992). The reason, kept apart from
+    // a Send the server refused with a 409 (no billing contact, or
+    // one with no address). The reason, kept apart from
     // `action_error` because it gets a panel with the ways out rather than a
     // bare banner: pick the contact here, or pick a non-email delivery from
     // the Send dialog.
     let mut send_blocked = use_signal(|| None::<String>);
-    // MAPPS-1014: the email went out and the relay refused it. Shown as a
+    // the email went out and the relay refused it. Shown as a
     // dismissable "The email was not sent." banner above the invoice with
     // an expandable detail and a Retry button that reopens the Send dialog.
     let mut send_failed = use_signal(|| None::<String>);
-    // MAPPS-1014 (PMS-1462): the delivery method the operator has picked in
+    // the delivery method the operator has picked in
     // the Send dialog, and the note (required on `other`). Carried in the
     // dialog's state and serialised onto the PUT body when the operator
     // clicks Send.
     let mut send_method = use_signal(|| "email".to_string());
     let mut send_note = use_signal(String::new);
-    // MAPPS-189: the Void button opens the styled ConfirmDialog; the void
+    // the Void button opens the styled ConfirmDialog; the void
     // request fires from `on_confirm_void` once the user confirms.
     let mut confirming_void = use_signal(|| false);
-    // MAPPS-1006: the Send button opens the styled ConfirmDialog; the send
+    // the Send button opens the styled ConfirmDialog; the send
     // request fires from `on_confirm_send` once the user confirms. Kept apart
-    // from `action_error` (MAPPS-574 pattern): a non-409 failure stays in the
+    // from `action_error` (pattern): a non-409 failure stays in the
     // dialog next to the button that produced it, rather than on the page
     // behind it.
     let mut confirming_send = use_signal(|| false);
     let mut send_error = use_signal(String::new);
-    // MAPPS-937: why, optional. The server stores a blank as none, so an
+    // why, optional. The server stores a blank as none, so an
     // operator who has nothing to say is not made to invent something; the
     // reason is worth asking for because it is the only thing on a voided
     // invoice that says what happened.
@@ -2265,8 +2265,8 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         busy.set(true);
         action_error.set(String::new());
         let reason = void_reason.read().trim().to_string();
-        // MAPPS-937: `POST /invoices/{id}/void` (PMS-1333). This used to send
-        // `PUT /invoices/{id}` with `{"status":"void"}`, which PMS-1227 made a
+        // `POST /invoices/{id}/void`. This used to send
+        // `PUT /invoices/{id}` with `{"status":"void"}`, which made a
         // 422 - voiding a draft has been broken from this page since then.
         let path = format!("/invoices/{id_for_void}/void");
         spawn(async move {
@@ -2293,7 +2293,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         });
     };
 
-    // MAPPS-1006 (PMS-1462): the Send confirmation's own request, moved out
+    // the Send confirmation's own request, moved out
     // of the header button's `onclick`. The dialog carries the delivery
     // method (`email` | `postal` | `other`) and the note; the request body
     // is `{"status": "sent", "delivery": {...}}`. A 409 ("nobody to email")
@@ -2347,7 +2347,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                         send_note.set(String::new());
                         invoice_resource.restart();
                     }
-                    // PMS-1004: a 409 is "nobody to email", and it gets the
+                    // a 409 is "nobody to email", and it gets the
                     // panel with the ways out rather than the dialog's
                     // error. Reachable only on `email`.
                     // SPEC-10.8.8
@@ -2357,10 +2357,10 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                         confirming_send.set(false);
                         send_blocked.set(Some(message));
                     }
-                    // MAPPS-1014: the relay refused the mail. Dialog
+                    // the relay refused the mail. Dialog
                     // closes; the banner above the invoice carries the
                     // SPEC-10.8.9
-                    // detail and the Retry. MAPPS-1228: 502 alone, the
+                    // detail and the Retry.: 502 alone, the
                     // status the server's mail refusal maps to
                     // (`AppError::external_service`); any other 5xx is a
                     // server fault, not an unsent email.
@@ -2382,7 +2382,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         });
     };
 
-    // MAPPS-727: the write-off POST fires from the dialog once a reason is
+    // the write-off POST fires from the dialog once a reason is
     // typed. A refusal (a 409 naming the status, a 403) stays in the dialog.
     // SPEC-10.9.5, SPEC-10.9.6, SPEC-10.9.9
     let mut on_confirm_write_off = move |_: ()| {
@@ -2416,11 +2416,11 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         });
     };
 
-    // MAPPS-1014 (PMS-1462): the explicit no-email path is now a method on
+    // the explicit no-email path is now a method on
     // the Send dialog's radio group, not a separate button. The dialog
     // handles the "same transition Send makes, with the delivery recorded"
     // case directly.
-    // PMS-1004: setting the billing contact from the blocked-send panel. A
+    // setting the billing contact from the blocked-send panel. A
     // plain field update; the operator then sends again, on purpose.
     let id_for_contact = props.id.clone();
     // SPEC-10.8.11
@@ -2455,7 +2455,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         });
     };
 
-    // MAPPS-357: primary resource is the fetched invoice (`/invoices/{id}`). A
+    // primary resource is the fetched invoice (`/invoices/{id}`). A
     // failed load while the server is flagged down is an outage, not a missing
     // invoice - render the honest unavailable state (keeps nav + banner). A
     // failure while still reachable (a 404 / 4xx) keeps the inline "Could not
@@ -2465,7 +2465,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
     let reachable = crate::hooks::use_server_reachable();
     // SPEC-10.6.15
     let can_mutate = crate::hooks::use_can_mutate();
-    // PMS-1334: every staff action on this invoice now states its own
+    // every staff action on this invoice now states its own
     // availability, so the row is the same row whatever the status and each
     // control answers "why not" on hover instead of vanishing. The reasons are
     // pure functions above, tested against what the server actually refuses.
@@ -2509,7 +2509,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
             crate::components::ContentUnavailable { title: "Invoice".to_string() }
         };
     }
-    // MAPPS-668 (P1c): snapshot the readiness fetch into locals so the
+    // (P1c): snapshot the readiness fetch into locals so the
     // button, its tooltip, and the empty-state note read one consistent
     // shape. Anything failing (server predates P1a, network hiccup,
     // JSON decode) collapses to the all-off default via serde defaults
@@ -2522,7 +2522,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
     };
     let gateway_ready = readiness.as_ref().is_some_and(|r| r.gateway_ready);
     let invoice_payable = readiness.as_ref().is_some_and(|r| r.invoice_payable);
-    // MAPPS-771: one button per connected provider. An older server sends one
+    // one button per connected provider. An older server sends one
     // label and no list, which becomes a single unnamed option.
     // SPEC-10.10.2
     let pay_choices = readiness
@@ -2533,18 +2533,18 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
     // needs words on it, and "Pay Now" is what it said before any of this.
     let pay_fallback_label = "Pay Now".to_string();
     let pay_err = pay_error.read().clone();
-    // MAPPS-936: same shared-enum route as the detail-page's status matches.
+    // same shared-enum route as the detail-page's status matches.
     let is_paid = matches!(
         mokosh_types::billing::InvoiceStatus::from_str(&status),
         Some(mokosh_types::billing::InvoiceStatus::Paid)
     );
-    // MAPPS-673: partial-payment state. The input renders only when the
+    // partial-payment state. The input renders only when the
     // server said the caller may mint a partial checkout (cap held, gateway
     // ready, invoice payable); a caller without the cap or on a paid
     // invoice never sees the input, matching the server's 403/400 shape.
     // The typed amount is a plain string on the wire (Decimal round-trips
     // badly through JSON floats) and blank means "full balance", which is
-    // the byte-identical pre-MAPPS-673 request.
+    // the byte-identical older request.
     // SPEC-10.10.7
     let partial_payment_allowed = readiness
         .as_ref()
@@ -2557,7 +2557,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         .map(|r| r.balance_due_display.clone())
         .unwrap_or_default();
 
-    // MAPPS-676: currency-mismatch warning above Pay Now.
+    // currency-mismatch warning above Pay Now.
     // `docs/mokosh-invoices/03-open-questions.md` Q10 A: the checkout
     // page charges the invoice currency correctly, but the customer's
     // card statement shows it in their bank's currency at that day's
@@ -2594,8 +2594,8 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
     };
 
     rsx! {
-        // MAPPS-727: the write-off dialog. A Modal rather than ConfirmDialog
-        // because the reason is required and typed here (PMS-1036 records it
+        // the write-off dialog. A Modal rather than ConfirmDialog
+        // because the reason is required and typed here (records it
         // as the audit trail), and ConfirmDialog carries no field.
         // SPEC-10.9.4, SPEC-10.9.7
         if show_write_off() {
@@ -2654,7 +2654,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         crate::components::ConfirmDialog {
             open: confirming_void(),
             title: "Void invoice".to_string(),
-            // PMS-1335: one short question, no explanatory assertion. The
+            // one short question, no explanatory assertion. The
             // "only a draft can be voided" rule is enforced server-side
             // and shown on the status badge; the dialog does not restate
             // it. See docs/copy-style.md.
@@ -2685,7 +2685,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                 }
             },
         }
-        // MAPPS-1006 (PMS-1462): Send is a one-way door that locks the
+        // Send is a one-way door that locks the
         // invoice, so it gets a confirmation like Void's rather than firing
         // on click. The dialog's body carries the delivery choice: Email,
         // Postal mail or Other. Email shows the message preview; Other
@@ -2693,8 +2693,8 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         {
             let method = send_method.read().clone();
             let note = send_note.read().trim().to_string();
-            // MAPPS-1031 (PMS-1462): `None` (fetch failed or has not loaded)
-            // leaves Email selectable with no tooltip, MAPPS-1014's own
+            // `None` (fetch failed or has not loaded)
+            // leaves Email selectable with no tooltip, own
             // stated fallback.
             let delivery_options = (*delivery_options_resource.read_unchecked())
                 .clone()
@@ -2861,20 +2861,20 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         }
         PageHeader {
             title: "{header_title}",
-            // MAPPS-1147: a delegated invoice has two numbers, and the one
+            // a delegated invoice has two numbers, and the one
             // in the title is not the one the customer was sent. Beside it
             // rather than instead of it: every internal reference, every
             // payment and every note still uses Mokosh's.
             // SPEC-10.6.3
             subtitle: issued_elsewhere_line(delegated_by.as_deref(), external_number.as_deref()),
-            // PMS-746: a route back to the list, matching ContractDetailPage.
+            // a route back to the list, matching ContractDetailPage.
             breadcrumbs: rsx! {
                 crate::components::Breadcrumbs {
                     items: crate::components::detail_breadcrumbs("Invoices", Route::InvoiceList {}, &header_title),
                 }
             },
             actions: rsx! {
-                // MAPPS-668 (P1c): Pay Now, contact-plane only via the
+                // (P1c): Pay Now, contact-plane only via the
                 // `invoices:pay` cap. Gated to render on invoices whose
                 // status can still receive a payment (mirrors the
                 // server's InvoiceStatus refusal set on
@@ -2889,12 +2889,12 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                 // SPEC-10.10.1
                 if can_pay && !is_paid {
                     if invoice_payable {
-                        // MAPPS-673: the partial-payment amount input. Only
+                        // the partial-payment amount input. Only
                         // rendered when the caller holds `invoices:pay_partial`
                         // AND the invoice is payable AND a gateway is ready
                         // (`partial_payment_allowed` bundles all three). Blank
                         // means "full balance", which is the byte-identical
-                        // pre-MAPPS-673 pay request; a value below the tenant's
+                        // older pay request; a value below the tenant's
                         // floor or above `balance_due` is refused server-side
                         // and surfaced through `pay_error`.
                         // SPEC-10.10.7
@@ -2927,7 +2927,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                 }
                             }
                         }
-                        // MAPPS-771: one button per provider the tenant has
+                        // one button per provider the tenant has
                         // connected. With one connected this renders exactly
                         // what it always did; with two the customer chooses,
                         // and the choice rides on the pay request.
@@ -2942,10 +2942,10 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                 let id_for_pay = id_for_pay.clone();
                                 let chosen_provider = option.provider.clone();
                                 let label = option.label.clone();
-                                // MAPPS-774: the position in the rendered list
+                                // the position in the rendered list
                                 // rather than the provider or the label. The
                                 // provider is absent against a server that
-                                // predates PMS-1179, and two providers may
+                                // predates it, and two providers may
                                 // carry the same admin-set label, so neither
                                 // identifies a button; the position always
                                 // does, and the list is derived fresh from the
@@ -2983,14 +2983,14 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                             pay_saving.set(true);
                                             pay_pending.set(Some(index));
                                             let id = id_for_pay.clone();
-                                            // MAPPS-771: captured per button, so the
+                                            // captured per button, so the
                                             // request names the one that was pressed.
                                             let chosen_provider = chosen_provider.clone();
                                             spawn(async move {
                                                 #[cfg(feature = "app")]
                                                 {
                                                     let origin = crate::platform::location::origin().unwrap_or_default();
-                                                    // MAPPS-762: the provider sends the
+                                                    // the provider sends the
                                                     // customer back here after they pay,
                                                     // so the path is taken FROM THE ROUTER
                                                     // rather than typed. It used to read
@@ -3002,17 +3002,17 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                                     // this route now moves the return URL
                                                     // with it.
                                                     let path = Route::InvoiceDetail { id: id.clone() }.to_string();
-                                                    // MAPPS-673: the amount the customer
+                                                    // the amount the customer
                                                     // typed, if any. Blank stays `None`,
                                                     // which is the byte-identical
-                                                    // pre-MAPPS-673 full-balance request.
+                                                    // older full-balance request.
                                                     // SPEC-10.10.4
                                                     let amount = parse_pay_amount(&pay_amount.read())
                                                         .unwrap_or_default();
                                                     let body = PayInvoiceBody {
                                                         success_url: format!("{origin}{path}?paid=1"),
                                                         cancel_url: format!("{origin}{path}"),
-                                                        // MAPPS-771: the button the
+                                                        // the button the
                                                         // customer actually pressed.
                                                         provider: chosen_provider.clone(),
                                                         amount,
@@ -3071,14 +3071,14 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                         }
                     }
                 }
-                // MAPPS-641: the document. A sent invoice's PDF is the bytes
-                // stored when it was sent (PMS-959), carrying the identity of
-                // that day (PMS-911); a draft renders live and is a preview.
+                // the document. A sent invoice's PDF is the bytes
+                // stored when it was sent, carrying the identity of
+                // that day; a draft renders live and is a preview.
                 // The two must not read the same, or a draft PDF becomes a
                 // record in somebody's mind. `can_download_pdf` gates the
                 // contact plane; staff+platform pass through `use_capability`
                 // unconditionally.
-                // MAPPS-1147: not for an invoice the provider issued. There
+                // not for an invoice the provider issued. There
                 // is no Mokosh document for one, the server refuses the
                 // route, and offering the button would promise a copy of
                 // something that was never rendered here.
@@ -3104,7 +3104,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                     }
                 }
                 if staff_only {
-                    // PMS-1334: Edit is visible on a sent invoice and greyed,
+                    // Edit is visible on a sent invoice and greyed,
                     // pointing at Amend. It used to be absent, which is how an
                     // operator came away thinking a sent invoice has no
                     // correction path at all.
@@ -3119,7 +3119,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                         },
                         "Edit"
                     }
-                    // PMS-1334: the correction for a sent invoice. Creates a
+                    // the correction for a sent invoice. Creates a
                     // linked draft and changes nothing about this invoice until
                     // that draft is sent, which is why the label is Amend and
                     // not Replace: nothing is replaced yet.
@@ -3178,10 +3178,10 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                     Button {
                         variant: ButtonVariant::Primary,
                         loading: *busy.read(),
-                        // MAPPS-357: block sending while the server is down.
+                        // block sending while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't send while the server is unreachable".to_string()),
-                        // MAPPS-1006: only opens the confirmation; the actual
+                        // only opens the confirmation; the actual
                         // send request moved to `on_confirm_send`.
                         onclick: move |_| {
                             if !*busy.read() {
@@ -3196,7 +3196,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                 if collectible && staff_only {
                     Button {
                         variant: ButtonVariant::Secondary,
-                        // MAPPS-357: block recording a payment while down.
+                        // block recording a payment while down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't record a payment while the server is unreachable".to_string()),
                         onclick: move |_| {
@@ -3206,7 +3206,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                         "Record Payment"
                     }
                 }
-                // MAPPS-727 (PMS-1036): the bad-debt record for a sent
+                // the bad-debt record for a sent
                 // balance that will not be paid. Finance only, like the
                 // route.
                 // SPEC-10.3.7
@@ -3224,10 +3224,10 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                         "Write off"
                     }
                 }
-                // PMS-953 (MAPPS-638): a credit note is the correction path
+                // a credit note is the correction path
                 // for a frozen invoice. Staff-only per the contact-login
                 // stance; contact plane never issues a credit note.
-                // PMS-1334: the ONE credit-note entry point. The Credit Notes
+                // the ONE credit-note entry point. The Credit Notes
                 // card below used to carry a second button opening this same
                 // modal, which is the duplicate entry point the issue names;
                 // actions live in this row, and the card lists what came of them.
@@ -3248,7 +3248,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                     Button {
                         variant: ButtonVariant::Danger,
                         loading: *busy.read(),
-                        // PMS-580 said what Void is for; PMS-1334 keeps the
+                        // said what Void is for; keeps the
                         // control on the page past `pending` and lets the reason
                         // say which instrument takes over, rather than the
                         // operator inferring it from an absence.
@@ -3268,7 +3268,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
             },
         }
 
-        // PMS-580: explain why a finalized invoice exposes no edit / cancel /
+        // explain why a finalized invoice exposes no edit / cancel /
         // void actions.
         if let Some(note) = frozen_note {
             div {
@@ -3276,7 +3276,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                 "{note}"
             }
         }
-        // MAPPS-772: the customer came back from the provider, we waited, and
+        // the customer came back from the provider, we waited, and
         // the payment has still not reached the invoice. Saying nothing leaves
         // them looking at an unpaid invoice they know they paid, which is the
         // moment someone pays twice.
@@ -3292,21 +3292,21 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         if !act_err.is_empty() {
             ErrorBanner { class: "mb-3", "{act_err}" }
         }
-        // MAPPS-607: PDF download failures land inline just like the
+        // PDF download failures land inline just like the
         // action errors above. Kept separate so a lifecycle-action
         // toast and a PDF fetch failure do not fight for the same
         // banner slot.
         if !pdf_error.read().is_empty() {
             ErrorBanner { class: "mb-3", "{pdf_error}" }
         }
-        // MAPPS-668 (P1c): checkout-session failures surface on the
+        // (P1c): checkout-session failures surface on the
         // same page the button lives on. Kept separate from the two
         // above for the same reason.
         if !pay_err.is_empty() {
             ErrorBanner { class: "mb-3", "{pay_err}" }
         }
 
-        // MAPPS-676: the browser-locale currency-mismatch cue. Rendered
+        // the browser-locale currency-mismatch cue. Rendered
         // only when Pay Now itself is (see `currency_mismatch_note`),
         // so a customer who cannot pay never sees a note about being
         // charged.
@@ -3316,7 +3316,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
             }
         }
 
-        // PMS-1004 (PMS-1462): the server refused Send with a 409 because
+        // the server refused Send with a 409 because
         // email is impossible (no billing contact or no address). The panel
         // offers the ways out it points at, in place; the operator can
         // also just open Send again and pick postal / other.
@@ -3348,7 +3348,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                 }
             }
         }
-        // MAPPS-1014: the email went out and the relay refused it. The
+        // the email went out and the relay refused it. The
         // dialog closed with the mail unsent, and the banner carries the
         // reason + a Retry that reopens Send with the method and note
         // the operator had.
@@ -3387,7 +3387,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
         // SPEC-10.6.2
         match &*snap {
             None => rsx! {
-                // PMS-353
+                //
                 crate::components::DetailSkeleton {}
             },
             Some(None) => rsx! {
@@ -3404,7 +3404,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
             },
             // SPEC-10.6.14
             Some(Some(inv)) if is_paid_landing && !poll_expired() && inv.status != "paid" => rsx! {
-                // MAPPS-669 (P1d): post-checkout splash. The Stripe /
+                // (P1d): post-checkout splash. The Stripe /
                 // PayPal webhook writes the payment; until the tick
                 // catches up we keep the invoice body hidden so the
                 // customer sees "processing", not "still unpaid, click
@@ -3439,7 +3439,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                     .filter(|s| !s.is_empty())
                     .unwrap_or_else(|| "View company".to_string());
                 let billing_contact_id = inv.billing_contact_id.map(|c| c.to_string());
-                // MAPPS-768 / PMS-1173: the name, for the contact plane, which
+                // the name, for the contact plane, which
                 // gets no link to follow. Empty against a server that predates
                 // the field, and the cell then renders a dash.
                 let billing_contact_name = inv.billing_contact_name.clone().unwrap_or_default();
@@ -3451,7 +3451,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                     inv.delivered_by_name.as_deref(),
                     sent_at_display.as_deref(),
                 );
-                // MAPPS-727: the write-off block, when there was one.
+                // the write-off block, when there was one.
                 // SPEC-10.11.8
                 let write_off = inv.written_off_at.as_deref().map(|at| {
                     write_off_line(
@@ -3461,8 +3461,8 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                     )
                 });
                 let write_off_reason_text = inv.write_off_reason.clone().unwrap_or_default();
-                // MAPPS-937: the void block, the write-off's shape with no
-                // amount. A server that predates PMS-1333 sends neither field,
+                // the void block, the write-off's shape with no
+                // amount. A server that predates it sends neither field,
                 // so the line comes back empty and no row is rendered.
                 let voided = inv
                     .voided_at
@@ -3481,7 +3481,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                 let amount_credited = format_money_str(&inv.amount_credited);
                 let balance_due = format_money_str(&inv.balance_due);
                 rsx! {
-                    // MAPPS-672: on a draft, try another template before
+                    // on a draft, try another template before
                     // committing to it in settings. Nothing is saved.
                     // SPEC-10.11.2
                     if can_download_pdf && editable {
@@ -3634,9 +3634,9 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                 }
                             }
 
-                            // MAPPS-638: the corrections raised against this
+                            // the corrections raised against this
                             // invoice, and the place to raise one.
-                            // MAPPS-735: the Payments card. Rendered only once
+                            // the Payments card. Rendered only once
                             // the ledger has loaded; a refused or failed read
                             // (a technician's 403 from the inline finance gate,
                             // an older server) shows nothing, because the
@@ -3680,7 +3680,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                             Card { title: "Credit Notes",
                                 {
                                     let notes_snap = credit_notes_resource.read_unchecked().clone();
-                                    // MAPPS-1230: a failed read is not "no credit notes".
+                                    // a failed read is not "no credit notes".
                                     let notes_failed = matches!(notes_snap, Some(None));
                                     let notes = notes_snap.flatten().unwrap_or_default();
                                     rsx! {
@@ -3714,7 +3714,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                                                 rsx! { Badge { variant, "{label}" } }
                                                             }
                                                         }
-                                                        // MAPPS-1180: who issued it, when delegated to Xero/QuickBooks.
+                                                        // who issued it, when delegated to Xero/QuickBooks.
                                                         // Empty for a Mokosh-issued note, same convention as the
                                                         // invoice subtitle.
                                                         {
@@ -3729,7 +3729,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                                 }
                                             }
                                         }
-                                        // PMS-1334: no button here. This card had
+                                        // no button here. This card had
                                         // one opening the same modal as the action
                                         // row above, which is the duplicate entry
                                         // point the issue names: two controls, one
@@ -3761,7 +3761,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                         div { class: "flex justify-between",
                                             dt { class: "text-muted", "Company" }
                                             dd {
-                                                // MAPPS-768: same reason as the
+                                                // same reason as the
                                                 // billing contact below. The
                                                 // company page is staff-only,
                                                 // and it is the customer's own
@@ -3809,7 +3809,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                             }
                                         }
                                     }
-                                    // MAPPS-768: a portal customer was offered
+                                    // a portal customer was offered
                                     // "View contact", which is the STAFF
                                     // contacts page. Following it landed them
                                     // on "Contact not found" with Edit and
@@ -3894,7 +3894,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
             }
         }
 
-        // MAPPS-638: the create form. Mounted here and nowhere else, because a
+        // the create form. Mounted here and nowhere else, because a
         // credit note is always about one invoice.
         // SPEC-10.9.10
         if *show_credit_note.read() {
@@ -3924,23 +3924,23 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
 #[component]
 // SPEC-10.12.1
 pub fn InvoiceNewPage() -> Element {
-    // MAPPS-300: pre-fill `company_id` from the URL so the Company detail
+    // pre-fill `company_id` from the URL so the Company detail
     // "New Invoice" CTA lands on a form already scoped to that company.
     let mut company_id =
         use_signal(|| crate::utils::url::current_query_param("company_id").unwrap_or_default());
     let mut company_name = use_signal(String::new);
-    // PMS-1004: the contact the invoice is emailed to. Optional here (the
+    // the contact the invoice is emailed to. Optional here (the
     // company's default billing contact covers it), scoped to the company.
     let mut billing_contact_id = use_signal(String::new);
     let mut billing_contact_name = use_signal(String::new);
     let mut invoice_date = use_signal(String::new);
     let mut due_date = use_signal(String::new);
-    // MAPPS-662: the payment term, seeded with the tenant's default once the
+    // the payment term, seeded with the tenant's default once the
     // lookup loads. The due date may be left blank; the server derives it
-    // from the invoice date plus the term's days (PMS-990).
+    // from the invoice date plus the term's days.
     let mut payment_term_id = use_signal(String::new);
     let mut term_seeded = use_signal(|| false);
-    // MAPPS-940: shared payment-terms cache, not a per-form fetch.
+    // shared payment-terms cache, not a per-form fetch.
     let terms_resource = crate::hooks::use_payment_terms(true);
     let terms: Vec<PaymentTermOpt> = terms_resource.read_unchecked().clone().unwrap_or_default();
     // SPEC-10.12.1
@@ -3963,10 +3963,10 @@ pub fn InvoiceNewPage() -> Element {
     let mut line_description = use_signal(String::new);
     let mut line_quantity = use_signal(|| "1".to_string());
     let mut line_unit_price = use_signal(String::new);
-    // MAPPS-640: the catalog product the line sells, when one was picked.
+    // the catalog product the line sells, when one was picked.
     let mut line_product_id = use_signal(String::new);
     let mut line_product_name = use_signal(String::new);
-    // MAPPS-712: whether the rate applies to the line. A product line follows
+    // whether the rate applies to the line. A product line follows
     // the product's own flag, which the server copies and the form shows
     // read-only.
     let mut line_is_taxable = use_signal(|| true);
@@ -3978,19 +3978,19 @@ pub fn InvoiceNewPage() -> Element {
     let mut is_generating = use_signal(|| false);
     let mut error = use_signal(String::new);
     // Per-field messages so a bad value is flagged at the field rather than
-    // surfaced only as the generic 422 banner (MAPPS-214).
+    // surfaced only as the generic 422 banner.
     let mut due_date_error = use_signal(String::new);
     let mut quantity_error = use_signal(String::new);
     let mut unit_price_error = use_signal(String::new);
-    // PMS-518: per-field slots for the fields that previously shared the banner.
+    // per-field slots for the fields that previously shared the banner.
     let mut invoice_date_error = use_signal(String::new);
     let mut line_description_error = use_signal(String::new);
-    // PMS-579: company validation now renders inline under the CompanyPicker
+    // company validation now renders inline under the CompanyPicker
     // (which forwards it to its wrapped Input) instead of the form-level banner,
     // matching every other required field. Shared by both submit paths.
     let mut company_error = use_signal(String::new);
 
-    // MAPPS-940: shared tax-rates cache, not a per-form fetch.
+    // shared tax-rates cache, not a per-form fetch.
     let tax_rates_resource = crate::hooks::use_tax_rates(true);
     let tax_rate_options = tax_rate_select_options(
         &tax_rates_resource
@@ -4002,7 +4002,7 @@ pub fn InvoiceNewPage() -> Element {
     // single line's subtotal (qty * unit price) when the line is taxable;
     // recomputes as any input changes. A manual edit to the Tax field
     // overrides it until another rate is picked. The server's figure is the
-    // one shown after save (MAPPS-712).
+    // one shown after save.
     // SPEC-10.12.7
     let computed_tax = use_memo(move || {
         let qty = Decimal::from_str(line_quantity.read().trim()).unwrap_or_default();
@@ -4020,7 +4020,7 @@ pub fn InvoiceNewPage() -> Element {
     });
 
     let navigator = use_navigator();
-    // MAPPS-357: this is a create form, not a data-driven view - there is no
+    // this is a create form, not a data-driven view - there is no
     // primary fetched entity whose failure would blank the page, so no
     // ContentUnavailable is warranted (the tax-rate list is a secondary lookup
     // that degrades to an empty dropdown). We still block the write controls
@@ -4035,14 +4035,14 @@ pub fn InvoiceNewPage() -> Element {
         }
         error.set(String::new());
 
-        // PMS-518: validate every required field through the shared FormGuard so
+        // validate every required field through the shared FormGuard so
         // all failures surface at once (each in its own inline slot) and the first
         // invalid field is focused, instead of the previous first-failure-returns
         // chain that masked every field after the first.
         // SPEC-10.12.3
         let mut guard = FormGuard::new();
 
-        // PMS-579: surface a missing company inline under the picker (red
+        // surface a missing company inline under the picker (red
         // outline + message), no "UUID" wording. `note_invalid` with the
         // picker's input id keeps it in the first-invalid focus order.
         let company_uuid = uuid::Uuid::parse_str(company_id.read().trim()).ok();
@@ -4061,7 +4061,7 @@ pub fn InvoiceNewPage() -> Element {
             "Invoice date",
             &[Rule::Required],
         ));
-        // MAPPS-662: the due date is optional; blank is derived server-side.
+        // the due date is optional; blank is derived server-side.
         due_date_error.set(String::new());
         // Cross-field order check, only meaningful once both dates are present.
         // Dates come from the native picker as ISO `YYYY-MM-DD`, so a lexicographic
@@ -4110,15 +4110,15 @@ pub fn InvoiceNewPage() -> Element {
         };
 
         is_submitting.set(true);
-        // MAPPS-712: the rate, or the override, never both; the server derives
-        // the amount from the rate over the taxable lines (PMS-1029).
+        // the rate, or the override, never both; the server derives
+        // the amount from the rate over the taxable lines.
         // SPEC-10.12.5
         let tax = tax_body_fields(&tax_rate_id.read(), tax_override.read().as_deref());
         let body = serde_json::json!({
             "company_id": company_uuid,
             "billing_contact_id": optional_string(&billing_contact_id.read()),
             "invoice_date": inv_date,
-            // MAPPS-662: blank is null, and the server derives it from the term.
+            // blank is null, and the server derives it from the term.
             "due_date": optional_string(&due),
             "payment_term_id": optional_string(&payment_term_id.read()),
             "po_number": optional_string(&po_number.read()),
@@ -4128,11 +4128,11 @@ pub fn InvoiceNewPage() -> Element {
             "discount_amount": optional_string(&discount_amount.read()),
             "lines": [{
                 "line_type": "service",
-                // MAPPS-640: the reference, not the price; the price below is
+                // the reference, not the price; the price below is
                 // what was picked or typed and is what the line keeps.
                 "product_id": optional_string(&line_product_id.read()),
                 // Ignored by the server for a product line, which copies the
-                // product's flag (PMS-1029).
+                // product's flag.
                 "is_taxable": *line_is_taxable.read(),
                 "description": description,
                 // Quantities/prices are decimals; the server parses the
@@ -4176,7 +4176,7 @@ pub fn InvoiceNewPage() -> Element {
             return;
         }
         error.set(String::new());
-        // PMS-579: same inline company error as the manual create path.
+        // same inline company error as the manual create path.
         let Some(company_uuid) = uuid::Uuid::parse_str(company_id.read().trim()).ok() else {
             company_error.set("Company is required.".to_string());
             return;
@@ -4227,7 +4227,7 @@ pub fn InvoiceNewPage() -> Element {
         .clone()
         .unwrap_or_else(|| computed_tax.read().clone());
 
-    // PMS-367 AC1: company chosen via the shared autocomplete CompanyPicker.
+    // AC1: company chosen via the shared autocomplete CompanyPicker.
     let company_picker_selected_id: Option<String> =
         if uuid::Uuid::parse_str(company_id.read().as_str()).is_ok() {
             Some(company_id.read().clone())
@@ -4257,7 +4257,7 @@ pub fn InvoiceNewPage() -> Element {
                     selected_id: company_picker_selected_id,
                     required: true,
                     allow_inline_create: true,
-                    // PMS-579: inline field-level error instead of the banner.
+                    // inline field-level error instead of the banner.
                     error: company_error.read().clone(),
                     // SPEC-10.12.2
                     onselect: move |(id, name): (String, String)| {
@@ -4277,7 +4277,7 @@ pub fn InvoiceNewPage() -> Element {
                         billing_contact_name.set(String::new());
                     },
                 }
-                // PMS-1004: who the invoice is emailed to (PMS-992). Shown
+                // who the invoice is emailed to. Shown
                 // once a company is picked, because the search is scoped to
                 // it; left empty, the company's default billing contact
                 // applies at send.
@@ -4318,7 +4318,7 @@ pub fn InvoiceNewPage() -> Element {
                         name: "due_date",
                         label: "Due Date",
                         help: {
-                            // MAPPS-662: say what blank will become, so the
+                            // say what blank will become, so the
                             // derived date is seen before Create, not after.
                             let selected = payment_term_id.read().clone();
                             let term = terms.iter().find(|t| t.id.to_string() == selected)
@@ -4359,7 +4359,7 @@ pub fn InvoiceNewPage() -> Element {
 
                 div {
                     h3 { class: "text-sm font-medium text-content mb-3", "Line Item" }
-                    // MAPPS-640: pick from the price list. A pick fills the
+                    // pick from the price list. A pick fills the
                     // description and the unit price and keeps the reference;
                     // both stay editable, and the price on the line is what
                     // is charged whatever the catalog says later.
@@ -4447,7 +4447,7 @@ pub fn InvoiceNewPage() -> Element {
                             name: "line_is_taxable",
                             label: "Taxable",
                             checked: *line_is_taxable.read(),
-                            // MAPPS-712: a product line follows the product.
+                            // a product line follows the product.
                             // SPEC-10.12.6
                             disabled: !line_product_id.read().is_empty(),
                             help: if line_product_id.read().is_empty() {
@@ -4524,7 +4524,7 @@ pub fn InvoiceNewPage() -> Element {
                         r#type: "button",
                         variant: ButtonVariant::Secondary,
                         loading: *is_generating.read(),
-                        // MAPPS-357: block generation while the server is down.
+                        // block generation while the server is down.
                         disabled: !can_mutate,
                         // SPEC-10.12.9
                         title: (!can_mutate).then(|| "Can't generate an invoice while the server is unreachable".to_string()),
@@ -4535,7 +4535,7 @@ pub fn InvoiceNewPage() -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // MAPPS-357: block creation while the server is down.
+                        // block creation while the server is down.
                         disabled: !can_mutate,
                         // SPEC-10.12.9
                         title: (!can_mutate).then(|| "Can't create an invoice while the server is unreachable".to_string()),
@@ -4600,7 +4600,7 @@ pub fn PaymentListPage() -> Element {
 fn PaymentListBody() -> Element {
     let mut page = use_signal(|| 1usize);
     let mut recording = use_signal(|| false);
-    // Some(payment) while the edit modal is open, seeded from that row (MAPPS-235).
+    // Some(payment) while the edit modal is open, seeded from that row.
     let mut editing = use_signal(|| None::<RemotePayment>);
     // Bumped after a create/delete to force the resource to re-fetch.
     let mut reload = use_signal(|| 0u64);
@@ -4611,7 +4611,7 @@ fn PaymentListBody() -> Element {
         let _reload = reload_token;
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the list auto-refetches
+            // subscribe to reachability so the list auto-refetches
             // the instant the server comes back (paired with the recovery poll).
             let _reachable = crate::hooks::use_server_reachable();
             // SPEC-10.13.1
@@ -4632,7 +4632,7 @@ fn PaymentListBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // a failed load while the server is flagged down is an outage,
     // not an empty ledger - render the honest unavailable state instead of an
     // empty payments table. A failure while still reachable (a 4xx) keeps the
     // inline banner below. Writes are blocked while down via `can_mutate`.
@@ -4652,7 +4652,7 @@ fn PaymentListBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block recording a payment while down.
+                    // block recording a payment while down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't record a payment while the server is unreachable".to_string()),
                     // SPEC-10.13.4
@@ -4699,7 +4699,7 @@ fn PaymentListBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: block recording a payment while down.
+                                // block recording a payment while down.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't record a payment while the server is unreachable".to_string()),
                                 onclick: move |_| recording.set(true),
@@ -4787,12 +4787,12 @@ struct PaymentRowProps {
 fn PaymentRow(props: PaymentRowProps) -> Element {
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-357: block edit / delete on this row while the server is down.
+    // block edit / delete on this row while the server is down.
     let can_mutate = crate::hooks::use_can_mutate();
     let on_edit = props.on_edit;
     let on_deleted = props.on_deleted;
     let delete_id = props.id.clone();
-    // MAPPS-189: the Delete button opens the styled ConfirmDialog; the
+    // the Delete button opens the styled ConfirmDialog; the
     // DELETE fires from `on_confirm_delete` once the user confirms.
     let mut confirming_delete = use_signal(|| false);
     let on_confirm_delete = move |_: ()| {
@@ -4913,7 +4913,7 @@ fn PaymentRow(props: PaymentRowProps) -> Element {
     }
 }
 
-// Field caps for the Record Payment form's free-text inputs (MAPPS-215).
+// Field caps for the Record Payment form's free-text inputs.
 // Mirror the mokosh-server column limits so over-long input is blocked inline
 // (via `maxlength`) instead of failing later as an opaque 422; the server
 // stays the source of truth.
@@ -4921,20 +4921,20 @@ fn PaymentRow(props: PaymentRowProps) -> Element {
 const PAYMENT_REFERENCE_MAX: usize = 100;
 const PAYMENT_NOTES_MAX: usize = 2000;
 
-/// Upper bound for the Amount field (MAPPS-215). Comfortably inside `Decimal`'s
+/// Upper bound for the Amount field. Comfortably inside `Decimal`'s
 /// range while ruling out absurd magnitudes, so such input is caught with a
 /// clear "out of range" message rather than a misleading parse error.
 // SPEC-10.16.6
 const PAYMENT_AMOUNT_MAX: i64 = 10_000_000_000;
 
-/// MAPPS-1229: whether an amount has more than two significant decimals.
+/// whether an amount has more than two significant decimals.
 /// `scale()` counts trailing zeros, so "5.100" was refused as three decimal
 /// places although its value is 5.10.
 fn more_than_two_decimals(d: Decimal) -> bool {
     d.normalize().scale() > 2
 }
 
-/// MAPPS-1229: the 64-character button-label cap applies to what is sent,
+/// the 64-character button-label cap applies to what is sent,
 /// which is the trimmed label.
 fn button_label_too_long(label: &str) -> bool {
     label.trim().chars().count() > 64
@@ -4942,12 +4942,12 @@ fn button_label_too_long(label: &str) -> bool {
 
 #[derive(Props, Clone, PartialEq)]
 struct RecordPaymentModalProps {
-    // MAPPS-235: when set, the modal edits this existing payment (PUT
+    // when set, the modal edits this existing payment (PUT
     // /payments/{id}) instead of creating one (POST /payments). The other
     // fields below seed the form for that edit.
     #[props(default)]
     payment_id: String,
-    // MAPPS-158: optional seeds so the invoice detail page can pre-fill the
+    // optional seeds so the invoice detail page can pre-fill the
     // company and invoice. Default to empty for the standalone Payments view.
     #[props(default)]
     company_id: String,
@@ -4973,7 +4973,7 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
     let mut company_name = use_signal(String::new);
     let mut invoice_id = use_signal(|| props.invoice_id.clone());
     // SPEC-10.15.6
-    // MAPPS-191: invoice picker options for the selected company. Reading
+    // invoice picker options for the selected company. Reading
     // `company_id` inside the resource subscribes it, so the list re-fetches
     // whenever the chosen company changes.
     let invoices_resource = use_resource(move || {
@@ -4996,7 +4996,7 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
     let mut payment_date = use_signal(|| props.payment_date.clone());
     let amount = use_signal(|| props.amount.clone());
     // Seed the method from the edited payment, falling back to the create
-    // default when this is a fresh record (MAPPS-235).
+    // default when this is a fresh record.
     // SPEC-10.15.2
     let seed_method = props.payment_method.clone();
     let mut payment_method = use_signal(|| {
@@ -5010,13 +5010,13 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
     let mut notes = use_signal(|| props.notes.clone());
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-357: block the save while the server is unreachable.
+    // block the save while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
-    // Per-field inline validation errors (MAPPS-215): shown beneath the field
+    // Per-field inline validation errors: shown beneath the field
     // they belong to instead of collapsing into the single form-level banner.
     let mut amount_err = use_signal(String::new);
     let mut invoice_err = use_signal(String::new);
-    // PMS-518: Payment Date gets its own slot too (previously banner-only).
+    // Payment Date gets its own slot too (previously banner-only).
     let mut payment_date_err = use_signal(String::new);
 
     // SPEC-10.15.3
@@ -5031,12 +5031,12 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
 
     let onclose = props.onclose;
     let onsaved = props.onsaved;
-    // Empty => create (POST); set => edit that payment (PUT). MAPPS-235.
+    // Empty => create (POST); set => edit that payment (PUT)..
     let payment_id = props.payment_id.clone();
     // SPEC-10.15.1
     let is_edit = !payment_id.is_empty();
 
-    // PMS-367 AC1: company chosen via the shared autocomplete CompanyPicker.
+    // AC1: company chosen via the shared autocomplete CompanyPicker.
     let company_picker_selected_id: Option<String> =
         if uuid::Uuid::parse_str(company_id.read().as_str()).is_ok() {
             Some(company_id.read().clone())
@@ -5054,7 +5054,7 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
         invoice_err.set(String::new());
         payment_date_err.set(String::new());
 
-        // PMS-518: accumulate every failure through the shared FormGuard so all
+        // accumulate every failure through the shared FormGuard so all
         // problems surface at once (each in its own inline slot) and the first
         // invalid field is focused, instead of the previous chain of early
         // returns. The bespoke Amount / Invoice parses stay because their typed
@@ -5171,8 +5171,8 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
                 // For an applied payment, confirm the invoice exists (and is
                 // visible to this tenant) before recording, so a well-formed
                 // but unknown ID gets a field message instead of an opaque
-                // server FK error (MAPPS-215).
-                // MAPPS-1229: only a not-found answer is "no such invoice";
+                // server FK error.
+                // only a not-found answer is "no such invoice";
                 // a network error, a 5xx or a 401 is logged and shown as
                 // what it is, so the person does not go hunting for a typo.
                 if let Some(id) = invoice_uuid {
@@ -5236,7 +5236,7 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // MAPPS-357: block the save while the server is unreachable.
+            // block the save while the server is unreachable.
             disabled: !can_mutate,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             // SPEC-10.15.10
@@ -5341,7 +5341,7 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
     }
 }
 
-/// A line-item row being edited in the invoice edit modal (MAPPS-234). Amounts
+/// A line-item row being edited in the invoice edit modal. Amounts
 /// stay as strings (mirroring the server's decimal-as-string wire format) and
 /// are validated/parsed on save. `line_type` is preserved from the existing
 /// line; new rows default to `service`.
@@ -5351,12 +5351,12 @@ struct EditableLine {
     description: String,
     quantity: String,
     unit_price: String,
-    /// MAPPS-640: the catalog product this line sells, kept across a re-save.
+    /// the catalog product this line sells, kept across a re-save.
     product_id: Option<String>,
-    /// MAPPS-712: whether the rate applies to the line. Read-only on a
+    /// whether the rate applies to the line. Read-only on a
     /// product line, where the server copies the product's flag.
     is_taxable: bool,
-    // PMS-518: per-field inline validation messages, populated on submit so each
+    // per-field inline validation messages, populated on submit so each
     // failing line flags its own field instead of collapsing into one banner.
     // The message travels with the line through add/remove, staying aligned.
     description_err: String,
@@ -5367,8 +5367,8 @@ struct EditableLine {
 #[derive(Props, Clone, PartialEq)]
 struct InvoiceEditModalProps {
     id: String,
-    /// PMS-1004: the invoice's company, to scope the billing-contact picker.
-    /// PMS-977: also the company picker's starting value, since a draft can
+    /// the invoice's company, to scope the billing-contact picker.
+    /// also the company picker's starting value, since a draft can
     /// move to another company.
     company_id: String,
     company_name: String,
@@ -5377,31 +5377,31 @@ struct InvoiceEditModalProps {
     billing_contact_name: String,
     invoice_date: String,
     due_date: String,
-    /// Current payment-term FK (PMS-333), empty string when unset.
+    /// Current payment-term FK, empty string when unset.
     payment_term_id: String,
     po_number: String,
     notes: String,
-    /// Current line items, seeded into the editable line table (MAPPS-234).
-    /// The tax-rate calculation derives its subtotal from these (MAPPS-192).
+    /// Current line items, seeded into the editable line table.
+    /// The tax-rate calculation derives its subtotal from these.
     lines: Vec<InvoiceLine>,
-    /// MAPPS-712: the rate the invoice recorded (PMS-1029), empty when the
+    /// the rate the invoice recorded, empty when the
     /// tax was a given amount or none.
     tax_rate_id: String,
-    /// Current tax amount, seeded as the editable Tax field (MAPPS-192).
+    /// Current tax amount, seeded as the editable Tax field.
     tax_amount: String,
-    /// Current discount amount, seeded as the editable Discount field (MAPPS-192).
+    /// Current discount amount, seeded as the editable Discount field.
     discount_amount: String,
     onclose: EventHandler<()>,
     onsaved: EventHandler<()>,
 }
 
 /// A payment-term option for the invoice dropdown (`GET /payment-terms`).
-/// MAPPS-940: the shared, App-root-cached row, not a page-local fetch shape.
+/// the shared, App-root-cached row, not a page-local fetch shape.
 type PaymentTermOpt = crate::hooks::PaymentTermRow;
 
-/// MAPPS-662: the due date the server will derive when the field is left
+/// the due date the server will derive when the field is left
 /// blank: the invoice date plus the term's days, or plus thirty when the
-/// term names no count, which is the server's own fallback (PMS-990).
+/// term names no count, which is the server's own fallback.
 /// `None` until there is an invoice date to add to.
 // SPEC-10.21.1, SPEC-10.21.2
 fn derived_due_date(invoice_date: &str, net_days: Option<i64>) -> Option<String> {
@@ -5411,15 +5411,15 @@ fn derived_due_date(invoice_date: &str, net_days: Option<i64>) -> Option<String>
     Some(due.format("%Y-%m-%d").to_string())
 }
 
-/// MAPPS-158: edit a draft/pending invoice's header fields. Wired to
-/// `PUT /invoices/{id}`. MAPPS-234: the modal also renders an editable line-item
+/// edit a draft/pending invoice's header fields. Wired to
+/// `PUT /invoices/{id}`.: the modal also renders an editable line-item
 /// table and sends `lines`, so line items can be added, removed, and corrected
 /// after creation (the server replaces the set transactionally and recomputes
 /// the subtotal). The backend rejects the PUT once the invoice is frozen, so
 /// this modal is only opened for editable invoices.
 #[component]
 fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
-    // PMS-977: a draft raised against the wrong company can move. The id the
+    // a draft raised against the wrong company can move. The id the
     // modal opened with is kept so the save sends `company_id` only when it
     // changed; the server clears the old company's contact on a move.
     let mut company_id = use_signal(|| props.company_id.clone());
@@ -5431,9 +5431,9 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
     let mut billing_contact_name = use_signal(|| props.billing_contact_name.clone());
     let mut invoice_date = use_signal(|| props.invoice_date.clone());
     let mut due_date = use_signal(|| props.due_date.clone());
-    // MAPPS-662: whether the operator edited the due date in this session.
+    // whether the operator edited the due date in this session.
     // Untouched, it is not sent, so a term change re-derives it server-side
-    // (PMS-990) and an unchanged term keeps it as it was.
+    // and an unchanged term keeps it as it was.
     let mut due_touched = use_signal(|| false);
     let mut payment_term_id = use_signal(|| props.payment_term_id.clone());
     let mut po_number = use_signal(|| props.po_number.clone());
@@ -5458,7 +5458,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
             })
             .collect::<Vec<_>>()
     });
-    // MAPPS-712: an invoice carrying a rate follows it, and the server
+    // an invoice carrying a rate follows it, and the server
     // re-derives the amount from that rate when the lines change; one carrying
     // a given amount keeps that amount as its override until a rate is picked,
     // because sending nothing would let the tenant's default replace it.
@@ -5473,16 +5473,16 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
     let mut discount_amount = use_signal(|| props.discount_amount.clone());
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-357: block the save while the server is unreachable.
+    // block the save while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
-    // PMS-518: per-field inline slots for the required dates (previously a single
+    // per-field inline slots for the required dates (previously a single
     // shared banner). Line-item errors live on each `EditableLine` row.
     let mut invoice_date_err = use_signal(String::new);
     let mut due_date_err = use_signal(String::new);
 
-    // Tax-rate picker (MAPPS-192): compute tax from the stored line subtotal and
+    // Tax-rate picker: compute tax from the stored line subtotal and
     // the selected rate; the Tax field stays editable as a manual override.
-    // MAPPS-940: shared tax-rates cache, not a per-form fetch.
+    // shared tax-rates cache, not a per-form fetch.
     let tax_rates_resource = crate::hooks::use_tax_rates(true);
     let tax_rate_options = tax_rate_select_options(
         &tax_rates_resource
@@ -5491,8 +5491,8 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
             .unwrap_or_default(),
     );
     // Subtotal follows the edited lines so picking a tax rate recomputes against
-    // the current line set (MAPPS-234), not the subtotal the invoice opened with.
-    // Only the taxable lines count (MAPPS-712), as on the server.
+    // the current line set, not the subtotal the invoice opened with.
+    // Only the taxable lines count, as on the server.
     let line_subtotal = use_memo(move || {
         lines
             .read()
@@ -5514,10 +5514,10 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
         computed_tax_amount(&rates, &tax_rate_id.read(), &line_subtotal.read())
     });
 
-    // Payment-term options from the settings-managed lookup (PMS-333). Only
+    // Payment-term options from the settings-managed lookup. Only
     // active terms are offered; the entry keeps its current term even if that
     // term was later deactivated (it stays selected because we seed by id).
-    // MAPPS-940: shared payment-terms cache, not a per-form fetch.
+    // shared payment-terms cache, not a per-form fetch.
     let terms_resource = crate::hooks::use_payment_terms(true);
     // SPEC-10.17.7, SPEC-10.17.8
     let current_term = payment_term_id.read().clone();
@@ -5548,7 +5548,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
         }
         error.set(String::new());
 
-        // PMS-518: accumulate every failure through the shared FormGuard so all
+        // accumulate every failure through the shared FormGuard so all
         // problems surface at once (the dates in their own inline slots, each
         // line in its own per-field slots) and the first invalid field is
         // focused, instead of the previous first-failure-returns chain.
@@ -5564,10 +5564,10 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
             "Invoice date",
             &[Rule::Required],
         ));
-        // MAPPS-662: optional; an untouched date is left to the server.
+        // optional; an untouched date is left to the server.
         due_date_err.set(String::new());
 
-        // Validate the line items and build the request set (MAPPS-234). An
+        // Validate the line items and build the request set. An
         // invoice must keep at least one line; each line needs a description and
         // a non-negative numeric quantity and unit price (mirrors the create
         // form's checks so a bad value never reaches the 422 path).
@@ -5626,11 +5626,11 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
             // SPEC-10.20.7
             lines_json.push(serde_json::json!({
                 "line_type": line_type,
-                // MAPPS-640: the reference survives a re-save; the price is
+                // the reference survives a re-save; the price is
                 // the line's own.
                 "product_id": line.product_id.clone(),
                 // Ignored by the server for a product line, which copies the
-                // product's flag (PMS-1029).
+                // product's flag.
                 "is_taxable": line.is_taxable,
                 "description": description,
                 // Decimal strings; the server parses into `rust_decimal::Decimal`.
@@ -5640,7 +5640,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
             }));
         }
 
-        // PMS-977: the company picker can be cleared; an invoice cannot.
+        // the company picker can be cleared; an invoice cannot.
         if company_id.read().trim().is_empty() {
             // SPEC-10.20.5
             company_err.set("Choose the company this invoice is for.".to_string());
@@ -5652,24 +5652,24 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
         saving.set(true);
         let path = format!("/invoices/{invoice_id}");
         // SPEC-10.19.7, SPEC-10.20.6
-        // MAPPS-712: the rate, or the override, never both. Neither leaves the
+        // the rate, or the override, never both. Neither leaves the
         // recorded rate in place, and the server re-derives the amount from it
-        // over the replaced lines (PMS-1029).
+        // over the replaced lines.
         let tax = tax_body_fields(&tax_rate_id.read(), tax_override.read().as_deref());
         let moved_to = {
             let id = company_id.read().clone();
             (id != original_company_id).then_some(id)
         };
         let body = serde_json::json!({
-            // PMS-977: sent only when it changed. The server refuses a draft
+            // sent only when it changed. The server refuses a draft
             // whose contents belong to its company and says why.
             "company_id": moved_to,
-            // PMS-1004: null leaves the contact as it is (the server
+            // null leaves the contact as it is (the server
             // COALESCEs), so clearing the chip changes nothing on save. On a
             // company move the server clears it unless one is named here.
             "billing_contact_id": optional_string(&billing_contact_id.read()),
             "invoice_date": inv_date,
-            // MAPPS-662: only what the operator typed. Null leaves the date to
+            // only what the operator typed. Null leaves the date to
             // the server, which keeps it unless the term changed.
             // SPEC-10.19.8
             "due_date": if *due_touched.read() { optional_string(&due) } else { serde_json::Value::Null },
@@ -5684,7 +5684,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
             // SPEC-10.19.6
             "discount_amount": optional_string(&discount_amount.read()),
             // Replace the line set (server deletes + reinserts transactionally
-            // and recomputes the subtotal). MAPPS-234.
+            // and recomputes the subtotal)..
             "lines": lines_json,
         });
         spawn(async move {
@@ -5712,7 +5712,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // MAPPS-357: block the save while the server is unreachable.
+            // block the save while the server is unreachable.
             disabled: !can_mutate,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             // SPEC-10.17.1
@@ -5738,11 +5738,11 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
                 if !error.read().is_empty() {
                     ErrorBanner { "{error.read()}" }
                 }
-                // PMS-1004: the contact the invoice is emailed to (PMS-992).
+                // the contact the invoice is emailed to.
                 // Scoped to the invoice's company; the server refuses a send
                 // with none, so this is where "set a billing contact on the
                 // invoice" is done.
-                // PMS-977: only a draft is editable, and a draft on the wrong
+                // only a draft is editable, and a draft on the wrong
                 // company is what this field is for. Picking another company
                 // clears the contact, which was the old company's person.
                 crate::components::CompanyPicker {
@@ -5840,7 +5840,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
                     value: po_number.read().clone(),
                     oninput: move |e: FormEvent| po_number.set(e.value()),
                 }
-                // Line items: add / remove / edit (MAPPS-234). The set is sent
+                // Line items: add / remove / edit. The set is sent
                 // on save and replaces the invoice's lines server-side.
                 div {
                     div { class: "flex items-center justify-between mb-3",
@@ -5861,7 +5861,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
                             "Add line"
                         }
                     }
-                    // MAPPS-640: a line from the price list, prefilled with the
+                    // a line from the price list, prefilled with the
                     // product's name and current price and carrying its id.
                     div { class: "mb-3",
                         crate::components::ProductPicker {
@@ -5966,7 +5966,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
                                     label: "Taxable",
                                     checked: line.is_taxable,
                                     // SPEC-10.18.6
-                                    // MAPPS-712: a product line follows the product.
+                                    // a product line follows the product.
                                     disabled: line.product_id.is_some(),
                                     onchange: move |_| {
                                         let mut w = lines.write();
@@ -6037,7 +6037,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
 // ============================================================================
 
 /// `TaxRateResponse`. `rate` is a decimal string.
-/// MAPPS-940: the shared, App-root-cached row, not a page-local fetch shape.
+/// the shared, App-root-cached row, not a page-local fetch shape.
 type RemoteTaxRate = crate::hooks::TaxRateRow;
 
 /// Tax-rate management view. GET/POST `/tax-rates`, PUT/DELETE
@@ -6070,11 +6070,11 @@ fn TaxRateListBody() -> Element {
     let current_page = (*page.read()).max(1);
     let mut tax_rates_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-10.22.2
-        // MAPPS-1229: a missing token is a load failure like any other, and
+        // a missing token is a load failure like any other, and
         // the banner it produces should have a log line behind it.
         let Some(token) = crate::hooks::fetch::api::current_access_token() else {
             tracing::error!("tax rate list load failed: no access token");
@@ -6096,7 +6096,7 @@ fn TaxRateListBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // a failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state instead of an
     // empty tax-rate table. A failure while still reachable (a 4xx) keeps the
     // inline banner below. Writes are blocked while down via `can_mutate`.
@@ -6121,7 +6121,7 @@ fn TaxRateListBody() -> Element {
                 }
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creating a tax rate while down.
+                    // block creating a tax rate while down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't add a tax rate while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(TaxRateFormState::new())),
@@ -6164,7 +6164,7 @@ fn TaxRateListBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: block creating a tax rate while down.
+                                // block creating a tax rate while down.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't add a tax rate while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(TaxRateFormState::new())),
@@ -6190,7 +6190,7 @@ fn TaxRateListBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // the row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             // SPEC-10.22.8
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
@@ -6289,9 +6289,9 @@ fn TaxRateFormModal(props: TaxRateFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-357: block save / delete while the server is unreachable.
+    // block save / delete while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
-    // PMS-518: per-field inline slots, previously presence-only on the banner.
+    // per-field inline slots, previously presence-only on the banner.
     let mut name_err = use_signal(String::new);
     let mut rate_err = use_signal(String::new);
 
@@ -6306,7 +6306,7 @@ fn TaxRateFormModal(props: TaxRateFormModalProps) -> Element {
         error.set(String::new());
 
         // SPEC-10.23.5
-        // PMS-518: report both fields at once (each in its own inline slot) and
+        // report both fields at once (each in its own inline slot) and
         // focus the first invalid, instead of bailing on the first presence miss.
         // The rate string still feeds the body verbatim; the server reparses it.
         let mut guard = FormGuard::new();
@@ -6374,7 +6374,7 @@ fn TaxRateFormModal(props: TaxRateFormModalProps) -> Element {
 
     let delete_id = initial.id.clone();
     let can_delete = delete_id.is_some();
-    // MAPPS-189: Delete opens the styled ConfirmDialog; the DELETE runs
+    // Delete opens the styled ConfirmDialog; the DELETE runs
     // from `on_confirm_delete` once the user confirms.
     let mut confirming_delete = use_signal(|| false);
     // SPEC-10.23.9
@@ -6411,7 +6411,7 @@ fn TaxRateFormModal(props: TaxRateFormModalProps) -> Element {
             Button {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
-                // MAPPS-357: block the delete while the server is unreachable.
+                // block the delete while the server is unreachable.
                 disabled: !can_mutate,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: handle_delete,
@@ -6427,7 +6427,7 @@ fn TaxRateFormModal(props: TaxRateFormModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // MAPPS-357: block the save while the server is unreachable.
+            // block the save while the server is unreachable.
             disabled: !can_mutate,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             onclick: handle_save,
@@ -6473,7 +6473,7 @@ fn TaxRateFormModal(props: TaxRateFormModalProps) -> Element {
                     placeholder: "e.g. 8.25",
                     required: true,
                     // Mirror the Ticket Priorities SLA-multiplier field
-                    // (MAPPS-220): a 2-decimal percentage bounded to 0..=100, so
+                    //a 2-decimal percentage bounded to 0..=100, so
                     // `8.25` is accepted while negatives and >100% are rejected.
                     step: "0.01".to_string(),
                     min: "0".to_string(),
@@ -6537,9 +6537,9 @@ fn TaxRateFormModal(props: TaxRateFormModalProps) -> Element {
 // Payment gateway config
 // ============================================================================
 
-/// `PaymentGatewayConfigResponse`. The secret is write-only (PMS-342): the
+/// `PaymentGatewayConfigResponse`. The secret is write-only: the
 /// server never returns the stored credential, only `configured` (whether a
-/// key is on file). MAPPS-363: the view enters the key masked and write-only,
+/// key is on file).: the view enters the key masked and write-only,
 /// showing configured/not-configured rather than the plaintext.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct RemoteGateway {
@@ -6552,19 +6552,19 @@ struct RemoteGateway {
     is_test_mode: bool,
     #[serde(default)]
     configured: bool,
-    /// MAPPS-671 (mokosh-invoices P2a): admin-set override for the Pay
+    /// (mokosh-invoices P2a): admin-set override for the Pay
     /// Now button label. `None` = fall back to the provider default in
     /// `get_invoice_payment_readiness`.
     #[serde(default)]
     client_display_name: Option<String>,
-    /// MAPPS-773 / PMS-1181: what this gateway holds, field by field. Empty
+    /// what this gateway holds, field by field. Empty
     /// against a server that predates the answer, which is why `configured`
     /// above is still read.
     #[serde(default)]
     credentials: Vec<RemoteCredentialState>,
 }
 
-/// MAPPS-773 / PMS-1181: one stored credential field, as much of it as the
+/// one stored credential field, as much of it as the
 /// server is willing to show.
 ///
 /// The masking decision is the SERVER's: it knows which field is a secret and
@@ -6586,7 +6586,7 @@ pub(crate) struct RemoteCredentialState {
     pub(crate) value: Option<String>,
 }
 
-/// MAPPS-773 / PMS-1181: what checking a stored gateway concluded.
+/// what checking a stored gateway concluded.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub(crate) struct RemoteGatewayCheck {
     #[serde(default)]
@@ -6626,7 +6626,7 @@ fn PaymentGatewayConfigBody() -> Element {
 
     let mut gateways_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-10.24.2, SPEC-10.24.3
@@ -6648,7 +6648,7 @@ fn PaymentGatewayConfigBody() -> Element {
         _ => Vec::new(),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // a failed load while the server is flagged down is an outage,
     // not an empty config - render the honest unavailable state instead of an
     // empty gateway table. A failure while still reachable (a 4xx) keeps the
     // inline banner below. Writes are blocked while down via `can_mutate`.
@@ -6690,7 +6690,7 @@ fn PaymentGatewayConfigBody() -> Element {
                 }
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block configuring a gateway while down.
+                    // block configuring a gateway while down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't configure a gateway while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(GatewayFormState::new())),
@@ -6727,7 +6727,7 @@ fn PaymentGatewayConfigBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: block configuring a gateway while down.
+                                // block configuring a gateway while down.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't configure a gateway while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(GatewayFormState::new())),
@@ -6754,7 +6754,7 @@ fn PaymentGatewayConfigBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // the row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             // SPEC-10.24.9
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
@@ -6813,7 +6813,7 @@ fn humanize_provider(raw: &str) -> String {
     }
 }
 
-/// MAPPS-759: the providers this app can configure, which is the server's
+/// the providers this app can configure, which is the server's
 /// `billing::provider::SUPPORTED` and NOT the wider set the
 /// `payment_gateway_configs.provider` CHECK constraint accepts. The column
 /// predates any implementation and still allows `authorize_net`, which this
@@ -6825,7 +6825,7 @@ pub(crate) const CONFIGURABLE_PROVIDERS: &[(&str, &str)] =
 
 /// One credential a provider needs, named the way that provider names it.
 ///
-/// MAPPS-759: the form used to ask for a single "API key" and send
+/// the form used to ask for a single "API key" and send
 /// `{"api_key": ...}`, which no provider reads. Both server-side credential
 /// structs are `#[serde(default)]`, so that blob deserialised cleanly into
 /// empty strings: the save succeeded, the row reported Configured, and the
@@ -6893,16 +6893,16 @@ pub(crate) fn credential_fields(provider: &str) -> &'static [CredentialField] {
     }
 }
 
-/// MAPPS-773: what to say under a credential field about what is stored.
+/// what to say under a credential field about what is stored.
 ///
 /// The form's fields are blank on an edit and always have been, because the
 /// server replaces the whole credential set on save, so blank means "keep what
-/// is stored" (MAPPS-363). What was missing is the other half of that
+/// is stored". What was missing is the other half of that
 /// sentence: WHAT is stored. A green Configured badge over three empty boxes
 /// tells an admin nothing about which of the three landed, and nothing at all
 /// about whether the webhook id they pasted is the one their provider shows.
 ///
-/// `None` is a server that predates PMS-1181 and says nothing, which is
+/// `None` is a server that predates it and says nothing, which is
 /// rendered as nothing rather than as "not stored".
 // SPEC-10.27.1, SPEC-10.27.2
 pub(crate) fn stored_credential_note(state: Option<&RemoteCredentialState>) -> String {
@@ -6928,7 +6928,7 @@ pub(crate) fn stored_credential_note(state: Option<&RemoteCredentialState>) -> S
     }
 }
 
-/// MAPPS-773: how one check reads.
+/// how one check reads.
 ///
 /// `not_checkable` is deliberately NOT rendered as a pass: the provider
 /// offered no way to check it, and a green tick on a field nothing checked is
@@ -6971,7 +6971,7 @@ pub(crate) fn check_summary(checks: &[RemoteGatewayCheck]) -> String {
 /// chosen here: `upsert_payment_gateway` serialises this whole object and writes
 /// it to the secret provider as ONE value, so a save REPLACES the credential
 /// set. Sending one field would wipe the others. All blank therefore means
-/// "keep what is stored" (the MAPPS-363 omit-to-keep rule), and anything typed
+/// "keep what is stored" (the omit-to-keep rule), and anything typed
 /// means every field is required, with the ones left empty named in the `Err`
 /// so each gets its own message.
 // SPEC-10.25.5, SPEC-10.25.6, SPEC-10.25.7, SPEC-10.25.8
@@ -7013,13 +7013,13 @@ pub(crate) fn gateway_config_body(
     Ok(Some(serde_json::Value::Object(config)))
 }
 
-/// MAPPS-760: the events a provider has to be subscribed to for this app to
+/// the events a provider has to be subscribed to for this app to
 /// hear about a payment.
 ///
 /// Half the setup answer, and not a nice-to-have. An admin who pastes the
 /// endpoint URL correctly and subscribes only to the completion event has
 /// refunds silently never reach the invoice, which is the same quiet class of
-/// failure MAPPS-759 closed: everything looks configured and a number is
+/// failure closed: everything looks configured and a number is
 /// wrong.
 ///
 /// The sets are the ones mokosh-server's providers act on
@@ -7038,9 +7038,9 @@ pub(crate) fn webhook_events(provider: &str) -> &'static [&'static str] {
     }
 }
 
-/// MAPPS-765: the provider-side half of setting a gateway up.
+/// the provider-side half of setting a gateway up.
 ///
-/// MAPPS-760 put the endpoint URL and the event list on this form, which
+/// put the endpoint URL and the event list on this form, which
 /// removed the blocker. It was still not enough to finish unaided: *"without
 /// your help i dont know how to navigate through the set destination"*. The
 /// sentence it shipped - "Add this endpoint in Stripe, subscribe it to the
@@ -7052,7 +7052,7 @@ pub(crate) fn webhook_events(provider: &str) -> &'static [&'static str] {
 ///
 /// That is the point of keeping it in ONE place. A provider can rename a
 /// screen or redesign a flow whenever it likes - this one did, between
-/// MAPPS-760 being written and an admin using it - and instructions that go
+/// being written and an admin using it - and instructions that go
 /// stale silently are worse than none, because a confident wrong instruction
 /// costs more than an absent one. So the split is deliberate:
 ///
@@ -7102,7 +7102,7 @@ pub(crate) fn provider_setup(provider: &str) -> Option<ProviderSetup> {
     }
 }
 
-/// One row of `GET /payment-gateways/webhook-endpoints` (PMS-1165).
+/// One row of `GET /payment-gateways/webhook-endpoints`.
 ///
 /// `url` is `None` when the deployment sets no `PUBLIC_API_BASE_URL`, which is
 /// an operator fix and not something the admin can do in this form, so the two
@@ -7126,13 +7126,13 @@ pub(crate) enum WebhookEndpoint {
     Known(String),
     /// The deployment has no public API base configured.
     NoPublicBase,
-    /// This provider has no receiver, or the server predates PMS-1165.
+    /// This provider has no receiver, or the server predates it.
     Unknown,
 }
 
 /// Read the endpoint for `provider` out of what the server answered.
 ///
-/// A server that predates PMS-1165 404s the fetch, which reaches here as
+/// A server that predates it 404s the fetch, which reaches here as
 /// `None` and reads as [`WebhookEndpoint::Unknown`]: the rest of the form
 /// still works, because a missing hint must not take the credential fields
 /// down with it.
@@ -7179,17 +7179,17 @@ struct GatewayFormState {
     provider: String,
     is_active: bool,
     is_test_mode: bool,
-    /// Whether a secret is already stored server-side (MAPPS-363). Drives the
+    /// Whether a secret is already stored server-side. Drives the
     /// "Configured" badge and lets the key field be left blank on edit to keep
     /// the existing secret.
     configured: bool,
-    /// MAPPS-671 (mokosh-invoices P2a): admin-set override for the Pay
+    /// (mokosh-invoices P2a): admin-set override for the Pay
     /// Now button label. Empty string = clear the override (falls back
     /// to the provider default).
     client_display_name: String,
-    /// MAPPS-773: what the server says is stored, field by field. Empty for a
+    /// what the server says is stored, field by field. Empty for a
     /// gateway being configured for the first time, and for a server that
-    /// predates PMS-1181.
+    /// predates it.
     credentials: Vec<RemoteCredentialState>,
 }
 
@@ -7239,13 +7239,13 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
         "Configure Gateway"
     };
 
-    // Whether a secret is already stored (MAPPS-363): drives the status badge
+    // Whether a secret is already stored: drives the status badge
     // and lets the key field be left blank on edit to keep the existing secret.
     let configured = initial.configured;
     let mut provider = use_signal(|| initial.provider.clone());
     let mut is_active = use_signal(|| initial.is_active);
     let mut is_test_mode = use_signal(|| initial.is_test_mode);
-    // MAPPS-363 / MAPPS-759: the provider's credentials, keyed by the name the
+    // the provider's credentials, keyed by the name the
     // server deserialises. Write-only: they always start blank (the server
     // never returns a stored secret), and leaving every one blank keeps what is
     // stored. Keyed rather than positional so switching provider on a new
@@ -7254,26 +7254,26 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
         use_signal(std::collections::HashMap::new);
     let mut cred_errs: Signal<std::collections::HashMap<String, String>> =
         use_signal(std::collections::HashMap::new);
-    // MAPPS-671 (mokosh-invoices P2a): the admin's Pay Now button label.
+    // (mokosh-invoices P2a): the admin's Pay Now button label.
     // Seeded from the existing row so an edit keeps whatever was set;
     // blank = clear the override on save (server treats empty-string as
     // clear-to-provider-default).
     let mut client_display_name = use_signal(|| initial.client_display_name.clone());
     let mut client_display_name_err = use_signal(String::new);
-    // MAPPS-773: what the server says is stored, per field. Read off the row
+    // what the server says is stored, per field. Read off the row
     // this modal was opened from rather than fetched again: it came from the
     // same list, and a second read would be a second answer.
     let stored_credentials = initial.credentials.clone();
-    // MAPPS-773: the result of the last check, and whether one is running.
+    // the result of the last check, and whether one is running.
     let mut checking = use_signal(|| false);
     let mut check_results: Signal<Option<Vec<RemoteGatewayCheck>>> = use_signal(|| None);
     let mut check_error = use_signal(String::new);
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-357: block save / remove while the server is unreachable.
+    // block save / remove while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
-    // MAPPS-760 / PMS-1165: where this deployment receives webhooks, answered
+    // where this deployment receives webhooks, answered
     // per provider and independently of whether a gateway is configured. It
     // has to be on screen BEFORE the first save: creating the endpoint in the
     // provider's dashboard is what produces the signing secret this form then
@@ -7290,7 +7290,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
         .ok()
     });
 
-    // MAPPS-759: the set the server can actually serve, plus this row's own
+    // the set the server can actually serve, plus this row's own
     // provider when it is one this build cannot configure.
     let provider_options: Vec<SelectOption> = provider_choices(&provider.read())
         .into_iter()
@@ -7309,8 +7309,8 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
         cred_errs.set(std::collections::HashMap::new());
         client_display_name_err.set(String::new());
 
-        // MAPPS-759: the credential set, or nothing when every field was left
-        // blank (PMS-342 omit-to-keep). A partial fill is refused here rather
+        // the credential set, or nothing when every field was left
+        // blank (omit-to-keep). A partial fill is refused here rather
         // than sent, because the server replaces the whole stored set.
         let selected = provider.read().clone();
         let config = match gateway_config_body(&selected, &creds.read(), *is_test_mode.read()) {
@@ -7350,7 +7350,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
             cred_errs.set(errs);
             return;
         }
-        // MAPPS-671: 64-char cap mirrors the server's validator; catching it
+        // 64-char cap mirrors the server's validator; catching it
         // here gives a field-level error rather than a form-level 422.
         let cdn = client_display_name.read().clone();
         // SPEC-10.29.5
@@ -7364,7 +7364,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
             "provider": selected.clone(),
             "is_active": *is_active.read(),
             "is_test_mode": *is_test_mode.read(),
-            // MAPPS-671: always send the current value. A trimmed empty
+            // always send the current value. A trimmed empty
             // string clears the override on the server; a non-empty
             // value sets it. Omitting the field would preserve whatever
             // was previously set, which contradicts the visible form
@@ -7394,7 +7394,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
         });
     };
 
-    // MAPPS-773: ask the provider whether what is stored works, without taking
+    // ask the provider whether what is stored works, without taking
     // a payment. The provider is this row's own and never the select's current
     // value: the select is locked on an existing row, and checking a provider
     // other than the one whose credentials are stored would answer about the
@@ -7432,7 +7432,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
     };
 
     let delete_provider = initial.provider.clone();
-    // MAPPS-189: Remove opens the styled ConfirmDialog; the DELETE runs
+    // Remove opens the styled ConfirmDialog; the DELETE runs
     // from `on_confirm_delete` once the user confirms.
     let mut confirming_delete = use_signal(|| false);
     // SPEC-10.29.1
@@ -7470,7 +7470,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
             Button {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
-                // MAPPS-357: block the remove while the server is unreachable.
+                // block the remove while the server is unreachable.
                 disabled: !can_mutate,
                 title: (!can_mutate).then(|| "Can't remove while the server is unreachable".to_string()),
                 onclick: handle_delete,
@@ -7486,7 +7486,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // MAPPS-357: block the save while the server is unreachable.
+            // block the save while the server is unreachable.
             disabled: !can_mutate,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             onclick: handle_save,
@@ -7534,7 +7534,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
                         is_test_mode.set(next);
                     },
                 }
-                // MAPPS-759: the credentials the SELECTED provider needs,
+                // the credentials the SELECTED provider needs,
                 // named the way that provider names them. One "API key" field
                 // fitted neither: the server parses a per-provider blob, and
                 // the one this form used to send read as empty strings.
@@ -7563,7 +7563,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
                                 for field in fields.iter().copied() {
                                     {
                                         let key = field.key;
-                                        // MAPPS-773: what the server says is
+                                        // what the server says is
                                         // stored for THIS field, so the empty
                                         // box above it stops being the only
                                         // thing the admin can see.
@@ -7606,7 +7606,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
                                         "Stored encrypted. You will not see these again after you save."
                                     }
                                 }
-                                // MAPPS-773: the check. Only for a gateway
+                                // the check. Only for a gateway
                                 // that has something stored, because there is
                                 // nothing to check before the first save, and
                                 // an admin pressing it then would be told the
@@ -7662,7 +7662,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
                         }
                     }
                 }
-                // MAPPS-760: the other half of the webhook signing secret
+                // the other half of the webhook signing secret
                 // above. The endpoint carries this tenant's id, which is not
                 // rendered anywhere else in this app, so without this an admin
                 // was asked for a secret belonging to a URL they had no
@@ -7695,7 +7695,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
                                                 size: ButtonSize::Small,
                                                 onclick: move |_| {
                                                     let u = url.clone();
-                                                    // MAPPS-1229: the toast follows the write. The
+                                                    // the toast follows the write. The
                                                     // promise was dropped, so a refused write (no
                                                     // permission, insecure context) still said
                                                     // "copied" and logged nothing.
@@ -7730,7 +7730,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
                                                 "Copy"
                                             }
                                         }
-                                        // MAPPS-765: no order is asserted
+                                        // no order is asserted
                                         // here. The provider decides whether
                                         // it asks for the URL or the events
                                         // first, and Stripe asks for the
@@ -7769,7 +7769,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
                                         "All of them. Without the refund event a refund never reaches the invoice."
                                     }
                                 }
-                                // MAPPS-765: where to find the screen, the
+                                // where to find the screen, the
                                 // provider's own documentation, and the one
                                 // mistake whose failure is silent. Everything
                                 // in this block names something the provider
@@ -7795,7 +7795,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
                         }
                     }
                 }
-                // MAPPS-671 (mokosh-invoices P2a): admin-set override for
+                // (mokosh-invoices P2a): admin-set override for
                 // the Pay Now button label the portal contact sees on
                 // their invoice.
                 crate::components::Input {
@@ -7836,7 +7836,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
 mod delegated_invoice_tests {
     use super::*;
 
-    /// MAPPS-1147: the line names the provider and the number the customer
+    /// the line names the provider and the number the customer
     /// actually has, and says nothing at all for a Mokosh invoice.
     ///
     /// Silence is the point of the first case: every invoice on every
@@ -7879,7 +7879,7 @@ mod delegated_invoice_tests {
     /// The PDF button is not offered for an invoice the provider issued.
     ///
     /// There is no Mokosh document for one and the server refuses the
-    /// route (MAPPS-1147), so the button would promise a copy of something
+    /// route, so the button would promise a copy of something
     /// that was never rendered here.
     #[test]
     fn no_pdf_button_for_an_invoice_the_provider_issued() {
@@ -8049,8 +8049,8 @@ mod provider_setup_tests {
     }
 }
 
-/// MAPPS-762: where a payment provider returns the customer.
-/// MAPPS-772: the post-payment wait ends, and says so.
+/// where a payment provider returns the customer.
+/// the post-payment wait ends, and says so.
 #[cfg(test)]
 mod paid_landing_tests {
     use super::locked_invoice_note;
@@ -8075,7 +8075,7 @@ mod paid_landing_tests {
 
     /// Every action the locked-invoice note names - record a payment, write it
     /// off, issue a credit note - is staff-only, so the note itself must be
-    /// gated on the staff plane. PMS-1335 rewrote the copy in the MSP's own
+    /// gated on the staff plane. rewrote the copy in the MSP's own
     /// voice (imperative verbs, no "your customer" address), so what proves
     /// the staff posture now is the imperative action list, not the earlier
     /// "your customer" phrase.
@@ -8202,7 +8202,7 @@ mod gateway_credential_tests {
         );
     }
 
-    /// Every field blank is the MAPPS-363 omit-to-keep case, which is what
+    /// Every field blank is the omit-to-keep case, which is what
     /// lets an admin change Test mode or the button label without retyping a
     /// secret the server never gave back.
     #[test]
@@ -8271,7 +8271,7 @@ mod gateway_credential_tests {
         assert_eq!(ids, vec!["stripe", "paypal"]);
     }
 
-    /// MAPPS-760: the event sets are the ones the server's providers act on.
+    /// the event sets are the ones the server's providers act on.
     /// Named in full, because the cost of a missing one is invisible: with
     /// only the completion event subscribed, payments record and refunds
     /// silently never reach the invoice.
@@ -8337,7 +8337,7 @@ mod gateway_credential_tests {
     }
 
     /// A blank string is not a URL. A forwarded-but-unset variable arrives as
-    /// `""` (PMS-836), so the server could answer one.
+    /// `""`, so the server could answer one.
     #[test]
     fn a_blank_url_reads_as_no_public_base() {
         let rows = vec![RemoteWebhookEndpoint {
@@ -8383,7 +8383,7 @@ mod overdue_tests {
         assert_eq!(overdue_label(14), "Overdue (14 days)");
     }
 
-    /// Three states, two of which reach the wire as PMS-1037's `overdue`.
+    /// Three states, two of which reach the wire as `overdue`.
     #[test]
     fn the_filter_maps_to_the_query_or_nothing() {
         assert_eq!(overdue_query(""), None);
@@ -8401,7 +8401,7 @@ mod invoice_action_availability_tests {
     };
 
     /// Every status an invoice can be in, so a table below cannot quietly omit
-    /// one: the whole point of PMS-1334's pattern is that no status leaves a
+    /// one: the whole point of pattern is that no status leaves a
     /// control unexplained.
     const STATUSES: [&str; 7] = [
         "draft",
@@ -8413,13 +8413,13 @@ mod invoice_action_availability_tests {
         "written_off",
     ];
 
-    /// PMS-1334: which actions are available per status, matching what the
+    /// which actions are available per status, matching what the
     /// server accepts. `None` from the helper means available, so this table is
     /// the client's copy of the server's contract and the test is what keeps the
     /// two honest: edit on draft and pending (`is_frozen`), amend on sent alone
     /// (`amend_invoice`), a credit note on anything frozen except void, a
-    /// write-off on sent and partially paid (PMS-1036), a void pre-send only
-    /// (PMS-1333).
+    /// write-off on sent and partially paid, a void pre-send only
+    ///
     #[test]
     fn each_status_offers_exactly_the_actions_the_server_accepts() {
         for status in STATUSES {
@@ -8445,7 +8445,7 @@ mod invoice_action_availability_tests {
         }
     }
 
-    /// MAPPS-1005: the PDF button opens a new tab exactly while editing is
+    /// the PDF button opens a new tab exactly while editing is
     /// possible, and downloads for everything else, same as `edit`'s column
     /// above.
     #[test]
@@ -8505,7 +8505,7 @@ mod invoice_action_availability_tests {
     }
 
     /// An unreachable server outranks every status reason, because nothing can
-    /// be saved at all until it is back (MAPPS-357).
+    /// be saved at all until it is back.
     #[test]
     fn an_unreachable_server_is_the_reason_that_wins() {
         let down = action_block(false, "Can't edit while the server is unreachable", None);
@@ -8525,7 +8525,7 @@ mod invoice_action_availability_tests {
         assert!(action_block(true, "unused", None).is_none());
     }
 
-    /// PMS-1334: one credit-note entry point. The card below the actions used to
+    /// one credit-note entry point. The card below the actions used to
     /// carry a second button opening the same modal, and the two were reachable
     /// at once with nothing to tell them apart.
     ///
@@ -8549,7 +8549,7 @@ mod invoice_action_availability_tests {
 mod write_off_tests {
     use super::{can_write_off, write_off_line};
 
-    /// PMS-1036 accepts a sent or partially paid invoice and refuses the
+    /// accepts a sent or partially paid invoice and refuses the
     /// rest with a 409, so the button follows the same rule.
     #[test]
     fn only_a_sent_or_partially_paid_invoice_offers_the_action() {
@@ -8577,7 +8577,7 @@ mod write_off_tests {
     }
 }
 
-/// MAPPS-937 / PMS-1333: voiding is its own request now, not a status on the
+/// voiding is its own request now, not a status on the
 /// invoice PUT, and the detail page says who voided an invoice and why.
 #[cfg(test)]
 mod void_tests {
@@ -8598,7 +8598,7 @@ mod void_tests {
         assert_eq!(voided_line(None, Some("Ada Admin")), "by Ada Admin");
     }
 
-    /// A server that predates PMS-1333 sends neither field, and the caller
+    /// A server that predates it sends neither field, and the caller
     /// renders no row rather than an empty one.
     #[test]
     fn an_older_server_produces_no_row() {
@@ -8619,7 +8619,7 @@ mod void_tests {
         assert_eq!(serde_json::to_string(&without).expect("serialize"), "{}");
     }
 
-    /// The note a voided invoice shows is unchanged by the move. PMS-1335
+    /// The note a voided invoice shows is unchanged by the move.
     /// made the sentence imperative (`Raise a new invoice...`), so match on
     /// the capitalised form the new copy uses.
     #[test]
@@ -8629,7 +8629,7 @@ mod void_tests {
     }
 }
 
-/// MAPPS-735: the Payments card.
+/// the Payments card.
 #[cfg(test)]
 mod payments_card_tests {
     use super::{
@@ -8713,10 +8713,10 @@ mod invoice_preview_tests {
     /// The two conditions the server refuses a send on are blockers, a
     /// missing gateway is a note (the invoice still goes, without its pay
     /// link), and a complete setup has neither: the preview never says
-    /// "nothing will be sent" over a send that would mail (MAPPS-663).
+    /// "nothing will be sent" over a send that would mail.
     #[test]
     fn each_missing_condition_is_named_and_a_complete_setup_has_no_blockers() {
-        // PMS-1462 / MAPPS-1014: no blockers field any more; the server
+        // no blockers field any more; the server
         // owns refusal.
         let ok = invoice_pay_now_preview(
             "Acme MSP",
@@ -8756,7 +8756,7 @@ mod invoice_preview_tests {
             .starts_with("Invoice INV-1 from Your organisation"));
     }
 
-    /// MAPPS-1031: the real recipient from delivery-options replaces the
+    /// the real recipient from delivery-options replaces the
     /// generic label; a blank or missing one falls back to it instead of
     /// showing an empty recipient line.
     #[test]
@@ -8943,7 +8943,7 @@ mod invoice_tax_tests {
     const HST: &str = "11111111-1111-4111-8111-111111111111";
     const GST: &str = "22222222-2222-4222-8222-222222222222";
 
-    /// The body names the rate or the override, never both (MAPPS-712): a
+    /// The body names the rate or the override, never both: a
     /// typed override sends `tax_amount` alone, a picked rate sends
     /// `tax_rate_id` alone, nothing picked sends neither so the server's
     /// default applies, and a blanked override goes back to the rate.
@@ -9017,7 +9017,7 @@ mod invoice_tax_tests {
     }
 }
 
-/// MAPPS-773: what a configured gateway shows about itself.
+/// what a configured gateway shows about itself.
 #[cfg(test)]
 mod gateway_credential_state_tests {
     use super::{
@@ -9082,7 +9082,7 @@ mod gateway_credential_state_tests {
         );
     }
 
-    /// A server that predates PMS-1181 says nothing, and nothing is rendered.
+    /// A server that predates it says nothing, and nothing is rendered.
     /// It must not read as "not stored", which would be an accusation about a
     /// gateway that is working.
     #[test]
@@ -9125,7 +9125,7 @@ mod gateway_credential_state_tests {
     }
 }
 
-/// MAPPS-771: which Pay buttons an invoice offers.
+/// which Pay buttons an invoice offers.
 #[cfg(test)]
 mod pay_option_tests {
     use super::{pay_options, pay_options_for_render, RemotePaymentProvider};
@@ -9155,7 +9155,7 @@ mod pay_option_tests {
         assert_eq!(options[1].provider.as_deref(), Some("stripe"));
     }
 
-    /// A server that predates PMS-1179 sends one label and no list. That
+    /// A server that predates it sends one label and no list. That
     /// becomes a single button naming NO provider, which is the request every
     /// client sent before the choice existed, so an old server and a new
     /// client still transact.
@@ -9195,7 +9195,7 @@ mod pay_option_tests {
         assert_eq!(rendered[0].provider, None);
     }
 
-    /// MAPPS-774: pressing one Pay button spins that button and no other.
+    /// pressing one Pay button spins that button and no other.
     ///
     /// Two buttons spinning reads as the page starting two payments for one
     /// invoice, which is the thing the disabled state beside this exists to
@@ -9221,7 +9221,7 @@ mod pay_option_tests {
     }
 }
 
-/// MAPPS-1229: the five findings from the payments, tax-rate and gateway
+/// the five findings from the payments, tax-rate and gateway
 /// specification pass. The two checks are tested directly; the rest live in
 /// resources and handlers that run only under `app`, so they are pinned as
 /// source.
@@ -9318,14 +9318,14 @@ mod mapps1229_tests {
     }
 }
 
-/// MAPPS-643: the locked-invoice note.
+/// the locked-invoice note.
 #[cfg(test)]
 mod mapps643_locked_note_tests {
     use super::locked_invoice_note;
 
     /// Every frozen state has a note, a draft has none, and each note leads
     /// with the state, names an action the page offers, and never says
-    /// "finalized record" or doubles up "cancelled, or voided". PMS-1335
+    /// "finalized record" or doubles up "cancelled, or voided".
     /// rewrote the copy in the MSP's imperative voice, so the leading phrase
     /// is now "<state> and locked." / "Voided." / "Written off..." rather
     /// than the earlier "This invoice <was|is> ..." prose.
@@ -9364,7 +9364,7 @@ mod mapps643_locked_note_tests {
     }
 }
 
-/// PMS-977: a draft invoice on the wrong company moves in the edit modal.
+/// a draft invoice on the wrong company moves in the edit modal.
 #[cfg(test)]
 mod invoice_company_move_tests {
     fn edit_modal() -> &'static str {
@@ -9410,7 +9410,7 @@ mod invoice_company_move_tests {
     }
 }
 
-/// MAPPS-1228: the nine findings from the invoices specification pass. The
+/// the nine findings from the invoices specification pass. The
 /// pure decisions are tested directly; the wiring that only runs under `app`
 /// with a DOM is pinned as source.
 #[cfg(test)]

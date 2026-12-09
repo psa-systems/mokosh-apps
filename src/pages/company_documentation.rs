@@ -1,10 +1,10 @@
-//! Per-client documentation view (MAPPS-455).
+//! Per-client documentation view.
 //!
 //! One screen that answers a client-specific question while a technician
 //! works a ticket: which assets belong to this company, which credential
 //! references apply, which runbooks (KB articles) target it. The server
 //! endpoint is `GET /api/v1/companies/{company_id}/documentation`, added
-//! by PMS-800: a pure composition of the per-tenant assets, credential
+//! by the server shape: a pure composition of the per-tenant assets, credential
 //! vault and KB services, each already scoped to the one company at the
 //! service layer, each list bounded at 100 rows.
 //!
@@ -14,7 +14,7 @@
 //! here and the audit trail records the reveal from this screen exactly
 //! as it does from the vault page.
 //!
-//! Scope note: the client-scoped documentation search (MAPPS-455 AC 2)
+//! Scope note: the client-scoped documentation search
 //! is pending its server-side half; this page lands the three composed
 //! lists first and the search box arrives when the matching
 //! `/documentation/search` endpoint lands. The empty branch names the
@@ -276,7 +276,7 @@ fn DocArticlesSection(articles: Vec<DocArticle>) -> Element {
 mod tests {
     use super::*;
 
-    /// PMS-800 server shape: the three parallel lists arrive on one
+    /// Server shape: the three parallel lists arrive on one
     /// envelope. Every encrypted field (password, secret_data,
     /// username, notes_encrypted, password_encrypted) is deliberately
     /// absent from `DocCredential`; a reveal still goes through the

@@ -1,8 +1,9 @@
 //! Shared, session-scoped cache for the payment-terms list
 //! (`GET /payment-terms`).
 //!
-//! MAPPS-940: `billing.rs`'s invoice-create form and its invoice-edit modal
-//! each ran their own `use_resource` fetching the same list on mount.
+//! `billing.rs`'s invoice-create form and its invoice-edit modal each ran
+//! their own `use_resource` fetching the same list on mount, until this
+//! shared cache replaced them.
 //!
 //! Settings' payment-term admin table (`src/pages/settings.rs`) keeps its
 //! own paginated `use_resource`; its create/update/delete calls reference
@@ -25,16 +26,16 @@ pub struct PaymentTermRow {
     pub name: String,
     #[serde(default)]
     pub is_active: bool,
-    /// MAPPS-662: seeds the invoice-create form's select.
+    /// Seeds the invoice-create form's select.
     #[serde(default)]
     pub is_default: bool,
-    /// MAPPS-662: what the term means in days (PMS-990), for the derived
-    /// due-date hint. `None` for a term with no fixed count.
+    /// What the term means in days, for the derived due-date hint.
+    /// `None` for a term with no fixed count.
     #[serde(default)]
     pub net_days: Option<i64>,
 }
 
-/// Provide the shared payment-terms list at the App root (MAPPS-1001: see
+/// Provide the shared payment-terms list at the App root (see
 /// [`crate::hooks::shared_list`]).
 // SPEC-4.20.7
 pub fn use_payment_terms_provider() {

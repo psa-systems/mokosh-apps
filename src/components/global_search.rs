@@ -1,7 +1,7 @@
-//! MAPPS-298: top-bar global search.
+//! Top-bar global search.
 //!
 //! A search box that lives in the TopBar between the page title and
-//! the action chips. Typing (debounced 300ms, MAPPS-855) fires
+//! the action chips. Typing (debounced 300ms) fires
 //! `GET /api/v1/search?q=...` and renders a grouped
 //! dropdown of the top matches across tickets / contacts / companies
 //! / assets / projects. Selecting a row navigates to the entity's
@@ -60,9 +60,9 @@ struct SearchHit {
     secondary: Option<String>,
 }
 
-/// Below the two-character minimum? Counted in characters (MAPPS-1244):
-/// `len()` counts bytes, so one CJK character, three bytes long, already
-/// sent a request and dismissed the "at least two characters" hint.
+/// Below the two-character minimum? Counted in characters: `len()` counts
+/// bytes, so one CJK character, three bytes long, already sent a request
+/// and dismissed the "at least two characters" hint.
 fn too_short(q: &str) -> bool {
     q.chars().count() < 2
 }
@@ -70,19 +70,19 @@ fn too_short(q: &str) -> bool {
 #[component]
 pub fn GlobalSearch() -> Element {
     let mut query = use_signal(String::new);
-    // MAPPS-503: open / highlight state and the shared keyboard contract.
-    // MAPPS-653: deliberately WITHOUT `enter_takes_first_match`. Committing
-    // here navigates the whole app away rather than filling a field, so it
+    // Open / highlight state and the shared keyboard contract.
+    // Deliberately WITHOUT `enter_takes_first_match`: committing here
+    // navigates the whole app away rather than filling a field, so it
     // stays something the user asks for by highlighting a hit first.
     let mut nav = use_dropdown_nav("global-search");
-    // MAPPS-346: collapsed to a magnifier icon by default; the icon lives in
-    // the top-bar action cluster (left of the theme picker) and expands the
+    // Collapsed to a magnifier icon by default; the icon lives in the
+    // top-bar action cluster (left of the theme picker) and expands the
     // text entry leftward on click.
     let mut expanded = use_signal(|| false);
     let navigator = use_navigator();
 
-    // MAPPS-347: focus the entry as soon as it expands, without touching the
-    // shared `Input` component. Running the effect at top level (Dioxus hook
+    // Focus the entry as soon as it expands, without touching the shared
+    // `Input` component. Running the effect at top level (Dioxus hook
     // ordering) and gating the focus call on `expanded()` keeps this local to
     // the search component. The effect fires after commit, so the input is
     // mounted by the time we `getElementById` it.
@@ -90,17 +90,16 @@ pub fn GlobalSearch() -> Element {
     use_effect(move || {
         if expanded() {
             // SPEC-5.29.2
-            // MAPPS-503 made this failure loud; MAPPS-504 moved the call
-            // itself behind the platform boundary, which is where the
-            // logging now lives so every focus site gets it.
+            // The call lives behind the platform boundary, where the
+            // logging sits so every focus site gets it.
             crate::platform::dom::focus_by_id("global_search");
         }
     });
 
-    // MAPPS-855: debounce the query before it reaches the resource so a
-    // burst of keystrokes fires one request per pause in typing instead of
-    // one per keystroke. `query` itself still updates immediately (the field
-    // stays responsive); only the resource's dependency is debounced.
+    // Debounce the query before it reaches the resource so a burst of
+    // keystrokes fires one request per pause in typing instead of one per
+    // keystroke. `query` itself still updates immediately (the field stays
+    // responsive); only the resource's dependency is debounced.
     // SPEC-5.29.4: 300 ms debounce.
     let query_debounced = crate::hooks::use_debounced_signal(query, 300);
     let results = use_resource(move || async move {
@@ -116,8 +115,8 @@ pub fn GlobalSearch() -> Element {
         }
         // SPEC-5.29.5, SPEC-5.29.6: request, and the failure is logged and kept.
         let path = format!("/search?q={}", urlencoding_minimal(&q));
-        // MAPPS-503: keep the failure. `unwrap_or_default()` here turned a
-        // failed search into "no matches", with nothing logged.
+        // Keep the failure. `unwrap_or_default()` here turned a failed
+        // search into "no matches", with nothing logged.
         crate::hooks::fetch::api::get_authed::<SearchResponse>(&path)
             .await
             .inspect_err(|e| tracing::warn!("global search failed: {e}"))
@@ -136,9 +135,9 @@ pub fn GlobalSearch() -> Element {
         || !response.assets.is_empty()
         || !response.projects.is_empty();
 
-    // MAPPS-503: the grouped panel is one flat list for the keyboard. Each
-    // section knows where it starts, and the route for row `i` is
-    // `targets[i]`, in the same order the sections render.
+    // The grouped panel is one flat list for the keyboard. Each section
+    // knows where it starts, and the route for row `i` is `targets[i]`,
+    // in the same order the sections render.
     // SPEC-5.29.8, SPEC-5.29.11: group order is the keyboard order.
     let section_offsets = [
         0,
@@ -176,9 +175,9 @@ pub fn GlobalSearch() -> Element {
 
     rsx! {
         div { class: "relative flex items-center",
-            // MAPPS-346: outside-click backdrop while expanded. Closes the
-            // dropdown; collapses to the icon only when the entry is empty,
-            // so a typed query is never lost by an accidental outside click.
+            // Outside-click backdrop while expanded. Closes the dropdown;
+            // collapses to the icon only when the entry is empty, so a
+            // typed query is never lost by an accidental outside click.
             if expanded() {
                 div {
                     class: "fixed inset-0 z-10",
@@ -196,11 +195,11 @@ pub fn GlobalSearch() -> Element {
             // icon nor the sibling action chips shift when it opens.
             if expanded() {
                 div { class: "absolute right-full top-1/2 -translate-y-1/2 mr-2 z-20 w-72",
-                    // MAPPS-347: the keydown handler lives on the wrapper div,
-                    // so keydown bubbles up from the focused input to here.
-                    // This keeps the shared `Input` component free of extra
-                    // event handlers (they interfered with inline-error
-                    // rendering on the ticket-create form).
+                    // The keydown handler lives on the wrapper div, so
+                    // keydown bubbles up from the focused input to here.
+                    // This keeps the shared `Input` component free of
+                    // extra event handlers (they interfered with
+                    // inline-error rendering on the ticket-create form).
                     div {
                         class: "relative",
                         // SPEC-5.29.3
@@ -222,9 +221,10 @@ pub fn GlobalSearch() -> Element {
                                         }
                                     },
                                 );
-                            // MAPPS-347: Escape also drops the typed text and
-                            // collapses the entry back to the icon, which is
-                            // more than the shared hook's "close the list".
+                            // Escape also drops the typed text and
+                            // collapses the entry back to the icon, which
+                            // is more than the shared hook's "close the
+                            // list".
                             // SPEC-5.29.12
                             if action == NavAction::Close {
                                 query.set(String::new());
@@ -259,9 +259,9 @@ pub fn GlobalSearch() -> Element {
                             Input {
                                 name: "global_search",
                                 label: "".to_string(),
-                                // MAPPS-314: visually-hidden label via aria-label;
-                                // a placeholder alone leaves screen-reader users
-                                // with nothing once typing begins.
+                                // Visually-hidden label via aria-label;
+                                // a placeholder alone leaves screen-reader
+                                // users with nothing once typing begins.
                                 // SPEC-5.29.3
                                 aria_label: "Search tickets, contacts, companies, assets, projects".to_string(),
                                 placeholder: "Search tickets, contacts, companies…",
@@ -285,8 +285,8 @@ pub fn GlobalSearch() -> Element {
                                         "Type at least two characters to search."
                                     }
                                 } else if failed {
-                                    // MAPPS-503: a failed search is its own
-                                    // state, not "no matches".
+                                    // A failed search is its own state,
+                                    // not "no matches".
                                     ErrorBanner { class: "m-1", "Could not search. Try again." }
                                 } else if !any_results {
                                     div { class: "px-3 py-2 text-sm text-muted",
@@ -365,9 +365,9 @@ pub fn GlobalSearch() -> Element {
                     }
                 }
             }
-            // MAPPS-346: the magnifier icon stays fixed in the action
-            // cluster. Clicking opens + focuses the entry; it sits above
-            // the backdrop (z-30) so it stays clickable while expanded.
+            // The magnifier icon stays fixed in the action cluster.
+            // Clicking opens + focuses the entry; it sits above the
+            // backdrop (z-30) so it stays clickable while expanded.
             button {
                 r#type: "button",
                 class: "relative z-30 p-2 rounded-full text-subtle hover:text-content hover:bg-surface-2",
@@ -398,8 +398,8 @@ struct SearchSectionProps {
     label: String,
     total: i64,
     hits: Vec<SearchHit>,
-    /// MAPPS-503: where this section's hits start in the panel's flat
-    /// keyboard list, so a row knows its own navigable index.
+    /// Where this section's hits start in the panel's flat keyboard list,
+    /// so a row knows its own navigable index.
     offset: usize,
     /// The highlighted row's flat index, if any.
     active: Option<usize>,
@@ -427,8 +427,8 @@ fn SearchSection(props: SearchSectionProps) -> Element {
                 span { "{props.label}" }
                 span { "{count_hint}" }
             }
-            // MAPPS-503: `role="none"` so the rows stay the listbox panel's
-            // own options across the section grouping.
+            // `role="none"` so the rows stay the listbox panel's own
+            // options across the section grouping.
             ul { role: "none",
                 for (i , hit) in props.hits.into_iter().enumerate() {
                     {
@@ -453,8 +453,9 @@ fn SearchSection(props: SearchSectionProps) -> Element {
                                 aria_selected: if is_active { "true" } else { "false" },
                                 button {
                                     r#type: "button",
-                                    // MAPPS-503: out of the tab order, so Tab commits
-                                    // and moves on instead of walking into the list.
+                                    // Out of the tab order, so Tab
+                                    // commits and moves on instead of
+                                    // walking into the list.
                                     tabindex: "-1",
                                     class: "{row_class}",
                                     onclick: move |_| onpick.call(id_for_click.clone()),
@@ -474,7 +475,7 @@ fn SearchSection(props: SearchSectionProps) -> Element {
     }
 }
 
-/// MAPPS-1244: the minimum is two characters, not two bytes.
+/// The minimum is two characters, not two bytes.
 #[cfg(test)]
 mod min_length_tests {
     use super::too_short;

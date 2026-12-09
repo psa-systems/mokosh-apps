@@ -1,4 +1,4 @@
-//! Invisible-character sanitizing for text input (MAPPS-582).
+//! Invisible-character sanitizing for text input.
 //!
 //! `str::trim` is not enough. It removes characters where `char::is_whitespace`
 //! is true, and the characters that break a field while looking like nothing at
@@ -9,7 +9,7 @@
 //! then stored, so `Acme\u{200B}` and `Acme` become two records that look
 //! identical in every list, search box and picker.
 
-// MAPPS-879: the character classes are mokosh-server's, re-exported so the
+// The character classes are mokosh-server's, re-exported so the
 // client cannot drift from them. `is_removed` keeps its local name here.
 // SPEC-4.82.1, SPEC-4.82.7: the character sets are defined in the shared crate.
 pub use mokosh_types::text::{is_exotic_space, is_removed as is_invisible, sanitize_invisible};
@@ -58,7 +58,7 @@ pub fn clean_strict(raw: &str) -> String {
 mod tests {
     use super::*;
 
-    /// MAPPS-879: fails if a local copy of a predicate `mokosh_types::text`
+    /// Fails if a local copy of a predicate `mokosh_types::text`
     /// exports comes back, instead of being re-exported.
     #[test]
     fn predicates_are_not_reimplemented_locally() {
@@ -78,7 +78,7 @@ mod tests {
         }
     }
 
-    /// Every character the MAPPS-582 table measured as surviving `.trim()` and
+    /// Every character the invisibles table measured as surviving `.trim()` and
     /// every validator downstream of it.
     const INVISIBLES: &[char] = &[
         '\u{00AD}', '\u{200B}', '\u{200E}', '\u{200F}', '\u{202A}', '\u{202B}', '\u{202C}',
