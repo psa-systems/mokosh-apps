@@ -7,8 +7,8 @@ This file used to be a client/server status document instead: a
 per-section table of which endpoints were real and which returned 501,
 a priority ranking, and a recommended order in which to wire the UI to
 the backend, all of it describing one day in 2026 and none of it
-maintained. mokosh-server retired its own copy for the same reason
-(PMS-848): duplicated status in prose is exactly what goes stale. The
+maintained. mokosh-server retired its own copy for the same reason:
+duplicated status in prose is exactly what goes stale. The
 status content is gone from here too, along with the counts and
 checklists that were the parts that rotted. What is left is the part
 that is a contract rather than a snapshot.
@@ -36,7 +36,7 @@ browser build uses `gloo-net` verbatim, the desktop build maps the same
 builder surface (`Request::get(url)`, `.header()`, `.json()`, `.send()`,
 then `status()` / `ok()` / `text()` / `json()` / `binary()`) onto
 `reqwest`. `multipart_file` is the one method `gloo-net` does not have,
-added for the tenant-logo `PUT` (MAPPS-429).
+added for the tenant-logo `PUT`.
 
 ### Where the requests go
 
@@ -61,9 +61,9 @@ added for the tenant-logo `PUT` (MAPPS-429).
 Two related helpers exist because the base is not the origin.
 `normalize_api_base` strips a trailing slash, since every call site
 joins with `format!("{}{}", api_base(), path)` and staging is configured
-with one (PMS-751). `api_origin` drops the `/api/v1` suffix, for the
+with one. `api_origin` drops the `/api/v1` suffix, for the
 values the server hands back that are already paths from the origin,
-`branding.logo_url` being the one that broke (PMS-758).
+`branding.logo_url` being the one that broke.
 
 ### The bearer, and renewing it
 
@@ -74,12 +74,12 @@ OIDC bundle it comes from is stored, and why, is
 
 The client portal runs on a second identity (a `contacts` row, token
 `typ: "portal_access"`) with its own holder, and the two lanes never
-cross-populate (MAPPS-395). `src/hooks/fetch.rs` carries source-scanning
+cross-populate. `src/hooks/fetch.rs` carries source-scanning
 tests that hold that boundary, because the request helpers themselves
 need a browser to run.
 
 Renewal is on the request path, not only in the 30-second loop in
-`crate::hooks::auth` (MAPPS-435): a tab the browser discarded and
+`crate::hooks::auth`: a tab the browser discarded and
 re-created fires its first fetches before any loop has evaluated
 anything. So an agent-lane helper calls `ensure_fresh_access_token`
 before the send, which renews when the held token is inside
@@ -92,7 +92,7 @@ racing into a reuse detection, and a completed renewal answers for the
 fix cannot spend a refresh token per request forever. When renewal
 cannot help, `end_agent_session` clears the session and puts the user on
 the login screen: a hard redirect in the browser, and the
-`SESSION_ENDED` signal on the desktop, which has no reload (MAPPS-504).
+`SESSION_ENDED` signal on the desktop, which has no reload.
 
 Only the agent lane reaches any of that. A `/portal/*` 401 belongs to
 the other identity and a `POST /auth/login` 401 means the password was
@@ -109,18 +109,17 @@ parse it:
   message, fields }`, `Decode`). Pages render `ApiError::user_message()`
   into a toast, and `field_message` routes a 422's per-field message
   next to the input that caused it instead of showing the envelope's
-  generic one (MAPPS-210).
+  generic one.
 - The older `String`-returning helpers get the same envelope flattened
   by `status_error`, falling back to a user-facing message keyed on the
-  status class rather than "Request failed with status: 422"
-  (MAPPS-282).
+  status class rather than "Request failed with status: 422".
 
 Three conditions are wider than one call and are classified centrally
 rather than at each call site. Any response at all proves the server is
 answering and a 5xx or a transport failure does not, which drives the
-`SERVER_REACHABLE` signal behind the outage banner (MAPPS-333). A `410`
-carrying `error.code == "ACCOUNT_DELETED"` is terminal and one-way
-(MAPPS-348). And every token change bumps a generation counter that
+`SERVER_REACHABLE` signal behind the outage banner. A `410`
+carrying `error.code == "ACCOUNT_DELETED"` is terminal and one-way.
+And every token change bumps a generation counter that
 pages read inside their `use_resource` closure, so an org switch
 re-fetches instead of leaving the previous tenant's rows on screen.
 
@@ -128,12 +127,12 @@ re-fetches instead of leaving the previous tenant's rows on screen.
 
 `get_all_authed` and its siblings are the only correct way to read a
 list in full. mokosh-server rejects an over-cap `per_page` with a 400
-naming the value and the limit (MAPPS-542); it once clamped silently
+naming the value and the limit; it once clamped silently
 instead, so a page that asked for 200 got the cap and no sign the rest
 existed, which is the history the paging helpers were written against.
 The helpers still request `MAX_PER_PAGE` (re-exported from the server's
 own constant) and keep going until a short page arrives, failing
-loudly rather than returning a silently short list (MAPPS-528).
+loudly rather than returning a silently short list.
 
 There is one per bearer: `get_all_authed` on the staff token,
 `get_all_portal_authed` on the portal token, and `get_all_authed_any`
@@ -145,8 +144,7 @@ contact-side note thread silently short at the page cap.
 `get_all_authed_typed` is the staff-token read with a typed `ApiError`,
 for a caller that must tell a 403 from a failure. The shared reference
 lists in `src/hooks/shared_list.rs` use it: a role the endpoint refuses
-is logged, and any other failure is logged and shown as an error toast
-(MAPPS-1001).
+is logged, and any other failure is logged and shown as an error toast.
 
 ### Reading one tenant setting
 
@@ -155,11 +153,11 @@ Read a tenant setting through its category with
 `GET /settings/{category}` and returns `Ok(None)` for a key the tenant
 never set. The per-key `GET /settings/{category}/{key}` answers an unset
 key with a 404, which the browser logs as a console error on a page that
-is working (MAPPS-1001). Writes still go to the per-key route.
+is working. Writes still go to the per-key route.
 
 ## DTO sharing
 
-The shared-crate option is now live for part of the tree. MAPPS-383
+The shared-crate option is now live for part of the tree. The client
 added a git dependency on `mokosh-types` (the workspace crate inside
 `mokosh-server`) and re-exports two module trees straight from it, so
 the compiler enforces the wire contract instead of a human diffing two
@@ -170,13 +168,13 @@ src/modules/contacts/mod.rs      -> pub use mokosh_types::contacts::*;
 src/modules/time_tracking/mod.rs -> pub use mokosh_types::time_tracking::*;
 ```
 
-`src/modules/tenants/models.rs` has since joined them, MAPPS-536
-finished `auth` and `tickets`, and MAPPS-535 finished `forms`, so six
+`src/modules/tenants/models.rs` has since joined them, and later work
+finished `auth`, `tickets`, and `forms`, so six
 module trees now re-export the crate wholesale. No module under
 `src/modules/` still hand-copies a shared wire type.
 
-MAPPS-536 is worth reading for what it did NOT buy, because the
-headline is misleading. Both files it retired were dead: nothing
+The `auth` / `tickets` move is worth reading for what it did NOT buy,
+because the headline is misleading. Both files it retired were dead: nothing
 outside their own directories imported `Ticket`, `TicketFilter`,
 `AuthState`, `User` or `UserResponse`, so they were never a contract
 the compiler was checking. Deleting them removed 520 lines of copy and
@@ -195,7 +193,7 @@ server's `TicketResponse`, carrying `procedure_kb_article_id` and
 `asset_name` and a dozen more, with a comment explaining which field it
 deliberately dropped. Narrowing a payload to what a page renders is a
 defensible client design, and it is also a hand copy that no compiler
-compares against the producer. MAPPS-686 kept that page's narrow
+compares against the producer. The tickets gate kept that page's narrow
 structs and put the compiler behind them instead; the audit at the end
 of this file is where each of these pages has its decision.
 
@@ -208,9 +206,9 @@ deleted as each module moves to `mokosh-types`.
 
 Forms was the last of these and the most instructive, because it was
 copied twice: once in `src/modules/forms/models.rs` and again in
-`src/pages/request_form.rs`, for the public subset. PMS-898 moved the
-fourteen wire types into `crates/mokosh-types/src/forms.rs` and
-MAPPS-535 deleted both copies here. Two details of that move are worth
+`src/pages/request_form.rs`, for the public subset. The server moved the
+fourteen wire types into `crates/mokosh-types/src/forms.rs` and the
+client deleted both copies here. Two details of that move are worth
 carrying forward to the next module.
 
 The names the pages already used survived as aliases rather than
@@ -232,7 +230,7 @@ write, so the read stays tolerant and the write stays strict.
 
 One deliberate exception to the direction of travel is worth naming, so
 the next reader does not file it as an oversight.
-`src/modules/audit/enrichment.rs` (PMS-870) declares the
+`src/modules/audit/enrichment.rs` declares the
 `/api/v1/ip-enrichment` response by hand. It has a single consumer on
 each side, and moving it would turn a client-only change into a
 two-repo, two-merge sequence; it belongs in the crate if that endpoint
@@ -265,10 +263,10 @@ the crate changed. Over the window the stale pin covered, 214
 mokosh-server commits produced 6 that touched `crates/mokosh-types`,
 so about 97% of the red runs were a catch-up bump rather than a DTO
 change, and a reviewed, green mokosh-apps PR went red because another
-repository merged. MAPPS-532 paid that twice inside an hour, the
+repository merged. One bump paid that twice inside an hour, the
 second time for a documentation-only server commit.
 
-MAPPS-537 narrowed it. The guard reads the `crates/mokosh-types` diff
+A later change narrowed it. The guard reads the `crates/mokosh-types` diff
 between the pinned revision and the head off the cargo git mirror it
 already consults for the commit list, and fails only when that diff is
 non-empty. A move with no crate change passes with a note naming both
@@ -279,7 +277,7 @@ produce the same green check.
 What that gives up is the pressure that stopped the pin drifting, so
 `.forgejo/workflows/types-pin-drift.yml` keeps it. It runs
 `check-types-pin.sh --strict` (`just check-types-pin-strict`, the
-pre-MAPPS-537 rule where any move is a finding) at 07:00 UTC on
+earlier rule where any move is a finding) at 07:00 UTC on
 Mondays, plus on demand via `workflow_dispatch`. It gates no pull
 request and is allowed to be red, so closing the distance is scheduled
 work rather than a toll on whoever opened a PR that morning. Filing
@@ -293,20 +291,20 @@ on.
 
 The module trees listed above are enforced: change a shared DTO on
 mokosh-server and this build stops compiling. That is not theoretical.
-PMS-893 changed `compute_sla_status` in `mokosh-types`, and the change
-arrived here as `check-types-pin` failing on a real crate change and
+A server change to `compute_sla_status` in `mokosh-types` arrived here
+as `check-types-pin` failing on a real crate change and
 then a test in `src/modules/tickets/models.rs` failing on the bumped
 pin, with nobody diffing anything.
 
 The pages are not, by default. `src/pages/` deserialises server
 payloads into structs declared per page, narrowed to what each page
 renders. That is a defensible client design, and it is also a hand copy
-no compiler compares against the producer. MAPPS-627 measured what that
-costs and what to do about it, page by page; the rest of this section
-is that answer.
+no compiler compares against the producer. The time-tracking gate
+measured what that costs and what to do about it, page by page; the
+rest of this section is that answer.
 
-MAPPS-627 was found while doing MAPPS-626, which bumped the pin for
-PMS-942. That server change made `CreateTimeEntryRequest.company_id`
+The gap surfaced while bumping the pin for a server change that made
+`CreateTimeEntryRequest.company_id`
 an `Option<Uuid>` instead of a `Uuid` and added `entry_kind` to both
 the request and the response. `check-types-pin.sh` went red and named
 the commit, exactly as designed. Bumping the pin and running
@@ -336,15 +334,14 @@ fn create_request_fields_are_all_considered(req: CreateTimeEntryRequest) {
 It never runs; compiling it is the whole check. A field added, removed,
 renamed or retyped on mokosh-server fails this build, and the tuple of
 unused bindings is a written record of what the page chooses not to
-send. `src/pages/login.rs` has had this since MAPPS-397,
-`src/pages/time.rs` since MAPPS-627 and `src/pages/tickets.rs` since
-MAPPS-686.
+send. `src/pages/login.rs`, `src/pages/time.rs`, and
+`src/pages/tickets.rs` carry one.
 
 Using the shared type directly is better where it is available, and it
 usually is not. `mokosh-types` derives `Deserialize` on request DTOs
 and `Serialize` on response DTOs, which is the server's half of the
 wire and the opposite of what a client needs, so neither can cross to
-this side. `forms` is the exception: PMS-898 derived both on
+this side. `forms` is the exception: the server derives both on
 `CreateFormDefinitionRequest` and its siblings, which is why
 `src/pages/forms.rs` can build one and post it with no local struct at
 all. Everything else needs the derive added on mokosh-server first.
@@ -363,15 +360,15 @@ grep -ohE '"/(time-entries|timesheets|work-types|tickets|companies|contacts|site
 
 Gated, with the destructuring function above:
 
-| Page | Shared DTOs | Issue |
-| --- | --- | --- |
-| `login.rs` | `LoginRequest`, `LoginResponse` | MAPPS-397 |
-| `request_form.rs`, `forms.rs` | `forms::*` used directly | MAPPS-535 |
-| `time.rs` | `Create`/`Update`/`RejectTimesheet` requests, `TimeEntry`/`TimesheetSummary`/`WorkType`/`TimeRoundingRule` responses | MAPPS-627 |
-| `tickets.rs` | `Create`/`UpdateTicketRequest`, `Create`/`UpdateNoteRequest`, `TicketResponse`/`TicketNoteResponse`, `TimeEntryResponse` | MAPPS-686, MAPPS-698 |
-| `profile.rs` | `UpdateUserRequest`, `UserResponse` | MAPPS-689 |
-| `settings.rs` | `Upsert{TicketStatus,TicketPriority,TicketType,TicketQueue,TicketCategory}Request`, `UpsertWorkTypeRequest`, `UpsertCompanyIndustryRequest`, `UpdateTenantRequest`, and the `TicketStatus`/`TicketPriority`/`TicketType`/`TicketQueue`/`TicketCategoryResponse`/`WorkTypeResponse`/`CompanyIndustryResponse`/`TenantResponse` reads behind them | MAPPS-688 |
-| `contacts.rs` | `Create`/`UpdateCompanyRequest`, `Create`/`UpdateContactRequest`, `Create`/`UpdateSiteRequest`, `ContactPhoneInput`, `ContactCompanyLinkInput`, `Address`, and the `CompanyResponse`/`ContactResponse`/`ContactPhone`/`ContactCompanyLink`/`SiteResponse` reads behind them | MAPPS-687 |
+| Page | Shared DTOs |
+| --- | --- |
+| `login.rs` | `LoginRequest`, `LoginResponse` |
+| `request_form.rs`, `forms.rs` | `forms::*` used directly |
+| `time.rs` | `Create`/`Update`/`RejectTimesheet` requests, `TimeEntry`/`TimesheetSummary`/`WorkType`/`TimeRoundingRule` responses |
+| `tickets.rs` | `Create`/`UpdateTicketRequest`, `Create`/`UpdateNoteRequest`, `TicketResponse`/`TicketNoteResponse`, `TimeEntryResponse` |
+| `profile.rs` | `UpdateUserRequest`, `UserResponse` |
+| `settings.rs` | `Upsert{TicketStatus,TicketPriority,TicketType,TicketQueue,TicketCategory}Request`, `UpsertWorkTypeRequest`, `UpsertCompanyIndustryRequest`, `UpdateTenantRequest`, and the `TicketStatus`/`TicketPriority`/`TicketType`/`TicketQueue`/`TicketCategoryResponse`/`WorkTypeResponse`/`CompanyIndustryResponse`/`TenantResponse` reads behind them |
+| `contacts.rs` | `Create`/`UpdateCompanyRequest`, `Create`/`UpdateContactRequest`, `Create`/`UpdateSiteRequest`, `ContactPhoneInput`, `ContactCompanyLinkInput`, `Address`, and the `CompanyResponse`/`ContactResponse`/`ContactPhone`/`ContactCompanyLink`/`SiteResponse` reads behind them |
 
 `tickets.rs` is the one worth reading for what a page pays to be typed
 rather than only for the destructuring functions. Twelve of its
@@ -402,7 +399,7 @@ list; the work type's default rate, into the `Decimal` the request
 declares; and the category's parent, into a `Uuid`. `UpdateTenantBody`
 is the one place the local struct is deliberately narrower than the
 shared DTO: `UpdateTenantRequest::branding` is a raw
-`serde_json::Value` merge document (PMS-758) and this page owns exactly
+`serde_json::Value` merge document and this page owns exactly
 the `BrandingView` keys, so it sends those and the destructuring
 function pins the DTO's own type for the field.
 
@@ -423,7 +420,7 @@ Archive, the billing-contact picker, the company attach and the portal
 grant / revoke share an `UpdateCompanyBody` and an `UpdateContactBody`
 whose every field is `skip_serializing_if = "Option::is_none"`. The
 contact's `phones` and `companies` arrays became `ContactPhoneBody` and
-`ContactCompanyLinkBody` against PMS-806's own input types rather than
+`ContactCompanyLinkBody` against the server's own input types rather than
 `json!` objects built in a loop, and `Address` is used directly, since
 `mokosh-types` derives both halves on it. Five form values stopped being
 strings at the boundary and report a parse failure in their own inline
@@ -441,17 +438,17 @@ rather than dropping a key from a write that works.
 The gate found one real drift on this page, and it is the clearest case
 for the pattern paying for itself. `GET /contacts/companies/{id}`
 answers `CompanyResponse`, which carried no `default_billing_contact_id`,
-so MAPPS-644's Billing Contact card read `None` for every company from
+so the Billing Contact card read `None` for every company from
 the day it shipped: the picker's PUT stored the value against
 `UpdateCompanyRequest` and nothing ever read it back. The destructuring
 function could not bind a field the response did not have, which is what
 made a silent write-only field visible at all. mokosh-server added the
-field to `CompanyResponse` and to its `From<Company>` under PMS-993, and
+field to `CompanyResponse` and to its `From<Company>`, and
 the pin bump that brought it over is what let the destructuring function
-bind it and feed the card (MAPPS-701).
+bind it and feed the card.
 
-Every page MAPPS-685 listed is now gated; the "to gate" table it carried
-is gone with the last row in it.
+Every page that needed gating is now gated; the "to gate" table that
+tracked them is gone with the last row in it.
 
 Deliberately not gated, and this is the decision that keeps the pattern
 from becoming a tax. These pages decode a **picker subset** off a
@@ -482,7 +479,7 @@ completion flag.
 
 The per-page decode structs above narrow a response to what the page
 renders, and three screens narrowed away a field they then went and
-re-derived. MAPPS-1038 is the sweep that fixed them.
+re-derived. A later sweep fixed them.
 
 The assets list, the asset detail panel and the projects list each
 dropped `company_name` from their decode struct, fetched
@@ -490,10 +487,9 @@ dropped `company_name` from their decode struct, fetched
 the row. The Timesheets grid dropped `ticket_number`, `ticket_title`
 and `project_name` and fetched the whole of `GET /tickets` and
 `GET /projects` to do the same. The server resolves all of those in the
-same query that returns the row (PMS-335 for projects, PMS-336 for
-assets, PMS-332 for time entries, each of them written to avoid an N+1
-on the client), so the compensating fetches were doing work the
-response had already paid for.
+same query that returns the row (for projects, assets, and time
+entries, each written to avoid an N+1 on the client), so the
+compensating fetches were doing work the response had already paid for.
 
 Redundant work is the smaller half. The joins also could not fail
 honestly: a list that was late, truncated by the server's page cap or
@@ -508,14 +504,13 @@ option list for a picker, or the `company:` search-DSL pill on the
 assets list, which resolves typed text to an id). When a `Some` id
 arrives with no name beside it, the screen shows a placeholder that
 says so, through `src/utils/unresolved_person.rs`: an INFO log line and
-a `title` tooltip, both carrying the full id (MAPPS-1036, MAPPS-1037,
-MAPPS-1038). An absent id is not that case and is not logged; it is
+a `title` tooltip, both carrying the full id. An absent id is not that
+case and is not logged; it is
 rendered with each screen's own existing not-set wording.
 
 A name the server does NOT send is a different question, and the
-answer is not this rule: MAPPS-1044 tracks which screens render the
-server-sent name versus still joining a fetched lookup; it is Done,
-and every site it covered renders the server-sent field directly.
+answer is not this rule: every screen previously audited now renders
+the server-sent field directly rather than joining a fetched lookup.
 
 ## Not only DTOs
 
@@ -523,16 +518,16 @@ The crate carries two things that are not response shapes but are just
 as much a wire contract, and both got there the same way: a hand copy
 went stale and the drift was invisible.
 
-`mokosh_types::sort` (PMS-897) is the set of `?sort=` keys each list
+`mokosh_types::sort` is the set of `?sort=` keys each list
 endpoint accepts, re-exported by `src/utils/sort_keys.rs`. It used to
 mirror allow-lists that lived as locals inside the server's service
-functions, and the mirror went stale within a day of being written:
-PMS-894 added five ticket sort keys and nothing obliged the copy to
-follow. MAPPS-533 also made the server answer 422 for a key it does not
-accept, so a drift that survives the re-export now fails a request
+functions, and the mirror went stale within a day of being written: a
+server change added five ticket sort keys and nothing obliged the copy
+to follow. The server also now answers 422 for a key it does not
+accept, so a drift that survives the re-export fails a request
 instead of quietly reordering a page.
 
-`mokosh_types::validation` (PMS-898) holds `validate_slug`, spelled out
+`mokosh_types::validation` holds `validate_slug`, spelled out
 rather than compiled as a regex so the crate stays dependency-light and
 still builds for WASM. That constraint is worth remembering before
 moving anything else in: whatever lands in the crate has to compile on
