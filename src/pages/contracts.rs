@@ -3,12 +3,11 @@
 //! loading/empty/error states, `serde`-typed request bodies, the minimal
 //! query-string encoder) mirror `src/pages/contacts.rs`.
 //!
-//! Rate cards and their line items are fully editable here (MAPPS-160),
+//! Rate cards and their line items are fully editable here,
 //! finance-gated to match the server's `RequireFinance` write guard.
 //! Contract line items are managed from the contract detail page's Line
 //! Items card: add via `POST /contracts/{id}/items`, edit via
-//! `PUT /contract-items/{id}`, delete via `DELETE /contract-items/{id}`
-//! (MAPPS-196).
+//! `PUT /contract-items/{id}`, delete via `DELETE /contract-items/{id}`.
 //!
 //! SPEC-13.7.4: contract endpoints used across this file: `GET`/`POST`
 //! `/contracts`, `GET`/`PUT`/`DELETE /contracts/{id}`, the items calls above,
@@ -67,7 +66,7 @@ fn contract_type_variant(raw: &str) -> BadgeVariant {
     }
 }
 
-/// Title-case a billing-cycle enum for display (PMS-365). Mirrors the
+/// Title-case a billing-cycle enum for display. Mirrors the
 /// `cycle_options` labels in the contract form so the detail panel does not
 /// leak the raw lowercase value (e.g. `monthly`).
 fn humanize_billing_cycle(raw: &str) -> String {
@@ -83,7 +82,7 @@ fn humanize_billing_cycle(raw: &str) -> String {
     }
 }
 
-// Money formatting is centralized in `crate::utils::money` (MAPPS-197) so
+// Money formatting is centralized in `crate::utils::money` so
 // projects, billing, and contracts render currency identically.
 use crate::utils::money::{format_money, format_money_opt};
 
@@ -104,7 +103,7 @@ struct CompanyOption {
 // SPEC-13.1.8: list fetch for ContractListPage.
 #[component]
 pub fn ContractListPage() -> Element {
-    // MAPPS-271: gate the page on `can_manage_billing` before mounting
+    // Gate the page on `can_manage_billing` before mounting
     // any of the fetchers. The server's `list_contracts` route is
     // `RequireFinance`-gated so a non-finance role hits a 403, and the
     // generic fetch-failed banner that follows reads as a transient
@@ -113,19 +112,19 @@ pub fn ContractListPage() -> Element {
     // Render the same `PermissionRequired` empty state the Invoices /
     // Payments pages have always used, so every billing-gated list
     // looks consistent. Most users hit this branch only as a
-    // theoretical fallback now that PMS-447 floor-promotes Bunyip
+    // theoretical fallback now that the server floor-promotes Bunyip
     // subscribers to tenant Admin (Admin already passes
     // `can_manage_billing()`); the standardised UI still matters for a
     // future role downgrade or a tenant-internal grant change.
     use_page_title("Contracts");
-    // MAPPS-604: a contact with `contracts:read` reaches the list too.
+    // A contact with `contracts:read` reaches the list too.
     // Staff / platform sessions bypass `use_capability` unconditionally,
     // so the pre-pivot behaviour is preserved for every existing role.
     let contact_can_read = crate::hooks::capabilities::use_capability("contracts:read");
     // SPEC-13.4.1: lifecycle view gated on can_manage_billing() or, for a
     // contact session, contracts:read.
     if !use_can_manage_billing() && !contact_can_read {
-        // MAPPS-775: the portal's own state for a customer, for the reason on
+        // The portal's own state for a customer, for the reason on
         // the invoice and quote lists.
         if crate::hooks::fetch::api::has_contact_session() {
             return rsx! {
@@ -143,7 +142,7 @@ pub fn ContractListPage() -> Element {
         };
     }
 
-    // MAPPS-377: mount the data body only past the permission gate so its
+    // Mount the data body only past the permission gate so its
     // fetch hooks run unconditionally within it (and never fire for a
     // non-finance role, preserving the pre-fix behaviour).
     rsx! { ContractListBody {} }
@@ -151,7 +150,7 @@ pub fn ContractListPage() -> Element {
 
 #[component]
 fn ContractListBody() -> Element {
-    // MAPPS-249: seed the company filter from `?company_id=<uuid>` so a context
+    // Seed the company filter from `?company_id=<uuid>` so a context
     // card's "View All" lands here scoped to that company (the dropdown also
     // reflects the selection once its options load).
     let mut company_filter =
@@ -181,7 +180,7 @@ fn ContractListBody() -> Element {
 
     // Company filter is a dropdown populated from the companies endpoint.
     //
-    // MAPPS-575: NOT narrowed to active. An archived company's contracts still
+    // NOT narrowed to active. An archived company's contracts still
     // exist and looking at them is exactly what archiving-instead-of-deleting
     // is for, so it has to stay selectable here.
     // SPEC-13.6.3: read active_tenant_generation() inside the async closure
@@ -240,11 +239,11 @@ fn ContractListBody() -> Element {
             // switch re-runs this resource.
             // SPEC-13.6.3: read inside the async closure, not outside it.
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the list auto-refetches
+            // Subscribe to reachability so the list auto-refetches
             // on reconnect and a failed load can render ContentUnavailable.
             // SPEC-13.6.4: track use_server_reachable() on the primary resource.
             let _reachable = crate::hooks::use_server_reachable();
-            // MAPPS-604: allow either bearer; server scopes to
+            // Allow either bearer; server scopes to
             // `contact.company_id` on the contact plane.
             if crate::hooks::fetch::api::current_access_token().is_none()
                 && !crate::hooks::fetch::api::has_contact_session()
@@ -282,7 +281,7 @@ fn ContractListBody() -> Element {
     };
     let has_filters = !company_text.is_empty() || !status_text.is_empty() || !type_text.is_empty();
 
-    // MAPPS-357: the contract list (GET /contracts) is this page's primary
+    // The contract list (GET /contracts) is this page's primary
     // resource. A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state instead of an
     // empty table. A 4xx while still reachable keeps the inline banner below.
@@ -317,7 +316,7 @@ fn ContractListBody() -> Element {
             },
         }
 
-        // MAPPS-321: scope indicator.
+        // Scope indicator.
         crate::components::ContextFilterBanner {
             scope: crate::components::ContextFilterScope::Contracts,
         }
@@ -388,7 +387,7 @@ fn ContractListBody() -> Element {
                     if has_filters {
                         // Filtered to nothing: no CTA (creating won't help);
                         // guide the user back to the filters.
-                        // MAPPS-291: one-click "Clear filters" affordance.
+                        // One-click "Clear filters" affordance.
                         TableEmpty {
                             columns: 6,
                             title: "No contracts match your filters".to_string(),
@@ -511,7 +510,7 @@ fn ContractRow(props: ContractRowProps) -> Element {
 #[component]
 pub fn ContractNewPage() -> Element {
     use_page_title("New Contract");
-    // MAPPS-300: pre-fill `company_id` from the URL so the Company detail
+    // Pre-fill `company_id` from the URL so the Company detail
     // "New Contract" CTA lands on a form already scoped to that company.
     let initial = ContractFormValues {
         company_id: crate::utils::url::current_query_param("company_id").unwrap_or_default(),
@@ -521,7 +520,7 @@ pub fn ContractNewPage() -> Element {
         PageHeader {
             title: "New Contract",
             subtitle: "Create a new contract",
-            // MAPPS-294: breadcrumb back to the Contracts list.
+            // Breadcrumb back to the Contracts list.
             breadcrumbs: rsx! {
                 crate::components::Breadcrumbs {
                     items: vec![
@@ -555,7 +554,7 @@ pub fn ContractEditPage(props: ContractEditPageProps) -> Element {
         let id = id_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: re-run on reconnect so the outage state self-heals.
+            // Re-run on reconnect so the outage state self-heals.
             let _reachable = crate::hooks::use_server_reachable();
             crate::hooks::fetch::api::get_authed::<ContractResponse>(&format!("/contracts/{id}"))
                 .await
@@ -564,7 +563,7 @@ pub fn ContractEditPage(props: ContractEditPageProps) -> Element {
         }
     });
     let snap = detail_resource.read_unchecked();
-    // MAPPS-357: the fetched contract is this edit page's primary resource. A
+    // The fetched contract is this edit page's primary resource. A
     // load failure while the server is unreachable is an outage, not a missing
     // contract - render ContentUnavailable rather than the "Could not load"
     // card below (that stays for a 4xx while still reachable).
@@ -575,7 +574,7 @@ pub fn ContractEditPage(props: ContractEditPageProps) -> Element {
             crate::components::ContentUnavailable { title: "Edit Contract".to_string() }
         };
     }
-    // PMS-1339: the trail this screen never had. Same shape as every other edit
+    // The trail this screen never had. Same shape as every other edit
     // screen fixed under this issue: list, the record itself, then Edit.
     let record_label = match &*snap {
         Some(Some(contract)) => contract
@@ -610,7 +609,6 @@ pub fn ContractEditPage(props: ContractEditPageProps) -> Element {
         }
         match &*snap {
             None => rsx! {
-                // PMS-353
                 crate::components::DetailSkeleton {}
             },
             Some(None) => rsx! {
@@ -656,7 +654,7 @@ pub fn ContractEditPage(props: ContractEditPageProps) -> Element {
     }
 }
 
-// Field caps for the contract form's free-text inputs (MAPPS-211). These
+// Field caps for the contract form's free-text inputs. These
 // mirror the mokosh-server column limits so over-long input is rejected
 // inline (and via `maxlength`) instead of failing later as an opaque 422.
 const CONTRACT_NAME_MAX: usize = 200;
@@ -664,13 +662,13 @@ const CONTRACT_NUMBER_MAX: usize = 100;
 const CONTRACT_NOTES_MAX: usize = 2000;
 const ITEM_NAME_MAX: usize = 200;
 
-/// Upper bound for money/quantity fields (MAPPS-211). Comfortably inside
+/// Upper bound for money/quantity fields. Comfortably inside
 /// `Decimal`'s range while ruling out absurd magnitudes (e.g. a ~50-digit
 /// paste), so such input is caught with a clear "out of range" message
 /// rather than the misleading "not a number" the bare parse produced.
 const VALUE_MAX: i64 = 10_000_000_000;
 
-/// Validate a required, length-capped text field (MAPPS-211). Returns the
+/// Validate a required, length-capped text field. Returns the
 /// trimmed value or an inline message for that field.
 fn validate_text_required(raw: &str, label: &str, max: usize) -> Result<String, String> {
     let t = raw.trim();
@@ -683,7 +681,7 @@ fn validate_text_required(raw: &str, label: &str, max: usize) -> Result<String, 
     Ok(t.to_string())
 }
 
-/// Validate an optional, length-capped text field (MAPPS-211). Blank ->
+/// Validate an optional, length-capped text field. Blank ->
 /// `Ok(None)`; otherwise the trimmed value or an inline message.
 fn validate_text_optional(raw: &str, label: &str, max: usize) -> Result<Option<String>, String> {
     let t = raw.trim();
@@ -699,7 +697,7 @@ fn validate_text_optional(raw: &str, label: &str, max: usize) -> Result<Option<S
 /// Classify a string that failed to parse as a `Decimal`: numeric-looking but
 /// out of range (e.g. a ~50-digit value beyond `Decimal`'s capacity) vs.
 /// genuinely non-numeric. Lets the money/quantity validators give a precise
-/// message instead of the old misleading "must be a number" (MAPPS-211).
+/// message instead of the old misleading "must be a number".
 fn decimal_parse_error(raw: &str, label: &str) -> String {
     if raw.parse::<f64>().map(|f| f.is_finite()).unwrap_or(false) {
         format!("{label} is out of range.")
@@ -708,11 +706,11 @@ fn decimal_parse_error(raw: &str, label: &str) -> String {
     }
 }
 
-/// Validate an optional money amount (MAPPS-211). Blank -> `Ok(None)`.
+/// Validate an optional money amount. Blank -> `Ok(None)`.
 /// Rejects negatives, more than two decimal places, and out-of-range values,
 /// distinguishing a non-numeric entry from one that is numeric but too large.
 fn validate_money(raw: &str, label: &str) -> Result<Option<Decimal>, String> {
-    // MAPPS-582: `Decimal::from_str` is ASCII-only, so an invisible character
+    // `Decimal::from_str` is ASCII-only, so an invisible character
     // makes a correct amount report "must be a number" with nothing on screen
     // to explain it.
     let s = crate::utils::text::clean_strict(raw);
@@ -737,10 +735,10 @@ fn validate_money(raw: &str, label: &str) -> Result<Option<Decimal>, String> {
     }
 }
 
-/// Validate a required quantity (MAPPS-211): present, non-negative, in range.
+/// Validate a required quantity: present, non-negative, in range.
 /// Allows fractional quantities (the server column is `Decimal`).
 fn validate_quantity(raw: &str, label: &str) -> Result<Decimal, String> {
-    // MAPPS-582: see `validate_money`.
+    // See `validate_money`.
     let s = crate::utils::text::clean_strict(raw);
     let s = s.as_str();
     if s.is_empty() {
@@ -765,12 +763,11 @@ fn validate_quantity(raw: &str, label: &str) -> Result<Decimal, String> {
 /// The submit handler has already validated the row through
 /// [`validate_quantity`] and shown any problem in the row's own `qty_err`
 /// slot, so this is the second read of an already-checked value. It stays a
-/// hard error, and logs, because reaching it means the two disagreed
-/// (MAPPS-703).
+/// hard error, and logs, because reaching it means the two disagreed.
 // SPEC-13.5.12: logs a warning and reports a row-numbered error when this
 // parse disagrees with the form's own prior validation.
 fn parse_item_quantity(raw: &str, row: usize) -> Result<Decimal, String> {
-    // MAPPS-582: `clean_strict` is what `validate_quantity` accepted, so an
+    // `clean_strict` is what `validate_quantity` accepted, so an
     // invisible character cannot pass validation and then fail here.
     let s = crate::utils::text::clean_strict(raw);
     s.parse::<Decimal>().map_err(|e| {
@@ -783,7 +780,7 @@ fn parse_item_quantity(raw: &str, row: usize) -> Result<Decimal, String> {
 ///
 /// Blank bills at zero, which is what an untouched price has always meant
 /// here. Anything else that is not a `Decimal` is reported and logged rather
-/// than billed as zero (MAPPS-703). See [`parse_item_quantity`] for why this
+/// than billed as zero. See [`parse_item_quantity`] for why this
 /// is not the row's only report.
 fn parse_item_unit_price(raw: &str, row: usize) -> Result<Decimal, String> {
     let s = crate::utils::text::clean_strict(raw);
@@ -800,7 +797,7 @@ fn parse_item_unit_price(raw: &str, row: usize) -> Result<Decimal, String> {
 ///
 /// Blank is "not set", which is what an untouched allotment has always meant.
 /// An unreadable value used to become that same "not set", so a contract was
-/// created with no allotment and nothing said why (MAPPS-703).
+/// created with no allotment and nothing said why.
 fn parse_item_included_hours(raw: &str, row: usize) -> Result<Option<Decimal>, String> {
     let s = crate::utils::text::clean_strict(raw);
     if s.is_empty() {
@@ -818,13 +815,13 @@ fn parse_item_included_hours(raw: &str, row: usize) -> Result<Option<Decimal>, S
     }
 }
 
-/// Read the product picker's id back out of it (MAPPS-640).
+/// Read the product picker's id back out of it.
 ///
 /// Blank is "no product". A value that is not a UUID should be unreachable,
 /// since the only way to set this is to pick a row the server issued, and there
 /// is no field a person could correct if it happened. It is logged rather than
 /// left silent, because the substitution drops the item's link to the product
-/// catalogue and the log is the only witness (MAPPS-703).
+/// catalogue and the log is the only witness.
 fn picked_product_id(raw: &str) -> Option<Uuid> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -842,7 +839,7 @@ fn picked_product_id(raw: &str) -> Option<Uuid> {
 /// One editable line item in the create form. Mirrors the fields the
 /// server's `UpsertContractItemRequest` requires; decimals are held as
 /// strings while editing and parsed on submit. The `*_err` fields hold the
-/// inline validation message for each input (MAPPS-211).
+/// inline validation message for each input.
 #[derive(Clone, Debug, PartialEq, Default)]
 struct ItemFormValues {
     name: String,
@@ -870,7 +867,7 @@ struct ContractFormValues {
     notes: String,
     /// Initial line items, entered only on the create flow. After a
     /// contract exists, its line items are added, edited, and removed from
-    /// the detail page's Line Items card (MAPPS-196), so the edit flow
+    /// the detail page's Line Items card, so the edit flow
     /// leaves this empty.
     items: Vec<ItemFormValues>,
 }
@@ -894,7 +891,7 @@ fn ContractForm(props: ContractFormProps) -> Element {
     let initial = props.initial.clone();
     let mode = props.mode.clone();
     let is_edit = matches!(mode, ContractFormMode::Edit { .. });
-    // MAPPS-423: Cancel returns to what the user was editing, not to the list.
+    // Cancel returns to what the user was editing, not to the list.
     let cancel_route = match &mode {
         ContractFormMode::Create => Route::ContractList {},
         ContractFormMode::Edit { id } => Route::ContractDetail { id: id.clone() },
@@ -902,7 +899,7 @@ fn ContractForm(props: ContractFormProps) -> Element {
 
     let name = use_signal(|| initial.name.clone());
     let mut company_id = use_signal(|| initial.company_id.clone());
-    // PMS-352 AC3: the create flow uses CompanyPicker (with inline create) so a
+    // The create flow uses CompanyPicker (with inline create) so a
     // tenant with zero companies isn't dead-ended; the picker reports the
     // chosen company's display name back here. Edit keeps the disabled Select
     // (company is immutable post-create), so this stays empty there.
@@ -937,9 +934,9 @@ fn ContractForm(props: ContractFormProps) -> Element {
     let mut items = use_signal(|| initial.items.clone());
     let mut is_submitting = use_signal(|| false);
     // Server/submit-time errors only (e.g. a failed POST). Field validation
-    // no longer routes through this banner (MAPPS-211).
+    // no longer routes through this banner.
     let mut error = use_signal(String::new);
-    // Per-field inline validation errors (MAPPS-211): each failure is shown
+    // Per-field inline validation errors: each failure is shown
     // under its own field and highlights that field, rather than a single
     // generic top banner.
     let mut name_err = use_signal(String::new);
@@ -953,7 +950,7 @@ fn ContractForm(props: ContractFormProps) -> Element {
     // Company dropdown options (create flow needs to pick a company; the
     // server forbids changing it on update so the edit flow disables it).
     //
-    // MAPPS-575: active only. This picks the company a NEW contract is written
+    // Active only. This picks the company a NEW contract is written
     // against, which is day-to-day use, and offering an archived company here
     // would put it straight back into the state it was archived to leave. The
     // contracts LIST filter above deliberately does not narrow: an archived
@@ -1040,7 +1037,7 @@ fn ContractForm(props: ContractFormProps) -> Element {
         number_err.set(String::new());
         notes_err.set(String::new());
 
-        // Collect every field error before returning (MAPPS-211) so the user
+        // Collect every field error before returning so the user
         // sees all problems at once, each attached to its own field, rather
         // than the form aborting on the first failure.
         // SPEC-13.5.8: collects name/value/dates/contract number/notes errors.
@@ -1176,8 +1173,8 @@ fn ContractForm(props: ContractFormProps) -> Element {
         }
 
         if !ok {
-            // PMS-518: the validation above already collects every field error at
-            // once (MAPPS-211); add focus-first-invalid via FormGuard. The
+            // The validation above already collects every field error at
+            // once; add focus-first-invalid via FormGuard. The
             // per-field err signals were set in field order, so focus the first
             // non-empty one (each id matches the field's `name`/DOM id). Line-item
             // row errors have no single focusable id, so they fall back to no
@@ -1217,7 +1214,7 @@ fn ContractForm(props: ContractFormProps) -> Element {
             {
                 let result = match &mode {
                     ContractFormMode::Create => {
-                        // Validated before the spawn (MAPPS-211); `company_uuid`
+                        // Validated before the spawn; `company_uuid`
                         // is `Some` whenever we reach the create branch.
                         let company_uuid =
                             company_uuid.expect("company validated above for the create flow");
@@ -1288,10 +1285,10 @@ fn ContractForm(props: ContractFormProps) -> Element {
                         navigator.push(Route::ContractDetail { id });
                     }
                     Err(err) => {
-                        // MAPPS-265: route every server-side field error from the
+                        // Route every server-side field error from the
                         // 422 `errors[]` envelope back onto its own inline field
                         // so the cue persists after the failed submit, not just a
-                        // banner. PMS-364's end < start cross-field rule arrives
+                        // banner. The end < start cross-field rule arrives
                         // keyed on `end_date` and lands under that field via the
                         // same path. Errors with no matching field, or a non-422
                         // failure, fall back to the top-of-form banner.
@@ -1323,14 +1320,14 @@ fn ContractForm(props: ContractFormProps) -> Element {
         });
     };
 
-    // MAPPS-357: block the create/save submit while the server is unreachable
+    // Block the create/save submit while the server is unreachable
     // so a write cannot silently fail (edits are discarded, not queued). The
     // read subscribes this form so the button re-enables on reconnect.
     // SPEC-13.4.9: mutating control disabled while use_can_mutate() reports
     // the server unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
-    // PMS-352 AC3: feed the create-flow CompanyPicker its "already selected"
+    // Feed the create-flow CompanyPicker its "already selected"
     // state. Some(id) renders the selected-chip view; a non-UUID (empty)
     // renders the search dropdown.
     let company_picker_selected_id: Option<String> =
@@ -1361,7 +1358,7 @@ fn ContractForm(props: ContractFormProps) -> Element {
                         error: name_err(),
                         oninput: clear_on_edit(name, name_err),
                     }
-                    // PMS-352 AC3: on create, use CompanyPicker so a tenant with
+                    // On create, use CompanyPicker so a tenant with
                     // no companies can create one inline instead of dead-ending.
                     // On edit the company is immutable, so keep the disabled
                     // Select that shows the existing company by name.
@@ -1605,7 +1602,7 @@ fn ContractForm(props: ContractFormProps) -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // MAPPS-357: disable while the server is unreachable.
+                        // Disable while the server is unreachable.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         "{submit_label}"
@@ -1685,7 +1682,7 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
         let id = id_for_contract.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: re-run on reconnect so the outage state self-heals.
+            // Re-run on reconnect so the outage state self-heals.
             // SPEC-13.6.4: primary detail resource tracks use_server_reachable().
             let _reachable = crate::hooks::use_server_reachable();
             crate::hooks::fetch::api::get_authed::<ContractResponse>(&format!("/contracts/{id}"))
@@ -1699,7 +1696,7 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
         let id = id_for_items.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-528: detail sub-lists are not paginated in the UI, so
+            // Detail sub-lists are not paginated in the UI, so
             // they page to the end rather than asking for one big page.
             crate::hooks::fetch::api::get_all_authed::<ContractItemResponse>(&format!(
                 "/contracts/{id}/items"
@@ -1733,15 +1730,15 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
     let navigator = use_navigator();
     let mut deleting = use_signal(|| false);
     let mut editing_item = use_signal(|| None::<ContractItemFormState>);
-    // MAPPS-189: the Delete button opens the styled ConfirmDialog; the
+    // The Delete button opens the styled ConfirmDialog; the
     // actual DELETE fires from `on_confirm_delete` when confirmed.
     let mut confirming_delete = use_signal(|| false);
-    // MAPPS-574: the server's reason for refusing this delete.
+    // The server's reason for refusing this delete.
     let mut delete_error = use_signal(String::new);
     let edit_id = id_for_edit.clone();
     let delete_id = id_for_delete.clone();
 
-    // MAPPS-357: the fetched contract is this detail page's primary resource.
+    // The fetched contract is this detail page's primary resource.
     // A load failure while the server is unreachable is an outage, not a
     // missing contract - render ContentUnavailable instead of the "Could not
     // load" card. `can_mutate` gates the write controls (Delete here, plus the
@@ -1768,7 +1765,7 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
             #[cfg(feature = "app")]
             {
                 let path = format!("/contracts/{id}");
-                // MAPPS-574: report the refusal instead of discarding it. This
+                // Report the refusal instead of discarding it. This
                 // one already used the typed client, so the message is
                 // `user_message()` rather than the raw string.
                 match crate::hooks::fetch::api::delete_authed_typed(&path).await {
@@ -1830,7 +1827,7 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: *deleting.read(),
-                    // MAPPS-357: block delete while the server is unreachable.
+                    // Block delete while the server is unreachable.
                     // SPEC-13.4.9: mutating control disabled while unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
@@ -1846,7 +1843,6 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
 
         match &*contract_snapshot {
             None => rsx! {
-                // PMS-353
                 crate::components::DetailSkeleton {}
             },
             Some(None) => rsx! {
@@ -1864,7 +1860,7 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
             Some(Some(contract)) => {
                 let type_label = humanize_contract_type(&contract.contract_type);
                 let (status_variant, status_label) = contract_status_badge(&contract.status);
-                // PMS-365: title-case the enum instead of leaking raw `monthly`.
+                // Title-case the enum instead of leaking raw `monthly`.
                 let billing_cycle = humanize_billing_cycle(&contract.billing_cycle);
                 let billing_amount = format_money_opt(contract.billing_amount);
                 let start = contract.start_date.format("%b %-d, %Y").to_string();
@@ -1982,7 +1978,7 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
 fn ContractItemsCard(
     items_resource: Resource<Option<Vec<ContractItemResponse>>>,
     editing_item: Signal<Option<ContractItemFormState>>,
-    // MAPPS-357: false while the server is unreachable, so the Add line
+    // False while the server is unreachable, so the Add line
     // affordance (which opens a POST/PUT/DELETE modal) disables.
     can_mutate: bool,
 ) -> Element {
@@ -2000,7 +1996,7 @@ fn ContractItemsCard(
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block while the server is unreachable.
+                    // Block while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't add a line item while the server is unreachable".to_string()),
                     onclick: move |_| editing_item.set(Some(ContractItemFormState::new(next_sort_order))),
@@ -2048,7 +2044,7 @@ fn ContractItemsCard(
                                                 },
                                                 TableCell {
                                                     class: "font-medium",
-                                                    // MAPPS-569: the row's click opens a modal, so there is no
+                                                    // The row's click opens a modal, so there is no
                                                     // route to link to; this cell is the keyboard path instead.
                                                     onactivate: move |_| editing_item.set(Some(edit_state.clone())),
                                                     "{item.name}"
@@ -2071,7 +2067,7 @@ fn ContractItemsCard(
 }
 
 /// Line-item type options for the contract-item editors. Values must match
-/// the server's `contract_items.item_type` CHECK set (MAPPS-190); the create
+/// the server's `contract_items.item_type` CHECK set; the create
 /// form and the detail-page Add/Edit modal share this single list so they
 /// cannot drift apart.
 // SPEC-13.2.3: line-item-type options.
@@ -2103,7 +2099,7 @@ struct ContractItemFormState {
     /// sort_order applied to a newly added item; ignored on edit, which
     /// keeps the original row's sort_order.
     new_sort_order: i32,
-    /// MAPPS-640: the catalog product this item sells, when one was picked
+    /// The catalog product this item sells, when one was picked
     /// or the row already names one. The price is the item's own.
     product_id: Option<String>,
     product_name: String,
@@ -2165,14 +2161,14 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
     let mut item_type = use_signal(|| initial.item_type.clone());
     let quantity = use_signal(|| initial.quantity.clone());
     let mut unit_price = use_signal(|| initial.unit_price.clone());
-    // MAPPS-640: the picked product, if any.
+    // The picked product, if any.
     let mut product_id = use_signal(|| initial.product_id.clone());
     let mut product_name = use_signal(|| initial.product_name.clone());
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut confirm_delete = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-518: per-field inline validation errors so each failure shows under
+    // Per-field inline validation errors so each failure shows under
     // its own field and a FormGuard can focus the first invalid one.
     let mut name_err = use_signal(String::new);
     let mut qty_err = use_signal(String::new);
@@ -2190,7 +2186,7 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
         if *saving.read() || *deleting.read() {
             return;
         }
-        // PMS-518: accumulate every field error (clearing stale ones first)
+        // Accumulate every field error (clearing stale ones first)
         // instead of bailing on the first failure, then focus-first via
         // FormGuard. The existing typed parsers are kept so their returned
         // values still build the request body.
@@ -2327,7 +2323,7 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
         });
     };
 
-    // Delete opens an in-app confirm dialog (MAPPS-189), never the native
+    // Delete opens an in-app confirm dialog, never the native
     // `window.confirm`.
     let handle_delete_click = move |_| {
         if *saving.read() || *deleting.read() {
@@ -2378,7 +2374,7 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
             onclose: move |_| onclose.call(()),
             onsave: handle_save,
             ondelete: handle_delete_click,
-            // MAPPS-640: pick from the price list. A pick fills the name and
+            // Pick from the price list. A pick fills the name and
             // the unit price, sets the type to product, and keeps the
             // reference; the price on the item is what the contract agreed.
             crate::components::ProductPicker {
@@ -2456,11 +2452,11 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
 fn ContractHourBalanceCard(
     balance_resource: Resource<Option<Vec<ContractHourBalanceResponse>>>,
     items_resource: Resource<Option<Vec<ContractItemResponse>>>,
-    // MAPPS-357: false while the server is unreachable, so the Edit Allotment
+    // False while the server is unreachable, so the Edit Allotment
     // affordance (which PUTs the block-hours item) disables.
     can_mutate: bool,
 ) -> Element {
-    // MAPPS-255: rebind so a successful allotment edit can refresh both the
+    // Rebind so a successful allotment edit can refresh both the
     // balance display and the items table.
     let mut balance_resource = balance_resource;
     let mut items_resource = items_resource;
@@ -2496,7 +2492,7 @@ fn ContractHourBalanceCard(
         rsx! {
             Button {
                 variant: ButtonVariant::Secondary,
-                // MAPPS-357: block while the server is unreachable.
+                // Block while the server is unreachable.
                 // SPEC-13.4.9: mutating control disabled while unreachable.
                 disabled: !can_mutate,
                 title: (!can_mutate).then(|| "Can't edit the allotment while the server is unreachable".to_string()),
@@ -2595,7 +2591,7 @@ fn ContractHourBalanceCard(
     }
 }
 
-/// MAPPS-255: edit a `block_hours` line item's `included_hours` (the contract
+/// Edit a `block_hours` line item's `included_hours` (the contract
 /// allotment) in place. PUTs the full item via `UpsertContractItemRequest`,
 /// preserving every other field, so the allotment changes without
 /// re-creating the line item.
@@ -2616,7 +2612,7 @@ fn AllotmentFormModal(props: AllotmentFormModalProps) -> Element {
     let allotted = use_signal(|| initial.clone());
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-518: per-field inline error so a FormGuard can focus the field.
+    // Per-field inline error so a FormGuard can focus the field.
     let mut allotted_err = use_signal(String::new);
 
     let onclose = props.onclose;
@@ -2649,7 +2645,7 @@ fn AllotmentFormModal(props: AllotmentFormModalProps) -> Element {
                 }
             }
         };
-        // PMS-518: single validated field, so focus it directly on failure.
+        // Single validated field, so focus it directly on failure.
         let Some(included) = included else {
             let mut guard = FormGuard::new();
             guard.note_invalid(Some("contract_allotted_hours"));
@@ -2687,7 +2683,7 @@ fn AllotmentFormModal(props: AllotmentFormModalProps) -> Element {
                     rollover_enabled: item.rollover_enabled,
                     max_rollover_hours: item.max_rollover_hours,
                     sort_order: item.sort_order,
-                    // MAPPS-640: an edit elsewhere must not drop the reference.
+                    // An edit elsewhere must not drop the reference.
                     product_id: item.product_id,
                 };
                 match crate::hooks::fetch::api::put_authed_typed::<ContractItemResponse, _>(
@@ -2743,14 +2739,14 @@ fn AllotmentFormModal(props: AllotmentFormModalProps) -> Element {
 pub fn RateCardListPage(
     /// Open the create modal on mount. The `/rate-cards/new` route renders
     /// this page with `open_create = true` so the URL lands on the create
-    /// form instead of mis-routing to a failed detail load (MAPPS-217).
+    /// form instead of mis-routing to a failed detail load.
     #[props(default = false)]
     open_create: bool,
 ) -> Element {
     // SPEC-13.4.3: rate cards render only for a session with
     // use_can_manage_billing() true.
     let can_edit = use_can_manage_billing();
-    // MAPPS-271: same posture as ContractListPage above. `list_rate_cards`
+    // Same posture as ContractListPage above. `list_rate_cards`
     // on the server is `RequireFinance`-gated, so a non-finance role
     // hit the generic "Could not load rate cards. Refresh the page to
     // retry." banner that read as transient when it was actually a
@@ -2766,7 +2762,7 @@ pub fn RateCardListPage(
         };
     }
 
-    // MAPPS-377: mount the data body only past the permission gate so its
+    // Mount the data body only past the permission gate so its
     // fetch hooks run unconditionally within it. `open_create` and the
     // already-computed `can_edit` flag are threaded through as props.
     rsx! { RateCardListBody { open_create, can_edit } }
@@ -2788,7 +2784,7 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
     // SPEC-13.1.10 / SPEC-13.7.4: rate-card list fetch (GET /rate-cards).
     let mut rate_cards_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches on
+        // Subscribe to reachability so the list auto-refetches on
         // reconnect and a failed load can render ContentUnavailable.
         let _reachable = crate::hooks::use_server_reachable();
         let token = crate::hooks::fetch::api::current_access_token()?;
@@ -2807,7 +2803,7 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: the rate-card list (GET /rate-cards) is this page's primary
+    // The rate-card list (GET /rate-cards) is this page's primary
     // resource. A failed load while the server is flagged down is an outage,
     // not an empty list - render ContentUnavailable rather than an empty
     // table (the inline banner below stays for a 4xx while still reachable).
@@ -2832,7 +2828,7 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
                 if can_edit {
                     Button {
                         variant: ButtonVariant::Primary,
-                        // MAPPS-357: block while the server is unreachable.
+                        // Block while the server is unreachable.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't create a rate card while the server is unreachable".to_string()),
                         onclick: move |_| editing.set(Some(RateCardFormState::new())),
@@ -2873,7 +2869,7 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
                         actions: can_edit.then(|| rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: block while the server is unreachable.
+                                // Block while the server is unreachable.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't create a rate card while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(RateCardFormState::new())),
@@ -2979,7 +2975,7 @@ pub fn RateCardDetailPage(props: RateCardDetailPageProps) -> Element {
         let id = id_for_card.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: re-run on reconnect so the outage state self-heals.
+            // Re-run on reconnect so the outage state self-heals.
             let _reachable = crate::hooks::use_server_reachable();
             let rows = crate::hooks::fetch::api::get_all_authed::<RateCardResponse>("/rate-cards")
                 .await
@@ -3031,7 +3027,7 @@ pub fn RateCardDetailPage(props: RateCardDetailPageProps) -> Element {
         _ => Vec::new(),
     };
 
-    // MAPPS-357: the fetched rate card is this detail page's primary resource.
+    // The fetched rate card is this detail page's primary resource.
     // While the server is unreachable the card lookup can only resolve to
     // Some(None) by way of a failed GET (a genuine "card not in the list"
     // requires a successful fetch), so that pairing is an outage - render
@@ -3075,7 +3071,7 @@ pub fn RateCardDetailPage(props: RateCardDetailPageProps) -> Element {
                     if let Some(state) = card_for_edit.clone() {
                         Button {
                             variant: ButtonVariant::Secondary,
-                            // MAPPS-357: block while the server is unreachable.
+                            // Block while the server is unreachable.
                             disabled: !can_mutate,
                             title: (!can_mutate).then(|| "Can't edit while the server is unreachable".to_string()),
                             onclick: move |_| editing_card.set(Some(state.clone())),
@@ -3088,7 +3084,6 @@ pub fn RateCardDetailPage(props: RateCardDetailPageProps) -> Element {
 
         match &*card_snapshot {
             None => rsx! {
-                // PMS-353
                 crate::components::DetailSkeleton {}
             },
             Some(None) => rsx! {
@@ -3178,7 +3173,7 @@ pub fn RateCardDetailPage(props: RateCardDetailPageProps) -> Element {
 fn RateCardItemsCard(
     items_resource: Resource<Option<Vec<RateCardItemResponse>>>,
     can_edit: bool,
-    // MAPPS-357: false while the server is unreachable, so the Add Rate
+    // False while the server is unreachable, so the Add Rate
     // affordance (which POSTs a rate) disables on top of the can_add gate.
     can_mutate: bool,
     work_types: Vec<crate::hooks::WorkTypeRow>,
@@ -3196,8 +3191,8 @@ fn RateCardItemsCard(
         _ => 0,
     };
     let can_add = !work_types.is_empty() && used_count < work_types.len();
-    // When disabled, say why so the greyed-out button is not read as broken
-    // (MAPPS-217): either no work types exist, or every one already has a rate.
+    // When disabled, say why so the greyed-out button is not read as broken:
+    // either no work types exist, or every one already has a rate.
     let disabled_reason = if work_types.is_empty() {
         "Define a work type in Settings before adding a rate."
     } else {
@@ -3213,11 +3208,11 @@ fn RateCardItemsCard(
                     // not just a `title` tooltip: a native tooltip on a disabled
                     // <button> is suppressed in some browsers (e.g. Chrome), so
                     // the explanation would never show. The tooltip is kept as a
-                    // bonus for browsers that do render it (MAPPS-217).
+                    // bonus for browsers that do render it.
                     div { class: "flex flex-col items-end gap-1",
                         Button {
                             variant: ButtonVariant::Primary,
-                            // MAPPS-357: also block while the server is unreachable.
+                            // Also block while the server is unreachable.
                             disabled: !can_add || !can_mutate,
                             title: if !can_mutate {
                                 Some("Can't add a rate while the server is unreachable".to_string())
@@ -3298,7 +3293,7 @@ fn RateCardItemsCard(
 }
 
 // ============================================================================
-// Rate-card editing (MAPPS-160)
+// Rate-card editing.
 //
 // SPEC-13.7.5: Cards: POST/PUT /rate-cards, DELETE /rate-cards/{id}. Items:
 // upsert via POST /rate-cards/{id}/items (keyed on work_type_id), DELETE
@@ -3391,7 +3386,7 @@ fn RateCardFormModal(props: RateCardFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-518: per-field inline error for Name so a FormGuard can focus it.
+    // Per-field inline error for Name so a FormGuard can focus it.
     let mut name_err = use_signal(String::new);
 
     let onclose = props.onclose;
@@ -3406,7 +3401,7 @@ fn RateCardFormModal(props: RateCardFormModalProps) -> Element {
         }
         name_err.set(String::new());
         if name.read().trim().is_empty() {
-            // PMS-518: single validated field, so focus it directly on failure.
+            // Single validated field, so focus it directly on failure.
             name_err.set("Name is required.".to_string());
             let mut guard = FormGuard::new();
             guard.note_invalid(Some("rate_card_name"));
@@ -3460,7 +3455,7 @@ fn RateCardFormModal(props: RateCardFormModalProps) -> Element {
         deleting.set(true);
         error.set(String::new());
         spawn(async move {
-            // MAPPS-189: confirmation is handled by the SettingFormModal
+            // Confirmation is handled by the SettingFormModal
             // ConfirmDialog before this fires, so just perform the delete.
             #[cfg(feature = "app")]
             {
@@ -3575,7 +3570,7 @@ fn RateCardItemFormModal(props: RateCardItemFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-518: per-field inline validation errors so each failure shows under
+    // Per-field inline validation errors so each failure shows under
     // its own field and a FormGuard can focus the first invalid one.
     let mut wt_err = use_signal(String::new);
     let mut hourly_err = use_signal(String::new);
@@ -3610,7 +3605,7 @@ fn RateCardItemFormModal(props: RateCardItemFormModalProps) -> Element {
         if *saving.read() || *deleting.read() {
             return;
         }
-        // PMS-518: accumulate every field error (clearing stale ones first)
+        // Accumulate every field error (clearing stale ones first)
         // instead of bailing on the first failure, then focus-first via
         // FormGuard. The existing typed parsers are kept so their returned
         // values still build the request body.
@@ -3748,7 +3743,7 @@ fn RateCardItemFormModal(props: RateCardItemFormModalProps) -> Element {
         deleting.set(true);
         error.set(String::new());
         spawn(async move {
-            // MAPPS-189: confirmation is handled by the SettingFormModal
+            // Confirmation is handled by the SettingFormModal
             // ConfirmDialog before this fires, so just perform the delete.
             #[cfg(feature = "app")]
             {
@@ -3834,7 +3829,7 @@ mod tests {
     use rust_decimal::Decimal;
     use uuid::Uuid;
 
-    /// MAPPS-703: a quantity that will not parse names its row instead of
+    /// A quantity that will not parse names its row instead of
     /// stopping the whole submit with nothing to point at.
     #[test]
     fn item_quantity_reports_its_row() {
@@ -3846,7 +3841,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-703: a blank price still bills zero, an unreadable one no longer
+    /// A blank price still bills zero, an unreadable one no longer
     /// does.
     #[test]
     fn item_unit_price_only_defaults_when_blank() {
@@ -3862,7 +3857,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-703: a blank allotment is still "not set", an unreadable one is
+    /// A blank allotment is still "not set", an unreadable one is
     /// no longer indistinguishable from it.
     #[test]
     fn item_included_hours_only_clears_when_blank() {
@@ -3878,7 +3873,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-703: blank stays "no product", a picked id parses, and anything
+    /// Blank stays "no product", a picked id parses, and anything
     /// else still reads as "no product" but has been logged on the way through.
     #[test]
     fn picked_product_keeps_blank_as_none() {
