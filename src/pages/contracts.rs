@@ -815,7 +815,33 @@ fn parse_item_included_hours(raw: &str, row: usize) -> Result<Option<Decimal>, S
     }
 }
 
-/// Read the product picker's id back out of it.
+/// Parse a form line item's rollover cap on submit, naming the row.
+///
+/// Blank is "no cap" (the server treats missing max_rollover_hours as unbounded
+/// within the rollover worker's normal clamp). An unreadable value is reported
+/// per-row instead of silently landing as "no cap", for the same reason as
+/// `parse_item_included_hours`.
+fn parse_item_max_rollover_hours(raw: &str, row: usize) -> Result<Option<Decimal>, String> {
+    let s = crate::utils::text::clean_strict(raw);
+    if s.is_empty() {
+        return Ok(None);
+    }
+    match s.parse::<Decimal>() {
+        Ok(d) => Ok(Some(d)),
+        Err(e) => {
+            tracing::warn!(
+                "item {} max rollover hours {s:?} is not a decimal: {e}",
+                row + 1
+            );
+            Err(format!(
+                "Item {} max rollover hours is not a number",
+                row + 1
+            ))
+        }
+    }
+}
+
+/// Read the product picker's id back out of it (MAPPS-640).
 ///
 /// Blank is "no product". A value that is not a UUID should be unreachable,
 /// since the only way to set this is to pick a row the server issued, and there
@@ -847,9 +873,82 @@ struct ItemFormValues {
     quantity: String,
     unit_price: String,
     included_hours: String,
+    rollover_enabled: bool,
+    max_rollover_hours: String,
     name_err: String,
     qty_err: String,
     price_err: String,
+    max_rollover_hours_err: String,
+}
+
+/// Build the `UpsertContractItemRequest` for the detail-page item modal's
+/// POST/PUT. Pure so the handler and the carry-the-form-values test share it.
+#[allow(clippy::too_many_arguments)]
+#[allow(dead_code)]
+fn build_item_modal_body(
+    orig: Option<&ContractItemResponse>,
+    name_val: String,
+    type_val: String,
+    qty_val: rust_decimal::Decimal,
+    price_val: rust_decimal::Decimal,
+    rollover_enabled: bool,
+    max_rollover_hours: Option<rust_decimal::Decimal>,
+    product_id: Option<uuid::Uuid>,
+    new_sort_order: i32,
+) -> crate::modules::contracts::UpsertContractItemRequest {
+    use crate::modules::contracts::UpsertContractItemRequest;
+    UpsertContractItemRequest {
+        name: name_val,
+        description: orig.and_then(|o| o.description.clone()),
+        item_type: type_val,
+        quantity: qty_val,
+        unit_price: price_val,
+        billing_frequency: orig
+            .map(|o| o.billing_frequency.clone())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "monthly".to_string()),
+        work_type_id: orig.and_then(|o| o.work_type_id),
+        included_hours: orig.and_then(|o| o.included_hours),
+        overage_rate: orig.and_then(|o| o.overage_rate),
+        rollover_enabled,
+        max_rollover_hours,
+        sort_order: orig.map(|o| o.sort_order).unwrap_or(new_sort_order),
+        product_id,
+    }
+}
+
+/// Build the `UpsertContractItemRequest` for one create-flow row. Pure so the
+/// `create_items` loop and the carry-the-form-values test can share it.
+#[allow(dead_code)] // referenced through create_items under cfg(feature = "app"); kept public to tests.
+fn build_item_create_body(
+    item: &ItemFormValues,
+    idx: usize,
+) -> Result<crate::modules::contracts::UpsertContractItemRequest, String> {
+    use crate::modules::contracts::UpsertContractItemRequest;
+    let name = item.name.trim();
+    let quantity = parse_item_quantity(&item.quantity, idx)?;
+    let unit_price = parse_item_unit_price(&item.unit_price, idx)?;
+    let included_hours = parse_item_included_hours(&item.included_hours, idx)?;
+    let max_rollover_hours = parse_item_max_rollover_hours(&item.max_rollover_hours, idx)?;
+    Ok(UpsertContractItemRequest {
+        name: name.to_string(),
+        description: None,
+        item_type: if item.item_type.is_empty() {
+            "recurring_service".to_string()
+        } else {
+            item.item_type.clone()
+        },
+        quantity,
+        unit_price,
+        billing_frequency: "monthly".to_string(),
+        work_type_id: None,
+        included_hours,
+        overage_rate: None,
+        rollover_enabled: item.rollover_enabled,
+        max_rollover_hours,
+        sort_order: idx as i32,
+        product_id: None,
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -1517,74 +1616,114 @@ fn ContractForm(props: ContractFormProps) -> Element {
                                 for (idx, item) in items.read().clone().into_iter().enumerate() {
                                     div {
                                         key: "{idx}",
-                                        class: "grid grid-cols-1 gap-3 sm:grid-cols-6 items-end border border-line rounded-md p-3",
-                                        div { class: "sm:col-span-2",
-                                            crate::components::Input {
-                                                name: "item_name_{idx}",
-                                                label: "Name",
-                                                maxlength: ITEM_NAME_MAX as i64,
-                                                value: item.name.clone(),
-                                                error: item.name_err.clone(),
-                                                oninput: move |e: FormEvent| {
+                                        class: "space-y-3 border border-line rounded-md p-3",
+                                        div { class: "grid grid-cols-1 gap-3 sm:grid-cols-6 items-end",
+                                            div { class: "sm:col-span-2",
+                                                crate::components::Input {
+                                                    name: "item_name_{idx}",
+                                                    label: "Name",
+                                                    maxlength: ITEM_NAME_MAX as i64,
+                                                    value: item.name.clone(),
+                                                    error: item.name_err.clone(),
+                                                    oninput: move |e: FormEvent| {
+                                                        let mut next = items.read().clone();
+                                                        next[idx].name = e.value();
+                                                        next[idx].name_err.clear();
+                                                        items.set(next);
+                                                    },
+                                                }
+                                            }
+                                            Select {
+                                                name: "item_type_{idx}",
+                                                label: "Type",
+                                                options: item_type_options.clone(),
+                                                value: item.item_type.clone(),
+                                                onchange: move |e: FormEvent| {
                                                     let mut next = items.read().clone();
-                                                    next[idx].name = e.value();
-                                                    next[idx].name_err.clear();
+                                                    next[idx].item_type = e.value();
                                                     items.set(next);
                                                 },
                                             }
+                                            crate::components::Input {
+                                                name: "item_qty_{idx}",
+                                                label: "Qty",
+                                                r#type: "number",
+                                                min: "0".to_string(),
+                                                max: VALUE_MAX.to_string(),
+                                                step: "0.01".to_string(),
+                                                value: item.quantity.clone(),
+                                                error: item.qty_err.clone(),
+                                                oninput: move |e: FormEvent| {
+                                                    let mut next = items.read().clone();
+                                                    next[idx].quantity = e.value();
+                                                    next[idx].qty_err.clear();
+                                                    items.set(next);
+                                                },
+                                            }
+                                            crate::components::Input {
+                                                name: "item_price_{idx}",
+                                                label: "Unit Price",
+                                                r#type: "number",
+                                                min: "0".to_string(),
+                                                max: VALUE_MAX.to_string(),
+                                                step: "0.01".to_string(),
+                                                value: item.unit_price.clone(),
+                                                error: item.price_err.clone(),
+                                                oninput: move |e: FormEvent| {
+                                                    let mut next = items.read().clone();
+                                                    next[idx].unit_price = e.value();
+                                                    next[idx].price_err.clear();
+                                                    items.set(next);
+                                                },
+                                            }
+                                            Button {
+                                                variant: ButtonVariant::Danger,
+                                                r#type: "button",
+                                                onclick: move |_| {
+                                                    let mut next = items.read().clone();
+                                                    next.remove(idx);
+                                                    items.set(next);
+                                                },
+                                                "Remove"
+                                            }
                                         }
-                                        Select {
-                                            name: "item_type_{idx}",
-                                            label: "Type",
-                                            options: item_type_options.clone(),
-                                            value: item.item_type.clone(),
-                                            onchange: move |e: FormEvent| {
-                                                let mut next = items.read().clone();
-                                                next[idx].item_type = e.value();
-                                                items.set(next);
-                                            },
-                                        }
-                                        crate::components::Input {
-                                            name: "item_qty_{idx}",
-                                            label: "Qty",
-                                            r#type: "number",
-                                            min: "0".to_string(),
-                                            max: VALUE_MAX.to_string(),
-                                            step: "0.01".to_string(),
-                                            value: item.quantity.clone(),
-                                            error: item.qty_err.clone(),
-                                            oninput: move |e: FormEvent| {
-                                                let mut next = items.read().clone();
-                                                next[idx].quantity = e.value();
-                                                next[idx].qty_err.clear();
-                                                items.set(next);
-                                            },
-                                        }
-                                        crate::components::Input {
-                                            name: "item_price_{idx}",
-                                            label: "Unit Price",
-                                            r#type: "number",
-                                            min: "0".to_string(),
-                                            max: VALUE_MAX.to_string(),
-                                            step: "0.01".to_string(),
-                                            value: item.unit_price.clone(),
-                                            error: item.price_err.clone(),
-                                            oninput: move |e: FormEvent| {
-                                                let mut next = items.read().clone();
-                                                next[idx].unit_price = e.value();
-                                                next[idx].price_err.clear();
-                                                items.set(next);
-                                            },
-                                        }
-                                        Button {
-                                            variant: ButtonVariant::Danger,
-                                            r#type: "button",
-                                            onclick: move |_| {
-                                                let mut next = items.read().clone();
-                                                next.remove(idx);
-                                                items.set(next);
-                                            },
-                                            "Remove"
+                                        // Rollover settings sit beside the row's other
+                                        // per-item fields; the cap input only renders when
+                                        // rollover is on, matching the modal's shape.
+                                        div { class: "grid grid-cols-1 gap-3 sm:grid-cols-2 items-end",
+                                            crate::components::Checkbox {
+                                                name: "item_rollover_enabled_{idx}",
+                                                label: "Rollover unused hours",
+                                                checked: item.rollover_enabled,
+                                                help: "Carry unused allotment hours into the next billing period.",
+                                                onchange: move |_| {
+                                                    let mut next = items.read().clone();
+                                                    next[idx].rollover_enabled = !next[idx].rollover_enabled;
+                                                    if !next[idx].rollover_enabled {
+                                                        next[idx].max_rollover_hours.clear();
+                                                        next[idx].max_rollover_hours_err.clear();
+                                                    }
+                                                    items.set(next);
+                                                },
+                                            }
+                                            if item.rollover_enabled {
+                                                crate::components::Input {
+                                                    name: "item_max_rollover_{idx}",
+                                                    label: "Max rollover hours (blank = no cap)",
+                                                    r#type: "number",
+                                                    min: "0".to_string(),
+                                                    max: VALUE_MAX.to_string(),
+                                                    step: "0.01".to_string(),
+                                                    value: item.max_rollover_hours.clone(),
+                                                    error: item.max_rollover_hours_err.clone(),
+                                                    oninput: move |e: FormEvent| {
+                                                        let mut next = items.read().clone();
+                                                        next[idx].max_rollover_hours = e.value();
+                                                        next[idx].max_rollover_hours_err.clear();
+                                                        items.set(next);
+                                                    },
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1619,34 +1758,11 @@ fn ContractForm(props: ContractFormProps) -> Element {
 // that feature is disabled.
 #[cfg(feature = "app")]
 async fn create_items(contract_id: &str, items: &[ItemFormValues]) -> Result<(), String> {
-    use crate::modules::contracts::UpsertContractItemRequest;
     for (idx, item) in items.iter().enumerate() {
-        let name = item.name.trim();
-        if name.is_empty() {
+        if item.name.trim().is_empty() {
             continue;
         }
-        let quantity = parse_item_quantity(&item.quantity, idx)?;
-        let unit_price = parse_item_unit_price(&item.unit_price, idx)?;
-        let included_hours = parse_item_included_hours(&item.included_hours, idx)?;
-        let body = UpsertContractItemRequest {
-            name: name.to_string(),
-            description: None,
-            item_type: if item.item_type.is_empty() {
-                "recurring_service".to_string()
-            } else {
-                item.item_type.clone()
-            },
-            quantity,
-            unit_price,
-            billing_frequency: "monthly".to_string(),
-            work_type_id: None,
-            included_hours,
-            overage_rate: None,
-            rollover_enabled: false,
-            max_rollover_hours: None,
-            sort_order: idx as i32,
-            product_id: None,
-        };
+        let body = build_item_create_body(item, idx)?;
         let path = format!("/contracts/{contract_id}/items");
         crate::hooks::fetch::api::post_authed_typed::<ContractItemResponse, _>(&path, &body)
             .await
@@ -2096,6 +2212,9 @@ struct ContractItemFormState {
     item_type: String,
     quantity: String,
     unit_price: String,
+    /// Rollover controls, surfaced in both the add and edit paths.
+    rollover_enabled: bool,
+    max_rollover_hours: String,
     /// sort_order applied to a newly added item; ignored on edit, which
     /// keeps the original row's sort_order.
     new_sort_order: i32,
@@ -2113,6 +2232,8 @@ impl ContractItemFormState {
             item_type: "recurring_service".to_string(),
             quantity: "1".to_string(),
             unit_price: String::new(),
+            rollover_enabled: false,
+            max_rollover_hours: String::new(),
             new_sort_order: next_sort_order,
             product_id: None,
             product_name: String::new(),
@@ -2130,6 +2251,11 @@ impl ContractItemFormState {
             },
             quantity: i.quantity.normalize().to_string(),
             unit_price: i.unit_price.to_string(),
+            rollover_enabled: i.rollover_enabled,
+            max_rollover_hours: i
+                .max_rollover_hours
+                .map(|h| h.normalize().to_string())
+                .unwrap_or_default(),
             new_sort_order: 0,
             product_id: i.product_id.map(|p| p.to_string()),
             // The response carries the id only; the chip says "a product" until
@@ -2161,7 +2287,10 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
     let mut item_type = use_signal(|| initial.item_type.clone());
     let quantity = use_signal(|| initial.quantity.clone());
     let mut unit_price = use_signal(|| initial.unit_price.clone());
-    // The picked product, if any.
+    // Rollover controls, both add and edit paths.
+    let mut rollover_enabled = use_signal(|| initial.rollover_enabled);
+    let max_rollover_hours = use_signal(|| initial.max_rollover_hours.clone());
+    // MAPPS-640: the picked product, if any.
     let mut product_id = use_signal(|| initial.product_id.clone());
     let mut product_name = use_signal(|| initial.product_name.clone());
     let mut saving = use_signal(|| false);
@@ -2173,6 +2302,7 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
     let mut name_err = use_signal(String::new);
     let mut qty_err = use_signal(String::new);
     let mut price_err = use_signal(String::new);
+    let mut max_rollover_err = use_signal(String::new);
 
     let onclose = props.onclose;
     let onsaved = props.onsaved;
@@ -2193,6 +2323,7 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
         name_err.set(String::new());
         qty_err.set(String::new());
         price_err.set(String::new());
+        max_rollover_err.set(String::new());
         let mut ok = true;
 
         let name_val = name.read().trim().to_string();
@@ -2242,12 +2373,40 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
                 t
             }
         };
+        // Parse rollover cap: blank is "no cap", unreadable fails the submit
+        // so the operator can correct it instead of silently clearing it.
+        let max_rollover_val = {
+            let raw = max_rollover_hours.read().trim().to_string();
+            if raw.is_empty() {
+                Some(None)
+            } else {
+                match raw.parse::<Decimal>() {
+                    Ok(d) if !d.is_sign_negative() => Some(Some(d)),
+                    Ok(_) => {
+                        max_rollover_err
+                            .set("Max rollover hours cannot be negative.".to_string());
+                        ok = false;
+                        None
+                    }
+                    Err(_) => {
+                        max_rollover_err.set("Max rollover hours must be a number.".to_string());
+                        ok = false;
+                        None
+                    }
+                }
+            }
+        };
+        let rollover_val = *rollover_enabled.read();
 
         if !ok {
             let first_invalid = [
                 ("contract_item_name", !name_err.read().is_empty()),
                 ("contract_item_qty", !qty_err.read().is_empty()),
                 ("contract_item_price", !price_err.read().is_empty()),
+                (
+                    "contract_item_max_rollover",
+                    !max_rollover_err.read().is_empty(),
+                ),
             ]
             .into_iter()
             .find(|(_, bad)| *bad)
@@ -2258,9 +2417,12 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
             return;
         }
 
-        // Validated above: both parse to a value when `ok` holds.
+        // Validated above: all parse to a value when `ok` holds.
         let qty_val = qty_val.expect("quantity validated above");
         let price_val = price_val.expect("unit price validated above");
+        let max_rollover_val = max_rollover_val
+            .expect("max rollover hours validated above")
+            .filter(|_| rollover_val);
 
         saving.set(true);
         error.set(String::new());
@@ -2269,32 +2431,19 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
         spawn(async move {
             #[cfg(feature = "app")]
             {
-                use crate::modules::contracts::UpsertContractItemRequest;
-                // Preserve the fields the form does not expose so an edit
-                // (full-replace PUT) does not clear them.
-                // SPEC-13.2.4: merge `orig` back into the PUT body.
-                let body = UpsertContractItemRequest {
-                    name: name_val.clone(),
-                    description: orig.as_ref().and_then(|o| o.description.clone()),
-                    item_type: type_val.clone(),
-                    quantity: qty_val,
-                    unit_price: price_val,
-                    billing_frequency: orig
-                        .as_ref()
-                        .map(|o| o.billing_frequency.clone())
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or_else(|| "monthly".to_string()),
-                    work_type_id: orig.as_ref().and_then(|o| o.work_type_id),
-                    included_hours: orig.as_ref().and_then(|o| o.included_hours),
-                    overage_rate: orig.as_ref().and_then(|o| o.overage_rate),
-                    rollover_enabled: orig.as_ref().map(|o| o.rollover_enabled).unwrap_or(false),
-                    max_rollover_hours: orig.as_ref().and_then(|o| o.max_rollover_hours),
-                    sort_order: orig
-                        .as_ref()
-                        .map(|o| o.sort_order)
-                        .unwrap_or(new_sort_order),
-                    product_id: product_id.read().as_deref().and_then(picked_product_id),
-                };
+                // SPEC-13.2.4: merge `orig` back into the PUT body. Rollover
+                // is form-sourced; everything else keeps `orig`.
+                let body = build_item_modal_body(
+                    orig.as_ref(),
+                    name_val.clone(),
+                    type_val.clone(),
+                    qty_val,
+                    price_val,
+                    rollover_val,
+                    max_rollover_val,
+                    product_id.read().as_deref().and_then(picked_product_id),
+                    new_sort_order,
+                );
                 let result = match &orig {
                     None => crate::hooks::fetch::api::post_authed_typed::<ContractItemResponse, _>(
                         &format!("/contracts/{contract}/items"),
@@ -2432,6 +2581,29 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
                 value: unit_price.read().clone(),
                 error: price_err(),
                 oninput: clear_on_edit(unit_price, price_err),
+            }
+            crate::components::Checkbox {
+                name: "contract_item_rollover_enabled",
+                label: "Rollover unused hours",
+                checked: *rollover_enabled.read(),
+                help: "Carry unused allotment hours into the next billing period.",
+                onchange: move |_| {
+                    let next = !*rollover_enabled.read();
+                    rollover_enabled.set(next);
+                },
+            }
+            if *rollover_enabled.read() {
+                crate::components::Input {
+                    name: "contract_item_max_rollover",
+                    label: "Max rollover hours (blank = no cap)",
+                    r#type: "number",
+                    step: "0.01".to_string(),
+                    min: "0".to_string(),
+                    placeholder: "e.g. 10",
+                    value: max_rollover_hours.read().clone(),
+                    error: max_rollover_err(),
+                    oninput: clear_on_edit(max_rollover_hours, max_rollover_err),
+                }
             }
         }
         // SPEC-13.9.2: line-item delete confirmation states it cannot be undone.
@@ -3822,10 +3994,12 @@ fn RateCardItemFormModal(props: RateCardItemFormModalProps) -> Element {
 #[cfg(test)]
 mod tests {
     use super::{
-        parse_item_included_hours, parse_item_quantity, parse_item_unit_price, picked_product_id,
-        validate_money, validate_quantity, validate_text_optional, validate_text_required,
-        CONTRACT_NAME_MAX, CONTRACT_NOTES_MAX, VALUE_MAX,
+        build_item_create_body, build_item_modal_body, parse_item_included_hours,
+        parse_item_max_rollover_hours, parse_item_quantity, parse_item_unit_price,
+        picked_product_id, validate_money, validate_quantity, validate_text_optional,
+        validate_text_required, ItemFormValues, CONTRACT_NAME_MAX, CONTRACT_NOTES_MAX, VALUE_MAX,
     };
+    use crate::modules::contracts::ContractItemResponse;
     use rust_decimal::Decimal;
     use uuid::Uuid;
 
@@ -3873,7 +4047,114 @@ mod tests {
         );
     }
 
-    /// Blank stays "no product", a picked id parses, and anything
+    /// Mirrors `item_included_hours_only_clears_when_blank` for the rollover
+    /// cap: blank is "no cap", a value parses, unreadable reports its row.
+    #[test]
+    fn item_max_rollover_hours_only_clears_when_blank() {
+        assert_eq!(parse_item_max_rollover_hours("", 0), Ok(None));
+        assert_eq!(parse_item_max_rollover_hours("  ", 0), Ok(None));
+        assert_eq!(
+            parse_item_max_rollover_hours(" 25 ", 0),
+            Ok(Some(Decimal::from(25)))
+        );
+        assert_eq!(
+            parse_item_max_rollover_hours("lots", 4),
+            Err("Item 5 max rollover hours is not a number".to_string())
+        );
+    }
+
+    fn mock_item(rollover_enabled: bool, max_rollover_hours: Option<Decimal>) -> ContractItemResponse {
+        ContractItemResponse {
+            id: Uuid::new_v4(),
+            contract_id: Uuid::new_v4(),
+            name: "Original".to_string(),
+            description: Some("desc".to_string()),
+            item_type: "block_hours".to_string(),
+            quantity: Decimal::from(1),
+            unit_price: Decimal::from(0),
+            total_price: Decimal::from(0),
+            billing_frequency: "monthly".to_string(),
+            work_type_id: None,
+            included_hours: Some(Decimal::from(40)),
+            overage_rate: None,
+            rollover_enabled,
+            max_rollover_hours,
+            sort_order: 0,
+            product_id: None,
+        }
+    }
+
+    /// The edit-path body uses the form's rollover values rather than
+    /// passing the untouched original through. The other `orig`-sourced
+    /// fields are preserved so the full-replace PUT does not wipe them.
+    #[test]
+    fn edit_body_carries_form_rollover_values() {
+        let orig = mock_item(false, None);
+        let body = build_item_modal_body(
+            Some(&orig),
+            "New name".to_string(),
+            "block_hours".to_string(),
+            Decimal::from(2),
+            Decimal::from(150),
+            true,
+            Some(Decimal::from(5)),
+            None,
+            0,
+        );
+        assert!(body.rollover_enabled);
+        assert_eq!(body.max_rollover_hours, Some(Decimal::from(5)));
+        assert_eq!(body.description, Some("desc".to_string()));
+        assert_eq!(body.included_hours, Some(Decimal::from(40)));
+
+        let orig_on = mock_item(true, Some(Decimal::from(99)));
+        let turned_off = build_item_modal_body(
+            Some(&orig_on),
+            "Keep name".to_string(),
+            "block_hours".to_string(),
+            Decimal::from(1),
+            Decimal::from(0),
+            false,
+            None,
+            None,
+            0,
+        );
+        assert!(!turned_off.rollover_enabled);
+        assert_eq!(turned_off.max_rollover_hours, None);
+    }
+
+    /// The create-flow body picks the form's rollover values up instead
+    /// of the old `false` / `None` hardcoded defaults.
+    #[test]
+    fn create_body_carries_form_rollover_values() {
+        let item = ItemFormValues {
+            name: "Rollover block".to_string(),
+            item_type: "block_hours".to_string(),
+            quantity: "1".to_string(),
+            unit_price: "0".to_string(),
+            included_hours: "40".to_string(),
+            rollover_enabled: true,
+            max_rollover_hours: "10".to_string(),
+            ..ItemFormValues::default()
+        };
+        let body = build_item_create_body(&item, 0).expect("valid inputs parse");
+        assert!(body.rollover_enabled);
+        assert_eq!(body.max_rollover_hours, Some(Decimal::from(10)));
+        assert_eq!(body.included_hours, Some(Decimal::from(40)));
+
+        let off = ItemFormValues {
+            name: "No rollover".to_string(),
+            item_type: "recurring_service".to_string(),
+            quantity: "1".to_string(),
+            unit_price: "0".to_string(),
+            rollover_enabled: false,
+            ..ItemFormValues::default()
+        };
+        let off_body = build_item_create_body(&off, 1).expect("valid inputs parse");
+        assert!(!off_body.rollover_enabled);
+        assert_eq!(off_body.max_rollover_hours, None);
+    }
+
+    /// MAPPS-703: blank stays "no product", a picked id parses, and anything
     /// else still reads as "no product" but has been logged on the way through.
     #[test]
     fn picked_product_keeps_blank_as_none() {
