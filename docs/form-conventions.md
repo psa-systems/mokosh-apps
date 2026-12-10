@@ -1,4 +1,4 @@
-# Create/edit form conventions (PMS-367)
+# Create/edit form conventions
 
 External review found two create-form inconsistencies: the Company field used a
 search-autocomplete on some forms and a native dropdown on others, and some
@@ -18,30 +18,30 @@ Use a plain `Select` for small, bounded lookups.
 | Work type, status, priority, type, queue, category, tax rate, payment term | native `Select` | Fixed/short tenant-config lookups. |
 | Asset (on a ticket) | `crate::components::AssetPicker` (autocomplete) | Assets can be numerous. |
 | Contact (attach to company) | `crate::components::ContactPicker` (autocomplete) | Contacts can be numerous. |
-| Company scope (KB article, MAPPS-515) | `crate::components::CompanyPicker`, multi-select, `allow_inline_create: false` | Same roster, so the same picker; an article takes several companies, and scoping an article is not a place to create a CRM company record. |
+| Company scope (KB article) | `crate::components::CompanyPicker`, multi-select, `allow_inline_create: false` | Same roster, so the same picker; an article takes several companies, and scoping an article is not a place to create a CRM company record. |
 
 However a picker gets its options, it reads the WHOLE list through the
 `get_all_*` helpers in `src/hooks/fetch.rs`, which page until a short page
 arrives. mokosh-server caps `per_page` at 100 and clamps a larger ask instead
 of rejecting it, so a picker that fetches one big page renders a truncated
 option list that looks complete: the record the operator is looking for is
-simply not offered, and nothing says why (MAPPS-528, enforced by
+simply not offered, and nothing says why (enforced by
 `scripts/check-per-page-cap.sh`). A list with its own pager is the exception:
 it keeps `page={n}` and a per_page below the cap.
 
 Native `Select` popups are themed by element-level `option` / `optgroup` rules in
-`input.css` (MAPPS-479), so no call site adds option styling. Colors come from the
+`input.css`, so no call site adds option styling. Colors come from the
 semantic variables, so both base modes follow automatically.
 
-The sub-widgets the browser paints inside a form control (the `type="number"` spin buttons, the `type="date"` and `type="datetime-local"` picker indicator, the `type="search"` clear button, the `type="color"` swatch) follow the base mode through the `color-scheme` declarations in the `:root` and `.dark` blocks of `input.css` (MAPPS-655), so no call site styles them and no call site needs a `dark:` variant for them. The number spinner additionally carries a weight rule in `@layer base` so it reads at the text-subtle level at rest and at full strength on hover and focus; that half is WebKit and Chromium only, because Firefox exposes no pseudo-element for it.
+The sub-widgets the browser paints inside a form control (the `type="number"` spin buttons, the `type="date"` and `type="datetime-local"` picker indicator, the `type="search"` clear button, the `type="color"` swatch) follow the base mode through the `color-scheme` declarations in the `:root` and `.dark` blocks of `input.css`, so no call site styles them and no call site needs a `dark:` variant for them. The number spinner additionally carries a weight rule in `@layer base` so it reads at the text-subtle level at rest and at full strength on hover and focus; that half is WebKit and Chromium only, because Firefox exposes no pseudo-element for it.
 
 A hand-built floating dropdown panel (picker list, overflow menu, user menu,
 notification list) takes its surface from the `dropdown-panel` class in `input.css`
 and never re-declares `bg-raised` plus `shadow-lg` by hand; the call site keeps only
-positioning, width, max-height, z-index and padding (MAPPS-483, guarded by
+positioning, width, max-height, z-index and padding (guarded by
 `scripts/check-kit-adoption.sh`).
 
-### The dropdown keyboard contract (MAPPS-503)
+### The dropdown keyboard contract
 
 Every typeahead behaves the same way, because every one of them uses
 `use_dropdown_nav` (`src/hooks/dropdown_nav.rs`). A new typeahead uses the hook
@@ -52,14 +52,14 @@ too rather than growing its own handlers; five hand-rolled copies is how
 | --- | --- |
 | Focus (tab in) or click on the field | Opens the list, including with an empty query, where the picker's unfiltered fetch supplies the rows. |
 | Down / Up | Move the highlight one row, clamped at both ends (never wraps), opening the list first if it is closed. The active row scrolls into view. |
-| Enter | Takes the highlighted row, or the first row when none is highlighted in a record picker (MAPPS-653). Does not submit the form. |
+| Enter | Takes the highlighted row, or the first row when none is highlighted in a record picker. Does not submit the form. |
 | Tab | Takes the highlighted row, or the first row when none is highlighted, then moves focus to the next field. Shift+Tab takes nothing. |
 | Escape | Closes without committing, leaving the typed text alone, so a following Tab leaves the field with what was typed. |
 
 The mechanics that go with it:
 
 - The handlers sit on the field's wrapper `div`, never on the shared `Input`.
-  Keydown bubbles up from the focused input, and MAPPS-347 already moved a
+  Keydown bubbles up from the focused input, and an earlier change already moved a
   handler off `Input` because handlers there interfered with inline-error
   rendering on the ticket-create form. The wrapper holds the input only: a
   wrapper that also contained the panel would re-open the list on the click that
@@ -70,9 +70,9 @@ The mechanics that go with it:
   item, and committing it opens the create modal exactly as clicking it does.
   With nothing matching the typed text it is the ONLY navigable row, which is
   what makes Enter on an unknown name start a new record with that name
-  prefilled (MAPPS-653), on the call sites that pass `allow_inline_create`.
+  prefilled, on the call sites that pass `allow_inline_create`.
 - Whether Enter takes an unhighlighted first row is per surface, opted in with
-  `DropdownNav::enter_takes_first_match` (MAPPS-653):
+  `DropdownNav::enter_takes_first_match`:
 
   | Surface | Enter with no highlight | Why |
   | --- | --- | --- |
@@ -84,7 +84,7 @@ The mechanics that go with it:
   `aria-controls` on the field wrapper, `role="listbox"` on the panel,
   `role="option"` plus `aria-selected` on the rows, and `aria-activedescendant`
   naming the active row. `MentionAutocomplete` is the one exception to "the
-  wrapper owns the nav" (MAPPS-784): the nav lives in `MarkdownEditor`, whose
+  wrapper owns the nav": the nav lives in `MarkdownEditor`, whose
   `Textarea` wrapper carries the four attributes, because the popover's
   `onkeydown` has to run on the textarea itself rather than a `div` around a
   separate `Input`. `MentionAutocomplete` reads the same nav back out through
@@ -96,7 +96,7 @@ The mechanics that go with it:
 Native `Select` fields need none of this; the browser already gives
 click-to-open, arrow navigation and Tab-commit.
 
-### Menu mode: floating action panels (MAPPS-508)
+### Menu mode: floating action panels
 
 An action menu (the header overflow, the top-bar user menu, the top-bar
 notification bell, the KB article action menu, the contacts row action
@@ -147,13 +147,13 @@ Rules that go with menu mode:
   does not read them as menuitems that do nothing.
 - **On-nav / on-click close via `nav.close()`**, not a private `open`
   signal. Any surviving `use_signal(|| false)` beside a menu Popover is
-  a MAPPS-508 drift and should route through the hook instead.
+  menu-mode drift and should route through the hook instead.
 - **Inside a `use_effect`, read `nav.is_open_untracked()`**, because a
   tracked `is_open()` there subscribes the effect to the menu's own state
   and an on-navigation close then shuts the menu the moment it opens
-  (MAPPS-964, guarded by a test in `src/hooks/dropdown_nav.rs`).
+  (guarded by a test in `src/hooks/dropdown_nav.rs`).
 
-### The inline-create modal keeps the keyboard (MAPPS-694)
+### The inline-create modal keeps the keyboard
 
 Committing the create row opens a modal, and the keyboard path used to stop at
 that boundary: `ModalDialog` focuses the dialog PANEL on mount, so the prefilled
@@ -174,7 +174,7 @@ The two pieces, both opt-in per call site so no other modal changes:
   a modal. A call site never hand-rolls a raw `input` to get focus;
   `scripts/check-kit-adoption.sh` exists to keep fields on the shared component.
 - `form::submit_on_enter` wraps the create action and goes on the modal BODY,
-  never on `Input` (same MAPPS-347 rule as the dropdown handlers). On the body it
+  never on `Input` (same rule as the dropdown handlers). On the body it
   commits from any field in the modal; it `prevent_default`s first, because the
   same Enter is otherwise the implicit submit of the parent form behind the
   modal. Only Enter is touched, which is what leaves Escape to the dialog.
@@ -194,25 +194,25 @@ disabled `Select` because a contract's company is immutable after creation
 
 `CompanyPicker` props: `value` (display name), `selected_id: Option<String>`,
 `required: bool`, `allow_inline_create: bool` (the dropdown's own "Create new
-company" row, PMS-352: a query that matches nothing offers to create a company
+company" row: a query that matches nothing offers to create a company
 under exactly what was typed), `onselect: (id, name)`, `onclear`.
 
 ### The contact form's single company control
 
 The Contact form is the one form that can save a company name **without** a
-company (MAPPS-251 / PMS-402: a bare name and phone with no CRM record to
-point at). Since MAPPS-757 this is one search control, not a choice between
+company (a bare name and phone with no CRM record to
+point at). This is now one search control, not a choice between
 controls (`src/pages/contacts.rs:7182-7193`):
 
 - Typing a name that matches an existing company and picking it links that
-  company: a `contact_companies` row per link (PMS-806, MAPPS-481: a contact
+  company: a `contact_companies` row per link (a contact
   can link several companies, one of them primary once there are two). The
   names appear under Companies.
 - The same box stays visible after a link is made, so linking another company
   is just using it again; there is no separate "add another" control.
 - A query that matches nothing offers, via `allow_inline_create`, to create a
   company under exactly what was typed and link it in one step.
-- A `company_name` typed on the contact before MAPPS-757 still displays, with
+- A `company_name` typed on the contact under the previous UI still displays, with
   a note that it is "Typed name - not a company record" and a control to
   remove it, but it cannot be edited or re-entered: linking a company is what
   the search box does instead (`src/pages/contacts.rs:7253-7272`). Linking a
@@ -240,12 +240,12 @@ The time-entry **Work Item** picker (a combined Ticket/Project select on the Log
 Time form) is still a native `Select`. It is a dual-source picker (tickets +
 projects, value-prefixed `ticket:` / `project:`) with no shared autocomplete
 component yet; converting it needs a new combined picker. The open-ticket list is
-usually modest, so this is deferred rather than blocking - see PMS-367 AC4.
+usually modest, so this is deferred rather than blocking.
 
 ## Required-field validation
 
 Submit handlers validate **every** required field before bailing, and report each
-failure in its own slot, so one missing field never masks another (PMS-514).
+failure in its own slot, so one missing field never masks another.
 
 - Each required field gets its own inline error slot where it has one (e.g. the
   Title input's `error:` prop); cross-field / picker errors with no inline slot
@@ -254,9 +254,9 @@ failure in its own slot, so one missing field never masks another (PMS-514).
   field's slot, then bail **once** (`is_submitting.set(false); return;`) if any
   failed - never short-circuit on the first failure. POST only after all pass.
 - Do not trust the browser's native `required`: it accepts whitespace-only input,
-  so trim and check client-side (MAPPS-281). The server stays the backstop - a
+  so trim and check client-side. The server stays the backstop - a
   server `field_message("<field>")` still routes to that field's inline slot.
-- **An inline error never outlives the value that caused it** (MAPPS-581). The
+- **An inline error never outlives the value that caused it**. The
   message describes what was submitted, so the next edit of that field clears it
   and its red border, and it comes back only if the next submit fails again.
   Every field that renders an `error:` slot clears that slot from its own
@@ -271,9 +271,9 @@ failure in its own slot, so one missing field never masks another (PMS-514).
 Concretely, the new-ticket form evaluates Title and Company together and sets both
 slots before returning, so submitting with both empty surfaces both errors. The
 broader effort to make `required` actually enforce across every form, and to unify
-the validation system, is the PMS-515 epic.
+the validation system, is tracked separately.
 
-## Invisible characters: trimming is not enough (MAPPS-582)
+## Invisible characters: trimming is not enough
 
 **A value that looks the same to a person is the same value.** No text a user types
 or pastes into this app carries a character that renders as nothing, and no exotic
@@ -332,12 +332,12 @@ The rule, and where it is enforced:
   `r#type: "password"` for this reason as much as for the masking.
 
 The server accepts and stores the same characters through the API, so this is the
-usability half only; the data-integrity half is PMS-924.
+usability half only; the data-integrity half is tracked separately.
 
 ## Repeating child rows
 
 A field that holds several values of the same shape (a contact's phone numbers
-and its company links, MAPPS-481 / PMS-806) is a **list of rows**, not a fixed
+and its company links) is a **list of rows**, not a fixed
 set of numbered fields. One `Signal<Vec<Row>>` holds the collection, an
 "Add <thing>" button appends a row, and each row carries a remove control. The
 same three rules apply to every such list:
@@ -349,7 +349,7 @@ same three rules apply to every such list:
   never masks another's message. `validate_phone_rows` in
   `src/pages/contacts.rs` is the reference implementation and
   `contact_child_row_tests` covers it. A server field error naming an entry
-  (PMS-806 answers `phones[2].number`) is routed back to that row's slot rather
+  (the server answers `phones[2].number`) is routed back to that row's slot rather
   than to the form-level banner.
 - **Exactly one primary.** The flag is a radio, so marking one row clears every
   other. The payload is built with the flag on the marked row, or on the first
@@ -368,15 +368,15 @@ does unlink or delete.
 
 The company create/edit form's Website field (`validate_website_field` in
 `src/pages/contacts.rs`) is the single place the app validates a web address, and it
-normalizes rather than rejects (MAPPS-480):
+normalizes rather than rejects:
 
 - A scheme-less value is treated as a bare host and saved as `https://<value>`, keeping
   any path, query or fragment typed after it, so `DentalArtsPractice.com` is accepted.
-  The server's own deserializer applies the same rule (PMS-805), so the two agree.
+  The server's own deserializer applies the same rule, so the two agree.
 - `http://` and `https://` pass through unchanged. Every other scheme
   (`javascript:`, `data:`, `vbscript:`, `mailto:`, ...) is still rejected, as is any
   value carrying whitespace or control characters, because the stored value later
-  becomes an `href` (MAPPS-213). Scheme detection goes through `utils::url::scheme_of`,
+  becomes an `href`. Scheme detection goes through `utils::url::scheme_of`,
   so `java\tscript:` cannot slip past.
 - A host must have at least one dot with a non-empty label either side, so `localhost`
   and `no-dot` do not become `https://` URLs.
@@ -393,16 +393,16 @@ never gates validation, never blocks or delays submit, and a save with a probe s
 flight uses whatever is in the field. Every failure path logs at `warn` before it
 renders the note.
 
-## Page sections and card headings (MAPPS-966)
+## Page sections and card headings
 
 Two layout rules every page follows, so cards neither touch nor sit twice as far from their own edge as they should:
 
 - **Page sections are gapped with `space-y-6`.** A page that stacks two or more blocks under `PageHeader` (cards, banners, tables, a pager) wraps them in one `div { class: "space-y-6" }`, or in a flex or grid parent with an equivalent `gap-*`. `PageHeader` already ends in `mb-6`, so the first block needs nothing. The gap never goes on `Card` itself: a margin on a shared primitive doubles up inside every grid and flex parent that already gaps its children. Older pages that space each block with its own `mb-*` still meet the rule; a new page uses the wrapper.
-- **`Card` headings use `title` / `subtitle`, never an inner `p-6`.** `Card` pads its own body (`p-6`, or `px-6 pb-6 pt-4` under a header), so a child that adds another `p-6` puts the content 48px from the edge and leaves an empty band above a hand-rolled heading. The heading comes from `title` and `subtitle` (PMS-765); when a subtitle itself carries an unresolved server-sent reference, `subtitle_title` sets the matching hover tooltip (MAPPS-1038), and a control that belongs beside the heading goes in `actions`. A card whose body must sit flush, such as a full-bleed table, passes `padding: false` instead.
+- **`Card` headings use `title` / `subtitle`, never an inner `p-6`.** `Card` pads its own body (`p-6`, or `px-6 pb-6 pt-4` under a header), so a child that adds another `p-6` puts the content 48px from the edge and leaves an empty band above a hand-rolled heading. The heading comes from `title` and `subtitle`; when a subtitle itself carries an unresolved server-sent reference, `subtitle_title` sets the matching hover tooltip, and a control that belongs beside the heading goes in `actions`. A card whose body must sit flush, such as a full-bleed table, passes `padding: false` instead.
 
-The profile page is the reference: one `mx-auto w-full max-w-5xl space-y-6` column (the width `settings.rs` uses since MAPPS-257), with every card headed by `title` / `subtitle`.
+The profile page is the reference: one `mx-auto w-full max-w-5xl space-y-6` column (the width `settings.rs` uses), with every card headed by `title` / `subtitle`.
 
-MAPPS-967 converted the other 22 cards that wrote their own heading and `scripts/check-card-headings.sh` keeps them converted: it fails an `h2` or `h3` in a card's heading slot, which is its first rendered element reached through any plain wrapper `div`. Four shapes legitimately keep a heading in the body and carry `// card-heading-allow: <reason>` on the line above it: a centred empty state whose icon comes first, a document preview whose heading is the invoice's or credit note's own title, a heading that is a focus target (`tabindex: "-1"` plus an `onmounted` that moves focus to it, neither of which a string prop can hold), and an empty-state message styled as a heading but read as prose.
+An earlier sweep converted the other 22 cards that wrote their own heading and `scripts/check-card-headings.sh` keeps them converted: it fails an `h2` or `h3` in a card's heading slot, which is its first rendered element reached through any plain wrapper `div`. Four shapes legitimately keep a heading in the body and carry `// card-heading-allow: <reason>` on the line above it: a centred empty state whose icon comes first, a document preview whose heading is the invoice's or credit note's own title, a heading that is a focus target (`tabindex: "-1"` plus an `onmounted` that moves focus to it, neither of which a string prop can hold), and an empty-state message styled as a heading but read as prose.
 
 ## Modal vs full page
 
@@ -421,4 +421,4 @@ record (and the user should return to that parent afterward), it is a modal;
 otherwise it is a full page.
 
 The current app already follows this split; no mismatches were found during the
-PMS-367 sweep. Consult this table before adding a new create form.
+form-conventions sweep. Consult this table before adding a new create form.

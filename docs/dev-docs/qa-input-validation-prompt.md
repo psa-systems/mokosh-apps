@@ -104,7 +104,7 @@ Produce a table with ONE ROW PER FIELD from the inventory. Columns: screen, form
 
 # BUG REPORTING (YouTrack)
 - Frontend defects -> project MAPPS. Backend/API defects -> project PMS. Cross-layer -> file both halves and link them ("relates to").
-- Search existing issues first to avoid duplicates (see the known issues in qa-test-plan.md, e.g. MAPPS-150 hours, MAPPS-149/stored-XSS, PMS-297/298/299, PMS-324/325) and reference related issues.
+- Search existing issues first to avoid duplicates (see the known issues in qa-test-plan.md) and reference related issues.
 - Each issue: Background, Repro (exact field, screen/URL, the input vector, which layer), Evidence (request fired, status code, rendered-vs-expected), Impact, Proposed approach, Acceptance criteria. Set Priority. Do NOT set the AI Agent field. No em-dash characters.
 
 # COMPLETION CRITERIA

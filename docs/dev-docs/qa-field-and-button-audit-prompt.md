@@ -1,6 +1,6 @@
 # Mokosh QA - Field & Button Audit Prompt (the techniques that actually find UI defects)
 
-This is a single reusable agent prompt. It exists because three prior QA passes, each asked to be "thorough", still left a batch of real defects (MAPPS-210..220, PMS-372..374). The earlier prompts (`qa-test-plan.md`, `qa-input-validation-prompt.md`) describe WHAT to cover but not the concrete TECHNIQUES that expose these bugs, so agents kept eyeballing forms and submitting happy-path values.
+This is a single reusable agent prompt. It exists because three prior QA passes, each asked to be "thorough", still left a batch of real defects behind. The earlier prompts (`qa-test-plan.md`, `qa-input-validation-prompt.md`) describe WHAT to cover but not the concrete TECHNIQUES that expose these bugs, so agents kept eyeballing forms and submitting happy-path values.
 
 The bugs that escaped were not exotic. They were money fields that rejected cents and accepted negatives, raw slugs and garbage RRULEs that the form accepted and the API persisted, buttons that looked enabled but did nothing, and create routes that 404'd. Every one of them is caught by a specific, mechanical technique. This prompt mandates those techniques per field and per button, so the next pass reproduces that depth and drives toward zero defects.
 
@@ -122,7 +122,7 @@ A field or button discovered later that is not in a ledger means enumeration was
 
 # BUG REPORTING (YouTrack)
 - Frontend defects -> project MAPPS. Backend/API defects -> project PMS. Cross-layer -> file both halves and link them ("relates to").
-- Search existing issues first to avoid duplicates (recent batch: MAPPS-210..220, PMS-372..374; plus the known issues in qa-test-plan.md) and reference related issues.
+- Search existing issues first to avoid duplicates (see the known issues in qa-test-plan.md) and reference related issues.
 - Each issue: Background, Repro (exact field/button, screen/URL, the input vector or click, which layer), Evidence (the constraint read, the validity flags, the request fired + status, stored-vs-typed value, rendered-vs-expected), Impact, Proposed approach, Acceptance criteria. Set Priority. Do NOT set the AI Agent field. No em-dash characters.
 
 # COMPLETION CRITERIA

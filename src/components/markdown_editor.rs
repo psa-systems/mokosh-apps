@@ -1,7 +1,6 @@
-//! A Markdown source field with its toolbar, shortcuts and mention completion
-//! (MAPPS-592).
+//! A Markdown source field with its toolbar, shortcuts and mention completion.
 //!
-//! The KB editor grew all of this over MAPPS-579, MAPPS-580 and MAPPS-587, and
+//! The KB editor grew all of this incrementally, and
 //! it stayed welded into that one page. Every other place the app takes
 //! Markdown, notably the ticket description, was a bare `<textarea>`: the same
 //! syntax, rendered by the same component afterwards, with none of the help
@@ -15,7 +14,7 @@
 //!   modal that has nowhere to put a second pane. Left out on the reporter's
 //!   own instruction.
 //! - **Uploading.** `on_file` is passed through to the toolbar and is wired
-//!   for the KB editor and, since MAPPS-733, for the ticket description,
+//!   for the KB editor and, since a later change, for the ticket description,
 //!   note, and note-correction editors too, all posting through
 //!   `start_inline_image_upload` (tickets.rs:2549) to
 //!   `/tickets/{ticket_id}/attachments/inline`. It is `None` only where there
@@ -23,7 +22,7 @@
 //!   form. The toolbar's Image dialog stays URL-only when it is absent.
 //!
 //! The field is still a plain `<textarea>` holding Markdown source. That is the
-//! MAPPS-579 decision and it has not changed: the source is the single source
+//! original decision and it has not changed: the source is the single source
 //! of truth and every control edits it.
 
 use dioxus::html::HasFileData;
@@ -37,7 +36,7 @@ use crate::utils::validation::Rule;
 
 /// What the author is looking at in a Markdown editor.
 ///
-/// PMS-939: one state, three values. It replaces a `Write | Preview` tab pair
+/// One state, three values. It replaces a `Write | Preview` tab pair
 /// and a separate `Split view: on/off` pill, which were two components in two
 /// visual languages at opposite ends of the same row, controlling the same
 /// thing. With split on, `Write` stayed underlined and `Preview` stayed
@@ -51,7 +50,7 @@ pub enum ViewMode {
 
 /// The three, in the order they are drawn and cycled.
 ///
-/// PMS-949: Write and Preview are adjacent, because they are the pair an author
+/// Write and Preview are adjacent, because they are the pair an author
 /// swaps between - the same text, being written or being read. Split is the
 /// both-at-once mode and sits at the end rather than between the two states it
 /// combines. Reordering is free: `as_str` persists the choice by name, so a
@@ -91,7 +90,7 @@ impl ViewMode {
 
     /// Step `delta` places through the group, wrapping at both ends.
     ///
-    /// PMS-939: this wrap-around IS the mode cycling. No global chord is bound
+    /// This wrap-around IS the mode cycling. No global chord is bound
     /// for it, because every plausible one (`Ctrl+Shift+E/M/P/V`) opens a
     /// devtools panel or pastes as plain text in at least one of Chrome and
     /// Firefox, and a shortcut that steals a browser feature is worse than
@@ -118,10 +117,10 @@ impl ViewMode {
 /// Class for one of the two body panes.
 ///
 /// Hidden rather than unmounted, because a `match` on the mode throws away the
-/// caret and the textarea's scroll offset (MAPPS-573).
+/// caret and the textarea's scroll offset.
 ///
-/// PMS-939: the pane is on the page or it is not, with no `lg:` in either
-/// branch. MAPPS-584 hid the split control below `lg` on the grounds that a
+/// The pane is on the page or it is not, with no `lg:` in either
+/// branch. An earlier pass hid the split control below `lg` on the grounds that a
 /// stacked "side by side" is the same page twice. That was right while Split
 /// was an extra on top of the tabs; it is wrong now that it is one of three
 /// segments, because a segment that does nothing at that width is exactly the
@@ -134,7 +133,7 @@ pub(crate) fn body_pane_class(visible: bool) -> &'static str {
         // pane itself stretches when it is the only one (a grid item already
         // stretches; a block child of a fixed-height box does not).
         //
-        // PMS-949: `min-h-0` is what keeps it from stretching PAST the panel.
+        // `min-h-0` is what keeps it from stretching PAST the panel.
         // A flex item's automatic minimum size is its content's, so without
         // this the pane's floor is the full unclipped height of whatever is
         // inside it, the pane grows to that, and the scroll box within it never
@@ -162,7 +161,7 @@ pub(crate) fn set_view_mode(view: &mut Signal<ViewMode>, next: ViewMode, pref_ke
 // SPEC-5.38.4
 /// Class for one option in the view switcher.
 ///
-/// PMS-939: the house segmented-control style, taken from the theme picker's
+/// The house segmented-control style, taken from the theme picker's
 /// Base mode row (`components/theme_picker.rs`) - a `bg-surface-2` track with a
 /// raised `bg-surface` pill on the selected option. Selection reads as
 /// elevation and weight, not colour alone.
@@ -204,20 +203,20 @@ pub struct MarkdownEditorProps {
     /// button, a keyboard shortcut, or an accepted mention.
     // SPEC-5.40.4
     pub oninput: EventHandler<String>,
-    /// MAPPS-580: the directory `@handle` completes against. Empty disables
+    /// The directory `@handle` completes against. Empty disables
     /// completion, which is the right default for a host that has no directory
     /// loaded: the renderer resolves a mention either way.
     #[props(default)]
     // SPEC-5.40.12
     pub people: Vec<Mention>,
-    /// MAPPS-587: where a picked file goes. See the module header.
+    /// Where a picked file goes. See the module header.
     #[props(default)]
     pub on_file: Option<EventHandler<(String, String, Vec<u8>)>>,
-    /// MAPPS-733: the wording under the picker's file field, passed through
+    /// The wording under the picker's file field, passed through
     /// to the toolbar; `None` keeps the knowledge-base wording.
     #[props(default)]
     pub upload_help: Option<String>,
-    /// MAPPS-594: keep the label out of the flow while still using it.
+    /// Keep the label out of the flow while still using it.
     ///
     /// For a host that already names the field, such as a card whose title is
     /// "Description" wrapping the description editor. The label still names the
@@ -228,7 +227,7 @@ pub struct MarkdownEditorProps {
     /// Extra classes on the wrapper.
     #[props(default)]
     pub class: String,
-    /// PMS-939: extra classes on the `<textarea>` itself.
+    /// Extra classes on the `<textarea>` itself.
     ///
     /// `rows` sets an intrinsic height, which is right for a field in a form
     /// and wrong for the one field that is meant to fill the screen. The KB
@@ -237,7 +236,7 @@ pub struct MarkdownEditorProps {
     #[props(default)]
     // SPEC-5.39.9
     pub field_class: String,
-    /// MAPPS-610: offer `Write | Preview | Split` and a preview pane.
+    /// Offer `Write | Preview | Split` and a preview pane.
     ///
     /// Off by default, because a host that has nowhere to put a second pane
     /// should not be given one. On, the component owns the switcher, both
@@ -246,17 +245,17 @@ pub struct MarkdownEditorProps {
     #[props(default = false)]
     // SPEC-5.38.1
     pub views: bool,
-    /// MAPPS-610: where the chosen view is remembered. Empty means it is not:
+    /// Where the chosen view is remembered. Empty means it is not:
     /// the editor opens in Write every time.
     #[props(default)]
     pub view_pref_key: String,
-    /// MAPPS-610: classes on the panel holding the pane(s), which is where a
+    /// Classes on the panel holding the pane(s), which is where a
     /// host states how tall its editor is. Empty leaves the height to `rows`.
     #[props(default)]
     pub panel_class: String,
 }
 
-/// MAPPS-610: the preview box's id, derived from the field's.
+/// The preview box's id, derived from the field's.
 ///
 /// `name` is already required to be unique on the page (the toolbar and the
 /// mention list both address the field by it), so deriving from it keeps the
@@ -268,11 +267,11 @@ pub(crate) fn preview_id(name: &str) -> String {
 
 #[component]
 pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
-    // MAPPS-579: Ctrl+K lands on the textarea but opens a dialog that belongs
+    // Ctrl+K lands on the textarea but opens a dialog that belongs
     // to the toolbar, so the request travels as a flag the toolbar consumes.
     let mut link_shortcut = use_signal(|| false);
 
-    // MAPPS-784: the mention list's keyboard contract, same as every other
+    // The mention list's keyboard contract, same as every other
     // typeahead (`docs/form-conventions.md`). It lives here, not inside
     // `MentionAutocomplete`, because the field's `onkeydown` is what has to
     // call `handle_keydown` and decide whether Down/Enter/Escape belong to
@@ -285,7 +284,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
     let nav = crate::hooks::dropdown_nav::use_dropdown_nav("mention-ac");
     use_context_provider(|| nav);
 
-    // MAPPS-610: which pane(s) are up. Seeded from the stored preference when
+    // Which pane(s) are up. Seeded from the stored preference when
     // the host names one. Held even when `views` is off, so the panes below can
     // read one rule rather than branching twice.
     let pref_key = props.view_pref_key.clone();
@@ -308,12 +307,12 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
     let preview_box = preview_id(&props.name);
     let group_id = format!("{}-view", props.name);
 
-    // MAPPS-600: tie the two panes' scrolling together while both are on
+    // Tie the two panes' scrolling together while both are on
     // screen. In an effect rather than at mount because the preview box only
     // exists in split view; re-running is free, `link` marks what it has wired.
-    // MAPPS-610: it moved here with the panes, so every host gets it.
+    // It moved here with the panes, so every host gets it.
     //
-    // PMS-949: the mode is read INSIDE the closure, and that is the whole
+    // The mode is read INSIDE the closure, and that is the whole
     // mechanism, not a style choice. A Dioxus effect subscribes to the signals
     // it reads while it runs, so the version that closed over `showing` - a
     // plain `ViewMode` computed above - had no subscriptions at all and ran
@@ -334,7 +333,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
 
     let on_file = props.on_file;
 
-    // MAPPS-784: built once and used both as the popover's `onaccept` prop
+    // Built once and used both as the popover's `onaccept` prop
     // and, unchanged, as the handler `handle_keydown` calls when Enter/Tab
     // accepts a row from the field's own `onkeydown` - one accept path
     // however the row was taken.
@@ -373,8 +372,8 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                     }
                 }
             }
-            // MAPPS-610: the switcher, between the label and the panes it
-            // governs. PMS-939 built it in the KB page; it lives here now so
+            // The switcher, between the label and the panes it
+            // governs. An earlier pass built it in the KB page; it lives here now so
             // the description and the note editors get the same one rather
             // than a copy each.
             // SPEC-5.38.2: switcher only when views is on
@@ -432,8 +431,8 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                             }
                         }
                     }
-                    // PMS-949: the answer to a tall image pulling the panes
-                    // apart. The MAPPS-600 link is proportional by pixel, and a
+                    // The answer to a tall image pulling the panes
+                    // apart. The scroll-sync link is proportional by pixel, and a
                     // picture is one source line and several hundred rendered
                     // ones, so the preview races ahead of the source through it
                     // and the paragraph being edited is off screen. This puts
@@ -500,11 +499,11 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
             div {
                 // SPEC-5.38.5
                 class: body_pane_class(showing.shows_source()),
-                // MAPPS-587: drop an image anywhere on the write pane.
+                // Drop an image anywhere on the write pane.
                 // `ondragover` has to prevent the default or the browser never
                 // fires `ondrop` and instead navigates away to the file, losing
                 // what was written.
-                // MAPPS-610: the drop zone moved here with the panes, so any
+                // The drop zone moved here with the panes, so any
                 // host that can take a file gets it rather than it being one
                 // page's layout.
                 // SPEC-5.40.13
@@ -533,7 +532,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                         let mime = file.content_type().unwrap_or_default();
                         match file.read_bytes().await {
                             Ok(bytes) => sink.call((name, mime, bytes.to_vec())),
-                            // MAPPS-1245: a dropped image that cannot be read
+                            // A dropped image that cannot be read
                             // inserted nothing and said nothing.
                             Err(e) => crate::components::markdown_toolbar::report_unreadable_file(
                                 &name,
@@ -551,7 +550,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                 upload_help: props.upload_help.clone(),
                 onchange: move |next: String| on_change.call(next),
             }
-            // MAPPS-784: the combobox seam, same as `company_picker.rs:213-216`.
+            // The combobox seam, same as `company_picker.rs:213-216`.
             // The wrapper carries the ARIA, not `Textarea` itself: keydown
             // bubbles up from the field regardless, and this is the one
             // `<div>` both the mention list below and the field share.
@@ -595,7 +594,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                     let people = props.people.clone();
                     let mut nav = nav;
                     move |e: KeyboardEvent| {
-                        // MAPPS-784: the mention list gets first look. Down/Up
+                        // The mention list gets first look. Down/Up
                         // move its active row instead of the caret, Enter/Tab
                         // accept the highlighted mention instead of inserting
                         // a newline, and Escape closes it - all without
@@ -639,7 +638,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                 },
             }
             }
-            // MAPPS-580: the mention list, under the field it completes for.
+            // The mention list, under the field it completes for.
             // Renders nothing unless an `@` is being typed that the RENDERER
             // would also read as a mention.
             // SPEC-5.40.12
@@ -656,24 +655,24 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                     class: body_pane_class(showing.shows_preview()),
                     // The same label treatment as the field's own, because the
                     // two panes are two labelled fields rather than a field and
-                    // a caption (PMS-939).
+                    // a caption.
                     p { class: "mb-1 block text-sm font-medium text-content", "Preview" }
-                    // MAPPS-579: the SAME component the saved text renders
+                    // The SAME component the saved text renders
                     // through, not just the same function. Calling
                     // `render_markdown` directly meant the preview silently
                     // differed from the article in three ways: no resolved
-                    // @mentions (MAPPS-578), checkboxes rendered disabled, and a
+                    // @mentions, checkboxes rendered disabled, and a
                     // fixed prose density instead of the reader's. A preview
                     // that is not the document is the bug this exists to avoid.
                     //
-                    // MAPPS-600: the scroll box, and the element the source pane
+                    // The scroll box, and the element the source pane
                     // is synced to. A wrapper rather than the `Markdown`
                     // container itself, because `Markdown` owns its own id for
                     // the delegated click listener and giving a shared component
                     // a second identity for one caller is how it starts serving
                     // a page.
                     //
-                    // MAPPS-854: the box was built even while `body_pane_class`
+                    // The box was built even while `body_pane_class`
                     // hid it with `display: none`, so `Markdown` still ran a
                     // full parse and sanitize pass on every keystroke with
                     // nobody looking at the result. Gated behind the same
@@ -684,7 +683,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                     if showing.shows_preview() {
                         div {
                             id: "{preview_box}",
-                            // PMS-949: `flex-1 min-h-0`, not `h-full`. The pane is a
+                            // `flex-1 min-h-0`, not `h-full`. The pane is a
                             // flex column holding a label and this box, so `h-full`
                             // asked for the whole pane and overshot it by the
                             // label's height even once the pane itself was bounded.
@@ -695,7 +694,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                                 // No floor of its own: the panel sets the height and
                                 // the row stretches both columns to it. Two competing
                                 // minimums is what made the tab swap shrink the
-                                // document (MAPPS-573).
+                                // document.
                                 content: props.value.clone(),
                             }
                         }
@@ -707,7 +706,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
     }
 }
 
-/// MAPPS-1245: each view-mode helper carries its own doc, and a dropped
+/// Each view-mode helper carries its own doc, and a dropped
 /// file that cannot be read is reported.
 #[cfg(test)]
 mod mapps_1245_tests {
@@ -752,7 +751,7 @@ mod tests {
         assert!(code.contains("MentionAutocomplete {"), "mention completion");
     }
 
-    /// MAPPS-579: Ctrl+K is the one shortcut that does not transform text, so
+    /// Ctrl+K is the one shortcut that does not transform text, so
     /// it cannot go through `shortcut_action`. It has to reach the toolbar,
     /// which owns the dialog, and the signal is how.
     #[test]
@@ -767,7 +766,7 @@ mod tests {
     }
 
     /// The host owns the source. A component that kept its own copy would drift
-    /// from the value the host is about to save, which is the MAPPS-585 defect
+    /// from the value the host is about to save, which is the child-vs-attribute defect
     /// in a different place.
     #[test]
     fn the_value_is_the_hosts() {
@@ -801,7 +800,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-585: the value reaches the textarea as an ATTRIBUTE, via the
+    /// The value reaches the textarea as an ATTRIBUTE, via the
     /// shared `Textarea`. Reaching for a raw `textarea` here would reintroduce
     /// the child-vs-attribute bug that froze every toolbar button after the
     /// first keystroke.
@@ -811,11 +810,11 @@ mod tests {
         assert!(code.contains("Textarea {"), "the shared component");
         assert!(
             !code.contains("textarea {"),
-            "never a raw element: MAPPS-585 is what that costs"
+            "never a raw element: the child-vs-attribute defect is what that costs"
         );
     }
 
-    /// MAPPS-784: the mention list behaves like every other typeahead - the
+    /// The mention list behaves like every other typeahead - the
     /// field wraps in the same combobox seam `company_picker.rs:213-216`
     /// uses, and `handle_keydown` runs before the toolbar's own shortcuts so
     /// Down/Enter/Escape reach the popover instead of the textarea.
@@ -943,7 +942,7 @@ mod view_switcher_tests {
     }
 
     /// Split has to work at every width now that it is a segment. Hiding it
-    /// below `lg`, which is what MAPPS-584 did to the old toggle, would leave a
+    /// below `lg`, which is what an earlier pass did to the old toggle, would leave a
     /// segment that does nothing - the exact defect this pass is about.
     #[test]
     fn split_stacks_below_lg_rather_than_being_unavailable() {
@@ -991,7 +990,7 @@ mod view_switcher_tests {
         );
     }
 
-    /// MAPPS-610: the preview box's id is derived from the field's, so a page
+    /// The preview box's id is derived from the field's, so a page
     /// with several editors on it cannot end up with two boxes answering to one
     /// id and a scroll link that ties the wrong pair together.
     #[test]
@@ -1009,7 +1008,7 @@ mod view_switcher_tests {
         );
     }
 
-    /// PMS-949: the way back when a tall image has pulled the panes apart. It
+    /// The way back when a tall image has pulled the panes apart. It
     /// is offered only in Split, where there are two panes to bring together,
     /// and it reads the caret rather than a scroll position, which is what
     /// makes it exact where the proportional link is approximate.
@@ -1040,11 +1039,11 @@ mod view_switcher_tests {
         );
     }
 
-    /// PMS-949: the effect has to READ the mode signal, not close over a copy
+    /// The effect has to READ the mode signal, not close over a copy
     /// of it. A Dioxus effect subscribes to what it reads while it runs, so an
     /// effect that reads nothing runs once at mount and never again, and
     /// switching into Split later never installs the scroll listener. This was
-    /// live for the whole of MAPPS-610: the KB page it moved from read `view()`
+    /// live for the whole of the move: the KB page it moved from read `view()`
     /// inside the closure, and the move quietly replaced that with the plain
     /// `ViewMode` computed above the effect.
     #[test]
@@ -1064,7 +1063,7 @@ mod view_switcher_tests {
         );
     }
 
-    /// MAPPS-600, moved here with the panes. The scrolling box is the wrapper,
+    /// Moved here with the panes. The scrolling box is the wrapper,
     /// not the `Markdown` container: the shared renderer owns its own id for
     /// the delegated click listener, and giving it a second identity for one
     /// caller's benefit is how a component starts serving a page.
@@ -1085,7 +1084,7 @@ mod view_switcher_tests {
         );
     }
 
-    /// MAPPS-854: the preview box was built on every render, hidden only with
+    /// The preview box was built on every render, hidden only with
     /// `display: none`, which still ran a full Markdown parse and sanitize
     /// pass on each keystroke while nobody could see the result. The box's
     /// construction has to sit behind the same `shows_preview` check that
@@ -1104,7 +1103,7 @@ mod view_switcher_tests {
         );
     }
 
-    /// PMS-949: a document taller than the panel scrolls inside it instead of
+    /// A document taller than the panel scrolls inside it instead of
     /// running out of the card and over the word count and the Save row.
     ///
     /// Two zeros are needed and neither is optional. The pane needs `min-h-0`
@@ -1130,7 +1129,7 @@ mod view_switcher_tests {
         );
     }
 
-    /// MAPPS-610: the switcher exists in one place. Copying it into the three
+    /// The switcher exists in one place. Copying it into the three
     /// other editors is what this move avoids.
     #[test]
     fn no_page_renders_its_own_switcher() {

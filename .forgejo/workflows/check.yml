@@ -689,14 +689,8 @@ jobs:
           persist-credentials: false
 
       # SPEC-1.4.13: every push and pull request is scanned for committed secrets.
+      # SPEC-1.11.4: the path allow-list lives in .noseyparker-ignore.txt.
       - name: Secrets scan
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-secrets@7987236da3d1a4aee8897ecd9e2be16e6d5b65ac # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-secrets@bb643edf680fb1a190e139ad54c8a56ca0b99fd7 # main
         with:
-          # Nosey Parker's Generic Secret rule flags the 40-character commit
-          # SHA the composite action is pinned to above (MAPPS-954): a SHA
-          # pin isn't a credential, so suppress this one finding by id
-          # rather than reverting the pin. Each prior pin remains in git
-          # history (`--git-history full`), so its finding id stays live
-          # and must stay listed here until the history is rewritten.
-          # SPEC-1.11.4: the path allow-list lives in .noseyparker-ignore.txt.
-          noseyparker_findings_exclude: 5ea6a266e38a359ff88be14c9235d517260ad043,a4f4429ad1c35f49f04e4ba50cf9a189e14d9742
+          noseyparker_findings_exclude: a4f4429ad1c35f49f04e4ba50cf9a189e14d9742

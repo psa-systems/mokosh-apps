@@ -1107,7 +1107,7 @@ pub fn TimeEntryNewPage() -> Element {
                                                 Err(e) => {
                                                     tracing::error!("task option is not a uuid ({tk:?}): {e}");
                                                     error.set(
-                                                        "Could not resolve the task; reload the page and try again."
+                                                        "Could not resolve the task; refresh the page and try again."
                                                             .to_string(),
                                                     );
                                                     return;
@@ -1152,7 +1152,7 @@ pub fn TimeEntryNewPage() -> Element {
                         Err(e) => {
                             tracing::error!("work-type option is not a uuid ({wtid:?}): {e}");
                             work_type_error.set(
-                                "Pick a work type from the list; reload the page if it is empty."
+                                "Pick a work type from the list; refresh the page if it is empty."
                                     .to_string(),
                             );
                             return;
@@ -3018,7 +3018,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
             Err(e) => {
                 tracing::error!("work-type option is not a uuid ({wtid:?}): {e}");
                 work_type_error.set(
-                    "Pick a work type from the list; reload the page if it is empty.".to_string(),
+                    "Pick a work type from the list; refresh the page if it is empty.".to_string(),
                 );
                 return;
             }

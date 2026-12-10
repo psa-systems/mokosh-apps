@@ -1,4 +1,4 @@
-# Destructive-action confirmation (PMS-369)
+# Destructive-action confirmation
 
 Companion to `form-conventions.md`. Every destructive action (Delete, Remove,
 Revoke, Disable, "End Contract", ...) must confirm before it mutates state. A
@@ -24,7 +24,7 @@ Wiring pattern: the Delete/Remove button's only job is to open the dialog
 from the dialog's `onconfirm`. Never issue the mutation straight from the
 button `onclick`.
 
-## Danger zone (MAPPS-966)
+## Danger zone
 
 A settings-style page whose destructive action sits among ordinary cards marks that card as a danger zone: `Card { danger: true, title, subtitle, ... }` gives it a red-toned border and title, and its trigger is a `ButtonVariant::Danger` button. The trigger still only opens the confirmation; the rules above and below are unchanged. The profile page's "Sign out everywhere" is the reference.
 
@@ -41,7 +41,7 @@ required)` - exact match after trim, case-insensitive - unit-tested in
 `modal.rs`. An empty or non-matching input keeps the button disabled, so a
 different entity's name never carries over an enabled state.
 
-## Reporting the outcome (MAPPS-574)
+## Reporting the outcome
 
 A confirmed delete has three outcomes, and all three must reach the user.
 
@@ -53,13 +53,13 @@ A confirmed delete has three outcomes, and all three must reach the user.
   is announced rather than only drawn. A refusal is routine, not exceptional:
   the server declines a company delete for any ticket on it, and for an FK
   RESTRICT from contracts, invoices, payments, projects, assets, time entries,
-  appointments or sub-companies (PMS-170). Both carry an actionable message
+  appointments or sub-companies. Both carry an actionable message
   already; the client's job is to show it, not to invent one.
 - **Never discarded**. `delete_authed` returns `Result<(), String>` and that
   `String` *is* the server's message; `delete_authed_typed` returns an
   `ApiError` whose `user_message()` is. Reducing either to `.is_ok()` throws the
   reason away, and the user sees a dialog close with nothing changed, which is
-  indistinguishable from a dead button. That is what MAPPS-574 was: the reason
+  indistinguishable from a dead button. A prior incident proved this: the reason
   for the reported failure existed, correctly, and was only visible in devtools.
 
 `scripts/check-delete-result.sh` (run by `just check` and by the Forgejo check
@@ -86,11 +86,11 @@ up). The testable risk - the type-to-confirm gate - is covered by unit tests on
 added later, assert the open-before-DELETE flow there.
 
 The wiring rule and the reporting rule are enforced statically instead:
-`scripts/check-confirm-destructive.sh` (MAPPS-436, run by `just check` and by
+`scripts/check-confirm-destructive.sh` (run by `just check` and by
 the Forgejo check job) fails on any `onclick:` handler that reaches
 `delete_authed` / `delete_authed_typed` / `delete_lookup`, directly or through
 a same-file helper. A delete that fires from `onconfirm` is invisible to it by
-construction. That is what stops MAPPS-189's fix regressing again: three row
-Deletes added after it shipped with no confirmation at all.
-`scripts/check-delete-result.sh` (MAPPS-574) covers the other half, that the
+construction. That is what stops the earlier onclick-confirm regression from
+happening again: three row Deletes once shipped with no confirmation at all.
+`scripts/check-delete-result.sh` covers the other half, that the
 confirmed delete then reports what the server answered.

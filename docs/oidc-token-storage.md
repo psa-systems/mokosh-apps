@@ -1,6 +1,6 @@
-# OIDC token storage: accepted-risk decision (MAPPS-362)
+# OIDC token storage: accepted-risk decision
 
-Status: **Accepted risk** (SPA public-client model kept). Severity: LOW. Owner: mokosh-apps. Last reviewed: MAPPS-362.
+Status: **Accepted risk** (SPA public-client model kept). Severity: LOW. Owner: mokosh-apps.
 
 This records a deliberate security tradeoff and the decision taken, so it is explicit and owned rather than implicit.
 
@@ -10,13 +10,13 @@ mokosh-apps is a Dioxus WASM **public** OIDC client (Authorization Code + PKCE a
 
 - `StoredTokens { access_token, id_token, refresh_token, expires_at, scope }` under key `mokosh_auth_bundle_v1` (`src/modules/oidc/storage.rs`). `sessionStorage`, not `localStorage`: the bundle is tab-scoped and cleared when the tab closes, which matches the OP session-cookie lifetime and avoids the cross-tab leak `localStorage` would add.
 
-  MAPPS-504 put that behind `crate::platform::store`, which is `sessionStorage` in the browser and an in-process map on the desktop build. The property this decision rests on is unchanged on either host: the bundle does not outlive the session, and it is never written to disk. Everything below is about the browser, which is where the risk lives; a desktop window has no other origin script to defend against.
+  The store is behind `crate::platform::store`, which is `sessionStorage` in the browser and an in-process map on the desktop build. The property this decision rests on is unchanged on either host: the bundle does not outlive the session, and it is never written to disk. Everything below is about the browser, which is where the risk lives; a desktop window has no other origin script to defend against.
 - The short-lived code-flow state (`PendingFlow`: PKCE verifier + state + nonce + `return_to`) is written under `mokosh_oidc_flow_v1` only between `start_login` and `complete_login`.
 
-  MAPPS-505 runs the same flow on the desktop, as an RFC 8252 native app: same public-client model, same PKCE, same `PendingFlow`, and the authorization response arrives on a listener bound to `127.0.0.1` for that one flow instead of in a URL. The listener is loopback-only and serves exactly one request, so it is not reachable from the network and is not a second place a token can rest.
+  The desktop build runs the same flow as an RFC 8252 native app: same public-client model, same PKCE, same `PendingFlow`, and the authorization response arrives on a listener bound to `127.0.0.1` for that one flow instead of in a URL. The listener is loopback-only and serves exactly one request, so it is not reachable from the network and is not a second place a token can rest.
 - The ID token is decoded **without signature verification** in the browser (`IdTokenClaims::parse_unverified` in `src/modules/oidc/tokens.rs`) purely to read display claims. This is an accepted SPA pattern: the token arrives over TLS directly from the issuer, and the backend independently re-validates the access token on every API call, so the browser never trusts the ID token for authorization.
 
-## What the stored bundle is, and what it is not (MAPPS-661)
+## What the stored bundle is, and what it is not
 
 The bundle is a **cache**. It is not, by itself, evidence that a session exists.
 
@@ -63,12 +63,12 @@ Move token custody to a Backend-For-Frontend: the backend completes the code exc
 - Removes web-storage/JS exposure of the refresh **and** access tokens (the XSS-exfil surface for tokens goes away; a session cookie is httpOnly-unreadable by script).
 - Cost: a stateful backend session layer + a per-request proxy/attach hop, and CSRF defense on the cookie session. It is a materially larger change than this doc.
 
-This is the decision point held open by MAPPS-362; it is deferred, not chosen.
+This is the decision point held open; it is deferred, not chosen.
 
-## Does the browser actually need the refresh token? (MAPPS-362 AC)
+## Does the browser actually need the refresh token?
 
 Yes, in the current architecture. The SPA performs its **own** silent renewal in the browser: `use_token_refresh` (`src/hooks/auth.rs`) reads the stored refresh token and calls `refresh_tokens` with `grant_type=refresh_token` (`src/modules/oidc/flow.rs`) to mint a fresh access token before expiry, and `offline_access` is requested by default in `OidcConfig::from_env` (`src/modules/oidc/config.rs`) precisely to obtain that refresh token. There is no backend session to hold it on the SPA's behalf. Therefore the refresh token **cannot** be moved server-side without adopting the BFF above; browser custody is a property of the public-client model, and removing it is exactly the BFF migration. Confirmed: the browser-held refresh token is required by the current design, and the only way to relocate it is the deferred BFF option.
 
-## Portal and contact refresh tokens (MAPPS-917)
+## Portal and contact refresh tokens
 
-The portal (`mokosh:portal_refresh_token`) and contact (`mokosh:contact_refresh_token`) refresh tokens are mirrored to `sessionStorage`, never `localStorage` (`src/hooks/fetch.rs`, guarded by `scripts/check-refresh-token-storage.sh`). A hard reload of `/portal/*` in the same tab re-mints the access token from the stored refresh token; a new tab or a reopened browser has no token and lands on the sign-in page. The full fix, an HttpOnly cookie issued by mokosh-server, is a server-side change tracked in MAPPS-920.
+The portal (`mokosh:portal_refresh_token`) and contact (`mokosh:contact_refresh_token`) refresh tokens are mirrored to `sessionStorage`, never `localStorage` (`src/hooks/fetch.rs`, guarded by `scripts/check-refresh-token-storage.sh`). A hard reload of `/portal/*` in the same tab re-mints the access token from the stored refresh token; a new tab or a reopened browser has no token and lands on the sign-in page. The full fix, an HttpOnly cookie issued by mokosh-server, is a server-side change tracked separately.

@@ -114,7 +114,7 @@ login screen:
 - `debug_assertions` is on, so a release build has no bypass code in it at all.
 - The `dev_admin_bypass` feature is enabled. It is off by default in every
   profile, including debug, so a debug bundle that reaches staging by accident
-  does not auto-grant Admin (MAPPS-338). The gate is
+  does not auto-grant Admin. The gate is
   `#[cfg(all(debug_assertions, feature = "dev_admin_bypass"))]` in
   [`src/hooks/auth.rs`](../src/hooks/auth.rs).
 - Both env vars are set and non-empty at compile time.

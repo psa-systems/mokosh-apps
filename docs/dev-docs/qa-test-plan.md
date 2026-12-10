@@ -113,19 +113,19 @@ You are done only when:
 - Edit controls present where expected: every entity that can be created should be editable. Flag detail pages that render data but offer no working Edit control.
 ```
 
-## Reference: issues filed during the initial pass
+## Reference: defects observed during the initial pass
 
-These are the defects this plan grew out of; check them before re-filing.
+These are the defects this plan grew out of.
 
-- MAPPS-148 - list pagination updates the page label but never fetches the next page.
-- MAPPS-149 - stored XSS: company website rendered as an unsanitized `javascript:` href.
-- MAPPS-150 - time-entry Hours field is integer-only (rejects 0.5) and accepts negatives/unbounded values.
-- MAPPS-151 - SPA polls nonexistent `/api/v1/system/version` (404 on every page).
-- MAPPS-152 - long names overflow list tables (no truncation).
-- MAPPS-153 - Dispatch Board date navigation updates the header but never refetches appointments.
-- MAPPS-154 - Tickets search and status/priority filters do not filter; status options omit "New".
-- PMS-297 - company create: DB-constraint-violating input returns 500 instead of 4xx; missing length/URL validation on website.
-- PMS-298 - inconsistent error envelope: deserialization errors return raw serde plaintext; empty validation messages.
-- PMS-299 - creating a contract with type `recurring` or `retainer` returns 500 DATABASE_ERROR.
-- PMS-324 / MAPPS-176 - project create/edit: Budget Hours 422 (client posts JSON numbers; server `Decimal` accepted only strings), plus no Name length cap and no budget range/scale validation. Server + client fixes.
-- PMS-325 / MAPPS-177 - contacts/companies/sites: phone (normalize + E.164), time zone (IANA), country (ISO 3166-1 alpha-2), and postal validation added; contact phone previously 500. Server + client fixes.
+- list pagination updates the page label but never fetches the next page.
+- stored XSS: company website rendered as an unsanitized `javascript:` href.
+- time-entry Hours field is integer-only (rejects 0.5) and accepts negatives/unbounded values.
+- SPA polls nonexistent `/api/v1/system/version` (404 on every page).
+- long names overflow list tables (no truncation).
+- Dispatch Board date navigation updates the header but never refetches appointments.
+- Tickets search and status/priority filters do not filter; status options omit "New".
+- company create: DB-constraint-violating input returns 500 instead of 4xx; missing length/URL validation on website.
+- inconsistent error envelope: deserialization errors return raw serde plaintext; empty validation messages.
+- creating a contract with type `recurring` or `retainer` returns 500 DATABASE_ERROR.
+- project create/edit: Budget Hours 422 (client posts JSON numbers; server `Decimal` accepted only strings), plus no Name length cap and no budget range/scale validation. Server + client fixes.
+- contacts/companies/sites: phone (normalize + E.164), time zone (IANA), country (ISO 3166-1 alpha-2), and postal validation added; contact phone previously 500. Server + client fixes.
