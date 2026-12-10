@@ -19,19 +19,19 @@
 //!    (localStorage cross-tab leak, or background-refresh complexity
 //!    via `prompt=none`).
 //!
-//!    MAPPS-661: this bundle is a CACHE, not evidence that a session
+//!    This bundle is a CACHE, not evidence that a session
 //!    exists. It survives a tab the browser unloads and restores, and
 //!    it records nothing about whether the SSO session it was minted
 //!    under has since ended, so rehydrating from it produces an
 //!    unconfirmed `AuthContext` that `crate::hooks::auth` confirms
 //!    against the OP before the signed-in shell renders.
-//!  * `CALLBACK_RETRY_KEY` (a counter) - MAPPS-432: how many login restarts
+//!  * `CALLBACK_RETRY_KEY` (a counter) - how many login restarts
 //!    `/auth/callback` has taken for a recoverable error, so the silent retry
 //!    is bounded. Cleared on a successful exchange.
 //!
 //! The full accepted-risk decision (mitigations, the httpOnly-cookie BFF option,
 //! and why the refresh token lives in the browser) is recorded in
-//! `docs/oidc-token-storage.md` (MAPPS-362).
+//! `docs/oidc-token-storage.md`.
 
 // SPEC-3.11.1: tab-scoped session store keys; nothing here goes to localStorage.
 const STATE_KEY: &str = "mokosh_oidc_flow_v1";
@@ -47,7 +47,7 @@ pub struct StoredTokens {
     pub scope: String,
 }
 
-// MAPPS-863: `load_auth` used to re-parse `AUTH_KEY` out of `sessionStorage`
+// `load_auth` used to re-parse `AUTH_KEY` out of `sessionStorage`
 // on every one of the ~455 authed call sites that end up asking
 // `persisted_expiry` for the held bearer's expiry. The bundle only ever
 // changes through `save_auth` or `clear_auth` (both defined in this
@@ -57,7 +57,7 @@ pub struct StoredTokens {
 // `None` means "not yet asked this session"; `Some(None)` means "asked, and
 // nothing is persisted" - both are cache HITS, distinct from "go parse it".
 //
-// MAPPS-881: on `wasm32` the runtime is single-threaded, so a `thread_local!`
+// On `wasm32` the runtime is single-threaded, so a `thread_local!`
 // is equivalent to a global and stays cheap. On desktop it is not: dioxus-desktop
 // runs component tasks on a multi-threaded tokio runtime with no thread-pinning
 // (`dioxus::LaunchBuilder::desktop()`, `src/main.rs`), so a `thread_local!` here
@@ -81,9 +81,9 @@ fn auth_cache() -> &'static std::sync::Mutex<Option<Option<StoredTokens>>> {
     AUTH_CACHE.get_or_init(|| std::sync::Mutex::new(None))
 }
 
-// MAPPS-863: counts the actual `sessionStorage` read + JSON parse inside
+// Counts the actual `sessionStorage` read + JSON parse inside
 // `load_auth`, i.e. a cache MISS. Test-only, same intent as `RESOLVE_CALLS`
-// in `hooks::fetch` (MAPPS-858); thread-local (like `AUTH_CACHE` itself) so
+// in `hooks::fetch`; thread-local (like `AUTH_CACHE` itself) so
 // it starts fresh on the new thread a test spawns rather than being shared
 // with whatever else `cargo test` is running concurrently.
 #[cfg(test)]
@@ -115,7 +115,7 @@ fn auth_cache_set(value: Option<Option<StoredTokens>>) {
 }
 
 // SPEC-3.11.3: writes JSON to the store and refreshes the cache.
-/// MAPPS-1235: write a session entry, logging any failure with its key. The
+/// Write a session entry, logging any failure with its key. The
 /// callers still set the in-memory cache, because that is what keeps this tab
 /// signed in; what a failure loses is surviving a reload, and the log is
 /// where that is said instead of the next reload signing the person out
@@ -142,7 +142,7 @@ fn persist<T: serde::Serialize>(key: &str, value: &T) {
     }
 }
 
-/// MAPPS-1235: read a session entry. Absent is `None` quietly; an unreadable
+/// Read a session entry. Absent is `None` quietly; an unreadable
 /// store or an entry that does not parse is logged, with the key and the
 /// cause, before it also reads as signed out.
 fn restore<T: serde::de::DeserializeOwned>(key: &str) -> Option<T> {
@@ -196,18 +196,18 @@ pub fn clear_auth() {
         ),
     }
     auth_cache_set(Some(None));
-    // MAPPS-368: also drop any standalone (non-OIDC) session so logout is
+    // Also drop any standalone (non-OIDC) session so logout is
     // complete regardless of which path signed the user in; otherwise the
     // stored standalone session would rehydrate the user right after logout.
     clear_standalone();
 }
 
-/// MAPPS-368: standalone (non-OIDC) session key. Kept separate from `AUTH_KEY`
+/// Standalone (non-OIDC) session key. Kept separate from `AUTH_KEY`
 /// so the two rehydrate paths never collide.
 // SPEC-3.11.1: separate key so the two rehydrate paths never collide.
 const STANDALONE_KEY: &str = "mokosh_standalone_session_v1";
 
-/// MAPPS-368: a persisted standalone username/password session. Unlike
+/// A persisted standalone username/password session. Unlike
 /// [`StoredTokens`] there is no `id_token` to rebuild the user from, so the
 /// `CurrentUser` view model is stored directly alongside the tokens. Rehydrated
 /// at boot by `crate::hooks::auth`.
@@ -220,8 +220,8 @@ pub struct StandaloneSession {
     pub user: crate::CurrentUser,
 }
 
-// MAPPS-863: the standalone-session counterpart to `AUTH_CACHE`. Same
-// invalidate-on-write, cache-on-read shape, and MAPPS-881's same
+// The standalone-session counterpart to `AUTH_CACHE`. Same
+// invalidate-on-write, cache-on-read shape, and the same
 // shared-lock-on-desktop / thread-local-on-wasm32 split.
 #[cfg(target_arch = "wasm32")]
 thread_local! {
@@ -295,13 +295,13 @@ pub fn clear_standalone() {
     standalone_cache_set(Some(None));
 }
 
-/// MAPPS-432: consecutive login restarts kicked off by a recoverable
+/// Consecutive login restarts kicked off by a recoverable
 /// `/auth/callback` failure. Tab-scoped like the flow state itself, so the
 /// budget dies with the tab it was spent in.
 // SPEC-3.11.1: the restart counter key, tab-scoped like the flow state.
 const CALLBACK_RETRY_KEY: &str = "mokosh_oidc_callback_retry_v1";
 
-/// MAPPS-432: restarts allowed before `/auth/callback` gives up and shows the
+/// Restarts allowed before `/auth/callback` gives up and shows the
 /// underlying error. The 3rd consecutive recoverable failure renders instead of
 /// navigating, so a callback that keeps failing cannot loop the user forever.
 // SPEC-3.11.11: restart budget before the underlying error is shown.
@@ -344,7 +344,7 @@ pub struct PendingFlow {
     pub state: String,
     pub nonce: String,
     pub return_to: String,
-    /// MAPPS-338: epoch milliseconds when this flow was issued. Read on
+    /// Epoch milliseconds when this flow was issued. Read on
     /// `take_pending` to reject flows older than `PENDING_FLOW_TTL_MS`;
     /// a stale flow from a tab opened a week ago should not satisfy the
     /// OIDC callback today. `#[serde(default)]` keeps deserialization
@@ -355,13 +355,13 @@ pub struct PendingFlow {
     pub issued_at_ms: u64,
 }
 
-/// MAPPS-338: maximum age of a `PendingFlow` before `take_pending`
+/// Maximum age of a `PendingFlow` before `take_pending`
 /// rejects it. 10 minutes mirrors the upstream OIDC code TTL window; a
 /// flow older than that would fail the code-redemption side anyway.
 // SPEC-3.11.9: the 10-minute pending-flow lifetime enforced by `take_pending`.
 pub const PENDING_FLOW_TTL_MS: u64 = 10 * 60 * 1000;
 
-/// MAPPS-338: current epoch milliseconds, via
+/// Current epoch milliseconds, via
 /// [`crate::platform::clock`] so the same reading works in a browser and
 /// on the desktop.
 fn now_ms() -> u64 {
@@ -370,7 +370,7 @@ fn now_ms() -> u64 {
 
 // SPEC-3.11.7: stamps the issue time at save and reports a write failure.
 pub fn save_pending(flow: &mut PendingFlow) -> Result<(), String> {
-    // MAPPS-338: stamp issuance time at save so `take_pending` can age it.
+    // Stamp issuance time at save so `take_pending` can age it.
     if flow.issued_at_ms == 0 {
         flow.issued_at_ms = now_ms();
     }
@@ -388,13 +388,13 @@ pub fn take_pending() -> Result<PendingFlow, String> {
         .get_item(STATE_KEY)
         .map_err(|_| "sessionStorage read failed".to_string())?
         .ok_or_else(|| "no pending OIDC flow".to_string())?;
-    // MAPPS-1235: a flow left behind could be replayed; say so if it was.
+    // A flow left behind could be replayed; say so if it was.
     if let Err(e) = storage.remove_item(STATE_KEY) {
         tracing::warn!("removing the spent OIDC flow state failed, it may be replayable: {e}");
     }
     let flow: PendingFlow =
         serde_json::from_str(&raw).map_err(|e| format!("corrupt flow state: {e}"))?;
-    // MAPPS-338: reject stale flows. A week-old tab should not authenticate.
+    // Reject stale flows. A week-old tab should not authenticate.
     // SPEC-3.11.9: an unstamped (0) flow is ancient by construction, hence expired.
     let age = now_ms().saturating_sub(flow.issued_at_ms);
     if age > PENDING_FLOW_TTL_MS {
@@ -406,14 +406,14 @@ pub fn take_pending() -> Result<PendingFlow, String> {
     Ok(flow)
 }
 
-/// MAPPS-504: `sessionStorage` in the browser, an in-process map on the
+/// `sessionStorage` in the browser, an in-process map on the
 /// desktop, where the window IS the session. Same lifetime either way:
 /// nothing here survives the app closing.
 fn session_storage() -> Result<crate::platform::store::Store, String> {
     crate::platform::store::session()
 }
 
-/// MAPPS-863: `load_auth` used to re-parse `AUTH_KEY` out of the session
+/// `load_auth` used to re-parse `AUTH_KEY` out of the session
 /// store on every one of the ~455 authed call sites that funnel through
 /// `hooks::fetch::persisted_expiry`. This proves the cache added above
 /// actually gates that parse down to once per token change instead of once
@@ -435,7 +435,7 @@ mod token_bundle_cache_tests {
             expires_at: chrono::Utc::now(),
             scope: "openid".to_string(),
         });
-        // MAPPS-881: `AUTH_CACHE` is process-wide on non-wasm32, so the
+        // `AUTH_CACHE` is process-wide on non-wasm32, so the
         // `save_auth` above already populated it; a fresh thread's first
         // `load_auth` is served from that shared cache and never has to
         // parse the bundle itself.
@@ -459,7 +459,7 @@ mod token_bundle_cache_tests {
             "clear_auth must invalidate the cached bundle, not leave the old one readable"
         );
 
-        // MAPPS-881: regression coverage for the thread-local cache that used
+        // Regression coverage for the thread-local cache that used
         // to sit in front of `platform::store`'s process-wide
         // `Mutex<HashMap>`. On desktop, dioxus-desktop's multi-threaded tokio
         // runtime can resume a component task on a different OS thread than
@@ -496,12 +496,12 @@ mod token_bundle_cache_tests {
     }
 }
 
-/// MAPPS-1235: session writes and reads say when they fail.
+/// Session writes and reads say when they fail.
 #[cfg(test)]
-mod mapps1235_storage_tests {
+mod session_storage_tests {
     use super::{persist, restore, session_storage};
 
-    const KEY: &str = "mapps1235_storage_test_v1";
+    const KEY: &str = "storage_test_v1";
 
     #[test]
     fn a_written_entry_reads_back() {
@@ -512,25 +512,21 @@ mod mapps1235_storage_tests {
     /// A corrupt entry is still "signed out", but no longer silently.
     #[test]
     fn a_corrupt_entry_reads_as_none() {
-        let key = "mapps1235_storage_test_corrupt_v1";
+        let key = "storage_test_corrupt_v1";
         session_storage()
             .expect("store")
             .set_item(key, "{not json")
             .expect("write");
         assert_eq!(restore::<Vec<u32>>(key), None);
         let src = include_str!("storage.rs");
-        let head = &src[..src
-            .find("mod mapps1235_storage_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod session_storage_tests").expect("this module")];
         assert!(head.contains("stored {key} is corrupt, reading it as signed out"));
     }
 
     #[test]
     fn no_session_write_or_removal_is_dropped_silently() {
         let src = include_str!("storage.rs");
-        let head = &src[..src
-            .find("mod mapps1235_storage_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod session_storage_tests").expect("this module")];
         assert!(!head.contains("let _ = storage.set_item("));
         assert!(!head.contains("let _ = storage.remove_item(STATE_KEY);"));
         assert!(head.contains("removing the spent OIDC flow state failed"));

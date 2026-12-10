@@ -1,6 +1,6 @@
-//! PMS-588: user-facing role labels.
+//! User-facing role labels.
 //!
-//! Decision (PMS-588 Option A): the server identifier stays "admin" to
+//! Decision: the server identifier stays "admin" to
 //! keep the RBAC enum and every DB row stable; the SPA labels every
 //! surface that displays the role as "Owner" instead. Everywhere a
 //! user sees the role goes through [`display_role_label`]; the server
@@ -62,7 +62,7 @@ pub fn display_role_label(role: &str) -> String {
                 }
             }
             // SPEC-4.80.7
-            // MAPPS-1242: `trim`, because an identifier of only underscores
+            // `trim`, because an identifier of only underscores
             // ("_") leaves just the separators behind, which is not empty and
             // used to render as a blank label.
             if out.trim().is_empty() {
@@ -78,7 +78,7 @@ pub fn display_role_label(role: &str) -> String {
 mod tests {
     use super::display_role_label;
 
-    /// MAPPS-1242: only separators falls back to the identifier.
+    /// Only separators falls back to the identifier.
     #[test]
     fn an_identifier_of_only_underscores_falls_back_to_itself() {
         assert_eq!(display_role_label("_"), "_");
@@ -87,14 +87,14 @@ mod tests {
     }
 
     #[test]
-    fn admin_renders_as_owner_per_pms_588() {
+    fn admin_renders_as_owner() {
         assert_eq!(display_role_label("admin"), "Owner");
     }
 
     #[test]
     fn super_admin_stays_super_admin_not_super_owner() {
-        // The Bunyip-platform super admin is a separate persona
-        // (MAPPS-513); keeping its name distinct makes the Mokosh
+        // The Bunyip-platform super admin is a separate persona;
+        // keeping its name distinct makes the Mokosh
         // Owner vs Bunyip admin boundary visible in the one surface
         // where both can appear.
         assert_eq!(display_role_label("super_admin"), "Super admin");

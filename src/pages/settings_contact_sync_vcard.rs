@@ -1,4 +1,4 @@
-//! Settings > Integrations > vCard import (MAPPS-915, PMS-1290).
+//! Settings > Integrations > vCard import.
 //!
 //! An uploaded `.vcf` file goes through the same import the Google account
 //! does: the server previews it with the sync's own decision, the admin opts
@@ -71,7 +71,7 @@ pub struct CardProblem {
     pub reason: String,
 }
 
-/// `ImportFileView` (PMS-1290), the fields this page reads.
+/// `ImportFileView`, the fields this page reads.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct UploadedFile {
     pub id: Uuid,
@@ -96,7 +96,7 @@ pub struct Uploaded {
 }
 
 /// One row of `GET /integrations/contact-sync/vcard/uploads` (`ImportFileView`,
-/// PMS-1290): the fields the "Recent uploads" list shows.
+/// the fields the "Recent uploads" list shows.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct RecentUpload {
     pub id: Uuid,
@@ -700,7 +700,7 @@ fn VcardImportBody() -> Element {
                                 }
                             }
                             ul { class: "list-disc space-y-1 pl-5 text-sm text-muted",
-                                // PMS-1438: the same two guarantees the Google
+                                // The same two guarantees the Google
                                 // import states, in the same words. They share
                                 // `summary` and `label_help` already, so two
                                 // wordings for one guarantee is drift waiting to
@@ -835,7 +835,7 @@ mod tests {
         let ids: Vec<&str> = rows.iter().map(|r| r.id.as_str()).collect();
         assert_eq!(ids, vec!["Client", "VIP", UNGROUPED]);
         assert!(rows.iter().all(|r| !r.everything));
-        // PMS-1438: the figures state only what would happen, so the category
+        // The figures state only what would happen, so the category
         // with nothing to review no longer says "0 to review".
         assert_eq!(label_help(&rows[0].counts), "1 new, 1 to link");
     }
@@ -938,10 +938,7 @@ mod tests {
         let src = include_str!("settings_contact_sync_vcard.rs");
         let head = &src[..src.find("mod tests").expect("this module")];
         assert!(head.contains("if !crate::pages::settings::use_is_admin() {"));
-        assert!(
-            !head.contains("json!("),
-            "request bodies are typed (MAPPS-685)"
-        );
+        assert!(!head.contains("json!("), "request bodies are typed");
         assert!(head.contains(
             "selected.set(BTreeSet::new());\n                    step.set(Step::Choose);"
         ));

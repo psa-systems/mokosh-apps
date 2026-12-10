@@ -1471,12 +1471,14 @@ pub fn use_session_end_watch() {}
 /// Identity parsing, the silent failure paths and the comments
 /// that disagreed with the router.
 #[cfg(test)]
-mod mapps_1238_tests {
+mod claim_and_failure_trace_tests {
     use super::identity_from_claims;
 
     fn code_only() -> String {
         const SRC: &str = include_str!("auth.rs");
-        let end = SRC.find("mod mapps_1238_tests").expect("this module");
+        let end = SRC
+            .find("mod claim_and_failure_trace_tests")
+            .expect("this module");
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
 

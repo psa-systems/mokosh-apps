@@ -81,8 +81,6 @@ struct CapabilityDescriptor {
 struct ManagedElsewhere {
     #[serde(default)]
     configured_at: String,
-    #[serde(default)]
-    issue: String,
 }
 
 /// The settings surface that owns a provider's setup, and the panel's one
@@ -576,7 +574,7 @@ mod tests {
 
         let google = integration(serde_json::json!({
             "provider": "google",
-            "managed_elsewhere": { "configured_at": "Settings > Contact sync", "issue": "PMS-1315" },
+            "managed_elsewhere": { "configured_at": "Settings > Contact sync" },
             "credential_elsewhere": { "kind": "contact_sync", "entered_at": "Settings > Google Contacts" },
         }));
         assert!(
@@ -611,15 +609,15 @@ mod tests {
             // Connection owned by contact sync.
             (
                 "google",
-                serde_json::json!({ "managed_elsewhere": { "configured_at": "Settings > Contact sync", "issue": "PMS-1315" } }),
+                serde_json::json!({ "managed_elsewhere": { "configured_at": "Settings > Contact sync" } }),
             ),
             (
                 "microsoft",
-                serde_json::json!({ "managed_elsewhere": { "configured_at": "Settings > Contact sync", "issue": "PMS-1315" } }),
+                serde_json::json!({ "managed_elsewhere": { "configured_at": "Settings > Contact sync" } }),
             ),
             (
                 "icloud",
-                serde_json::json!({ "managed_elsewhere": { "configured_at": "Settings > Contact sync", "issue": "PMS-1315" } }),
+                serde_json::json!({ "managed_elsewhere": { "configured_at": "Settings > Contact sync" } }),
             ),
         ];
         for (provider, shape) in registry {
@@ -881,7 +879,7 @@ mod tests {
 
 /// A provider this build has nothing behind offers nothing.
 #[cfg(test)]
-mod mapps1121_availability_tests {
+mod availability_tests {
     use super::*;
 
     fn integration(json: serde_json::Value) -> Integration {
@@ -937,7 +935,6 @@ mod mapps1121_availability_tests {
             "available": true,
             "managed_elsewhere": {
                 "configured_at": "Settings > Microsoft 365 Contacts",
-                "issue": "MAPPS-1124",
             },
         }));
         assert!(microsoft.available, "its client exists");
@@ -977,7 +974,7 @@ mod mapps1121_availability_tests {
 /// The panel says where each provider is set up, and sends an
 /// operator to the right page.
 #[cfg(test)]
-mod mapps1122_panel_tests {
+mod panel_tests {
     use super::*;
 
     fn integration(json: serde_json::Value) -> Integration {
@@ -1064,7 +1061,7 @@ mod mapps1122_panel_tests {
     #[test]
     fn a_provider_set_up_elsewhere_offers_no_controls_here() {
         let google = integration(serde_json::json!({
-            "managed_elsewhere": { "configured_at": "Settings > Google Contacts", "issue": "PMS-1315" },
+            "managed_elsewhere": { "configured_at": "Settings > Google Contacts" },
             "setup": { "kind": "contact_sync_google", "label": "Settings > Google Contacts" },
         }));
         assert!(!google.connectable());
@@ -1077,12 +1074,12 @@ mod mapps1122_panel_tests {
 
 /// The 403 wording named an administrator to an administrator.
 #[cfg(test)]
-mod mapps1234_integrations_tests {
+mod forbidden_wording_tests {
     #[test]
     fn the_403_says_why() {
         let src = include_str!("settings_integrations.rs");
         let head = &src[..src
-            .find("mod mapps1234_integrations_tests")
+            .find("mod forbidden_wording_tests")
             .expect("this module")];
         assert!(!head.contains("Integrations are set up by an administrator of this organization."));
         assert!(head.contains("The server did not accept your administrator access for this page."));

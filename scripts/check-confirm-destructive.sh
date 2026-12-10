@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# MAPPS-436 guard: a destructive mutation never fires from a button `onclick`.
+# Guard: a destructive mutation never fires from a button `onclick`.
 #
 # docs/destructive-actions.md: "the Delete/Remove button's only job is to open
 # the dialog ... Never issue the mutation straight from the button `onclick`."
-# MAPPS-189 wired ConfirmDialog across the app; row-level Deletes added
+# ConfirmDialog was wired across the app; row-level Deletes added
 # afterwards shipped with no confirmation at all, which is what this guard
 # stops recurring.
 #
@@ -23,7 +23,7 @@
 #   ROOT defaults to `src`. `--self-test` re-runs the guard over generated
 #   fixtures to prove it still catches a bare-onclick DELETE, still parses a
 #   raw string containing quotes, and still refuses to report clean when it has
-#   lost track of the source (MAPPS-555).
+#   lost track of the source.
 #   SPEC-2.1.3: this is that --self-test mode.
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -57,7 +57,7 @@ FIXTURE
     echo "self-test: a DELETE straight from an onclick fails the guard (exit $rc)"
   fi
 
-  # MAPPS-555: the same violation, behind a raw string whose contents carry an
+  # The same violation, behind a raw string whose contents carry an
   # ODD number of quotes. That used to close the raw string at the first inner
   # quote, set `in_str` on a string that never ends, and silently discard every
   # later line - so the guard reported CLEAN on this exact file.
@@ -146,7 +146,7 @@ report=$(
   find "$root" -name '*.rs' -print0 | sort -z | xargs -0 awk '
     function clean(line,   pre, rest, q, n, at) {
       if (in_raw) {
-        # MAPPS-555: resume on the delimiter that OPENED this raw string, not
+        # Resume on the delimiter that OPENED this raw string, not
         # on the first `"#` in the line. `raw_term` is recorded below.
         at = index(line, raw_term)
         if (at > 0) { line = substr(line, at + length(raw_term)); in_raw = 0 }
@@ -159,7 +159,7 @@ report=$(
       while (match(line, /[^A-Za-z0-9_]r#*"/)) {
         pre = substr(line, 1, RSTART)
         rest = substr(line, RSTART + RLENGTH)
-        # MAPPS-555: the terminator is `"` followed by the OWN hash count of the opener
+        # The terminator is `"` followed by the OWN hash count of the opener
         # The old /"#*/ matched a bare quote, so a raw string closed at
         # the first quote in its own contents; with an odd number of them the
         # leftovers set `in_str` on a string that never ends and every later
@@ -217,7 +217,7 @@ report=$(
         bad = 1
         return
       }
-      # MAPPS-555: an unterminated string or raw string means every line after
+      # An unterminated string or raw string means every line after
       # it was discarded, and the braces went with them - so the depth can land
       # on zero and hide it. That turned a loud parse failure into a silent
       # pass, which is the one outcome this guard must never produce.

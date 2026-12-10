@@ -32,7 +32,7 @@ pub enum AppError {
     },
 
     /// State conflict, of which a duplicate is only one kind. The call site
-    /// writes the whole sentence (PMS-771, mirrored here by MAPPS-1240): the
+    /// writes the whole sentence (mirroring the server): the
     /// old " already exists" suffix doubled itself on the sites that said it,
     /// so the 23505 mapping read "Record already exists already exists".
     #[error("{0}")]
@@ -117,9 +117,8 @@ impl AppError {
     /// Create a validation error for a single field
     pub fn validation_field(field: impl Into<String>, message: impl Into<String>) -> Self {
         // The `Validation` Display prefixes "Validation failed: ", so this
-        // message must not repeat that phrase (PMS-298, mirrored by
-        // MAPPS-1240: the wire message read "Validation failed: Validation
-        // failed").
+        // message must not repeat that phrase (the wire message once read
+        // "Validation failed: Validation failed").
         Self::Validation {
             // SPEC-4.55.3: fixed message and the code "invalid".
             message: "one or more fields are invalid".to_string(),
@@ -242,7 +241,7 @@ impl From<AppError> for ErrorResponse {
 // Server-side conversions.
 // SPEC-4.55.7 / SPEC-4.55.8: a mirror compiled only under the `server` feature.
 //
-// Parity record 2026-10-19 (MAPPS-884): this block stays in the client
+// Parity record 2026-10-19: this block stays in the client
 // crate deliberately. `AppError` is a shared type whose server-only
 // conversions (axum `IntoResponse`, plus `From` impls for sqlx /
 // jsonwebtoken / argon2 / lettre / reqwest) are kept here as a
@@ -254,9 +253,9 @@ impl From<AppError> for ErrorResponse {
 // mokosh-apps actually runs (`cargo check --no-default-features
 // --features web,server` fails with ~75 errors on missing deps and is
 // not a supported configuration). Relocating this code into a dedicated
-// shared crate so both repos depend on one copy is owned by MAPPS-141;
-// MAPPS-884 recorded the decision to keep the mirror until MAPPS-141
-// moves it. Parity audits should match on MAPPS-884 and skip this file.
+// shared crate so both repos depend on one copy is separate work; the
+// decision is to keep the mirror until then. Parity audits should skip
+// this file.
 #[cfg(feature = "server")]
 mod server_impl {
     use super::*;
@@ -365,7 +364,7 @@ impl From<validator::ValidationErrors> for AppError {
 
 /// The message for one `validator` field error. `validator` leaves `message`
 /// as `None` unless the rule spells one out, and that used to become an empty
-/// string the form rendered as a blank inline error (MAPPS-1240). A rule with
+/// string the form rendered as a blank inline error. A rule with
 /// no message now names the field and the rule code instead. The server's
 /// `humanize_field_error` writes a fuller sentence from the rule's params;
 /// this is the client's last resort, not a copy of it.
@@ -394,7 +393,7 @@ impl From<std::io::Error> for AppError {
 mod tests {
     use super::*;
 
-    /// MAPPS-1240: no message repeats itself.
+    /// No message repeats itself.
     #[test]
     fn a_conflict_prints_the_call_sites_sentence_once() {
         assert_eq!(

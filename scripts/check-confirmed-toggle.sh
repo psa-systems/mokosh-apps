@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-1212 guard: a checkbox that asks for confirmation renders the user's
+# Guard: a checkbox that asks for confirmation renders the user's
 # intent, not only the server's answer.
 #
 # A checkbox is not a controlled input. The click toggles the DOM node's own
@@ -14,7 +14,7 @@
 # !volatile` early return and emits nothing. Two of these pages were written
 # around the opposite belief, one of them with a comment saying that re-reading
 # the server would re-tick the box. It cannot.
-# `components::form::mapps1212_checkbox_resync_tests` measures both halves.
+# `components::form::checkbox_resync_tests` measures both halves.
 #
 # What works is rendering the intent (`checked: wanted().unwrap_or(<server>)`)
 # and dropping it on cancel, so every path has a value transition for the diff
@@ -35,8 +35,7 @@ cd "$(dirname "$0")/.." || exit 2
 # line, which is what rustfmt guarantees about an rsx! child.
 # SPEC-2.5.1: the reason the invariant cannot be evaluated under <root>, or
 # nothing when it can. `find` failing on a missing root happens inside the
-# pipe below, where its status is lost and the empty output read as a pass
-# (MAPPS-1224).
+# pipe below, where its status is lost and the empty output read as a pass.
 cannot_evaluate() {
   if [ ! -d "$1" ]; then
     echo "$1 is not a directory"
@@ -204,5 +203,5 @@ echo "nothing wrote. Dioxus does not mark \`checked\` volatile, so a re-render t
 echo "computes the same value writes nothing and cannot put it back. Render the"
 echo "intent instead: \`let mut wanted = use_signal(|| None::<bool>);\`,"
 echo "\`checked: wanted().unwrap_or(<server value>)\`, set it in \`onchange\`, and"
-echo "drop it on cancel and on a failed save. MAPPS-1212."
+echo "drop it on cancel and on a failed save."
 exit 1

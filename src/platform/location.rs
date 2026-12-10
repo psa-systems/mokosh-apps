@@ -1,4 +1,4 @@
-//! Where the app thinks it is, and how it leaves (MAPPS-504).
+//! Where the app thinks it is, and how it leaves.
 //!
 //! A desktop window has no URL bar, so the readers that ask about one
 //! (`search`, `origin`, `host`) answer `None` on the native build and each
@@ -8,7 +8,7 @@
 //! callers were already written for a `None`, because `web_sys::window()`
 //! is itself an `Option`.
 //!
-//! [`current_query`] (MAPPS-683) and `pathname` (MAPPS-697) are the
+//! [`current_query`] and `pathname` are the
 //! exceptions. A reader that wants the path or query the app was
 //! NAVIGATED to is not asking about the URL bar at all: a `Link` pushes its
 //! target verbatim into the router's history on both hosts, so the router
@@ -29,7 +29,7 @@ pub fn search() -> Option<String> {
 }
 
 /// Query string the app is currently on, leading `?` included, or
-/// `None` when the route carries none (MAPPS-683).
+/// `None` when the route carries none.
 ///
 /// Distinct from [`search`], which is the browser's URL bar and so is
 /// browser-only. This is the query of the *route*, which both hosts
@@ -68,7 +68,7 @@ pub fn current_query() -> Option<String> {
 
 /// The route string the app is currently on, or `None` when it cannot be
 /// resolved (no runtime, no router). Shared by [`current_query`] and the
-/// native [`pathname`] so the two cannot drift; MAPPS-697.
+/// native [`pathname`] so the two cannot drift.
 ///
 /// Never silently `None`: warns naming what the caller was after, because
 /// a prefill or a guard bypass that quietly does not resolve looks the
@@ -104,7 +104,7 @@ fn query_of(route: &str) -> Option<String> {
 }
 
 /// The path component of an internal route string, without any query or
-/// fragment (MAPPS-697). The router's `full_route_string` mirrors what
+/// fragment. The router's `full_route_string` mirrors what
 /// `Link` pushed - a path, an optional `?query` and an optional `#frag`
 /// in that order - so cutting the query and the fragment off leaves the
 /// path a browser's `location.pathname` would report for the same
@@ -125,12 +125,12 @@ fn path_of(route: &str) -> String {
 }
 
 /// Rewrite the address bar to `url` without adding a history entry, so a
-/// credential that arrived in the URL does not linger in browser history
-/// (MAPPS-336, MAPPS-919). Browser-only: a desktop window has no URL bar.
+/// credential that arrived in the URL does not linger in browser history.
+/// Browser-only: a desktop window has no URL bar.
 #[cfg(target_arch = "wasm32")]
 // SPEC-3.37.6: replaces the entry so a credential in the URL does not linger in history.
 pub fn replace_state(url: &str) {
-    // MAPPS-1236: a failure here leaves a credential in the address bar and
+    // A failure here leaves a credential in the address bar and
     // in history, so it is logged. Only the path: the query is what is
     // being scrubbed.
     let path = url.split(['?', '#']).next().unwrap_or_default();
@@ -224,7 +224,7 @@ pub fn reload() -> bool {
 }
 
 /// Path the app is currently on, e.g. `/onboarding/profile`, on the
-/// desktop (MAPPS-697). Sourced from the router the same way
+/// desktop. Sourced from the router the same way
 /// [`current_query`] is: a desktop window has no URL bar, but every
 /// `Link` pushes its target verbatim into the router's history, so the
 /// router holds the current path on both hosts.
@@ -271,7 +271,7 @@ pub fn host() -> Option<String> {
 /// and returns without navigating the window, so the app is left in
 /// whatever in-memory state its caller put it in beforehand. Unlike a
 /// browser's `location.replace`, this never resets local session state
-/// itself (MAPPS-815); a caller that needs that has to clear it before
+/// itself; a caller that needs that has to clear it before
 /// calling this.
 #[cfg(not(target_arch = "wasm32"))]
 // SPEC-3.37.8
@@ -283,16 +283,15 @@ pub fn replace(url: &str) {
 
 /// A desktop window cannot be navigated to a URL and brought back, so
 /// this always fails. The one flow that needed it, the OIDC authorize
-/// redirect, is an RFC 8252 loopback exchange here instead (MAPPS-505,
-/// `crate::platform::loopback`).
+/// redirect, is an RFC 8252 loopback exchange here instead
+/// (`crate::platform::loopback`).
 #[cfg(not(target_arch = "wasm32"))]
 // SPEC-3.37.9
 pub fn set_href(_url: &str) -> Result<(), String> {
     Err("this build cannot follow a browser redirect".to_string())
 }
 
-/// Open `url` in the user's real browser, reporting whether it could
-/// (MAPPS-505).
+/// Open `url` in the user's real browser, reporting whether it could.
 ///
 /// Distinct from [`replace`], which logs its failure because every caller
 /// has already done what the user asked by the time it runs. This one
@@ -316,15 +315,15 @@ pub fn reload() -> bool {
     false
 }
 
-/// MAPPS-1236: the module doc and the browser `replace_state`, pinned in
+/// The module doc and the browser `replace_state`, pinned in
 /// source (the latter needs a browser to drive).
 #[cfg(test)]
-mod mapps_1236_tests {
+mod doc_and_rewrite_tests {
     const SRC: &str = include_str!("location.rs");
 
     fn code_only() -> String {
         let end = SRC
-            .find("mod mapps_1236_tests")
+            .find("mod doc_and_rewrite_tests")
             .expect("this module is in this file");
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
@@ -337,8 +336,10 @@ mod mapps_1236_tests {
             .collect::<Vec<_>>()
             .join(" ");
         assert!(!doc.contains("every reader here answers `None`"), "{doc}");
-        assert!(doc.contains("`pathname` (MAPPS-697)"), "{doc}");
-        assert!(doc.contains("[`current_query`] (MAPPS-683)"), "{doc}");
+        assert!(
+            doc.contains("[`current_query`] and `pathname` are the"),
+            "{doc}"
+        );
     }
 
     #[test]

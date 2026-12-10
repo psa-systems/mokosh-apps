@@ -1,11 +1,11 @@
-//! Reusable Contact picker (MAPPS-207).
+//! Reusable Contact picker.
 //!
 //! Mirror of [`crate::components::AssetPicker`] / [`crate::components::CompanyPicker`]:
 //! hits `GET /contacts/contacts?q=...&per_page=20` once the query has been
-//! still for 300 ms (MAPPS-855), renders the matches in a click-to-select dropdown, and reports the
+//! still for 300 ms, renders the matches in a click-to-select dropdown, and reports the
 //! selected contact's UUID + full name back through callbacks.
 //!
-//! Used to close the relational gaps in MAPPS-207:
+//! Used to close these relational gaps:
 //!   * the company-detail "Add Contact" flow, to attach an *existing*
 //!     contact to a company instead of only creating a new one, and
 //!   * the New Ticket form, to associate the ticket with an existing
@@ -82,7 +82,7 @@ pub struct ContactPickerProps {
     pub onselect: EventHandler<(String, String)>,
     /// Fires when the user clears the selection (Change button).
     pub onclear: EventHandler<()>,
-    /// MAPPS-276: opt-in inline "+ Create new contact" affordance.
+    /// Opt-in inline "+ Create new contact" affordance.
     /// Mirrors the same flag on `CompanyPicker`. When `true`, an empty
     /// or no-match dropdown shows a "+ Create" button that opens an
     /// inline modal with a minimal first / last / email form. On
@@ -121,7 +121,7 @@ impl CreatedContact {
     }
 }
 
-/// The company scope a parent handed the picker (MAPPS-1243).
+/// The company scope a parent handed the picker.
 #[derive(Debug, PartialEq)]
 enum CompanyFilter {
     None,
@@ -150,13 +150,13 @@ fn classify_company_filter(raw: Option<&str>) -> CompanyFilter {
 #[component]
 pub fn ContactPicker(props: ContactPickerProps) -> Element {
     let mut query = use_signal(String::new);
-    // MAPPS-503: open / highlight state and the shared keyboard contract.
-    // MAPPS-653: the field has to end up holding a contact, so Enter takes the
+    // Open / highlight state and the shared keyboard contract.
+    // The field has to end up holding a contact, so Enter takes the
     // first match when the user has not arrowed onto one.
     // SPEC-5.16.6
     let mut nav = use_dropdown_nav("contact-picker").enter_takes_first_match();
     let mut editing = use_signal(|| false);
-    // MAPPS-276: inline-create modal state. Same shape as the
+    // Inline-create modal state. Same shape as the
     // CompanyPicker's. `new_first`/`new_last` seed the form when opened
     // (we split the typed query into first/last on a single space so a
     // user who typed "Jane Doe" lands on a pre-filled form).
@@ -169,13 +169,13 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
     let mut create_error = use_signal(String::new);
 
     let company_filter = props.company_filter.clone();
-    // MAPPS-694: resolve the create scope to a Copy value out here, so the
+    // Resolve the create scope to a Copy value out here, so the
     // create closure captures nothing but Copy state and both the Create button
     // and the modal's Enter key can hold one. A filter that is not a UUID says
     // so rather than silently creating an unattached contact.
     // SPEC-5.16.13
     //
-    // MAPPS-1243: only the log said so. The search still sent the bad id and
+    // Only the log said so. The search still sent the bad id and
     // the create dropped it, making an unattached contact with nothing on
     // screen. Now both fail visibly: the search shows its failure banner and
     // the create refuses with an error in the dialog.
@@ -189,7 +189,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
     // subscribes the resource to it and re-fetches on every keystroke
     // (same pattern as the Company/Asset pickers).
     let query_text = query.read().trim().to_string();
-    // MAPPS-855: debounce the resource's dependency so a burst of keystrokes
+    // Debounce the resource's dependency so a burst of keystrokes
     // fires one request per pause in typing rather than one per keystroke.
     // SPEC-5.16.2
     let query_debounced = crate::hooks::use_debounced_signal(query, 300);
@@ -212,7 +212,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                 }
                 CompanyFilter::None => {}
             }
-            // MAPPS-503: keep the failure. `.ok()` here made a failed search
+            // Keep the failure. `.ok()` here made a failed search
             // indistinguishable from "still loading", so the panel sat on
             // "Searching…" forever with nothing logged.
             crate::hooks::fetch::api::get_authed::<PickerPage>(&path)
@@ -231,7 +231,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
         if !editing() {
             let name = props.value.clone();
             let onclear = props.onclear;
-            // MAPPS-273: drop the raw UUID secondary line. See the
+            // Drop the raw UUID secondary line. See the
             // CompanyPicker fix in the same change for context.
             return rsx! {
                 div { class: "space-y-1",
@@ -246,8 +246,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                         div { class: "min-w-0",
                             p { class: "text-sm font-medium text-content truncate", "{name}" }
                         }
-                        // MAPPS-1243: the AssetPicker contract (PMS-344
-                        // follow-up). Change only swaps to search mode
+                        // The AssetPicker contract. Change only swaps to search mode
                         // locally; it used to fire `onclear` too, and the
                         // ticket-detail editor's `onclear` PUTs the contact
                         // away, so merely opening the search detached it.
@@ -281,7 +280,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
 
     let snap = results.read_unchecked();
     let onselect = props.onselect;
-    // MAPPS-503: the navigable rows. The inline create action is the last
+    // The navigable rows. The inline create action is the last
     // one, so Down reaches it, and it only counts while a result list is
     // actually rendered (not under "Searching…" or the failure banner).
     let rows: Vec<PickerContact> = match &*snap {
@@ -289,7 +288,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
         _ => Vec::new(),
     };
     let loaded = matches!(&*snap, Some(Ok(_)));
-    // MAPPS-653: with nothing matching the typed text, the create action is
+    // With nothing matching the typed text, the create action is
     // row 0, which is what makes Enter on a no-match query start a new contact.
     // SPEC-5.16.8
     let list = NavRows::new(rows.len(), allow_inline_create && loaded);
@@ -297,8 +296,8 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
     let query_for_keys = query_text.clone();
     rsx! {
         div { class: "relative space-y-1",
-            // MAPPS-503: combobox seam. The handlers live on this wrapper
-            // rather than on the shared `Input` (MAPPS-347), where keydown
+            // Combobox seam. The handlers live on this wrapper
+            // rather than on the shared `Input`, where keydown
             // from the focused input bubbles up to them.
             div {
                 role: "combobox",
@@ -362,9 +361,9 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                         None => rsx! {
                             div { class: "px-3 py-2 text-sm text-muted", "Searching…" }
                         },
-                        // MAPPS-503: a failed search is its own state, distinct
+                        // A failed search is its own state, distinct
                         // from "Searching…" and "No matches."
-                        // MAPPS-444: it takes the shared banner (paired hues,
+                        // It takes the shared banner (paired hues,
                         // role="alert"); `m-1` keeps its border off the
                         // dropdown's own edge.
                         // SPEC-5.16.3
@@ -381,7 +380,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                                     }
                                 }
                             } else {
-                                // MAPPS-503: `role="none"` so the rows stay the
+                                // `role="none"` so the rows stay the
                                 // listbox panel's own options.
                                 ul { class: "py-1", role: "none",
                                     for (index , row) in rows.iter().enumerate() {
@@ -408,7 +407,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                                                     aria_selected: nav.row_selected(index),
                                                     button {
                                                         r#type: "button",
-                                                        // MAPPS-503: out of the tab order, so Tab
+                                                        // Out of the tab order, so Tab
                                                         // commits and moves to the next field
                                                         // instead of walking into the list.
                                                         tabindex: "-1",
@@ -433,17 +432,17 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                                     }
                                 }
                             }
-                            // MAPPS-276: inline create affordance. Opt-in per
+                            // Inline create affordance. Opt-in per
                             // parent so contact-picker call sites that should
                             // only attach existing contacts stay unchanged. It
                             // sits below the matches so a user searching for a
                             // similar-name contact who is not actually in the
                             // list can still create one without leaving the form.
-                            // MAPPS-320: visually distinct Create band (gap + top
+                            // Visually distinct Create band (gap + top
                             // border + muted background + leading icon) so a
                             // fat-finger click on the bottom match can't bleed
                             // into Create.
-                            // MAPPS-503: it is the last navigable row, reachable
+                            // It is the last navigable row, reachable
                             // by Down and committed by Enter / Tab.
                             // SPEC-5.16.8
                             if let Some(index) = list.create_index {
@@ -483,13 +482,13 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                     }
                 }
             }
-            // MAPPS-276: inline New Contact modal. Renders unconditionally
+            // Inline New Contact modal. Renders unconditionally
             // (Modal's `open=false` returns rsx!{} anyway) so the parent
             // doesn't need its own modal plumbing.
             if allow_inline_create {
                 {
                     let mut results_resource = results;
-                    // MAPPS-694: takes `()` rather than the click event, so the
+                    // Takes `()` rather than the click event, so the
                     // Create button and the modal's Enter key run the same
                     // action. Every capture is Copy, so both handlers get one.
                     let mut on_create = move |_: ()| {
@@ -503,7 +502,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                         if creating() {
                             return;
                         }
-                        // MAPPS-1243: never create an unattached contact
+                        // Never create an unattached contact
                         // because the scope the parent passed was unusable.
                         if company_filter_invalid {
                             create_error.set(INVALID_COMPANY_FILTER.to_string());
@@ -551,7 +550,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                                     }
                                     // SPEC-5.16.14
                                     Err(err) => {
-                                        // MAPPS-1243: logged as well as shown.
+                                        // Logged as well as shown.
                                         tracing::warn!("contact picker could not create {first:?} {last:?}: {err}");
                                         create_error.set(format!(
                                             "Could not create contact: {err}"
@@ -592,7 +591,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                             },
                             div {
                                 class: "space-y-3",
-                                // MAPPS-694: Enter from any field in the modal
+                                // Enter from any field in the modal
                                 // creates, so the name typed into the picker is
                                 // committed without tabbing to the button.
                                 // SPEC-5.16.15
@@ -607,7 +606,7 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                                         name: "new_contact_first",
                                         label: "First name",
                                         required: true,
-                                        // MAPPS-694: the modal opens with this
+                                        // The modal opens with this
                                         // already prefilled from the typed
                                         // query, so it is where the caret
                                         // belongs.
@@ -672,7 +671,7 @@ mod tests {
             .unwrap()
     }
 
-    /// MAPPS-694: Enter in the create modal runs the SAME action as the Create
+    /// Enter in the create modal runs the SAME action as the Create
     /// button, so the name typed into the picker is committed without tab
     /// counting. What the handler does with the key is covered by
     /// `submit_on_enter` in `form.rs`; what is decided here is that both
@@ -738,10 +737,10 @@ mod tests {
     }
 }
 
-/// MAPPS-1243: a bad company scope fails visibly, Change leaves the
+/// A bad company scope fails visibly, Change leaves the
 /// association alone, and a failed create is logged.
 #[cfg(test)]
-mod mapps_1243_tests {
+mod company_scope_tests {
     use super::{classify_company_filter, CompanyFilter};
 
     #[test]
@@ -761,7 +760,7 @@ mod mapps_1243_tests {
 
     fn code() -> String {
         let src = include_str!("contact_picker.rs");
-        src[..src.find("mod mapps_1243_tests").unwrap()]
+        src[..src.find("mod company_scope_tests").unwrap()]
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")

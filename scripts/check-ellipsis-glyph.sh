@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# MAPPS-445 ellipsis guard: rendered text uses the single ellipsis character
+# Ellipsis guard: rendered text uses the single ellipsis character
 # (U+2026, "Loading…"), never three ASCII periods ("Loading...").
 #
-# MAPPS-410 chose U+2026 and 80-odd sites follow it, but the two spellings look
+# The app chose U+2026 and 80-odd sites follow it, but the two spellings look
 # alike in a diff, so later files kept reintroducing the ASCII one - far enough
 # that `components/layout.rs` had to compare a page title against BOTH before
 # this guard landed. Nothing about it is visible in review, which is why it is

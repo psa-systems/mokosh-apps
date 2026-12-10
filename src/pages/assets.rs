@@ -1,4 +1,4 @@
-//! Asset management pages (CMDB), wired to the assets API (PMS-71).
+//! Asset management pages (CMDB), wired to the assets API.
 //!
 //! SPEC-13.7.1: this file is the implementing site for the asset list,
 //! detail, relationships, credentials, configuration-items, audit-log,
@@ -21,11 +21,11 @@ use crate::utils::{FormGuard, Paginated, Rule};
 use crate::Route;
 
 /// Both asset screens' existing wording for an asset with no company. Kept as
-/// it was: MAPPS-1038 changes where the name comes from, not the copy.
+/// it was: only where the name comes from changed, not the copy.
 const NO_COMPANY: &str = "-";
 
 /// The company shown on an asset row or detail panel, from the name the
-/// response carried (PMS-336) rather than a client-side join.
+/// response carried rather than a client-side join.
 ///
 /// Takes the surface so the two screens log distinctly: the list and the
 /// detail reach the same unresolved id by different routes, and a log line
@@ -38,7 +38,7 @@ fn asset_company(surface: &str, a: &RemoteAsset) -> crate::utils::unresolved_per
     )
 }
 
-/// MAPPS-1044 / PMS-1481: render an asset's type name from the server-sent
+/// Render an asset's type name from the server-sent
 /// field. `None` name with a `Some` id logs an unresolved reference through
 /// the shared helper (same shape as the company and user resolutions above);
 /// an asset with no type id at all renders as a plain dash and is not logged
@@ -68,7 +68,7 @@ struct RemoteAsset {
     asset_tag: Option<String>,
     #[serde(default)]
     asset_type_id: Option<uuid::Uuid>,
-    /// MAPPS-1044 / PMS-1481: asset-type display name resolved server-side
+    /// Asset-type display name resolved server-side
     /// in the same query that returns the row, so this page stops joining
     /// against a separately fetched `/asset-types` list to label rows.
     /// `None` only when the server-side JOIN missed; `#[serde(default)]`
@@ -78,7 +78,7 @@ struct RemoteAsset {
     #[serde(default)]
     company_id: Option<uuid::Uuid>,
     // The owning company's name, resolved server-side by a LEFT JOIN in the
-    // same query that returns the row (PMS-336). MAPPS-1038: both asset
+    // same query that returns the row. Both asset
     // screens used to join `company_id` against a separately fetched
     // /contacts/companies list instead, so a late or truncated list printed
     // "-" for an asset whose company the response had already named.
@@ -96,7 +96,7 @@ struct RemoteAsset {
     warranty_expiry: Option<String>,
     #[serde(default)]
     purchase_date: Option<String>,
-    // PMS-454: CMDB expansion fields. Each `#[serde(default)]` so an
+    // CMDB expansion fields. Each `#[serde(default)]` so an
     // older server that doesn't ship the column still deserialises
     // (the server-side migration adds them as nullable). The bare
     // `assigned_user_id` UUID is kept on the wire shape but the UI
@@ -107,7 +107,7 @@ struct RemoteAsset {
     assigned_user_id: Option<uuid::Uuid>,
     #[serde(default)]
     assigned_user_name: Option<String>,
-    // MAPPS-1071: an asset can alternatively be issued to a contact of
+    // An asset can alternatively be issued to a contact of
     // its company. Server (PR #1077) resolves both ids and names via
     // tenant-scoped LEFT JOINs; a row with neither reads as unassigned.
     #[serde(default)]
@@ -127,7 +127,7 @@ struct RemoteAsset {
     department: Option<String>,
     #[serde(default)]
     in_transit_ticket_id: Option<uuid::Uuid>,
-    // PMS-476 / PMS-456: per-CI lifecycle position (planned /
+    // per-CI lifecycle position (planned /
     // in_service / retired, or a tenant-coined value). Free-text so
     // a tenant can coin a stage; `None` renders as "Unknown".
     #[serde(default)]
@@ -145,7 +145,7 @@ struct CompanyOpt {
     name: String,
 }
 
-/// MAPPS-1071: minimal contact shape for the "Issued to a contact" picker
+/// Minimal contact shape for the "Issued to a contact" picker
 /// in the asset edit modal. The server's `/contacts?company_id=<id>` endpoint
 /// returns a richer `ContactResponse`; this reads only the three fields the
 /// picker needs so an older server that drops optional fields still decodes.
@@ -173,7 +173,7 @@ impl ContactOpt {
 
 #[derive(Clone, Debug, Deserialize)]
 struct RemoteRelationship {
-    // MAPPS-233: the relationship row's own id, needed to address it for
+    // The relationship row's own id, needed to address it for
     // `DELETE /asset-relationships/{id}` from the Remove control. Optional so a
     // response that omits it simply renders without a Remove button rather than
     // failing to deserialize the whole list.
@@ -233,7 +233,7 @@ struct AuditEntry {
     performed_at: Option<String>,
     #[serde(default)]
     performed_by_id: Option<uuid::Uuid>,
-    /// PMS-1478: the actor's display name, sent alongside `performed_by_id`
+    /// The actor's display name, sent alongside `performed_by_id`
     /// so the client no longer needs the roster to print it.
     #[serde(default)]
     performed_by_name: Option<String>,
@@ -241,7 +241,7 @@ struct AuditEntry {
     changes: Option<serde_json::Value>,
 }
 
-/// MAPPS-304: render-side state for the asset Change History panel. Lets
+/// Render-side state for the asset Change History panel. Lets
 /// the panel distinguish "still loading", "loaded, no entries", and
 /// "fetch failed" - previously every fetch outcome collapsed into a
 /// silent empty list that rendered "No history yet" even on permission
@@ -256,10 +256,10 @@ enum AuditPanelState {
 }
 
 /// User option for resolving audit actor ids to display names (`/auth/users`).
-/// MAPPS-860: the shared roster row, not a page-local fetch shape.
+/// The shared roster row, not a page-local fetch shape.
 type UserOpt = crate::hooks::UserRow;
 
-/// PMS-344: shallow ticket row for the "Related Tickets" section on the
+/// Shallow ticket row for the "Related Tickets" section on the
 /// asset detail page. Hits `GET /tickets?asset_id=<id>` and renders the
 /// few fields a technician needs to recognise a ticket without leaving
 /// the asset view: number, title, status, priority.
@@ -286,7 +286,7 @@ struct RelatedTicketPriority {
     name: String,
 }
 
-/// The before/after value of one changed column (PMS-204). `update_asset`
+/// The before/after value of one changed column. `update_asset`
 /// stores these as an array in the audit row's `changes` column.
 #[derive(Clone, Debug, Deserialize)]
 struct FieldChange {
@@ -300,8 +300,8 @@ struct FieldChange {
 
 /// "Feb 28, 2025 3:45 PM" from an ISO datetime; falls back to the date-only
 /// formatter, then the raw string. Used for audit timestamps.
-/// PMS-253: honours the per-user format pref when set.
-/// MAPPS-939: takes `pref`/`tz` explicitly so the detail page resolves the
+/// Honours the per-user format pref when set.
+/// Takes `pref`/`tz` explicitly so the detail page resolves the
 /// user's timezone once per render pass instead of once per audit entry.
 fn fmt_datetime(s: &Option<String>, pref: Option<&str>, tz: chrono_tz::Tz) -> String {
     match s {
@@ -315,10 +315,10 @@ fn fmt_datetime(s: &Option<String>, pref: Option<&str>, tz: chrono_tz::Tz) -> St
     }
 }
 
-/// The headline for one asset audit entry (MAPPS-596).
+/// The headline for one asset audit entry.
 ///
 /// An asset's `changes` is an object `{event: ...}` for a reveal operation and
-/// an array of `{field, old, new}` for an edit (PMS-204), so the event name is
+/// an array of `{field, old, new}` for an edit, so the event name is
 /// what this page has in place of the changed-column list the other panes use.
 fn audit_headline(e: &AuditEntry) -> String {
     let label = crate::modules::audit::action_label(&e.action);
@@ -348,7 +348,7 @@ fn change_lines(e: &AuditEntry) -> Vec<ChangeLine> {
         .collect()
 }
 
-/// Resolve an asset audit entry's actor (MAPPS-1037): the server-sent name,
+/// Resolve an asset audit entry's actor: the server-sent name,
 /// then the roster.
 fn audit_actor(users: &[UserOpt], e: &AuditEntry) -> crate::utils::unresolved_person::PersonRef {
     crate::utils::unresolved_person::resolve_person(
@@ -381,7 +381,7 @@ fn fmt_date(s: &Option<String>) -> String {
     }
 }
 
-/// MAPPS-305: the four bucket states the asset-detail Warranty row keys
+/// The four bucket states the asset-detail Warranty row keys
 /// its "Needs refresh" badge on.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WarrantyRefreshStatus {
@@ -397,7 +397,7 @@ enum WarrantyRefreshStatus {
 
 const WARRANTY_REFRESH_THRESHOLD_DAYS: i64 = 30;
 
-/// MAPPS-546: rows per page on the asset list, sent to the server rather than
+/// Rows per page on the asset list, sent to the server rather than
 /// applied to what came back.
 // SPEC-13.3.1: the asset list fetch requests 25 rows per page.
 const PER_PAGE: usize = 25;
@@ -591,7 +591,7 @@ fn strip_quotes(s: &str) -> &str {
 /// paging state, the URL-derived `company_id` (set when the operator
 /// arrived via a company's "View All assets" link), the active filter
 /// pills, and the free-text search remainder. Server-side `AssetFilter`
-/// (per PMS-1489) accepts company_id, asset_type_id, site_id,
+/// accepts company_id, asset_type_id, site_id,
 /// assigned_user_id, status, department, manufacturer, model, tag,
 /// warranty_within_days, end_of_life_before, q. Each SPA pill field + op
 /// lowers to the matching query param here. An unknown field or op still
@@ -600,8 +600,7 @@ fn strip_quotes(s: &str) -> &str {
 ///
 /// An explicit `("company", "eq")` pill takes precedence over the
 /// URL-derived `company_id`: if both are present, only the pill's value
-/// is appended, so the request never carries two `company_id` params
-/// (MAPPS-1106).
+/// is appended, so the request never carries two `company_id` params.
 fn build_legacy_assets_path(
     current_page: usize,
     url_company_id: Option<String>,
@@ -748,7 +747,7 @@ struct FacetValueCountWire {
     count: i64,
 }
 
-/// Operator-persisted column visibility (MAPPS-504 prefs). Default is
+/// Operator-persisted column visibility. Default is
 /// every column visible; a stored row keyed with the new "v1" suffix so
 /// a future column add (or rename) does not read an older bitmap as its
 /// own. The key is deliberately per-tenant-blind: operators who switch
@@ -1043,10 +1042,10 @@ fn ColumnVisibilityPopover(props: ColumnVisibilityPopoverProps) -> Element {
 /// Asset list page
 #[component]
 pub fn AssetListPage() -> Element {
-    // PMS-745: row-level navigation for the list below.
+    // Row-level navigation for the list below.
     let navigator = use_navigator();
     let mut search = use_signal(String::new);
-    // MAPPS-1064: `company:"<name>"` DSL tokens whose names did not match
+    // `company:"<name>"` DSL tokens whose names did not match
     // any fetched company. Written by the asset-list closure (the facets
     // closure parses the same input but is deliberately read-only here so
     // the two closures cannot drift); rendered as a one-line hint below
@@ -1065,7 +1064,7 @@ pub fn AssetListPage() -> Element {
     // SignatureBanner only, not read access to the list itself.
     let catalog_enabled = crate::hooks::capabilities::use_capability("assets:catalog");
     let mut bulk_catalog_open = use_signal(|| false);
-    // MAPPS-303: page-scoped bulk selection (built on MAPPS-290's
+    // Page-scoped bulk selection (built on
     // `use_bulk_selection`). Drives the per-row checkbox, the
     // `SelectAllHeader`, and the `BulkActionsBar` "Bulk edit" verb
     // below; the bar opens a modal whose submit fires N parallel
@@ -1079,33 +1078,33 @@ pub fn AssetListPage() -> Element {
     let mut bulk_company_name = use_signal(String::new);
     let mut bulk_submitting = use_signal(|| false);
     let mut bulk_error = use_signal(String::new);
-    // MAPPS-313: bulk-delete confirmation state for the assets list.
-    // Mirrors the Tickets bulk-delete pattern from MAPPS-310: snapshot
+    // Bulk-delete confirmation state for the assets list.
+    // Mirrors the Tickets bulk-delete pattern: snapshot
     // the selection at click time so a mid-dialog uncheck cannot
     // smuggle a row past the prompt.
     let mut bulk_delete_confirm = use_signal::<Option<Vec<String>>>(|| None);
     let mut bulk_delete_running = use_signal(|| false);
 
-    // MAPPS-249: scope to one company when a context card's "View All" passes
+    // Scope to one company when a context card's "View All" passes
     // `?company_id=<uuid>`.
-    // MAPPS-357: primary resource. Kept as a hand-rolled `use_resource` (not
+    // Primary resource. Kept as a hand-rolled `use_resource` (not
     // `use_remote_resource`) because the bulk edit / delete flows call
     // `assets_resource.restart()`. The fetcher keeps `.ok()` (NOT
     // `.unwrap_or_default()`) so a failed load stays distinguishable from an
     // empty list, letting the outage render ContentUnavailable below, and it
     // subscribes to reachability so the list auto-refetches on reconnect.
     let mut page = use_signal(|| 1usize);
-    // MAPPS-546: one page at a time, with the search sent to the server.
-    // MAPPS-543 had this fetching every asset in the tenant so the browser
+    // One page at a time, with the search sent to the server.
+    // This used to fetch every asset in the tenant so the browser
     // could filter them, which was correct and unbounded. The search is `q`,
-    // which PMS-894 taught to match serial numbers as well as names - without
+    // which the server matches against serial numbers as well as names - without
     // that, moving the filter here would have silently dropped serial search,
     // and a serial is what an operator pastes in off the hardware.
     //
     // Every reactive input is read INSIDE the closure: Dioxus only re-runs a
     // resource when a signal read within it changes, so a value captured
-    // outside would leave the resource serving page 1 for ever (MAPPS-148).
-    // MAPPS-855: debounce the search dependency so a burst of keystrokes
+    // outside would leave the resource serving page 1 for ever.
+    // Debounce the search dependency so a burst of keystrokes
     // fires one full-page refetch per pause in typing rather than one per
     // keystroke.
     // SPEC-13.6.1: debounce the free-text search 300ms after the last
@@ -1188,7 +1187,7 @@ pub fn AssetListPage() -> Element {
                 Err(crate::hooks::fetch::api::ApiError::Status { code: 404, .. }) => {
                     // Feature toggle off (or old server). Fall back to the
                     // legacy GET /assets?q= path so the list still works.
-                    // Server-side `AssetFilter` (per PMS-1489) accepts
+                    // Server-side `AssetFilter` accepts
                     // company_id, asset_type_id, site_id, assigned_user_id,
                     // status, department, manufacturer, model, tag,
                     // warranty_within_days, end_of_life_before, q. Each
@@ -1261,7 +1260,7 @@ pub fn AssetListPage() -> Element {
     });
     let facets_snapshot: Option<AssetFacetsResponseWire> =
         facets_resource.read_unchecked().clone().flatten();
-    // MAPPS-940: shared asset-types cache, not a per-page fetch.
+    // Shared asset-types cache, not a per-page fetch.
     let types_resource = crate::hooks::use_asset_types(true);
 
     let snapshot = assets_resource.read_unchecked().clone();
@@ -1275,16 +1274,16 @@ pub fn AssetListPage() -> Element {
     let assets: Vec<RemoteAsset> = page_envelope.map(|p| p.data).unwrap_or_default();
     let types = types_resource.read_unchecked().clone().unwrap_or_default();
 
-    // MAPPS-1044: the per-row type-name display is served off the response's
-    // own `asset_type_name` now (PMS-1481), so the `types_resource` lookup
+    // The per-row type-name display is served off the response's
+    // own `asset_type_name` now, so the `types_resource` lookup
     // table that used to compensate for its absence is gone. The resource
     // itself stays for the create/edit form `<select>` option list below.
     //
-    // MAPPS-1038: the fetched company list stays for the OPTION lists below
+    // The fetched company list stays for the OPTION lists below
     // (the create form, the bulk-edit company field and the catalog UI) and
     // for the `company:` search-DSL pill, which resolves a typed name to an
     // id. What went is the display join: the row's company name now comes
-    // from the response (PMS-336).
+    // from the response.
     let companies = companies_resource
         .read_unchecked()
         .clone()
@@ -1292,7 +1291,7 @@ pub fn AssetListPage() -> Element {
 
     use_page_title("Assets");
 
-    // MAPPS-357: a failed primary load while the server is flagged down is an
+    // A failed primary load while the server is flagged down is an
     // outage, not an empty CMDB - render the honest unavailable state (which
     // keeps the nav + banner) instead of an empty assets table. A fetch that
     // fails while still reachable (a 4xx) keeps the inline "Could not load"
@@ -1307,7 +1306,7 @@ pub fn AssetListPage() -> Element {
         };
     }
 
-    // MAPPS-546: no client-side filter. The rows are the page the server
+    // No client-side filter. The rows are the page the server
     // matched, and `total` is its count of every match - not of this page.
     let filtered: Vec<&RemoteAsset> = assets.iter().collect();
 
@@ -1384,7 +1383,7 @@ pub fn AssetListPage() -> Element {
             },
         }
 
-        // MAPPS-321: scope indicator (see ticket for the rationale).
+        // Scope indicator.
         crate::components::ContextFilterBanner {
             scope: crate::components::ContextFilterScope::Assets,
         }
@@ -1558,14 +1557,14 @@ pub fn AssetListPage() -> Element {
             ErrorBanner { class: "mb-6", "Could not load assets from the server." }
         }
 
-        // MAPPS-303 + MAPPS-313: bulk-edit + bulk-delete affordances.
+        // Bulk-edit + bulk-delete affordances.
         // Both render only when at least one asset is selected.
         crate::components::BulkActionsBar {
             selection,
             label: "asset".to_string(),
             Button {
                 variant: ButtonVariant::Primary,
-                // MAPPS-357: block bulk edit while the server is down.
+                // Block bulk edit while the server is down.
                 // SPEC-13.4.9: disable the mutating control while
                 // `use_can_mutate()` reports the server unreachable.
                 disabled: !can_mutate,
@@ -1583,7 +1582,7 @@ pub fn AssetListPage() -> Element {
             }
             Button {
                 variant: ButtonVariant::Danger,
-                // MAPPS-357: block bulk delete while the server is down.
+                // Block bulk delete while the server is down.
                 disabled: bulk_delete_running() || !can_mutate,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: move |_| {
@@ -1595,7 +1594,7 @@ pub fn AssetListPage() -> Element {
                 "Delete selected"
             }
         }
-        // MAPPS-313: confirmation dialog for the bulk delete.
+        // Confirmation dialog for the bulk delete.
         {
             let pending = bulk_delete_confirm.read().clone();
             let pending_count = pending.as_ref().map(|v| v.len()).unwrap_or(0);
@@ -1730,7 +1729,7 @@ pub fn AssetListPage() -> Element {
                     Table {
                         TableHead {
                             TableRow {
-                                // MAPPS-303: select-all checkbox for the page.
+                                // Select-all checkbox for the page.
                                 crate::components::SelectAllHeader {
                                     selection,
                                     ids: filtered.iter().map(|a| a.id.to_string()).collect::<Vec<_>>(),
@@ -1764,7 +1763,7 @@ pub fn AssetListPage() -> Element {
                                 for a in filtered.iter() {
                                     {
                                         let (variant, label) = asset_status_badge(&a.status);
-                                        // MAPPS-1044: use the server-sent asset-type
+                                        // Use the server-sent asset-type
                                         // name directly rather than joining the
                                         // response's `asset_type_id` against a
                                         // separately fetched `/asset-types` list.
@@ -1828,7 +1827,7 @@ pub fn AssetListPage() -> Element {
             }
         }
 
-        // MAPPS-303: bulk-edit modal. Hidden until the BulkActionsBar
+        // Bulk-edit modal. Hidden until the BulkActionsBar
         // verb opens it. Each field is gated on its own "Change this
         // field" checkbox so the user can change a subset
         // (Location-only is the QA's office-move use case). Submit
@@ -1875,7 +1874,7 @@ pub fn AssetListPage() -> Element {
                             }
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: block the bulk PUT while the server is down.
+                                // Block the bulk PUT while the server is down.
                                 // SPEC-13.4.9: disable while `use_can_mutate()` reports the
                                 // server unreachable.
                                 disabled: bulk_submitting() || !can_mutate,
@@ -1999,7 +1998,7 @@ pub fn AssetListPage() -> Element {
     }
 }
 
-// Field caps for the New Asset form's free-text inputs (MAPPS-216). These
+// Field caps for the New Asset form's free-text inputs. These
 // mirror the mokosh-server column limits so over-long input is rejected
 // inline (and via `maxlength`) instead of failing later as an opaque 422.
 // Assumed to match the server's asset columns (VARCHAR(255)); revise if they
@@ -2011,14 +2010,14 @@ const ASSET_SERIAL_MAX: usize = 255;
 const ASSET_MANUFACTURER_MAX: usize = 255;
 const ASSET_MODEL_MAX: usize = 255;
 
-// MAPPS-231: cap the credential Name field to the server's vault limit
+// Cap the credential Name field to the server's vault limit
 // (`CreateCredentialRequest.name` is `length(min = 1, max = 100)` in
 // mokosh-server) so an over-long name is rejected inline instead of failing
 // as a 422.
 // SPEC-13.5.3: the credential name cap (100 characters).
 const CRED_NAME_MAX: usize = 100;
 
-/// Validate the credential Name field (MAPPS-231): present, trimmed, within
+/// Validate the credential Name field: present, trimmed, within
 /// the server's 100-char cap. Returns the trimmed value or an inline message.
 // SPEC-13.5.3: same over-length message pattern as the asset fields.
 fn validate_cred_name(raw: &str) -> Result<String, String> {
@@ -2032,7 +2031,7 @@ fn validate_cred_name(raw: &str) -> Result<String, String> {
     Ok(t.to_string())
 }
 
-/// Validate the required Name field (MAPPS-216): present, trimmed, within the
+/// Validate the required Name field: present, trimmed, within the
 /// length cap. Returns the trimmed value or an inline message for the field.
 // SPEC-13.5.3: name required, capped at 255 characters.
 fn validate_asset_name(raw: &str) -> Result<String, String> {
@@ -2048,7 +2047,7 @@ fn validate_asset_name(raw: &str) -> Result<String, String> {
     Ok(t.to_string())
 }
 
-/// Validate an optional, length-capped asset text field (MAPPS-216). Blank ->
+/// Validate an optional, length-capped asset text field. Blank ->
 /// `Ok(None)`; otherwise the trimmed value or an inline message for that field.
 fn validate_asset_optional(raw: &str, label: &str, max: usize) -> Result<Option<String>, String> {
     let t = raw.trim();
@@ -2066,11 +2065,11 @@ fn validate_asset_optional(raw: &str, label: &str, max: usize) -> Result<Option<
 pub fn AssetNewPage() -> Element {
     let mut name = use_signal(String::new);
     let mut asset_type = use_signal(String::new);
-    // MAPPS-300: pre-fill `company` from the URL so the Company detail
+    // Pre-fill `company` from the URL so the Company detail
     // "New Asset" CTA lands on a form already scoped to that company.
     let mut company =
         use_signal(|| crate::utils::url::current_query_param("company_id").unwrap_or_default());
-    // PMS-352 AC3: `company` holds the selected company UUID; CompanyPicker
+    // `company` holds the selected company UUID; CompanyPicker
     // reports the display name back here so the picker can render the chosen
     // company and a tenant with no companies can create one inline.
     let mut company_name = use_signal(String::new);
@@ -2080,12 +2079,12 @@ pub fn AssetNewPage() -> Element {
     let mut warranty = use_signal(String::new);
     let mut is_submitting = use_signal(|| false);
     // Server/submit-time errors only (e.g. a failed POST). Required-field and
-    // length validation no longer routes through this banner (MAPPS-216).
+    // length validation no longer routes through this banner.
     let mut error = use_signal(String::new);
-    // Per-field inline validation errors (MAPPS-216): each failure is shown
+    // Per-field inline validation errors: each failure is shown
     // under its own field and highlights that field, rather than a single
     // generic top banner. `name_error` also carries a server-flagged Name
-    // validation message (MAPPS-210).
+    // validation message.
     let mut name_error = use_signal(String::new);
     let mut type_err = use_signal(String::new);
     let mut company_err = use_signal(String::new);
@@ -2093,9 +2092,9 @@ pub fn AssetNewPage() -> Element {
     let mut manufacturer_err = use_signal(String::new);
     let mut model_err = use_signal(String::new);
 
-    // MAPPS-940: shared asset-types cache, not a per-page fetch.
+    // Shared asset-types cache, not a per-page fetch.
     let types_resource = crate::hooks::use_asset_types(true);
-    // PMS-352 AC3: company is now chosen via CompanyPicker (which fetches and
+    // Company is now chosen via CompanyPicker (which fetches and
     // filters its own company list with an inline-create affordance), so the
     // page no longer builds a company Select option list.
     let types = types_resource.read_unchecked().clone().unwrap_or_default();
@@ -2118,7 +2117,7 @@ pub fn AssetNewPage() -> Element {
 
     let err = error.read().clone();
 
-    // MAPPS-357: this is a create form, so it has no primary data resource to
+    // This is a create form, so it has no primary data resource to
     // gate a ContentUnavailable state on - `types_resource` is a secondary
     // dropdown lookup that degrades to its default (an empty type list) on
     // failure. During an outage the form still renders; only the Create submit
@@ -2132,7 +2131,7 @@ pub fn AssetNewPage() -> Element {
         PageHeader {
             title: "New Asset",
             subtitle: "Add a new configuration item",
-            // MAPPS-294: breadcrumb back to the Assets list.
+            // Breadcrumb back to the Assets list.
             breadcrumbs: rsx! {
                 crate::components::Breadcrumbs {
                     items: vec![
@@ -2162,7 +2161,7 @@ pub fn AssetNewPage() -> Element {
                     manufacturer_err.set(String::new());
                     model_err.set(String::new());
 
-                    // PMS-518: validate every required field through the
+                    // Validate every required field through the
                     // shared FormGuard so all failures surface at once (each
                     // in its own inline slot) and the first invalid field is
                     // focused. Keeps the bespoke validators that also return
@@ -2270,7 +2269,7 @@ pub fn AssetNewPage() -> Element {
                                 Err(e) => {
                                     // Route a server-flagged Name validation
                                     // message next to that input; otherwise
-                                    // show the general message (MAPPS-210).
+                                    // show the general message.
                                     if let Some(msg) = e.field_message("name") {
                                         name_error.set(msg);
                                     } else {
@@ -2320,7 +2319,7 @@ pub fn AssetNewPage() -> Element {
                 }
 
                 div { class: "grid grid-cols-1 gap-6 sm:grid-cols-2",
-                    // PMS-352 AC3: CompanyPicker (with inline create) so a
+                    // CompanyPicker (with inline create) so a
                     // tenant with no companies can create one without
                     // leaving the New Asset form. CompanyPicker has no
                     // error prop, so surface company_err just below it.
@@ -2397,7 +2396,7 @@ pub fn AssetNewPage() -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // MAPPS-357: block create while the server is down.
+                        // Block create while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't create an asset while the server is unreachable".to_string()),
                         "Create Asset"
@@ -2416,11 +2415,11 @@ pub struct AssetDetailPageProps {
 
 #[component]
 pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
-    // MAPPS-939: resolve once for the whole render pass (the "Edited"
+    // Resolve once for the whole render pass (the "Edited"
     // marker plus the audit panel below), not once per timestamp.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
-    // MAPPS-607: PMS-936 exposes `POST /assets/{id}/report-issue` behind
+    // The server exposes `POST /assets/{id}/report-issue` behind
     // the `assets:report_issue` cap; the endpoint creates a ticket
     // pre-linked to this asset and returns it in the response. Staff and
     // platform sessions bypass unconditionally via `use_capability`, so
@@ -2438,7 +2437,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
     let mut report_error = use_signal(String::new);
     let id_for_report = props.id.clone();
     let report_nav = use_navigator();
-    // MAPPS-357: primary resource - the fetched asset entity. Kept as a
+    // Primary resource - the fetched asset entity. Kept as a
     // hand-rolled `use_resource` (not `use_remote_resource`) because the edit /
     // delete flows call `asset_resource.restart()`. The fetcher keeps `.ok()`
     // (NOT a default) so a failed load stays distinguishable from a real asset,
@@ -2513,14 +2512,14 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
         }
     });
     let id_for_audit = props.id.clone();
-    // MAPPS-304: surface the audit-log fetch outcome as `Result` so the
+    // Surface the audit-log fetch outcome as `Result` so the
     // panel can render "Loading…", a real entry list, an empty-list state,
     // and a permission / network failure distinctly. Before, every failure
     // (including the 403 `RequireAdmin` gate on `/assets/{id}/audit-log`
     // that a non-admin role hits) was silently collapsed into the
     // `unwrap_or_default()` empty branch, which rendered as "No history
     // yet" - the QA report's "Change history does not work at all". The
-    // sibling PMS-447 single-tenancy admin floor stops most users from
+    // sibling single-tenancy admin floor stops most users from
     // hitting that gate, but this distinguishes the remaining failure
     // cases (network drop, future role downgrade) from a genuinely-empty
     // audit log.
@@ -2537,7 +2536,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             .await
         }
     });
-    // PMS-344: tickets that reference this asset. Server-side filter on
+    // Tickets that reference this asset. Server-side filter on
     // `asset_id` was added in the same change; per_page=50 keeps the
     // payload one round trip without pagination UI since the typical
     // asset has only a handful of related tickets.
@@ -2558,12 +2557,12 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             )
         }
     });
-    // MAPPS-940: shared asset-types cache, not a per-page fetch.
+    // Shared asset-types cache, not a per-page fetch.
     let types_resource = crate::hooks::use_asset_types(true);
-    // MAPPS-860: shared roster cache, not a per-page fetch.
+    // Shared roster cache, not a per-page fetch.
     let users_resource = crate::hooks::use_user_roster(true);
 
-    // MAPPS-1071: the edit modal's "Issued to" picker needs a signal
+    // The edit modal's "Issued to" picker needs a signal
     // for the asset's company (declared early so the contact resource
     // can key on it) and the resource itself. Both live outside the
     // modal body because the resource must survive across renders.
@@ -2577,7 +2576,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             #[cfg(feature = "app")]
             {
                 let _gen = crate::hooks::fetch::active_tenant_generation();
-                // MAPPS-1071: use the paging helper that stops on a
+                // Use the paging helper that stops on a
                 // short page; a bare `per_page=200` is at or above
                 // the server's hard cap of 100, so a full first page
                 // reads as "complete list" when it may be truncated.
@@ -2600,7 +2599,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
     let revealed_creds = use_signal(HashMap::<uuid::Uuid, RevealedCred>::new);
     let revealed_cfgs = use_signal(HashMap::<uuid::Uuid, String>::new);
 
-    // PMS-185 edit state. `editing` drives the modal; the field signals are
+    // Edit state. `editing` drives the modal; the field signals are
     // populated from the loaded asset when the user opens it.
     let mut editing = use_signal(|| false);
     let mut e_name = use_signal(String::new);
@@ -2611,15 +2610,15 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
     let mut e_serial = use_signal(String::new);
     let mut e_warranty = use_signal(String::new);
     let mut e_purchase = use_signal(String::new);
-    // PMS-476: ITIL CI lifecycle stage. Free-text so a tenant can
+    // ITIL CI lifecycle stage. Free-text so a tenant can
     // coin a stage; placeholder + help text surface the standard set.
     let mut e_itil_stage = use_signal(String::new);
-    // PMS-473: CMDB expansion fields. Every one is optional on the
+    // CMDB expansion fields. Every one is optional on the
     // wire so an empty signal means "do not change"; the body
     // serialiser converts the empty string to a JSON null which the
     // server `COALESCE`s on the UPDATE.
     let mut e_assigned_user = use_signal(String::new);
-    // MAPPS-1071: an asset is issued either to a staff user OR to a
+    // An asset is issued either to a staff user OR to a
     // contact of its company; the server (PR #1077) carries both
     // `assigned_user_id` and `contact_id`, mutually exclusive in
     // practice. `e_assigned_mode` is the radio-driven mode selector;
@@ -2641,7 +2640,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
     let mut e_in_transit = use_signal(String::new);
     let mut e_submitting = use_signal(|| false);
     let mut e_error = use_signal(String::new);
-    // PMS-518: per-field inline error slots so the edit modal reports every
+    // Per-field inline error slots so the edit modal reports every
     // validation failure at once (matching the New Asset form).
     let mut e_name_err = use_signal(String::new);
     let mut e_serial_err = use_signal(String::new);
@@ -2649,19 +2648,19 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
     let mut e_model_err = use_signal(String::new);
     let id_for_save = props.id.clone();
 
-    // MAPPS-158: detail-page Delete, wired to the existing
+    // Detail-page Delete, wired to the existing
     // `DELETE /assets/{id}` endpoint (parity with Company/Contract).
     let navigator = use_navigator();
     let mut deleting = use_signal(|| false);
     let id_for_delete = props.id.clone();
 
-    // MAPPS-189: the Delete button opens the styled ConfirmDialog; the
+    // The Delete button opens the styled ConfirmDialog; the
     // actual DELETE fires from `on_confirm_delete` when confirmed.
     let mut confirming_delete = use_signal(|| false);
-    // MAPPS-574: the server's reason for refusing this delete.
+    // The server's reason for refusing this delete.
     let mut delete_error = use_signal(String::new);
 
-    // MAPPS-231: add/remove asset credentials. The vault endpoints support
+    // add/remove asset credentials. The vault endpoints support
     // create (`POST /assets/{id}/credentials`) and delete
     // (`DELETE /credentials/{id}`); there is no update endpoint, so a
     // credential is add/remove only (to change one, remove it and add a new
@@ -2684,14 +2683,14 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
 
     let mut confirming_cred_delete = use_signal(|| Option::<uuid::Uuid>::None);
     let mut cred_deleting = use_signal(|| false);
-    // MAPPS-574: the server's reason for refusing this removal.
+    // The server's reason for refusing this removal.
     let mut cred_delete_error = use_signal(String::new);
 
-    // MAPPS-233: add/remove asset relationships. The server exposes create
+    // add/remove asset relationships. The server exposes create
     // (`POST /assets/{id}/relationships`) and delete
     // (`DELETE /asset-relationships/{id}`); there is no update endpoint, so a
     // relationship is add/remove only (to change one, remove it and add a new
-    // one), mirroring the MAPPS-231 credentials flow. `rel_adding` drives the
+    // one), mirroring the credentials flow. `rel_adding` drives the
     // add modal; `confirming_rel_delete` holds the id of the relationship
     // pending a delete confirmation.
     let mut rel_adding = use_signal(|| false);
@@ -2706,7 +2705,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
 
     let mut confirming_rel_delete = use_signal(|| Option::<uuid::Uuid>::None);
     let mut rel_deleting = use_signal(|| false);
-    // MAPPS-574: the server's reason for refusing this removal.
+    // The server's reason for refusing this removal.
     let mut rel_delete_error = use_signal(String::new);
 
     // SPEC-13.6.5: ignore a second submit while a prior delete is in flight.
@@ -2721,7 +2720,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             #[cfg(feature = "app")]
             {
                 let path = format!("/assets/{id}");
-                // MAPPS-574: report the refusal instead of discarding it. The
+                // Report the refusal instead of discarding it. The
                 // old `.is_ok()` closed the dialog on failure and said nothing,
                 // so a server that declined and a button that did nothing
                 // looked identical.
@@ -2745,14 +2744,14 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
 
     let snapshot = asset_resource.read_unchecked().clone();
     let is_loading = snapshot.is_none();
-    // MAPPS-357: the primary asset fetch resolved but failed (Some(None)),
+    // The primary asset fetch resolved but failed (Some(None)),
     // distinct from still-loading (None) and from a real asset (Some(Some)).
     let fetch_failed = matches!(&snapshot, Some(None));
     let asset = snapshot.flatten();
     let relationships = rel_resource.read_unchecked().clone().unwrap_or_default();
     let config_items = cfg_resource.read_unchecked().clone().unwrap_or_default();
     let credentials = cred_resource.read_unchecked().clone().unwrap_or_default();
-    // MAPPS-304: project the audit Resource into a three-way render state:
+    // Project the audit Resource into a three-way render state:
     // `Loading` (resource still in flight), `Ready(Vec)` (fetched - may be
     // empty), `Err(String)` (fetch failed - render a recoverable message,
     // not a misleading "No history yet").
@@ -2779,7 +2778,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
         _ => false,
     };
     let edited_label = if was_edited {
-        // MAPPS-304: read the most recent audit entry through the new
+        // Read the most recent audit entry through the new
         // `AuditPanelState`. `Failed` and `Loading` fall through to
         // `None` so the "Edited by X" label is hidden rather than
         // wrong - the panel itself shows the real failure.
@@ -2817,7 +2816,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
     };
     use_page_title(&header_title);
 
-    // MAPPS-357: a failed primary load while the server is flagged down is an
+    // A failed primary load while the server is flagged down is an
     // outage, not a missing asset - render the honest unavailable state (which
     // keeps the nav + banner) instead of the "Could not load this asset"
     // notice. A fetch that fails while still reachable (a 404 / 4xx) keeps that
@@ -2851,8 +2850,8 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
         PageHeader {
             title: "{header_title}",
             subtitle: "Configuration item",
-            // PMS-745: a route back to the list, matching ContractDetailPage.
-            // AssetNewPage already carried one (MAPPS-294); the detail page was
+            // A route back to the list, matching ContractDetailPage.
+            // AssetNewPage already carried one; the detail page was
             // missed in that pass.
             breadcrumbs: rsx! {
                 crate::components::Breadcrumbs {
@@ -2865,7 +2864,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                 if can_report_issue {
                     Button {
                         variant: ButtonVariant::Secondary,
-                        // MAPPS-357 parity: block issue reporting while the server is down.
+                        // Block issue reporting while the server is down.
                         // SPEC-13.4.9: disable while the server is unreachable.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't report an issue while the server is unreachable".to_string()),
@@ -2883,7 +2882,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: *deleting.read(),
-                    // MAPPS-357: block delete while the server is down.
+                    // Block delete while the server is down.
                     // SPEC-13.4.9: disable while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
@@ -2898,7 +2897,6 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
         }
 
         if is_loading {
-            // PMS-353
             crate::components::DetailSkeleton {}
         } else if asset.is_none() {
             Card {
@@ -2923,7 +2921,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                 let tag = a.asset_tag.clone().unwrap_or_else(dash);
                 let warranty = fmt_date(&a.warranty_expiry);
                 let warranty_iso = a.warranty_expiry.clone().unwrap_or_default();
-                // MAPPS-305: derive a "Needs refresh" cue from the warranty
+                // Derive a "Needs refresh" cue from the warranty
                 // date. Expired (date < today) is "Expired"; within 30 days
                 // is "Expires soon". Both signal a refresh / replacement
                 // candidate without an admin having to spreadsheet-sweep
@@ -2946,14 +2944,14 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                     e_warranty.set(a_edit.warranty_expiry.clone().unwrap_or_default());
                     e_purchase.set(a_edit.purchase_date.clone().unwrap_or_default());
                     e_itil_stage.set(a_edit.itil_lifecycle_stage.clone().unwrap_or_default());
-                    // PMS-473: seed the CMDB expansion fields.
+                    // Seed the CMDB expansion fields.
                     e_assigned_user.set(
                         a_edit
                             .assigned_user_id
                             .map(|u| u.to_string())
                             .unwrap_or_default(),
                     );
-                    // MAPPS-1071: seed the "Issued to" mode from the row.
+                    // Seed the "Issued to" mode from the row.
                     // A row with `contact_id` set opens on Contact; everything
                     // else opens on Staff (including a Staff row and an
                     // unassigned row, both edited through the staff picker).
@@ -2996,7 +2994,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                 actions: rsx! {
                                     Button {
                                         variant: ButtonVariant::Secondary,
-                                        // MAPPS-357: block edit while the server is down.
+                                        // Block edit while the server is down.
                                         disabled: !can_mutate,
                                         title: (!can_mutate).then(|| "Can't edit while the server is unreachable".to_string()),
                                         onclick: open_edit,
@@ -3032,12 +3030,12 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                         dt { class: "text-sm text-muted", "Asset Tag" }
                                         dd { class: "mt-1 font-mono text-sm", "{tag}" }
                                     }
-                                    // PMS-454: CMDB expansion fields. Each
+                                    // CMDB expansion fields. Each
                                     // renders only when populated so an
                                     // older asset that pre-dates the
                                     // migration does not show a row of
                                     // empty "-" placeholders.
-                                    // MAPPS-1071: the row renders either the contact
+                                    // The row renders either the contact
                                     // name (an asset issued to a client contact) or
                                     // the staff name, whichever the server resolved.
                                     // Nothing when neither is set, matching the "no
@@ -3108,14 +3106,14 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                 }
                             }
 
-                            // Relationships (MAPPS-233: add/remove UI,
+                            // Relationships (add/remove UI,
                             // mirroring the Credentials card below).
                             Card {
                                 title: "Relationships",
                                 actions: rsx! {
                                     Button {
                                         variant: ButtonVariant::Secondary,
-                                        // MAPPS-357 parity: block adding while the server is down.
+                                        // Block adding while the server is down.
                                         disabled: !can_mutate,
                                         title: (!can_mutate).then(|| "Can't add a relationship while the server is unreachable".to_string()),
                                         onclick: move |_| {
@@ -3157,7 +3155,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                         if let Some(rid) = rid {
                                                             Button {
                                                                 variant: ButtonVariant::Danger,
-                                                                // MAPPS-357 parity: block removal while the server is down.
+                                                                // Block removal while the server is down.
                                                                 // SPEC-13.4.9: disable while the server is unreachable.
                                                                 disabled: !can_mutate,
                                                                 title: (!can_mutate).then(|| "Can't remove a relationship while the server is unreachable".to_string()),
@@ -3173,7 +3171,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                 }
                             }
 
-                            // PMS-344: tickets that reference this
+                            // Tickets that reference this
                             // asset. Click-through to the ticket
                             // detail page; the asset detail and the
                             // ticket detail both surface the link
@@ -3218,7 +3216,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                 }
                             }
 
-                            // MAPPS-232: configuration items are crypto-vault
+                            // Configuration items are crypto-vault
                             // secrets surfaced on demand through the audited
                             // `GET /configuration-items/{id}` reveal, exactly
                             // like the Credentials card below. The server
@@ -3278,7 +3276,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                 actions: rsx! {
                                     Button {
                                         variant: ButtonVariant::Secondary,
-                                        // MAPPS-357: block adding a credential while the server is down.
+                                        // Block adding a credential while the server is down.
                                         disabled: !can_mutate,
                                         title: (!can_mutate).then(|| "Can't add a credential while the server is unreachable".to_string()),
                                         onclick: move |_| {
@@ -3336,7 +3334,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                                 }
                                                                 Button {
                                                                     variant: ButtonVariant::Danger,
-                                                                    // MAPPS-357: block credential removal while the server is down.
+                                                                    // Block credential removal while the server is down.
                                                                     disabled: !can_mutate,
                                                                     title: (!can_mutate).then(|| "Can't remove a credential while the server is unreachable".to_string()),
                                                                     onclick: move |_| confirming_cred_delete.set(Some(crid)),
@@ -3370,7 +3368,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                         span { class: "text-muted", "Status" }
                                         Badge { variant: status_variant, "{status_label}" }
                                     }
-                                    // PMS-476: ITIL CI lifecycle
+                                    // ITIL CI lifecycle
                                     // stage. Shown only when
                                     // populated so an asset that
                                     // pre-dates the column stays
@@ -3391,7 +3389,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                     time { datetime: "{warranty_iso}", "{warranty}" }
                                                 }
                                             }
-                                            // MAPPS-305: surface the refresh cue.
+                                            // Surface the refresh cue.
                                             match warranty_status {
                                                 WarrantyRefreshStatus::Expired => rsx! {
                                                     Badge {
@@ -3429,7 +3427,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                         p { class: "text-sm text-subtle italic", "Loading…" }
                                     },
                                     AuditPanelState::Failed(ref e) => rsx! {
-                                        // MAPPS-304: a real failure (403, network, etc.)
+                                        // A real failure (403, network, etc.)
                                         // no longer rendered as "No history yet". The
                                         // user knows to retry; admins know the gate
                                         // applies.
@@ -3474,7 +3472,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             }
         }
 
-        // PMS-185 edit modal.
+        // Edit modal.
         {
             let mut asset_res = asset_resource;
             let mut audit_res = audit_resource;
@@ -3498,9 +3496,9 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                 }
                 let save_id = save_id.clone();
                 spawn(async move {
-                    // Mirror the create-form validation (MAPPS-238/216):
+                    // Mirror the create-form validation:
                     // reject a blank or over-long name and over-long optional
-                    // fields before the PUT. PMS-518: validate all of them and
+                    // fields before the PUT. Validate all of them and
                     // report every failure at once in its own inline slot, then
                     // focus the first invalid field.
                     // SPEC-13.5.3: name required+255 cap; manufacturer, model
@@ -3559,7 +3557,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                         "purchase_date".into(),
                         serde_json::json!(opt_str(&e_purchase())),
                     );
-                    // PMS-476: ITIL CI lifecycle stage. Free-text
+                    // ITIL CI lifecycle stage. Free-text
                     // so a tenant can coin a stage; the server
                     // takes it verbatim and renders it on the
                     // detail page beside Status.
@@ -3567,13 +3565,13 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                         "itil_lifecycle_stage".into(),
                         serde_json::json!(opt_str(&e_itil_stage())),
                     );
-                    // PMS-473: CMDB expansion fields. UUID-shaped
+                    // CMDB expansion fields. UUID-shaped
                     // fields parse to JSON null when the signal
                     // is empty so the server clears the column;
                     // a malformed UUID is sent verbatim so the
                     // server validator surfaces the 422 instead
                     // of the client silently swallowing it.
-                    // MAPPS-1071: send both ids, mutually exclusive by mode.
+                    // Send both ids, mutually exclusive by mode.
                     // Staff mode sends `assigned_user_id` and clears
                     // `contact_id`; Contact mode is the inverse. An
                     // unassigned asset is Staff mode with an empty id, which
@@ -3605,7 +3603,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                         serde_json::json!(opt_str(&e_in_transit())),
                     );
                     let body = serde_json::Value::Object(body);
-                    // MAPPS-304: the modal previously used the
+                    // The modal previously used the
                     // string-returning `put_authed` which collapses
                     // "request succeeded but the response body
                     // could not be decoded" into the same `Err`
@@ -3667,7 +3665,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                         }
                         Button {
                             variant: ButtonVariant::Primary,
-                            // MAPPS-357: block the save PUT while the server is down.
+                            // Block the save PUT while the server is down.
                             disabled: e_submitting() || !can_mutate,
                             loading: e_submitting(),
                             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
@@ -3758,7 +3756,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                 oninput: move |e: FormEvent| e_warranty.set(e.value()),
                             }
                         }
-                        // PMS-476: ITIL CI lifecycle stage. Free
+                        // ITIL CI lifecycle stage. Free
                         // text so a tenant can coin a stage; the
                         // help line suggests the standard set.
                         Input {
@@ -3769,14 +3767,14 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                             value: "{e_itil_stage}",
                             oninput: move |e: FormEvent| e_itil_stage.set(e.value()),
                         }
-                        // PMS-473: CMDB expansion fields. The
+                        // CMDB expansion fields. The
                         // assigned-user picker is a Select built
                         // from the already-cached `users_resource`
                         // so an inline edit doesn't fire a fresh
                         // /auth/users fetch. Other fields are
                         // text / date inputs because the values
                         // are free-form network identifiers.
-                        // MAPPS-1071: "Issued to" is a two-mode picker.
+                        // "Issued to" is a two-mode picker.
                         // The radio chooses Staff or Contact; the Select
                         // beneath lists the chosen plane. Switching the
                         // mode clears the id for the other side so the
@@ -3911,7 +3909,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             }
         }
 
-        // MAPPS-231: confirm before removing a credential, mirroring the
+        // Confirm before removing a credential, mirroring the
         // asset Delete confirmation. The DELETE fires from `on_confirm`.
         {
             let mut cred_res = cred_resource;
@@ -3941,7 +3939,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                             #[cfg(feature = "app")]
                             {
                                 let path = format!("/credentials/{crid}");
-                                // MAPPS-574: report the refusal rather than
+                                // Report the refusal rather than
                                 // closing on it. The old `.is_ok()` left the
                                 // dialog gone and the row still there.
                                 // SPEC-13.5.5, SPEC-13.7.1: DELETE /credentials/{id};
@@ -3969,7 +3967,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             }
         }
 
-        // MAPPS-231: add-credential modal. POSTs to the vault create
+        // Add-credential modal. POSTs to the vault create
         // endpoint, then refreshes the credentials list and audit log.
         {
             let mut cred_res = cred_resource;
@@ -3985,7 +3983,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                 nc_username_err.set(String::new());
                 nc_password_err.set(String::new());
                 nc_error.set(String::new());
-                // PMS-518: validate every required field through the shared
+                // Validate every required field through the shared
                 // FormGuard so all failures surface at once (each in its own
                 // inline slot) and the first invalid field is focused. Name
                 // keeps its bespoke validator (length cap + the trimmed value
@@ -4088,7 +4086,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                         }
                         Button {
                             variant: ButtonVariant::Primary,
-                            // MAPPS-357: block the credential POST while the server is down.
+                            // Block the credential POST while the server is down.
                             disabled: nc_submitting() || !can_mutate,
                             loading: nc_submitting(),
                             title: (!can_mutate).then(|| "Can't add a credential while the server is unreachable".to_string()),
@@ -4170,7 +4168,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             }
         }
 
-        // MAPPS-233: confirm before removing a relationship, mirroring the
+        // Confirm before removing a relationship, mirroring the
         // credential Remove confirmation. The DELETE fires from `onconfirm`.
         {
             let mut rel_res = rel_resource;
@@ -4200,7 +4198,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                             #[cfg(feature = "app")]
                             {
                                 let path = format!("/asset-relationships/{rid}");
-                                // MAPPS-574: report the refusal rather than
+                                // Report the refusal rather than
                                 // closing on it. The old `.is_ok()` left the
                                 // dialog gone and the row still there.
                                 // SPEC-13.5.5, SPEC-13.7.1: DELETE /asset-relationships/{id};
@@ -4228,7 +4226,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             }
         }
 
-        // MAPPS-233: add-relationship modal. POSTs to the relationships
+        // Add-relationship modal. POSTs to the relationships
         // create endpoint, then refreshes the relationships list and audit
         // log. The related (child) asset is picked via the shared
         // AssetPicker; relationship_type is one of the server's known kinds
@@ -4321,7 +4319,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                         }
                         Button {
                             variant: ButtonVariant::Primary,
-                            // MAPPS-357 parity: block the POST while the server is down.
+                            // Block the POST while the server is down.
                             disabled: nr_submitting() || !can_mutate,
                             loading: nr_submitting(),
                             title: (!can_mutate).then(|| "Can't add a relationship while the server is unreachable".to_string()),
@@ -4373,7 +4371,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             }
         }
 
-        // MAPPS-607: Report an issue modal. Posts
+        // Report an issue modal. Posts
         // `POST /assets/{id}/report-issue` with the entered summary +
         // description; the server creates a ticket pre-linked to this
         // asset and returns it. On success we navigate to that ticket's
@@ -4690,7 +4688,7 @@ mod dsl_tests {
             "company:\"Nowhere Inc\"",
             &[("AcmeCorp".to_string(), uuid::Uuid::new_v4())],
         );
-        // MAPPS-1064: the token still lands in `q` so the fetch stays
+        // The token still lands in `q` so the fetch stays
         // non-empty, AND the typed name comes back in `unresolved` so
         // the page can surface a quiet hint.
         assert_eq!(q, "company:\"Nowhere Inc\"");
@@ -4698,7 +4696,7 @@ mod dsl_tests {
         assert_eq!(unresolved, vec!["Nowhere Inc".to_string()]);
     }
 
-    /// MAPPS-1064: a resolved token and an unresolved one in the same
+    /// A resolved token and an unresolved one in the same
     /// input split cleanly - one pill, one unresolved entry, and the
     /// free text leaves the unresolved token in `q` so the fetch is
     /// not empty.
@@ -4723,7 +4721,7 @@ mod dsl_tests {
 }
 
 #[cfg(test)]
-mod mapps1106_legacy_company_id_tests {
+mod legacy_company_id_tests {
     use super::{build_legacy_assets_path, FilterPill};
 
     fn company_id_params(path: &str) -> Vec<&str> {
@@ -4757,7 +4755,7 @@ mod mapps1106_legacy_company_id_tests {
 }
 
 #[cfg(test)]
-mod mapps1037_audit_actor_tests {
+mod audit_actor_tests {
     use super::{audit_actor, AuditEntry, UserOpt};
 
     fn entry(json: &str) -> AuditEntry {
@@ -4812,10 +4810,10 @@ mod mapps1037_audit_actor_tests {
     }
 }
 
-/// MAPPS-1038: the Company column and the detail panel read the name the
+/// The Company column and the detail panel read the name the
 /// response carried, not a join against a separately fetched company list.
 #[cfg(test)]
-mod mapps1038_company_tests {
+mod company_tests {
     use super::{asset_company, RemoteAsset, NO_COMPANY};
 
     fn asset(json: &str) -> RemoteAsset {

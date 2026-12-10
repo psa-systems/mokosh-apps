@@ -47,7 +47,7 @@ pub struct ModalProps {
     onclose: EventHandler<()>,
     /// Optional footer actions
     footer: Option<Element>,
-    /// PMS-763: optional chrome between the header and the scrolling body,
+    /// Optional chrome between the header and the scrolling body,
     /// pinned the way they are. For a tab bar or anything else that has to stay
     /// put while the content moves under it.
     ///
@@ -98,7 +98,7 @@ fn ModalDialog(
 ) -> Element {
     // Restore focus to the control that opened the modal. Capture the active
     // element on the first render, before the dialog steals focus on mount, and
-    // restore it when this component unmounts (any close path). MAPPS-511: both
+    // restore it when this component unmounts (any close path). Both
     // hosts do this now - the desktop parks the element in its webview under
     // the token rather than reading it back into Rust.
     // SPEC-5.61.2: focus is restored on unmount, whichever path closed the dialog.
@@ -116,7 +116,7 @@ fn ModalDialog(
 /// Split out of [`ModalDialog`] so the layout can be rendered in a host test.
 /// `ModalDialog` records the focused element to restore focus on close, which
 /// needs a document to record from and a host test has none, so the dialog as a
-/// whole is not what the host test renders. The structure is what PMS-763 was
+/// whole is not what the host test renders. The structure is what the pinned tab bar bug was
 /// about, so the structure is what the tests get to see - the real one, not a
 /// copy of it.
 #[component]
@@ -160,7 +160,7 @@ fn ModalChrome(
                     // body scrolls. Keeps large modals usable on small screens with
                     // no double-axis scroll.
                     //
-                    // MAPPS-1006: no `transform` here. A non-`none` `transform`
+                    // No `transform` here. A non-`none` `transform`
                     // (even the identity one Tailwind's `transform` utility
                     // produces) makes this panel the containing block for any
                     // `position: fixed` descendant, which is exactly what a
@@ -169,7 +169,7 @@ fn ModalChrome(
                     // instead of the viewport. Dropping `transform` lets a
                     // nested modal anchor to the viewport again.
                     class: "relative flex flex-col max-h-[90vh] overflow-hidden rounded-lg bg-raised text-left shadow-xl transition-all sm:my-8 w-full {size_class}",
-                    // PMS-369: Esc cancels. Focus the dialog on mount so the
+                    // Esc cancels. Focus the dialog on mount so the
                     // keydown lands here even before the user clicks anything;
                     // keydown from any focused control inside also bubbles up.
                     // SPEC-5.61.8: capped flex column; SPEC-5.61.10: no transform class.
@@ -182,7 +182,7 @@ fn ModalChrome(
                         move |e: MountedEvent| {
                             let title = title.clone();
                             spawn(async move {
-                                // MAPPS-1246: a dialog that did not take focus
+                                // A dialog that did not take focus
                                 // also does not get the Escape key, so say so.
                                 if let Err(err) = e.set_focus(true).await {
                                     tracing::warn!("dialog {title:?} could not take focus: {err:?}");
@@ -193,7 +193,7 @@ fn ModalChrome(
                     onkeydown: move |e: KeyboardEvent| {
                         // SPEC-5.61.5: Escape closes only the innermost modal.
                         if e.key() == Key::Named(NamedKey::Escape) {
-                            // MAPPS-1006: a nested modal's own `ModalChrome`
+                            // A nested modal's own `ModalChrome`
                             // sits inside this one's DOM subtree, so this
                             // keydown would otherwise bubble up from it and
                             // close both on a single Esc. Stop it here so Esc
@@ -220,7 +220,7 @@ fn ModalChrome(
                         }
                     }
 
-                    // PMS-763: chrome between the header and the body, pinned
+                    // Chrome between the header and the body, pinned
                     // like both of them. Outside the scrolling region on
                     // purpose: a tab bar that lives inside it has to be made to
                     // hover over its own container, and whatever it fails to
@@ -271,13 +271,13 @@ pub struct ConfirmDialogProps {
     /// Loading state
     #[props(default = false)]
     loading: bool,
-    /// PMS-369: type-to-confirm gate for catastrophic / cascading deletes.
+    /// Type-to-confirm gate for catastrophic / cascading deletes.
     /// When non-empty, the destructive button stays disabled until the user
     /// types this exact phrase (e.g. the company name). Empty (default) = a
     /// plain one-click confirm, which is enough for non-cascading deletes.
     #[props(default)]
     confirm_phrase: String,
-    /// MAPPS-574: why the confirmed action did not happen, rendered inside the
+    /// Why the confirmed action did not happen, rendered inside the
     /// dialog. Empty (default) = nothing to report.
     ///
     /// The dialog is the right home for it rather than a banner on the page
@@ -287,18 +287,18 @@ pub struct ConfirmDialogProps {
     /// onto with no obvious link to what they did.
     #[props(default)]
     error: String,
-    /// MAPPS-577: extra content between the message and the phrase input.
+    /// Extra content between the message and the phrase input.
     /// Used to show what the action would affect BEFORE the name is typed,
     /// rather than reporting it as a refusal afterwards.
     #[props(default)]
     body: Option<Element>,
-    /// MAPPS-577: the action cannot succeed, so the dialog does not pretend it
+    /// The action cannot succeed, so the dialog does not pretend it
     /// can. The phrase gate and the confirm button are both withheld: asking
     /// somebody to type a company name to enable a button that will be refused
     /// is the wasted effort this flag exists to remove.
     #[props(default = false)]
     blocked: bool,
-    /// MAPPS-1014: the confirm button is kept rendered but disabled, for the
+    /// The confirm button is kept rendered but disabled, for the
     /// case where the caller has an in-dialog form the user has not yet
     /// filled in (e.g. the Send dialog's required note for `other`). The
     /// `blocked` flag withholds the button entirely, which is the wrong tool
@@ -306,7 +306,7 @@ pub struct ConfirmDialogProps {
     /// action with an alternative.
     #[props(default = false)]
     confirm_disabled: bool,
-    /// MAPPS-577: an alternative action in the footer, for the case where the
+    /// An alternative action in the footer, for the case where the
     /// destructive one is refused and there IS something useful to do instead.
     #[props(default)]
     alternative: Option<Element>,
@@ -316,7 +316,7 @@ pub struct ConfirmDialogProps {
     oncancel: EventHandler<()>,
 }
 
-/// PMS-369: does the typed text satisfy the type-to-confirm gate? An empty
+/// Does the typed text satisfy the type-to-confirm gate? An empty
 /// `required` means no gate (always satisfied). Otherwise the typed text must
 /// match after trimming, case-insensitively, so " acme corp " passes for
 /// "Acme Corp".
@@ -328,7 +328,7 @@ pub fn confirm_phrase_satisfied(typed: &str, required: &str) -> bool {
 
 /// Confirmation dialog component.
 ///
-/// MAPPS-574: the open dialog is a child component, for the same reason
+/// The open dialog is a child component, for the same reason
 /// [`Modal`] splits out [`ModalDialog`]. The type-to-confirm phrase is state
 /// that must not outlive the dialog it belongs to, and `ConfirmDialog` itself
 /// does not unmount when the dialog closes - the caller keeps it mounted and
@@ -390,12 +390,12 @@ fn OpenConfirmDialog(
         ButtonVariant::Primary
     };
 
-    // PMS-369: type-to-confirm. `typed` tracks the gate input; the destructive
+    // Type-to-confirm. `typed` tracks the gate input; the destructive
     // button is disabled until it matches `confirm_phrase`. A non-matching
     // (or empty) phrase keeps the button disabled, so a different entity's
     // name never carries over an enabled state.
     let mut typed = use_signal(String::new);
-    // MAPPS-577: no gate when the action is refused. There is nothing for the
+    // No gate when the action is refused. There is nothing for the
     // phrase to unlock.
     // SPEC-5.62.5: the phrase gate is active only for an unblocked, non-blank phrase.
     let gated = !blocked && !confirm_phrase.trim().is_empty();
@@ -422,7 +422,7 @@ fn OpenConfirmDialog(
                     disabled: loading,
                     "{cancel_text}"
                 }
-                // MAPPS-577: withheld entirely when the action is refused,
+                // Withheld entirely when the action is refused,
                 // rather than rendered disabled. A greyed-out Delete invites
                 // the user to work out what would enable it; absent, the
                 // alternative beside it is the obvious next move.
@@ -443,7 +443,7 @@ fn OpenConfirmDialog(
             if let Some(body) = body {
                 div { class: "mt-3", {body} }
             }
-            // MAPPS-574: why the last attempt did not happen. Above the phrase
+            // Why the last attempt did not happen. Above the phrase
             // input, so the reason and the control the user is about to reuse
             // are read in that order. `ErrorBanner` carries `role="alert"`, so
             // a refusal arriving into an already-open dialog is announced
@@ -465,7 +465,7 @@ fn OpenConfirmDialog(
                         class: "w-full rounded-md border border-line bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500",
                         value: "{typed}",
                         autocomplete: "off",
-                        // MAPPS-582: raw input. An invisible character pasted
+                        // Raw input. An invisible character pasted
                         // with the phrase would leave the confirm button dead
                         // with the right words on screen.
                         // SPEC-5.62.5: invisible characters never enter the typed phrase.
@@ -490,8 +490,8 @@ pub enum AlertType {
 }
 
 impl AlertType {
-    /// The dismiss button's focus ring, in the alert's own colour
-    /// (MAPPS-1246). Whole class names, so Tailwind's scan finds each one.
+    /// The dismiss button's focus ring, in the alert's own colour.
+    /// Whole class names, so Tailwind's scan finds each one.
     fn dismiss_ring_class(&self) -> &'static str {
         match self {
             AlertType::Info => "focus:ring-offset-blue-50 focus:ring-blue-600 dark:focus:ring-offset-blue-900 dark:focus:ring-blue-400",
@@ -505,28 +505,28 @@ impl AlertType {
         match self {
             AlertType::Info => (
                 "bg-blue-50 dark:bg-blue-900/20",
-                // MAPPS-444: decorative icon, and 400 already clears AA on the
+                // Decorative icon, and 400 already clears AA on the
                 // dark surface, so it needs no dark pair.
                 "text-blue-400", // theme-guard-allow
                 "text-blue-700 dark:text-blue-300",
             ),
             AlertType::Success => (
                 "bg-green-50 dark:bg-green-900/20",
-                // MAPPS-444: decorative icon, and 400 already clears AA on the
+                // Decorative icon, and 400 already clears AA on the
                 // dark surface, so it needs no dark pair.
                 "text-green-400", // theme-guard-allow
                 "text-green-700 dark:text-green-300",
             ),
             AlertType::Warning => (
                 "bg-yellow-50 dark:bg-yellow-900/20",
-                // MAPPS-444: decorative icon, and 400 already clears AA on the
+                // Decorative icon, and 400 already clears AA on the
                 // dark surface, so it needs no dark pair.
                 "text-yellow-400", // theme-guard-allow
                 "text-yellow-700 dark:text-yellow-300",
             ),
             AlertType::Error => (
                 "bg-red-50 dark:bg-red-900/20",
-                // MAPPS-444: decorative icon, and 400 already clears AA on the
+                // Decorative icon, and 400 already clears AA on the
                 // dark surface, so it needs no dark pair.
                 "text-red-400", // theme-guard-allow
                 "text-red-700 dark:text-red-300",
@@ -593,7 +593,7 @@ pub fn Alert(props: AlertProps) -> Element {
                     div { class: "ml-auto pl-3",
                         IconButton {
                             label: "Dismiss notification",
-                            // MAPPS-1246: the focus ring follows the alert's
+                            // The focus ring follows the alert's
                             // own colour; it was green for every type.
                             class: "-mx-1.5 -my-1.5 rounded-md p-1.5 inline-flex {text_class} hover:bg-surface-2 focus:outline-none focus:ring-2 focus:ring-offset-2 {props.alert_type.dismiss_ring_class()}",
                             onclick: move |_| props.ondismiss.call(()),
@@ -628,14 +628,14 @@ pub struct Toast {
     pub toast_type: AlertType,
     pub message: String,
     pub title: Option<String>,
-    /// MAPPS-312: auto-dismiss timeout in milliseconds. `None` keeps
+    /// Auto-dismiss timeout in milliseconds. `None` keeps
     /// the toast sticky until the user clicks the dismiss button -
     /// the right behaviour for Warning / Error toasts where the user
     /// must see the failure even if they tabbed away. Success / Info
     /// toasts default to ~5s so the stack does not pile up across a
     /// normal session.
     pub auto_dismiss_ms: Option<u32>,
-    /// MAPPS-1114: optional "Retry" affordance for Error toasts. When
+    /// Optional "Retry" affordance for Error toasts. When
     /// `Some`, the toast renders a small Retry link; clicking it
     /// dismisses this toast and invokes the handler. The caller is
     /// responsible for re-pushing a toast on a second failure, so a
@@ -677,7 +677,7 @@ struct ToastRowProps {
     ondismiss: EventHandler<String>,
 }
 
-/// MAPPS-312: one toast row, owning a per-toast auto-dismiss timer.
+/// One toast row, owning a per-toast auto-dismiss timer.
 /// Splitting the row into its own component is what lets `use_effect`
 /// scope to a single id - a `use_effect` in `ToastContainer` would
 /// fire once per toast list change and either spawn duplicates or
@@ -723,7 +723,7 @@ fn ToastRow(props: ToastRowProps) -> Element {
             }
             if let Some(retry) = retry_handler {
                 // SPEC-5.63.6: dismiss first, then retry.
-                // MAPPS-1114: retry chip rendered under the Alert so a
+                // Retry chip rendered under the Alert so a
                 // failed save or load is actionable from the toast itself.
                 // Dismiss first so a repeat failure can push a fresh toast.
                 div { class: "mt-1 flex justify-end",
@@ -742,10 +742,10 @@ fn ToastRow(props: ToastRowProps) -> Element {
     }
 }
 
-/// MAPPS-1246: the dismiss ring follows the alert type, and a dialog that
+/// The dismiss ring follows the alert type, and a dialog that
 /// cannot take focus is logged.
 #[cfg(test)]
-mod mapps_1246_tests {
+mod alert_ring_and_focus_tests {
     use super::AlertType;
 
     #[test]
@@ -764,7 +764,7 @@ mod mapps_1246_tests {
             );
         }
         let src = include_str!("modal.rs");
-        let code = &src[..src.find("mod mapps_1246_tests").unwrap()];
+        let code = &src[..src.find("mod alert_ring_and_focus_tests").unwrap()];
         assert!(
             !code.contains("focus:ring-offset-2 focus:ring-offset-green-50 focus:ring-green-600\"")
         );
@@ -773,7 +773,7 @@ mod mapps_1246_tests {
     #[test]
     fn a_dialog_that_cannot_take_focus_is_logged() {
         let src = include_str!("modal.rs");
-        let code = &src[..src.find("mod mapps_1246_tests").unwrap()];
+        let code = &src[..src.find("mod alert_ring_and_focus_tests").unwrap()];
         assert!(!code.contains("let _ = e.set_focus(true).await;"));
         assert!(code.contains("dialog {title:?} could not take focus: {err:?}"));
     }
@@ -784,7 +784,7 @@ mod tests {
     use super::confirm_phrase_satisfied;
     use super::*;
 
-    /// PMS-763: a modal whose chrome includes a tab bar. Rendered through the
+    /// A modal whose chrome includes a tab bar. Rendered through the
     /// REAL [`ModalChrome`], so the test moves when the component does.
     #[component]
     fn WithSubheader() -> Element {
@@ -811,7 +811,7 @@ mod tests {
         }
     }
 
-    /// PMS-763 regression: the request-form builder's tab bar used to be a
+    /// Regression: the request-form builder's tab bar used to be a
     /// `sticky` element at the top of the scrolling body, and a sticky box is
     /// constrained by the scrollport inset by the scroll container's padding.
     /// It therefore parked 16px below the top of the visible area and the field
@@ -863,7 +863,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-787: every `ModalChrome` dialog announces itself as a named modal
+    /// Every `ModalChrome` dialog announces itself as a named modal
     /// dialog. `aria-labelledby` must resolve to an id that actually exists on
     /// the title, and two dialogs mounted at once must not collide on it.
     #[component]
@@ -915,7 +915,7 @@ mod tests {
         }
     }
 
-    // PMS-369: type-to-confirm gate. The destructive button is enabled only
+    // Type-to-confirm gate. The destructive button is enabled only
     // when `confirm_phrase_satisfied` returns true.
     #[test]
     fn ungated_when_required_blank() {
@@ -923,7 +923,7 @@ mod tests {
         assert!(confirm_phrase_satisfied("anything", "   "));
     }
 
-    /// MAPPS-574: a dialog whose confirmed action was refused. Rendered
+    /// A dialog whose confirmed action was refused. Rendered
     /// through the REAL `ConfirmDialog`, so the test moves when it does.
     #[component]
     fn RefusedDialog() -> Element {
@@ -977,7 +977,7 @@ mod tests {
         dioxus_ssr::render(&dom)
     }
 
-    /// MAPPS-574: the server's reason for refusing reaches the user. Before
+    /// The server's reason for refusing reaches the user. Before
     /// this, the company delete ran `.is_ok()` on the result and a refused
     /// delete closed the dialog saying nothing at all, so the reason was
     /// visible only in devtools.
@@ -1021,7 +1021,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-574: closing renders nothing, which is what makes the phrase state
+    /// Closing renders nothing, which is what makes the phrase state
     /// unable to survive into the next open. Pinned as behaviour so the
     /// early-return cannot be "simplified" back into passing `open` down.
     #[test]
@@ -1058,7 +1058,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-577: a refused action offers no gate and no confirm button.
+    /// A refused action offers no gate and no confirm button.
     ///
     /// Rendered through the REAL `ConfirmDialog`. Asking somebody to type a
     /// company name to enable a button that will be refused is exactly the

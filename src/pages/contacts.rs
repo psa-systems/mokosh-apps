@@ -1786,7 +1786,7 @@ fn parse_contact_type(raw: &str) -> Result<ContactType, String> {
 /// optional leading `+` then 2-15 digits, the first 1-9. Returns the normalized
 /// value or an inline error message. `label` names the field in the message.
 /// Validate the required company name, mirroring the server's
-/// `validate_company_name` rule (PMS / b3 work): trim, reject empty or
+/// `validate_company_name` rule: trim, reject empty or
 /// whitespace-only input, and reject control characters. On success returns the
 /// trimmed name so the client surfaces the "Company name is required" cue inline
 /// before any request instead of bouncing off an opaque server 422.
@@ -9946,8 +9946,8 @@ mod validation_tests {
     fn website_normalizes_a_scheme_less_host() {
         // a bare domain gets the scheme the product wants.
         assert_eq!(
-            validate_website_field("DentalArtsPractice.com").unwrap(),
-            Some("https://DentalArtsPractice.com".to_string())
+            validate_website_field("ExampleCompany.com").unwrap(),
+            Some("https://ExampleCompany.com".to_string())
         );
         // Path, query and fragment survive normalization.
         assert_eq!(
@@ -10588,7 +10588,7 @@ mod contact_child_row_tests {
         assert_eq!(mirrored.len(), 1);
         assert!(mirrored[0].is_primary);
         // A freeform-only contact links nothing, so it stays on the typed path.
-        assert!(company_rows_from_remote(&[], None, Some("PugTsurani")).is_empty());
+        assert!(company_rows_from_remote(&[], None, Some("ExampleCo")).is_empty());
     }
 
     #[test]
@@ -11042,7 +11042,7 @@ mod delete_dialog_tests {
         }
         assert!(
             code.contains("deletion-preview"),
-            "what blocks a delete comes from PMS-926, so the two cannot drift"
+            "what blocks a delete comes from the server's preview, so the two cannot drift"
         );
     }
 
@@ -11120,12 +11120,12 @@ mod delete_dialog_tests {
 }
 
 #[cfg(test)]
-mod mapps597_site_wording_tests {
+mod site_wording_tests {
     const SRC: &str = include_str!("contacts.rs");
 
     fn code_only() -> String {
         let end = SRC
-            .find("mod mapps597_site_wording_tests")
+            .find("mod site_wording_tests")
             .expect("this module is part of this file");
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
@@ -11202,7 +11202,7 @@ mod mapps597_site_wording_tests {
 }
 
 #[cfg(test)]
-mod mapps614_notes_as_markdown_tests {
+mod notes_as_markdown_tests {
     use super::*;
 
     const SRC: &str = include_str!("contacts.rs");
@@ -11212,7 +11212,7 @@ mod mapps614_notes_as_markdown_tests {
     /// including its own source would match itself and pass regardless.
     fn code_only() -> String {
         let end = SRC
-            .find("mod mapps614_notes_as_markdown_tests")
+            .find("mod notes_as_markdown_tests")
             .expect("this module is part of this file");
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
@@ -11314,7 +11314,7 @@ mod mapps614_notes_as_markdown_tests {
 }
 
 #[cfg(test)]
-mod mapps568_contact_notes_tests {
+mod contact_notes_tests {
     use super::*;
 
     const SRC: &str = include_str!("contacts.rs");
@@ -11324,7 +11324,7 @@ mod mapps568_contact_notes_tests {
     /// including its own source would match itself and pass regardless.
     fn code_only() -> String {
         let end = SRC
-            .find("mod mapps568_contact_notes_tests")
+            .find("mod contact_notes_tests")
             .expect("this module is part of this file");
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
@@ -11441,12 +11441,12 @@ mod mapps568_contact_notes_tests {
 /// drives the empty state replaces it.
 // SPEC-7.5.6: enforces no .ok()-discarded fetch Result without .inspect_err.
 #[cfg(test)]
-mod mapps692_fetch_error_logging_tests {
+mod fetch_error_logging_tests {
     const SRC: &str = include_str!("contacts.rs");
 
     fn code_only() -> String {
         let end = SRC
-            .find("mod mapps692_fetch_error_logging_tests")
+            .find("mod fetch_error_logging_tests")
             .expect("this module is part of this file");
         SRC[..end]
             .lines()
@@ -12410,7 +12410,7 @@ mod shared_dto_guard_tests {
 /// footing as the 5 fields already marked (`email`, `phones`, `title`,
 /// `department`, `company_name`), so the header needs the same `LockMarker`.
 #[cfg(test)]
-mod mapps882_name_lock_marker_tests {
+mod name_lock_marker_tests {
     const SRC: &str = include_str!("contacts.rs");
 
     #[test]

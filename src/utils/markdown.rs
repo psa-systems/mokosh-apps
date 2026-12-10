@@ -833,7 +833,7 @@ pub fn block_index_at(ranges: &[std::ops::Range<usize>], byte_offset: usize) -> 
 /// Heading ids, fragment links, the comment-anchor text, task indices and
 /// the language classes.
 #[cfg(test)]
-mod mapps_1241_tests {
+mod anchor_and_task_index_tests {
     use super::*;
 
     #[test]
@@ -866,7 +866,7 @@ mod mapps_1241_tests {
     #[test]
     fn the_comments_say_the_renderer_moves_fragment_links() {
         let src = include_str!("markdown.rs");
-        let code = &src[..src.find("mod mapps_1241_tests").unwrap()];
+        let code = &src[..src.find("mod anchor_and_task_index_tests").unwrap()];
         assert!(!code.contains(concat!("AND on every `#fragment`", " href")));
         assert!(!code.contains(concat!("and so on every `#fragment`", " link")));
         assert!(code.contains("touches an `href`"));
@@ -1490,7 +1490,7 @@ Features
 
 * [ ] <span style="color:red">**REST API**</span> - @acmeworks
     - [ ] Secrets and tokens stored in Infisical
-* [x] Ticketing. **Built** (PSA-19).
+* [x] Ticketing. **Built** (TASK-19).
 
 # Build status
 
@@ -1498,7 +1498,7 @@ Verified by reading code on `main`: mokosh-server `bfeaf92e`. See https://app.ex
 
 | Issue | Area | Status |
 |---|---|---|
-| PSA-19 | Help desk | Mostly built |
+| TASK-19 | Help desk | Mostly built |
 
 ```bash
 just check   # runs the guards

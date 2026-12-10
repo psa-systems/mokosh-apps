@@ -1,7 +1,7 @@
-//! Resolve `@handle` in Markdown to a real person (MAPPS-578).
+//! Resolve `@handle` in Markdown to a real person.
 //!
 //! Authors already use mentions to assign ownership: the article that prompted
-//! MAPPS-573 carries `@acmeworks`, `@alex` and `@Dana` against checklist items.
+//! this carries `@acmeworks`, `@alex` and `@Dana` against checklist items.
 //! Rendered as literal text, a reader cannot tell whether those name a
 //! colleague or are leftovers.
 //!
@@ -24,7 +24,7 @@ pub struct Mention {
     /// What to render in the chip: the person's full name where there is one.
     pub display: String,
     /// The local part of their email address, as the server's staff directory
-    /// reports it (PMS-921). Shown on hover so a reader can see what the author
+    /// reports it. Shown on hover so a reader can see what the author
     /// actually typed.
     ///
     /// Not the address. `GET /auth/directory` returns the local part only,
@@ -113,7 +113,7 @@ pub fn resolve<'a>(handle: &str, people: &'a [Mention]) -> Option<&'a Mention> {
 ///
 /// A handle is letters, digits, `.`, `_` and `-`. A trailing `.`, `-` or `_`
 /// is excluded so `@alex.` at the end of a sentence keeps its full stop
-/// (MAPPS-1241: this said `.` or `-`; the code also trims `_`).
+/// (this said `.` or `-`; the code also trims `_`).
 pub fn handle_end(text: &str, at: usize) -> Option<usize> {
     debug_assert!(text[at..].starts_with('@'));
     // SPEC-4.70.5
@@ -144,7 +144,7 @@ pub fn handle_end(text: &str, at: usize) -> Option<usize> {
 
 /// Whether the `@` at `at` can open a handle at all.
 ///
-/// Split out of [`handle_end`] so the editor's autocomplete (MAPPS-580) applies
+/// Split out of [`handle_end`] so the editor's autocomplete applies
 /// the identical rule about what may precede an `@`. The two differ in exactly
 /// one way and it is deliberate: `handle_end` needs at least one character
 /// after the `@`, because a bare `@` is not a mention to render, while the
@@ -162,7 +162,7 @@ pub fn opens_a_handle(text: &str, at: usize) -> bool {
     !(prev.is_alphanumeric() || prev == '.' || prev == '_' || prev == '-')
 }
 
-/// An in-progress `@fragment` the caret sits inside (MAPPS-580).
+/// An in-progress `@fragment` the caret sits inside.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActiveMention {
     /// UTF-16 offset of the `@`.
@@ -300,10 +300,10 @@ fn byte_to_utf16(s: &str, target: usize) -> u32 {
     s[..target].chars().map(|c| c.len_utf16() as u32).sum()
 }
 
-/// MAPPS-1241: the handle doc names every trimmed character, and the
+/// The handle doc names every trimmed character, and the
 /// fixtures use placeholder names only.
 #[cfg(test)]
-mod mapps_1241_tests {
+mod trim_and_fixture_tests {
     use super::handle_end;
 
     #[test]
@@ -436,7 +436,7 @@ mod tests {
         assert_eq!(&text[0..end], "@alex");
     }
 
-    // MAPPS-580 ------------------------------------------------------------
+    // Autocomplete ---------------------------------------------------------
 
     fn people() -> Vec<Mention> {
         vec![

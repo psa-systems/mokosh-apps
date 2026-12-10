@@ -138,7 +138,7 @@ pub fn FolderIcon(#[props(default)] size: IconSize, #[props(default)] class: Str
     }
 }
 
-/// Path of [`UsersIcon`] (Heroicons `users`). Exported for the MAPPS-359
+/// Path of [`UsersIcon`] (Heroicons `users`). Exported for the
 /// `distinct_icons` guard (Contacts vs Team).
 pub const USERS_PATH: &str = "M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z";
 
@@ -209,7 +209,7 @@ pub fn CalendarIcon(#[props(default)] size: IconSize, #[props(default)] class: S
 }
 
 /// Truck icon (Heroicons, MIT). Used for the Dispatch nav item so the
-/// dispatch board is visually distinct from the Calendar (MAPPS-253), which
+/// dispatch board is visually distinct from the Calendar, which
 /// shares `CalendarIcon`.
 #[component]
 pub fn TruckIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
@@ -234,11 +234,11 @@ pub fn TruckIcon(#[props(default)] size: IconSize, #[props(default)] class: Stri
 }
 
 /// Path of [`DocumentIcon`] (Heroicons `document`: the plain page, no text
-/// lines). Exported so the sidebar's MAPPS-359 `distinct_icons` guard can
+/// lines). Exported so the sidebar's `distinct_icons` guard can
 /// prove the rows that used to all share this glyph now render distinct
 /// icons.
 ///
-/// MAPPS-1244: this was byte-identical to [`DOCUMENT_TEXT_PATH`], so Quotes
+/// This was byte-identical to [`DOCUMENT_TEXT_PATH`], so Quotes
 /// and Statements drew the same glyph while the sidebar test, which compares
 /// component names, passed. `document-text` stays with [`DocumentTextIcon`].
 pub const DOCUMENT_PATH: &str = "M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z";
@@ -266,7 +266,7 @@ pub fn DocumentIcon(#[props(default)] size: IconSize, #[props(default)] class: S
 }
 
 /// Path of [`CurrencyIcon`] (Heroicons `currency-dollar`). Exported for the
-/// MAPPS-359 `distinct_icons` guard (Invoices vs Payments).
+/// `distinct_icons` guard (Invoices vs Payments).
 pub const CURRENCY_PATH: &str = "M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z";
 
 #[component]
@@ -357,7 +357,7 @@ pub fn ChartIcon(#[props(default)] size: IconSize, #[props(default)] class: Stri
     }
 }
 
-// MAPPS-359: distinct per-item nav icons. Before this, six sidebar rows
+// Distinct per-item nav icons. Before this, six sidebar rows
 // reused `DocumentIcon` (Timesheets, Timesheet Approvals, Contracts, Rate
 // Cards, Audit Log, SLA Management), two reused `UsersIcon` (Contacts,
 // Team), and two reused `CurrencyIcon` (Invoices, Payments), so the rail
@@ -463,7 +463,7 @@ pub const CREDIT_CARD_PATH: &str = "M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 
 /// Primary path of [`DocumentTextIcon`] (Heroicons `document-text`).
 pub const DOCUMENT_TEXT_PATH: &str = "M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z";
 
-/// A page with lines of text. Used for the Statements nav item (MAPPS-639),
+/// A page with lines of text. Used for the Statements nav item,
 /// distinct from Quotes (`DocumentIcon`) and Timesheet Approvals
 /// (`DocumentCheckIcon`), because every sidebar row carries its own glyph.
 #[component]
@@ -494,7 +494,7 @@ pub fn DocumentTextIcon(
 /// Primary path of [`ReceiptRefundIcon`] (Heroicons `receipt-refund`).
 pub const RECEIPT_REFUND_PATH: &str = "M8.25 9.75h4.875a2.625 2.625 0 0 1 0 5.25H12M8.25 9.75 10.5 7.5M8.25 9.75 10.5 12m9-7.243V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0c1.1.128 1.907 1.077 1.907 2.185Z";
 
-/// Banknotes. Used for the Bills nav item (MAPPS-1157): every sidebar row
+/// Banknotes. Used for the Bills nav item: every sidebar row
 /// carries its own glyph and a test says so, and Credit Notes already holds
 /// the receipt.
 #[component]
@@ -520,7 +520,7 @@ pub fn BanknotesIcon(#[props(default)] size: IconSize, #[props(default)] class: 
 }
 
 /// A receipt with a return arrow. Used for the Credit Notes nav item
-/// (MAPPS-638) so it is distinct from Invoices (`CurrencyIcon`), Payments
+/// so it is distinct from Invoices (`CurrencyIcon`), Payments
 /// (`CreditCardIcon`) and the Audit Log (`ClipboardDocumentListIcon`): every
 /// sidebar row carries its own glyph, and a test says so.
 #[component]
@@ -555,8 +555,8 @@ pub fn ReceiptRefundIcon(
 /// legible side by side in the sidebar.
 pub const RECEIPT_PERCENT_PATH: &str = "M9 14.25l6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0c1.1.128 1.907 1.077 1.907 2.185ZM9.75 9h.008v.008H9.75V9Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm4.125 4.5h.008v.008h-.008V13.5Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z";
 
-/// A receipt with a percent sign. Used for the Expense Claims nav item
-/// (MAPPS-1163): every sidebar row carries its own glyph and a test says
+/// A receipt with a percent sign. Used for the Expense Claims nav item:
+/// every sidebar row carries its own glyph and a test says
 /// so, and the wallet belongs to the contact plane's Payment Methods.
 #[component]
 pub fn ReceiptPercentIcon(
@@ -589,9 +589,9 @@ pub const BANKNOTES_PATH: &str = "M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.72
 /// Primary path of [`WalletIcon`] (Heroicons `wallet`).
 pub const WALLET_PATH: &str = "M21 12a2.25 2.25 0 0 0-2.25-2.25H15a3 3 0 1 1-6 0H5.25A2.25 2.25 0 0 0 3 12m18 0v6a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 9m18 0V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v3";
 
-/// A wallet. MAPPS-782: the portal's Payment Methods entry, distinct from the
+/// A wallet. The portal's Payment Methods entry, distinct from the
 /// staff Payments row (`CreditCardIcon`) because every sidebar row carries its
-/// own glyph (MAPPS-359), and a customer's saved cards are theirs to hold
+/// own glyph, and a customer's saved cards are theirs to hold
 /// rather than a ledger of money received.
 #[component]
 pub fn WalletIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
@@ -700,7 +700,7 @@ pub fn ClipboardDocumentListIcon(
     }
 }
 
-/// Primary path of [`TableCellsIcon`]: a bordered grid. PMS-752: the Timesheets
+/// Primary path of [`TableCellsIcon`]: a bordered grid. For the Timesheets
 /// nav row, which shared `DocumentIcon` with Quotes. A timesheet IS a grid of
 /// days against hours, and a quote is genuinely a document, so the grid moved
 /// and the page stayed.
@@ -733,7 +733,7 @@ pub fn TableCellsIcon(
 }
 
 /// Primary path of [`InboxArrowDownIcon`]: an open tray with an arrow coming
-/// into it. PMS-752: the Request Forms nav row, which used to share the
+/// into it. For the Request Forms nav row, which used to share the
 /// clipboard glyph with Audit Log. A request form is something you send out and
 /// get answers back from, so "arriving in a tray" reads closer than a clipboard
 /// and, more to the point, is not the icon the row above it uses.
@@ -820,7 +820,7 @@ pub fn PlusIcon(#[props(default)] size: IconSize, #[props(default)] class: Strin
     }
 }
 
-/// Envelope. Heroicons `envelope` (outline). MAPPS-482: marks a button whose
+/// Envelope. Heroicons `envelope` (outline). Marks a button whose
 /// click makes the server email someone, so an outbound message is not
 /// indistinguishable from an action that just writes a row. Decorative beside
 /// the button's own label, so it carries no accessible name of its own.
@@ -846,7 +846,7 @@ pub fn MailIcon(#[props(default)] size: IconSize, #[props(default)] class: Strin
     }
 }
 
-/// PMS-760: reordering an item in a list, as icon-only controls.
+/// Reordering an item in a list, as icon-only controls.
 ///
 /// Added for the request-form builder, where "Move up" / "Move down" as text
 /// links were most of the noise on a field row. Paired with [`ArrowDownIcon`];
@@ -876,7 +876,7 @@ pub fn ArrowUpIcon(#[props(default)] size: IconSize, #[props(default)] class: St
 
 /// The grip on a draggable row (Heroicons `bars-2`).
 ///
-/// PMS-760: two bars rather than the six-dot grip other kits ship, because
+/// Two bars rather than the six-dot grip other kits ship, because
 /// Heroicons has no grip and inventing one would be the only hand-drawn icon in
 /// the set. It is a cursor affordance, not a control: the row it sits on is
 /// what carries the drag, and the arrow buttons beside it are what a keyboard
@@ -929,7 +929,7 @@ pub fn ArrowDownIcon(#[props(default)] size: IconSize, #[props(default)] class: 
     }
 }
 
-/// Filled up-triangle with rounded corners (MAPPS-367).
+/// Filled up-triangle with rounded corners.
 ///
 /// A weightier reorder affordance than the line [`ArrowUpIcon`], which
 /// reads as a directional indicator rather than an actuator. Paired with
@@ -1272,7 +1272,7 @@ pub fn InformationIcon(
 }
 
 /// Gear / cog. Heroicons `cog-6-tooth` (outline). Used for the Settings
-/// nav entry (MAPPS-169).
+/// nav entry.
 #[component]
 pub fn CogIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1300,7 +1300,7 @@ pub fn CogIcon(#[props(default)] size: IconSize, #[props(default)] class: String
     }
 }
 
-/// PMS-729 phase 2 §6 slice 3: light-mode indicator for the portal
+/// Light-mode indicator for the portal
 /// theme toggle. Heroicons `sun` outline.
 #[component]
 pub fn SunIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
@@ -1323,7 +1323,7 @@ pub fn SunIcon(#[props(default)] size: IconSize, #[props(default)] class: String
     }
 }
 
-/// PMS-729 phase 2 §6 slice 3: dark-mode indicator for the portal
+/// Dark-mode indicator for the portal
 /// theme toggle. Heroicons `moon` outline.
 #[component]
 pub fn MoonIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
@@ -1346,7 +1346,7 @@ pub fn MoonIcon(#[props(default)] size: IconSize, #[props(default)] class: Strin
     }
 }
 
-/// PMS-729 phase 2 §7 slice A / I14: portal search glass icon. Same
+/// Portal search glass icon. Same
 /// path the top-bar `GlobalSearch` renders inline, exposed as a
 /// reusable component so the portal sidebar can reference it.
 #[component]
@@ -1374,7 +1374,7 @@ pub fn MagnifyingGlassIcon(
     }
 }
 
-/// PMS-729 phase 2 §6 slice 3: system-follow indicator for the portal
+/// System-follow indicator for the portal
 /// theme toggle. Heroicons `computer-desktop` outline.
 #[component]
 pub fn ComputerDesktopIcon(
@@ -1399,7 +1399,7 @@ pub fn ComputerDesktopIcon(
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn BoldIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1421,7 +1421,7 @@ pub fn BoldIcon(#[props(default)] size: IconSize, #[props(default)] class: Strin
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn ItalicIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1443,7 +1443,7 @@ pub fn ItalicIcon(#[props(default)] size: IconSize, #[props(default)] class: Str
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn StrikethroughIcon(
     #[props(default)] size: IconSize,
@@ -1468,7 +1468,7 @@ pub fn StrikethroughIcon(
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn QuoteIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1490,7 +1490,7 @@ pub fn QuoteIcon(#[props(default)] size: IconSize, #[props(default)] class: Stri
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn CodeIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1512,7 +1512,7 @@ pub fn CodeIcon(#[props(default)] size: IconSize, #[props(default)] class: Strin
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn CodeBlockIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1534,7 +1534,7 @@ pub fn CodeBlockIcon(#[props(default)] size: IconSize, #[props(default)] class: 
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn LinkIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1556,7 +1556,7 @@ pub fn LinkIcon(#[props(default)] size: IconSize, #[props(default)] class: Strin
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn BulletListIcon(
     #[props(default)] size: IconSize,
@@ -1581,7 +1581,7 @@ pub fn BulletListIcon(
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn NumberedListIcon(
     #[props(default)] size: IconSize,
@@ -1606,7 +1606,7 @@ pub fn NumberedListIcon(
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn ChecklistIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1628,7 +1628,7 @@ pub fn ChecklistIcon(#[props(default)] size: IconSize, #[props(default)] class: 
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn AlignTableIcon(
     #[props(default)] size: IconSize,
@@ -1637,7 +1637,7 @@ pub fn AlignTableIcon(
     let size_class = size.class();
     let class = format!("{} {}", size_class, class);
 
-    // MAPPS-600: three bars of even length, for "make these line up". Distinct
+    // Three bars of even length, for "make these line up". Distinct
     // from `TableIcon` (a grid), which inserts a table rather than tidying one.
     rsx! {
         svg {
@@ -1677,7 +1677,7 @@ pub fn TableIcon(#[props(default)] size: IconSize, #[props(default)] class: Stri
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn PhotoIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1699,7 +1699,7 @@ pub fn PhotoIcon(#[props(default)] size: IconSize, #[props(default)] class: Stri
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn HeadingIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1721,7 +1721,7 @@ pub fn HeadingIcon(#[props(default)] size: IconSize, #[props(default)] class: St
         }
     }
 }
-/// MAPPS-579: markdown editor toolbar.
+/// Markdown editor toolbar.
 #[component]
 pub fn EyeIcon(#[props(default)] size: IconSize, #[props(default)] class: String) -> Element {
     let size_class = size.class();
@@ -1743,7 +1743,7 @@ pub fn EyeIcon(#[props(default)] size: IconSize, #[props(default)] class: String
         }
     }
 }
-/// MAPPS-966: marks a link that leaves the app (the Bunyip hub's account settings).
+/// Marks a link that leaves the app (the Bunyip hub's account settings).
 #[component]
 pub fn ArrowTopRightOnSquareIcon(
     #[props(default)] size: IconSize,
@@ -1771,7 +1771,7 @@ pub fn ArrowTopRightOnSquareIcon(
     }
 }
 
-/// MAPPS-1244: every exported glyph path is distinct, so two icons cannot
+/// Every exported glyph path is distinct, so two icons cannot
 /// render the same shape under different names.
 #[cfg(test)]
 mod path_uniqueness_tests {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-259 theme-token guard, plus the MAPPS-444 dark-pair pass.
+# Theme-token guard, plus the dark-pair pass.
 #
 # After the semantic token migration, SPA components must express
 # surfaces, text, borders, and the brand/primary accent through the
@@ -116,7 +116,7 @@ status=0
 
 # SPEC-2.5.16 (check 1 of 2): a hardcoded neutral gray or bg-white utility
 # outside src/modules/theme/ and src/components/theme_picker.rs.
-# Pass 1 (MAPPS-259): hardcoded neutrals.
+# Pass 1: hardcoded neutrals.
 # dark: optional prefix; bg-white, or {bg,text,border,ring,divide,placeholder}-gray-NNN.
 pattern='(dark:)?(bg-white\b|(bg|text|border|ring|divide|placeholder)-gray-[0-9]{2,3})'
 
@@ -128,14 +128,14 @@ hits=$(grep -rnE "$pattern" "$root" --include='*.rs' \
 if [ -n "$hits" ]; then
   count=$(printf '%s\n' "$hits" | grep -c .)
   echo "theme-token guard: FAIL ($count hardcoded color class line(s))"
-  echo "Replace with semantic tokens from input.css (see MAPPS-259). Semantic state colors red/green/yellow/amber/orange are allowed."
+  echo "Replace with semantic tokens from input.css. Semantic state colors red/green/yellow/amber/orange are allowed."
   printf '%s\n' "$hits"
   status=1
 fi
 
 # SPEC-2.5.16 (check 2 of 2): a state-hue text-* utility, or a ring-blue-*
 # utility, with no dark: sibling pair in the same variant chain.
-# Pass 2 (MAPPS-444, extended by MAPPS-797): every state-hue TEXT utility
+# Pass 2: every state-hue TEXT utility
 # carries a dark-mode pair.
 #
 # Tailwind v4's red-600 is #e7000b: 3.07:1 on the dark `--surface` #1e293b,
@@ -152,7 +152,7 @@ fi
 # class strings on one physical line would satisfy each other; no such site
 # exists, and `theme-guard-allow` is the escape hatch either way.
 #
-# Pass 3 (MAPPS-797): every `ring-blue-*` carries a dark-mode pair (or the
+# Pass 3: every `ring-blue-*` carries a dark-mode pair (or the
 # allow marker). Rings are singled out, not blue's other utilities, because
 # every legitimate focus ring in this design system is the brand accent
 # (`focus:ring-accent`): a raw `ring-blue-*` is always unmigrated brand blue,

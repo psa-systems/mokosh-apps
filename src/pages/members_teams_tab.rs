@@ -1,4 +1,4 @@
-//! Teams tab of `/settings/members` (MAPPS-877 phase 4).
+//! Teams tab of `/settings/members`.
 //!
 //! Lifted from the pre-phase-2 `src/pages/teams.rs` body and reshaped so it
 //! renders inside the members-page Tab::Teams match arm rather than as its
@@ -48,7 +48,7 @@ struct RemoteTeam {
     #[serde(default)]
     color: Option<String>,
     is_active: bool,
-    /// MAPPS-877 phase 1 added this on the server-side `Team` DTO. Older
+    /// A later addition to the server-side `Team` DTO. Older
     /// server responses omit it; the cell falls back to "-" so the SPA
     /// stays readable until the server redeploys.
     #[serde(default)]
@@ -105,7 +105,7 @@ struct UpdateTeamBody {
     name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     description: Option<String>,
-    // MAPPS-819: `null` (not omission) clears the manager server-side
+    // `null` (not omission) clears the manager server-side
     // (mokosh-server UpdateTeamRequest treats every field as "set to this
     // value", not "set if present"), so this is always sent, never skipped.
     // SPEC-6.2.2: must always serialize, including as null.
@@ -139,7 +139,7 @@ struct AddTeamMemberBody {
 
 /// Teams tab rendered inside the members page.
 ///
-/// MAPPS-877 phase 4: the outer `MembersPage` owns the personal-tenant
+/// The outer `MembersPage` owns the personal-tenant
 /// and manager-and-up gates, so this tab assumes the caller is at least
 /// a manager and the row actions check for admin on their own. The
 /// create button and the Edit action render only when the caller is an
@@ -307,9 +307,9 @@ fn TeamRow(props: TeamRowProps) -> Element {
             }
             TableCell { class: "text-muted",
                 {
-                    // MAPPS-877 phase 4: server-side count. The `-` fallback
+                    // Server-side count. The `-` fallback
                     // only ever fires against a server that has not been
-                    // redeployed to phase 1 (older `Team` DTO omits the
+                    // redeployed with it (older `Team` DTO omits the
                     // field via its `skip_serializing_if = None`).
                     match props.team.member_count {
                         Some(n) => n.to_string(),
@@ -343,7 +343,7 @@ fn CreateTeamModal(onclose: EventHandler<()>, onsaved: EventHandler<()>) -> Elem
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
 
-    // MAPPS-860: shared roster cache, not a per-modal fetch.
+    // Shared roster cache, not a per-modal fetch.
     let users_resource = crate::hooks::use_user_roster(true);
     let users_snap = users_resource.read_unchecked();
     let users: Vec<crate::hooks::UserRow> = users_snap.clone().unwrap_or_default();
@@ -484,7 +484,7 @@ fn EditTeamModal(
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
 
-    // MAPPS-860: shared roster cache, not a per-modal fetch.
+    // Shared roster cache, not a per-modal fetch.
     let users_resource = crate::hooks::use_user_roster(true);
     let users_snap = users_resource.read_unchecked();
     let users: Vec<crate::hooks::UserRow> = users_snap.clone().unwrap_or_default();
@@ -651,7 +651,7 @@ fn MembersSection(props: MembersSectionProps) -> Element {
     let exclude_ids: Vec<uuid::Uuid> = members.iter().map(|m| m.user_id).collect();
     let mut picked_user_id: Signal<Option<uuid::Uuid>> = use_signal(|| None);
     let mut picked_user_name = use_signal(String::new);
-    // MAPPS-436: per-member ConfirmDialog gate for the destructive Remove.
+    // Per-member ConfirmDialog gate for the destructive Remove.
     // `pending_remove` names the member whose confirm dialog is open;
     // `removing` is the in-flight spinner; `remove_error` surfaces the
     // server's refusal reason inside the still-open dialog.
@@ -816,7 +816,7 @@ fn MembersSection(props: MembersSectionProps) -> Element {
 mod tests {
     use super::*;
 
-    // MAPPS-819: `CreateTeamBody`/`UpdateTeamBody` must put `manager_id` on
+    // `CreateTeamBody`/`UpdateTeamBody` must put `manager_id` on
     // the wire so mokosh-server's `assert_can_manage_team`
     // (routes.rs:184, `team.manager_id == Some(user.id)`) has something to
     // match against; before this change the field was never constructed,

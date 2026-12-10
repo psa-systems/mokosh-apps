@@ -38,7 +38,7 @@ services:
       # Container-scoped so host `cargo` outside the container keeps its
       # per-core parallelism. Wall-time cost: ~2x slower on a cold cache;
       # incremental rebuilds are unchanged. A memory cap, not CPU sizing, so
-      # it stays a literal (DEV-769 exemption).
+      # it stays a literal.
       CARGO_BUILD_JOBS: "1"
     ports:
       # Two publishes, because two different callers reach dx serve.

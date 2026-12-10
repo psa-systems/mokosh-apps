@@ -444,7 +444,7 @@ struct RemoteNote {
 // `CreateNoteRequest` and `UpdateNoteRequest`, which derive only `Deserialize`
 // (they are the server's input types) and so cannot be serialized here until
 // mokosh-types derives both. The `*_fields_are_all_considered` functions in
-// `mapps686_shared_dto_tests` below are what tie each one to its shared DTO:
+// `shared_dto_tests` below are what tie each one to its shared DTO:
 // they destructure the shared request exhaustively and feed the bindings into
 // the body struct, so an added, removed, renamed or retyped field is a compile
 // error. Same shape as `src/pages/time.rs`.
@@ -453,7 +453,7 @@ struct RemoteNote {
 /// `POST /api/v1/tickets`, sent by the New Ticket form.
 // SPEC-9.15.3
 // SPEC-9.2.3: sends exactly these fields; all other create-contract fields are
-// deliberately not offered by this form (see mapps686_shared_dto_tests).
+// deliberately not offered by this form (see shared_dto_tests).
 #[derive(Debug, Serialize)]
 struct CreateTicketBody {
     title: String,
@@ -483,7 +483,7 @@ struct CreateTicketBody {
 /// bytes the hand-built JSON literals this replaced produced.
 // SPEC-9.15.4, SPEC-9.15.6
 // SPEC-9.2.4: sends exactly these fields; all other update-contract fields
-// are deliberately not editable from this page (see mapps686_shared_dto_tests).
+// are deliberately not editable from this page (see shared_dto_tests).
 #[derive(Debug, Default, Serialize)]
 struct UpdateTicketBody {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1318,13 +1318,13 @@ fn sort_direction_from_param(s: &str) -> Option<SortDirection> {
 /// the approvals section and the note edit fail visibly, and
 /// the comments describe the code they sit on.
 #[cfg(test)]
-mod mapps_1249_tests {
+mod approvals_visibility_tests {
     use super::approver_roster_note;
 
     /// The whole file without this module, which quotes what it checks.
     fn code() -> String {
         let src = include_str!("tickets.rs");
-        let start = src.find("mod mapps_1249_tests").unwrap();
+        let start = src.find("mod approvals_visibility_tests").unwrap();
         let end = start + src[start..].find("\n#[cfg(test)]").unwrap();
         format!("{}{}", &src[..start], &src[end..])
     }
@@ -1382,19 +1382,15 @@ mod mapps_1249_tests {
     fn the_comments_describe_the_code() {
         let code = code();
         // The doc is on its own module.
-        let m686 = code
-            .find(concat!("mod mapps686", "_shared_dto_tests"))
-            .unwrap();
+        let m686 = code.find(concat!("mod shared", "_dto_tests")).unwrap();
         assert!(code[..m686]
             .trim_end()
             .rsplit("\n\n")
             .next()
             .unwrap()
-            .contains("MAPPS-686: the shared-DTO contract"));
-        let m734 = code
-            .find(concat!("mod mapps734", "_sla_panel_tests"))
-            .unwrap();
-        assert!(!code[code[..m734].rfind("\n\n").unwrap()..m734].contains("MAPPS-686"));
+            .contains("The shared-DTO contract"));
+        let m734 = code.find(concat!("mod sla", "_panel_tests")).unwrap();
+        assert!(!code[code[..m734].rfind("\n\n").unwrap()..m734].contains("shared-DTO contract"));
         // Stale claims gone.
         assert!(!code.contains(concat!("offers Status, Priority, Assignee", " and Asset")));
         assert!(!code.contains(concat!(
@@ -1412,7 +1408,7 @@ mod mapps_1249_tests {
 }
 
 #[cfg(test)]
-mod mapps_1248_tests {
+mod load_failure_tests {
     use super::*;
     use crate::hooks::fetch::api::ApiError;
     use serde_json::json;
@@ -1422,7 +1418,7 @@ mod mapps_1248_tests {
     /// enough.
     fn code() -> String {
         let src = include_str!("tickets.rs");
-        let start = src.find("mod mapps_1248_tests").unwrap();
+        let start = src.find("mod load_failure_tests").unwrap();
         let end = start + src[start..].find("\n#[cfg(test)]").unwrap();
         format!("{}{}", &src[..start], &src[end..])
             .split_whitespace()
@@ -1554,7 +1550,7 @@ mod mapps_1248_tests {
 }
 
 #[cfg(test)]
-mod pms897_sort_tests {
+mod sort_tests {
     use super::{ticket_sort_param, TicketSortKey};
 
     /// Every key this page can send is one the server accepts.
@@ -1826,12 +1822,12 @@ fn set_ticket_search(search: &mut Signal<String>, page: &mut Signal<usize>, valu
 
 /// exercises `set_ticket_search` (the ticket list search box's
 /// `oninput` handler) against real `Signal`s inside a bare `VirtualDom`,
-/// mirroring `mapps847_reactive_dependency_tests` in `products.rs` - a unit
+/// mirroring `reactive_dependency_tests` in `products.rs` - a unit
 /// test cannot make the network fetch the real page's `use_resource` performs,
 /// but the page reset is pure signal state, so it needs no fetch to verify.
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(test)]
-mod mapps837_search_resets_page_tests {
+mod search_resets_page_tests {
     use super::set_ticket_search;
     use dioxus::dioxus_core::NoOpMutations;
     use dioxus::prelude::*;
@@ -4127,7 +4123,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     // retired here. A later change replaced its bare Textarea with the shared
     // MarkdownEditor and moved the composer to the top of the Journal card
     // below, which is now the sole path for adding a note. See the
-    // test in `mapps594_in_page_edit_tests` for the "only the approvals modal
+    // test in `in_page_edit_tests` for the "only the approvals modal
     // remains" pin. Contacts never see the note-type selector; the default
     // has to be `public` for them so the inline composer's submit does not
     // post an internal note (mokosh-server prompt 008 rejects it anyway).
@@ -4977,7 +4973,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                 // already the first thing on the page: a second button in the
                 // header that opens a modal wrapping the same composer would
                 // be a no-op the reader has to reason about. See the
-                // test in `mapps594_in_page_edit_tests` for the pin. The
+                // test in `in_page_edit_tests` for the pin. The
                 // `public` default for contacts moved into `note_type`'s
                 // initial value above.
                 // Attach file. Rendered next to the composer so
@@ -4999,7 +4995,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                             #[cfg(target_arch = "wasm32")]
                             {
                                 if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
-                                    if let Some(el) = doc.get_element_by_id("mapps-607-attach-input") {
+                                    if let Some(el) = doc.get_element_by_id("ticket-attach-input") {
                                         use wasm_bindgen::JsCast;
                                         if let Ok(input) = el.dyn_into::<web_sys::HtmlInputElement>() {
                                             // Clear so re-selecting the same file
@@ -5071,7 +5067,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         // detached inputs.
         if can_attach {
             crate::components::FileField {
-                name: "mapps-607-attach-input".to_string(),
+                name: "ticket-attach-input".to_string(),
                 hidden: true,
                 onchange: move |evt: FormEvent| {
                     if *attach_submitting.read() {
@@ -5327,7 +5323,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                             // rather than the wrapping condition so the outer
                             // "actions slot open when the ticket is loaded and
                             // not being edited" invariant stays legible - see
-                            // the test in `mapps594_in_page_edit_tests`.
+                            // the test in `in_page_edit_tests`.
                             actions: if ticket_loaded && !editing_desc() {
                                 if show_edit {
                                     Some(rsx! {
@@ -7212,7 +7208,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         // opened it. A later change moved the composer into the Journal card
         // above and swapped the bare Textarea for the shared
         // MarkdownEditor, which is now the only path for adding a
-        // note. The pin in `mapps594_in_page_edit_tests` allows
+        // note. The pin in `in_page_edit_tests` allows
         // exactly three Modals in this file: the staff `ApprovalsSection`
         // request-approver picker and the list page's save-view and
         // rename-view dialogs (this said only one remained).
@@ -7222,7 +7218,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         // outer ticket-page cover. The same form (fields, handler,
         // dual-plane endpoint) now expands inline inside the sidebar
         // Actions card above, so the reader stays on the ticket they were
-        // reading. `mapps594_in_page_edit_tests` allows exactly three Modals
+        // reading. `in_page_edit_tests` allows exactly three Modals
         // in this file: the `ApprovalsSection` request-approver picker and the
         // list page's save-view and rename-view dialogs.
     }
@@ -8009,7 +8005,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
 /// a future rename of the URL shape doesn't silently 404 the reopen
 /// entry point.
 #[cfg(test)]
-mod mapps_607_tests {
+mod contact_edit_and_reopen_tests {
     // SPEC-9.32.1, SPEC-9.32.2, SPEC-9.32.3, SPEC-9.32.4: pins the pure gates and the detail route.
     use super::{contact_can_edit_ticket, should_show_reopen, TICKET_ATTACHMENT_MAX_BYTES};
     use crate::Route;
@@ -8146,7 +8142,7 @@ mod procedure_kb_tests {
 }
 
 #[cfg(test)]
-mod mapps517_journal_tests {
+mod journal_tests {
     // SPEC-9.23.1, SPEC-9.23.2, SPEC-9.23.3, SPEC-9.23.4, SPEC-9.23.5, SPEC-9.23.6, SPEC-9.23.7, SPEC-9.23.8,
     // SPEC-9.23.9, SPEC-9.23.10, SPEC-9.23.11, SPEC-9.25.1, SPEC-9.25.2, SPEC-9.25.3, SPEC-9.28.7
     use super::{
@@ -8614,7 +8610,7 @@ mod mapps517_journal_tests {
 }
 
 #[cfg(test)]
-mod mapps592_description_editor_tests {
+mod description_editor_tests {
     // SPEC-9.29.1, SPEC-9.29.2, SPEC-9.29.3, SPEC-9.29.4: source-scan pins.
     const SRC: &str = include_str!("tickets.rs");
 
@@ -8623,7 +8619,7 @@ mod mapps592_description_editor_tests {
     /// including its own source matches itself and passes regardless.
     fn code_only() -> String {
         let end = SRC
-            .find("mod mapps592_description_editor_tests")
+            .find("mod description_editor_tests")
             .expect("this module is part of this file");
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
@@ -8685,7 +8681,7 @@ mod mapps592_description_editor_tests {
                 .count(),
             2,
             "one per page-level component that hosts an editor: the list \
-             page's create form and the detail page. MAPPS-856: the journal \
+             page's create form and the detail page. The journal \
              entry no longer hosts its own call - it receives the detail \
              page's directory as a `people` prop instead, so up to 50 \
              entries share the one fetch."
@@ -8721,7 +8717,7 @@ mod mapps592_description_editor_tests {
 }
 
 #[cfg(test)]
-mod mapps593_note_edit_tests {
+mod note_edit_tests {
     // SPEC-9.23.5, SPEC-9.23.12, SPEC-9.24.1, SPEC-9.24.2, SPEC-9.24.3, SPEC-9.24.4, SPEC-9.19.11, SPEC-9.29.10
     use super::{build_journal, note_is_editable, RemoteNote, UserOpt};
 
@@ -8948,7 +8944,7 @@ mod mapps593_note_edit_tests {
     fn the_journal_is_keyed_so_a_draft_cannot_follow_the_wrong_note() {
         const SRC: &str = include_str!("tickets.rs");
         let end = SRC
-            .find("mod mapps593_note_edit_tests")
+            .find("mod note_edit_tests")
             .expect("this module is part of this file");
         let code = SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ");
         let loop_at = code
@@ -8972,7 +8968,7 @@ mod mapps593_note_edit_tests {
     fn a_refusal_lands_next_to_the_note_it_is_about() {
         const SRC: &str = include_str!("tickets.rs");
         let end = SRC
-            .find("mod mapps593_note_edit_tests")
+            .find("mod note_edit_tests")
             .expect("this module is part of this file");
         let code = SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(
@@ -8991,7 +8987,7 @@ mod mapps593_note_edit_tests {
 /// manager session (full access), matching the acceptance criteria for the
 /// parity gap this closes.
 #[cfg(test)]
-mod mapps989_ticket_delete_gate_tests {
+mod ticket_delete_gate_tests {
     // SPEC-9.26.1, SPEC-9.26.2, SPEC-9.26.3
     use super::ticket_delete_gate;
 
@@ -9025,7 +9021,7 @@ mod mapps989_ticket_delete_gate_tests {
 }
 
 #[cfg(test)]
-mod mapps594_in_page_edit_tests {
+mod in_page_edit_tests {
     // SPEC-9.29.5, SPEC-9.29.6, SPEC-9.29.7, SPEC-9.29.8, SPEC-9.29.9: source-scan pins.
     const SRC: &str = include_str!("tickets.rs");
 
@@ -9033,7 +9029,7 @@ mod mapps594_in_page_edit_tests {
     /// module: every assertion quotes the pattern it looks for.
     fn code_only() -> String {
         let end = SRC
-            .find("mod mapps594_in_page_edit_tests")
+            .find("mod in_page_edit_tests")
             .expect("this module is part of this file");
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
@@ -9180,7 +9176,7 @@ mod mapps594_in_page_edit_tests {
 }
 
 #[cfg(test)]
-mod mapps613_note_type_and_email_affordance_tests {
+mod note_type_and_email_affordance_tests {
     // SPEC-9.24.5, SPEC-9.24.6, SPEC-9.24.7, SPEC-9.23.3
     use super::*;
 
@@ -9191,7 +9187,7 @@ mod mapps613_note_type_and_email_affordance_tests {
     /// including its own source would match itself and pass regardless.
     fn code_only() -> String {
         let end = SRC
-            .find("mod mapps613_note_type_and_email_affordance_tests")
+            .find("mod note_type_and_email_affordance_tests")
             .expect("this module is part of this file");
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
@@ -9370,7 +9366,7 @@ mod prefill_tests {
 
 /// the SLA block on the ticket detail.
 #[cfg(test)]
-mod mapps734_sla_panel_tests {
+mod sla_panel_tests {
     // SPEC-9.27.1, SPEC-9.27.2, SPEC-9.27.3, SPEC-9.27.4, SPEC-9.27.7
     use super::{sla_leg, sla_leg_parts, RemoteTicketSla, SlaLeg, SlaStatus};
     use chrono::{DateTime, TimeZone, Utc};
@@ -9467,9 +9463,7 @@ mod mapps734_sla_panel_tests {
     #[test]
     fn the_legs_are_fetched_on_any_bearer() {
         let src = include_str!("tickets.rs");
-        let head = &src[..src
-            .find("mod mapps734_sla_panel_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod sla_panel_tests").expect("this module")];
         assert!(
             head.contains("get_authed_any::<RemoteTicketSla>"),
             "the SLA legs must be read through get_authed_any"
@@ -9484,7 +9478,7 @@ mod mapps734_sla_panel_tests {
 /// a long Details value wraps between its phrases instead of
 /// being clipped at the card's edge.
 #[cfg(test)]
-mod mapps731_detail_row_tests {
+mod detail_row_tests {
     // SPEC-9.16.3, SPEC-9.16.6, SPEC-9.27.2, SPEC-9.27.3, SPEC-9.27.6
     use super::{created_parts, sla_leg, sla_leg_parts};
     use chrono::{TimeZone, Utc};
@@ -9575,9 +9569,7 @@ mod mapps731_detail_row_tests {
     #[test]
     fn the_detail_cell_wraps_and_the_timestamp_rows_use_phrases() {
         let src = include_str!("tickets.rs");
-        let head = &src[..src
-            .find("mod mapps731_detail_row_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod detail_row_tests").expect("this module")];
         let item = &head[head.find("fn DetailItem(").expect("DetailItem")..];
         let item = &item[..item.find("\n}\n").expect("end of DetailItem")];
         let rendered: String = item
@@ -9612,8 +9604,8 @@ mod mapps731_detail_row_tests {
     }
 }
 
-/// MAPPS-686: the shared-DTO contract for this page's ticket and note writes,
-/// and for the payloads it decodes (added the time entry).
+/// The shared-DTO contract for this page's ticket and note writes,
+/// and for the payloads it decodes, time entries included.
 ///
 /// `mokosh_types::tickets` derives `Deserialize` on the request types and
 /// `Serialize` on the response types, which is the server's half of the wire
@@ -9628,10 +9620,8 @@ mod mapps731_detail_row_tests {
 /// The user, ticket-status, priority, type and category lookups this page also
 /// decodes are picker subsets (an id and a label) and are deliberately not
 /// gated; see the audit in `docs/client-server-integration.md`.
-///
-/// this doc sat above `mapps734_sla_panel_tests`.
 #[cfg(test)]
-mod mapps686_shared_dto_tests {
+mod shared_dto_tests {
     // SPEC-9.28.1, SPEC-9.28.2, SPEC-9.28.3, SPEC-9.28.4, SPEC-9.28.5, SPEC-9.28.6
     use super::{
         CreateNoteBody, CreateTicketBody, RemoteNote, RemoteSummary, RemoteTicket,
@@ -10301,7 +10291,7 @@ mod mapps686_shared_dto_tests {
 /// images from the author's machine reach a ticket the way they
 /// reach an article.
 #[cfg(test)]
-mod mapps733_inline_image_tests {
+mod inline_image_tests {
     // SPEC-9.30.1, SPEC-9.30.2, SPEC-9.29.11
     use super::{inline_image_url, ticket_upload_help, TicketInlineAttachment};
 
@@ -10344,7 +10334,7 @@ mod mapps733_inline_image_tests {
         // whole file would count them.
         let from = src.find("pub fn TicketNewPage()").expect("the create page");
         let to = src[from..]
-            .find("#[cfg(test)]\nmod mapps_607_tests")
+            .find("#[cfg(test)]\nmod contact_edit_and_reopen_tests")
             .map(|o| from + o)
             .expect("the first test module after the pages");
         let head = &src[from..to];
@@ -10414,7 +10404,7 @@ mod request_family_tests {
 }
 
 #[cfg(test)]
-mod mapps997_queue_filter_tests {
+mod queue_filter_tests {
     // SPEC-9.31.1, SPEC-9.31.2, SPEC-9.31.3
     const SRC: &str = include_str!("tickets.rs");
 
@@ -10510,12 +10500,12 @@ mod mapps997_queue_filter_tests {
 }
 
 /// per-user saved views on the Tickets list filter card. Source
-/// scan tests, same shape as [`mapps997_queue_filter_tests`] above: no DOM,
+/// scan tests, same shape as [`queue_filter_tests`] above: no DOM,
 /// so these pin the structural invariants the acceptance criteria actually
 /// name (Views to the left of Search, saves going to the saved-views
 /// endpoint) rather than the rendered pixels.
 #[cfg(test)]
-mod mapps998_saved_views_tests {
+mod saved_views_tests {
     // SPEC-9.31.4, SPEC-9.31.5, SPEC-9.31.6
     const SRC: &str = include_str!("tickets.rs");
 
@@ -10589,7 +10579,7 @@ mod mapps998_saved_views_tests {
 }
 
 #[cfg(test)]
-mod mapps1042_note_structured_tests {
+mod note_structured_tests {
     // SPEC-9.25.1, SPEC-9.25.3, SPEC-9.25.4
     use super::{note_structured_lines, RemoteNote};
     use chrono::Utc;
@@ -10685,7 +10675,7 @@ mod mapps1042_note_structured_tests {
 /// and holding Site, Team, Contract and SLA in session-only signals that a
 /// reload forgot.
 #[cfg(test)]
-mod mapps1223_saved_lookup_tests {
+mod saved_lookup_tests {
     use super::{include_saved_option, RemoteTicketDetail};
     use crate::components::SelectOption;
 
@@ -10770,9 +10760,7 @@ mod mapps1223_saved_lookup_tests {
     #[test]
     fn every_lookup_editor_binds_to_the_saved_id() {
         let src = include_str!("tickets.rs");
-        let head = &src[..src
-            .find("mod mapps1223_saved_lookup_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod saved_lookup_tests").expect("this module")];
         for f in ["type", "category"] {
             assert!(
                 head.contains(&format!(

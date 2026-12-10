@@ -22,8 +22,8 @@ A field is correctly validated only if ALL of the following hold:
 A field that "submits fine with normal input" has NOT been validated. You must prove the field rejects bad input, on both layers.
 
 # ENVIRONMENT
-- SPA: https://msp.a8n.systems  (frontend project: MAPPS)
-- API base: https://api.msp.a8n.systems/api/v1  (backend project: PMS)
+- SPA: https://msp.example.com  (frontend project: MAPPS)
+- API base: https://api.msp.example.com/api/v1  (backend project: PMS)
 - Auth: logged in via SSO in the browser. Bearer token is in sessionStorage key `mokosh_auth_bundle_v1` (JSON; field `access_token`). For API calls from page context:
   `fetch(API+path,{method,headers:{Authorization:'Bearer '+JSON.parse(sessionStorage.mokosh_auth_bundle_v1).access_token,'Content-Type':'application/json'},body})`
 - Tag every record you create with a unique searchable prefix (e.g. `QV-<n>`) for cleanup.

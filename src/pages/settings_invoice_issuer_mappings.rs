@@ -1,5 +1,4 @@
-//! Settings > Integrations > Xero / QuickBooks > Mappings (MAPPS-1146,
-//! server MAPPS-1099 Phase 2c).
+//! Settings > Integrations > Xero / QuickBooks > Mappings.
 //!
 //! Without this page a connected tenant cannot issue one invoice. The
 //! dispatcher resolves the Mokosh company to the provider's own customer
@@ -23,14 +22,14 @@
 //! mapping at all. Rendering an empty products table for Xero would be an
 //! invitation to fill in something that is never read.
 //!
-//! # The people half (MAPPS-1168, server PMS-1541)
+//! # The people half
 //!
 //! Delegating a reimbursement names the person who was paid back. Xero
 //! REFUSES a bank transaction with no contact, so a Xero tenant has to map
 //! everybody who claims; QuickBooks takes it or leaves it, which the copy
 //! says rather than implying both are required.
 //!
-//! # The bill half (MAPPS-1156, server MAPPS-1155)
+//! # The bill half
 //!
 //! Delegating BILLS needs the same thing in the other direction: a bill
 //! names a vendor over there the way an invoice names a customer, so
@@ -69,7 +68,7 @@ struct ProductRow {
     name: String,
 }
 
-/// One vendor, as the picker list serves it (MAPPS-1156).
+/// One vendor, as the picker list serves it.
 #[derive(Clone, PartialEq, Deserialize)]
 struct VendorRow {
     id: Uuid,
@@ -111,7 +110,7 @@ struct ExpenseAccountMappings {
     mappings: Vec<ExpenseAccountMapping>,
 }
 
-/// One row of `GET /invoice-issuer-mappings/people` (PMS-1541).
+/// One row of `GET /invoice-issuer-mappings/people`.
 #[derive(Clone, PartialEq, Deserialize)]
 struct UserMapping {
     user_id: Uuid,
@@ -158,7 +157,7 @@ struct ProductMappings {
 /// Built from the name rather than one struct per surface: the editor used
 /// to branch on `is_company`, and a third and fourth surface would have
 /// made that a chain of booleans deciding a field name it could simply be
-/// told (MAPPS-1156).
+/// told.
 // SPEC-10.58.6
 fn upsert_body(field: &str, value: &str) -> serde_json::Value {
     serde_json::json!({ field: value })
@@ -221,7 +220,7 @@ fn IssuerMappingsPage(issuer: Issuer) -> Element {
     rsx! { IssuerMappingsBody { issuer } }
 }
 
-/// MAPPS-1231: a table whose rows could not be read. It used to stay a
+/// A table whose rows could not be read. It used to stay a
 /// loading skeleton for good, which reads as "still working" forever.
 #[component]
 fn TableLoadFailed() -> Element {
@@ -230,7 +229,7 @@ fn TableLoadFailed() -> Element {
     }
 }
 
-/// MAPPS-1231: what the People table says when the member list is not the
+/// What the People table says when the member list is not the
 /// whole organization, or `None` when it is.
 fn members_note(end: crate::pages::expenses::MemberLookupEnd) -> Option<&'static str> {
     use crate::pages::expenses::MemberLookupEnd;
@@ -309,7 +308,7 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
         ))
     });
 
-    // MAPPS-1156: a bill names a vendor over there, on both providers. SPEC-10.57.3
+    // A bill names a vendor over there, on both providers. SPEC-10.57.3
     let vendors = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let names = crate::hooks::fetch::api::get_all_authed::<VendorRow>("/vendors")
@@ -370,13 +369,13 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
     });
 
     // SPEC-10.57.4
-    // MAPPS-1168: the people a reimbursement can name. Listed by MEMBER
+    // The people a reimbursement can name. Listed by MEMBER
     // and not by mapping, like every other table here: the rows that
     // matter are the ones with nothing beside them, because on Xero those
     // are the people whose claims cannot be paid back through it.
     let people = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-1231: kept, not discarded, so a member list cut short by the
+        // Kept, not discarded, so a member list cut short by the
         // page cap or a failed page is said above the table.
         let (names, members_end) = crate::pages::expenses::member_names().await;
         let mapped =
@@ -404,7 +403,7 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
         Some((rows_from(&named, &mapped), members_end))
     });
 
-    // MAPPS-1231: kept unflattened. `Some(None)` is a failed load, which
+    // Kept unflattened. `Some(None)` is a failed load, which
     // `.flatten()` folded into the loading skeleton for good.
     let company_rows = companies.read_unchecked().clone();
     let product_rows = products.read_unchecked().clone();
@@ -704,8 +703,8 @@ fn MappingRowEditor(
                 loading: busy(),
                 // SPEC-10.58.5
                 disabled: !can_mutate || value.read().trim().is_empty(),
-                // MAPPS-1231: the server refuses a blank id and has no delete
-                // (a mapping is replaced, never removed; MAPPS-1146), so say so
+                // The server refuses a blank id and has no delete
+                // (a mapping is replaced, never removed), so say so
                 // rather than leave a blank field with a dead button.
                 title: (value.read().trim().is_empty() && !unmapped)
                     .then(|| "A mapping can be replaced, not removed. Enter the new id.".to_string()),
@@ -767,7 +766,7 @@ mod tests {
         assert_eq!(mapped_count(&rows), 1);
     }
 
-    /// MAPPS-1168: people are mapped on both providers, and the help says
+    /// People are mapped on both providers, and the help says
     /// which one refuses a reimbursement without it.
     ///
     /// Xero requires a contact on every bank transaction and QuickBooks
@@ -797,7 +796,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-1156: the vendors table is not behind the QuickBooks guard.
+    /// The vendors table is not behind the QuickBooks guard.
     ///
     /// A bill names a vendor in both providers, so a Xero tenant that
     /// could not map one would have every delegated bill refused with no
@@ -878,17 +877,15 @@ mod tests {
     }
 }
 
-/// MAPPS-1231: the mappings findings from the specification pass.
+/// The mappings findings from the specification pass.
 #[cfg(test)]
-mod mapps1231_mapping_tests {
+mod mapping_tests {
     use super::members_note;
     use crate::pages::expenses::MemberLookupEnd;
 
     fn head() -> &'static str {
         let src = include_str!("settings_invoice_issuer_mappings.rs");
-        &src[..src
-            .find("mod mapps1231_mapping_tests")
-            .expect("this module")]
+        &src[..src.find("mod mapping_tests").expect("this module")]
     }
 
     /// A failed table load was a skeleton for good.
@@ -935,7 +932,7 @@ mod mapps1231_mapping_tests {
     }
 
     /// Finding 5 is not a defect: the server refuses a blank id and has no
-    /// delete (MAPPS-1146). The disabled Save now says why.
+    /// delete. The disabled Save now says why.
     #[test]
     fn a_blank_save_says_a_mapping_is_replaced_not_removed() {
         assert!(head().contains("A mapping can be replaced, not removed. Enter the new id."));

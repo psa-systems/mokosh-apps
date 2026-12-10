@@ -1,22 +1,21 @@
-//! Settings > Integrations > Xero / QuickBooks (MAPPS-1144, server
-//! MAPPS-1142 and MAPPS-1143).
+//! Settings > Integrations > Xero / QuickBooks.
 //!
 //! Delegating invoicing means the provider issues the invoice the customer
 //! receives: it numbers it, it delivers it, and Mokosh keeps a mirror row
 //! for history and reconciliation. The server grew the whole round trip
-//! over MAPPS-1099 and nothing in this app called any of it, so an admin
+//! and nothing in this app called any of it, so an admin
 //! had no way to connect and the feature could not be switched on by
 //! anyone.
 //!
 //! # One page, two providers
 //!
-//! A table rather than two files, which is what MAPPS-1124 did for the two
+//! A table rather than two files, as was done for the two
 //! contact-sync import pages. These two differ in their name, in what
 //! their organisation is called (Xero has organisations, QuickBooks has
 //! company files) and in nothing else this page renders. A copied page
 //! would be a second place to fix every future change to the flow.
 //!
-//! # Two directions, two decisions (MAPPS-1156, server MAPPS-1155)
+//! # Two directions, two decisions
 //!
 //! Delegating invoicing hands over what customers owe the MSP.
 //! Delegating bills hands over what the MSP owes its vendors, and it is a
@@ -28,11 +27,11 @@
 //! # The switch a tenant cannot touch
 //!
 //! `configured` says whether the DEPLOYMENT holds an application for the
-//! provider. A tenant cannot do anything about that (PMS-1430: the
+//! provider. A tenant cannot do anything about that (the
 //! application is the host's and there is nothing for them to edit), so
 //! the card says the integration is unavailable here rather than offering
 //! a Connect button that would fail at the provider. That is the defect
-//! MAPPS-1121 removed, and this page is a place it could come back.
+//! an earlier fix removed, and this page is a place it could come back.
 
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -61,7 +60,7 @@ pub struct Issuer {
     /// What delegating invoicing to this provider means, in its own terms.
     pub description: &'static str,
     /// What this provider calls the id of the account a reimbursement is
-    /// paid from (MAPPS-1168). In the table because it names the provider,
+    /// paid from. In the table because it names the provider,
     /// and a literal in the shared body is what `neither_issuer_names_the
     /// _other` exists to catch.
     pub payment_account_hint: &'static str,
@@ -86,7 +85,7 @@ pub const QUICKBOOKS: Issuer = Issuer {
     testid: "quickbooks",
 };
 
-/// `GET /integrations/invoice-issuer/{provider}` (MAPPS-1143).
+/// `GET /integrations/invoice-issuer/{provider}`.
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Overview {
     #[serde(default)]
@@ -97,8 +96,7 @@ pub struct Overview {
     pub organisation_id: Option<String>,
     #[serde(default)]
     pub delegated: bool,
-    /// Whether delegated issuing is switched on for the DEPLOYMENT
-    /// (MAPPS-1154).
+    /// Whether delegated issuing is switched on for the DEPLOYMENT.
     ///
     /// Defaults to TRUE for a server that predates the field, which keeps
     /// an older deployment rendering as it does today rather than telling
@@ -107,11 +105,11 @@ pub struct Overview {
     #[serde(default = "default_delegation_enabled")]
     pub delegation_enabled: bool,
     /// Whether this tenant delegated BILLS, which connecting does not do
-    /// and only the bills toggle sets (MAPPS-1156).
+    /// and only the bills toggle sets.
     #[serde(default)]
     pub bills_delegated: bool,
-    /// The provider account a reimbursement is paid from (MAPPS-1168,
-    /// server PMS-1541). Absent until an admin sets it, and a delegated
+    /// The provider account a reimbursement is paid from.
+    /// Absent until an admin sets it, and a delegated
     /// claim cannot be reimbursed through the provider until they do.
     #[serde(default)]
     pub payment_account_id: Option<String>,
@@ -127,7 +125,7 @@ pub struct Overview {
     pub last_error: Option<String>,
 }
 
-/// A server that does not send `delegation_enabled` predates MAPPS-1154,
+/// A server that does not send `delegation_enabled` predates the field,
 /// and so predates the card being able to tell. The honest default is the
 /// one that says nothing rather than the one that contradicts.
 fn default_delegation_enabled() -> bool {
@@ -138,7 +136,7 @@ fn default_delegation_enabled() -> bool {
 /// to send the browser.
 ///
 /// The SPA navigates rather than the server redirecting, which is the
-/// shape contact sync uses (PSA-70 K): this page says what is about to
+/// shape contact sync uses: this page says what is about to
 /// happen first, and this is the moment a customer's invoicing starts
 /// moving into a shared system.
 #[derive(Deserialize)]
@@ -151,13 +149,13 @@ struct AuthorizeResponse {
 struct NoBody {}
 
 /// `PUT /integrations/invoice-issuer/{provider}/payment-account`
-/// (MAPPS-1168, server PMS-1541). `null` clears it.
+/// `null` clears it.
 #[derive(Serialize)]
 struct SetPaymentAccountRequest {
     account_id: Option<String>,
 }
 
-/// `PUT /integrations/invoice-issuer/{provider}/bills` (MAPPS-1155).
+/// `PUT /integrations/invoice-issuer/{provider}/bills`.
 #[derive(Serialize)]
 struct SetBillsRequest {
     enabled: bool,
@@ -174,12 +172,12 @@ pub enum CardState {
         delegated: bool,
         /// The deployment's own switch. A tenant who delegated everything
         /// on a deployment that has not switched it on still has every
-        /// invoice issued by Mokosh (MAPPS-1154).
+        /// invoice issued by Mokosh.
         delegation_enabled: bool,
-        /// MAPPS-1168: the account a reimbursement is paid from, so the
+        /// The account a reimbursement is paid from, so the
         /// field can show what is set rather than only write to it.
         payment_account_id: Option<String>,
-        /// MAPPS-1156: the tenant's bill decision, and the deployment's.
+        /// The tenant's bill decision, and the deployment's.
         /// Both on the state rather than read again in the body, so the
         /// branch that renders the toggle is the only place either is
         /// consulted.
@@ -231,7 +229,7 @@ pub fn badge_for(state: &CardState) -> (&'static str, BadgeVariant) {
         CardState::NeverConnected => ("Not connected", BadgeVariant::Gray),
         // Something actually reaches the provider: a direction the tenant
         // delegated AND whose deployment switch is on. Either direction
-        // counts (MAPPS-1156), because a tenant whose payables go to the
+        // counts, because a tenant whose payables go to the
         // provider has a working integration whether or not their invoices
         // do, and one guard says that once instead of enumerating the four
         // combinations of two pairs.
@@ -324,7 +322,7 @@ fn IssuerSettingsBody(issuer: Issuer) -> Element {
     let can_mutate = crate::hooks::use_can_mutate();
 
     let snap = overview.read_unchecked().clone();
-    // MAPPS-1231: a failed load is `Some(None)`; folding it into `None` kept
+    // A failed load is `Some(None)`; folding it into `None` kept
     // the skeleton up for good.
     let load_failed = matches!(snap, Some(None));
     let data = snap.as_ref().and_then(|o| o.as_ref()).cloned();
@@ -400,7 +398,7 @@ fn IssuerSettingsBody(issuer: Issuer) -> Element {
     };
 
     // SPEC-10.56.2
-    // MAPPS-1156: the only caller of the one route that can set the
+    // The only caller of the one route that can set the
     // `bills_and_expenses` capability. `enabled` is sent rather than
     // toggled server-side, so a stale card cannot flip it the wrong way.
     let mut set_bills = move |next: bool| {
@@ -426,7 +424,7 @@ fn IssuerSettingsBody(issuer: Issuer) -> Element {
     };
 
     // SPEC-10.56.6
-    // MAPPS-1168: the account a reimbursement is paid from. An empty field
+    // The account a reimbursement is paid from. An empty field
     // is sent as `null` rather than skipped, because clearing it is how an
     // admin stops reimbursing through the provider without disconnecting.
     let mut save_payment_account = move |typed: String| {
@@ -533,7 +531,7 @@ fn IssuerSettingsBody(issuer: Issuer) -> Element {
                                             "New invoices are issued by {issuer.display}. The number your customer sees is theirs; Mokosh keeps its own for reference."
                                         }
                                     } else if !delegation_enabled {
-                                        // MAPPS-1154: the deployment's switch, which
+                                        // The deployment's switch, which
                                         // is off until an operator flips it. Said
                                         // separately from the tenant's own, because
                                         // the person reading this cannot fix it and
@@ -555,7 +553,7 @@ fn IssuerSettingsBody(issuer: Issuer) -> Element {
                                         class: "text-sm text-accent hover:underline",
                                         "Set up which client is which {issuer.organisation} in {issuer.display}"
                                     }
-                                    // MAPPS-1156: the other direction. Its own
+                                    // The other direction. Its own
                                     // section rather than a line in the one
                                     // above, because it is a decision and not a
                                     // consequence of having connected.
@@ -585,7 +583,7 @@ fn IssuerSettingsBody(issuer: Issuer) -> Element {
                                                 if bills_delegated { "Stop sending bills" } else { "Send bills to {issuer.display} too" }
                                             }
                                         }
-                                        // MAPPS-1168: a reimbursement is money
+                                        // A reimbursement is money
                                         // leaving an account and the provider
                                         // refuses one without being told which.
                                         // Only once bills are delegated, because
@@ -658,8 +656,7 @@ fn IssuerSettingsBody(issuer: Issuer) -> Element {
     }
 }
 
-/// The reimburse-from account, as one field with its own save
-/// (MAPPS-1168).
+/// The reimburse-from account, as one field with its own save.
 ///
 /// Its own component because it holds a draft: the card re-reads the
 /// overview after every save, and a field bound straight to that would
@@ -734,9 +731,9 @@ mod tests {
     /// The connection is live, so "Not connected" would be wrong; every
     /// invoice is still issued locally, so a green "Connected" would be
     /// worse.
-    /// MAPPS-1156: the bills toggle belongs to the connected card.
+    /// The bills toggle belongs to the connected card.
     ///
-    /// Read off the rendered body, the shape MAPPS-1145 used for
+    /// Read off the rendered body, the shape already used for
     /// Disconnect: the server refuses the call unless the row is
     /// connected, so a button on an earlier card would be an offer that
     /// cannot be taken.
@@ -762,7 +759,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-1168: the reimburse-from field belongs to a card that has
+    /// The reimburse-from field belongs to a card that has
     /// bills delegated, and nowhere else.
     ///
     /// The server reads the account only on the delegated-bills path, so
@@ -860,7 +857,7 @@ mod tests {
 
     /// Delegated bills with the deployment switch off says so.
     ///
-    /// The MAPPS-1154 case in the other direction: a tenant who pressed
+    /// The deployment-switch case in the other direction: a tenant who pressed
     /// the button would otherwise read "new bills are raised in Xero"
     /// while the deployment raises none.
     #[test]
@@ -909,7 +906,7 @@ mod tests {
             matches!(badge_for(&bills_only).1, BadgeVariant::Green),
             "the provider is doing something for this tenant, in the other direction"
         );
-        // And the MAPPS-1154 rule holds for this direction too: delegated
+        // And the deployment-switch rule holds for this direction too: delegated
         // by the tenant with the deployment switch off sends nothing, so it
         // does not read as working.
         let switched_off = card_state_of(&overview(serde_json::json!({
@@ -964,7 +961,7 @@ mod tests {
         assert_ne!(badge_for(&issuing).0, badge_for(&idle).0);
     }
 
-    /// MAPPS-1154: a tenant who delegated everything on a deployment that
+    /// A tenant who delegated everything on a deployment that
     /// has not switched delegating on is not issuing through the provider,
     /// and the card does not say they are.
     ///
@@ -1075,7 +1072,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-1145: Disconnect is offered on a connected card and nowhere
+    /// Disconnect is offered on a connected card and nowhere
     /// else.
     ///
     /// Read off the rendered body rather than asserted on a state machine,
@@ -1091,8 +1088,8 @@ mod tests {
         let card = &src[src
             .find(r#""data-testid": "invoice-issuer-"#)
             .expect("the card body")..];
-        // The arm's own prefix, not its full pattern: MAPPS-1156 added two
-        // fields to it, and a test that spells the whole pattern out finds
+        // The arm's own prefix, not its full pattern: the arm has since gained two
+        // fields, and a test that spells the whole pattern out finds
         // its own literal further down this file once the pattern moves on.
         let connected_at = card
             .find("CardState::Connected {")
@@ -1167,13 +1164,13 @@ mod tests {
     }
 }
 
-/// MAPPS-1231: a failed overview load kept the skeleton up for good.
+/// A failed overview load kept the skeleton up for good.
 #[cfg(test)]
-mod mapps1231_issuer_tests {
+mod issuer_load_tests {
     #[test]
     fn a_failed_status_load_is_said() {
         let src = include_str!("settings_invoice_issuer.rs");
-        let head = &src[..src.find("mod mapps1231_issuer_tests").expect("this module")];
+        let head = &src[..src.find("mod issuer_load_tests").expect("this module")];
         assert!(head.contains("let load_failed = matches!(snap, Some(None));"));
         let failed = head
             .find("None if load_failed => rsx! {")

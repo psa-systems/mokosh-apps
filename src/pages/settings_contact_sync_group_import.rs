@@ -1,5 +1,4 @@
-//! Settings > Integrations > (iCloud | Microsoft 365) Contacts > Import
-//! (PMS-1409, server PMS-1341; MAPPS-1124).
+//! Settings > Integrations > (iCloud | Microsoft 365) Contacts > Import.
 //!
 //! The group picker for the two providers whose groups are flat lists: iCloud
 //! groups and Microsoft 365 contact FOLDERS. Google's picker is its own page
@@ -7,14 +6,14 @@
 //! that neither of these has, and because an address book here routinely holds
 //! contacts in no group at all, which that page has no row for.
 //!
-//! MAPPS-1124 made this one component serve both rather than copying it a
+//! This one component serves both rather than being copied a
 //! second time. What differs between them is a [`Vendor`]: the provider the
 //! shared routes are told, the name an admin reads, the word for a group, and
 //! two sentences about where groups come from. Everything else - the preview,
 //! the counting, the two steps, the review - was already identical.
 //!
 //! Every shared call names its provider. Without it the server defaults to
-//! `google` (PMS-1409), and the page would read, save and import through the
+//! `google`, and the page would read, save and import through the
 //! tenant's Google connection while saying iCloud or Microsoft 365.
 
 use std::collections::BTreeSet;
@@ -34,7 +33,7 @@ use crate::Route;
 // SPEC-8.2.4: shared sentinel, identical to the vCard wizard's own UNGROUPED.
 pub const UNGROUPED: &str = "mokosh:ungrouped";
 
-/// What differs between the two providers this page serves (MAPPS-1124).
+/// What differs between the two providers this page serves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Vendor {
     /// The `?provider=` every shared call carries.
@@ -166,7 +165,7 @@ pub fn ICloudContactsImportPage() -> Element {
     rsx! { GroupImportBody { vendor: ICLOUD } }
 }
 
-/// MAPPS-1124: the same picker, told it is talking to Microsoft 365.
+/// The same picker, told it is talking to Microsoft 365.
 #[component]
 pub fn MicrosoftContactsImportPage() -> Element {
     use_page_title("Import Microsoft 365 Contacts");
@@ -178,7 +177,7 @@ pub fn MicrosoftContactsImportPage() -> Element {
 }
 
 /// Spawn `fetch` and write its result into `exact` only if `generation` still
-/// reads `expected` when it resolves (MAPPS-1173). `review` bumps `generation`
+/// reads `expected` when it resolves. `review` bumps `generation`
 /// before spawning, so a response for a group selection superseded by a
 /// later `review` call arrives to find `generation` has moved on and is
 /// dropped instead of overwriting a newer selection's totals.
@@ -220,9 +219,9 @@ fn GroupImportBody(vendor: Vendor) -> Element {
         crate::hooks::fetch::api::post_authed::<Preview, _>(&path, &PreviewBody { group_ids: None })
             .await
             .map_err(|e| {
-                // SPEC-8.5.9 / MAPPS-1209: name whichever vendor's preview
-                // failed, not a literal. This body serves both pickers
-                // (MAPPS-1124), so a hardcoded name sends whoever reads the
+                // SPEC-8.5.9: name whichever vendor's preview
+                // failed, not a literal. This body serves both pickers,
+                // so a hardcoded name sends whoever reads the
                 // log for a failed Microsoft 365 import looking at iCloud.
                 // The slug rather than the display name, because it is what
                 // `?provider=` carries and what the server's own lines are
@@ -573,7 +572,7 @@ mod tests {
     /// the tenant's Google connection while saying iCloud.
     #[test]
     fn every_shared_route_names_the_provider() {
-        // MAPPS-1124: both vendors, because the page serves two now and a
+        // Both vendors, because the page serves two now and a
         // provider that fell back to the default would act on the tenant's
         // GOOGLE connection while the heading said something else.
         for vendor in [ICLOUD, MICROSOFT] {
@@ -610,11 +609,11 @@ mod tests {
         assert!(src.contains("Nothing chosen yet, so nothing would be imported."));
     }
 
-    /// MAPPS-1209: a diagnostic from this shared body names the vendor that
+    /// A diagnostic from this shared body names the vendor that
     /// failed, never a literal.
     ///
     /// The same defect class as the case below, and found the same way: this
-    /// body was written against iCloud and parameterized later (MAPPS-1124),
+    /// body was written against iCloud and parameterized later,
     /// so the preview failure still said "icloud" and sent whoever read the
     /// log for a failed Microsoft 365 import looking at the wrong provider.
     ///
@@ -654,7 +653,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-1171: a successful import lands the admin on the vendor's OWN
+    /// A successful import lands the admin on the vendor's OWN
     /// settings page, not always iCloud's, which is what happened when `start`
     /// was written once against the iCloud route and never parameterized.
     #[test]
@@ -679,13 +678,13 @@ mod tests {
     }
 }
 
-/// MAPPS-1173: exercises [`spawn_guarded_review`] against real `Signal`s
-/// inside a bare `VirtualDom`, mirroring `mapps855_debounce_tests` in
+/// Exercises [`spawn_guarded_review`] against real `Signal`s
+/// inside a bare `VirtualDom`, mirroring `debounce_tests` in
 /// `hooks/debounce.rs`.
 #[cfg(feature = "app")]
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(test)]
-mod mapps1173_review_race_tests {
+mod review_race_tests {
     use super::*;
     use dioxus::dioxus_core::NoOpMutations;
     use std::cell::RefCell;

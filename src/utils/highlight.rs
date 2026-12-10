@@ -1,4 +1,4 @@
-//! Syntax highlighting for fenced code blocks (MAPPS-573).
+//! Syntax highlighting for fenced code blocks.
 //!
 //! Forgejo highlights code blocks and mokosh rendered them as flat grey text.
 //! This is the smallest thing that closes that gap honestly.
@@ -307,7 +307,7 @@ fn spec(lang: &str) -> Option<&'static Lang> {
         keyed: true,
     };
 
-    // MAPPS-1241: JSON with comments, which `jsonc` names; it used to share
+    // JSON with comments, which `jsonc` names; it used to share
     // the JSON grammar, which has no comment markers at all.
     const JSONC: Lang = Lang {
         line_comments: &["//"],
@@ -321,7 +321,7 @@ fn spec(lang: &str) -> Option<&'static Lang> {
         quotes: &['"', '\''],
         escapes: true,
         // No `~`: it is not an identifier character, so the identifier scan
-        // that matches keywords can never produce it (MAPPS-1241).
+        // that matches keywords can never produce it.
         keywords: &["false", "no", "null", "true", "yes"],
         types: &[],
         dollar_vars: true,
@@ -394,7 +394,7 @@ fn push_span(out: &mut String, class: &str, text: &str) {
 /// already escaped and is safe to place inside `<code>`.
 /// Every fence name the highlighter recognises: the names `spec` maps to a
 /// grammar, plus `diff` and `patch`, which [`highlight_html`] handles first.
-/// The sanitizer allows `language-<name>` for exactly these (MAPPS-1241), and
+/// The sanitizer allows `language-<name>` for exactly these, and
 /// a test checks this list against `spec`'s match arms.
 pub const LANGUAGE_NAMES: &[&str] = &[
     "rust",
@@ -586,7 +586,7 @@ fn highlight_with(spec: &Lang, code: &str) -> String {
             // A shell `#!` shebang and a CSS-ish `#rrggbb` are not comments,
             // but treating them as one only miscolours, so the rule stays
             // simple and has no exception: a shebang is coloured as a comment
-            // like any other `#` line (MAPPS-1241: this used to claim the
+            // like any other `#` line (this used to claim the
             // shebang was handled separately; it never was).
             let end = rest.find('\n').map(|p| i + p).unwrap_or(code.len());
             push_span(&mut out, "hl-com", &code[i..end]);
@@ -712,16 +712,16 @@ fn highlight_with(spec: &Lang, code: &str) -> String {
     out
 }
 
-/// MAPPS-1241: the name list matches `spec`, `jsonc` has comments, and the
+/// The name list matches `spec`, `jsonc` has comments, and the
 /// comments describe the code.
 #[cfg(test)]
-mod mapps_1241_tests {
+mod language_list_tests {
     use super::{highlight_html, LANGUAGE_NAMES};
 
     const SRC: &str = include_str!("highlight.rs");
 
     fn code() -> &'static str {
-        &SRC[..SRC.find("mod mapps_1241_tests").unwrap()]
+        &SRC[..SRC.find("mod language_list_tests").unwrap()]
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! Settings > Integrations > iCloud Contacts (PMS-1409, server PMS-1341).
+//! Settings > Integrations > iCloud Contacts.
 //!
 //! The Google card's sibling, and it differs in exactly one way that matters:
 //! there is no consent screen to send anybody to. Apple publishes no OAuth scope
@@ -46,7 +46,7 @@ use crate::Route;
 // below.
 const STATUS_PATH: &str = "/integrations/contact-sync";
 
-/// The tenant switch for this integration (server PMS-1341).
+/// The tenant switch for this integration.
 // SPEC-8.3.1: `"integrations"` category, `icloud_contacts_enabled` key.
 const SETTING_CATEGORY: &str = "integrations";
 const SETTING_KEY: &str = "icloud_contacts_enabled";
@@ -61,8 +61,8 @@ pub const APPLE_ID_URL: &str = "https://appleid.apple.com";
 // import.
 const POLL_MS: u32 = 3_000;
 
-/// What the admin is agreeing to before they paste a password (the PSA-70 K
-/// shape, iCloud's version).
+/// What the admin is agreeing to before they paste a password (the consent
+/// block, iCloud's version).
 ///
 /// The second point is the one worth having: an app-specific password is not a
 /// scope, so "read-only" here is a property of what Mokosh does with it rather
@@ -190,7 +190,7 @@ pub fn copy_for(state: &CardState) -> StateCopy {
     }
 }
 
-/// Request bodies. Typed rather than `json!` literals, the MAPPS-685 rule.
+/// Request bodies. Typed rather than `json!` literals.
 #[derive(Serialize)]
 struct NoBody {}
 
@@ -205,7 +205,7 @@ struct SettingWrite {
 
 /// `POST /integrations/contact-sync/icloud/connect`.
 ///
-/// `app_password` is a `SECRET_FIELD_NAMES` name on the server (PMS-1409), so
+/// `app_password` is a `SECRET_FIELD_NAMES` name on the server, so
 /// its bytes reach the handler untouched: Apple prints the password in four
 /// hyphen-separated groups and a rewritten one would be a refusal nobody could
 /// place.
@@ -249,7 +249,7 @@ fn ICloudContactsSettingsBody() -> Element {
     let mut app_password = use_signal(String::new);
     let mut confirm_disconnect = use_signal(|| false);
     let mut confirm_off = use_signal(|| false);
-    // MAPPS-1212: what the user's last click asked for, until the server's
+    // What the user's last click asked for, until the server's
     // answer catches up. `None` renders what the server says.
     //
     // A checkbox is not a controlled input: the click toggles the DOM node
@@ -257,7 +257,7 @@ fn ICloudContactsSettingsBody() -> Element {
     // shows off while the server still says on. Putting it back takes a
     // RENDERED value that differs from the last rendered one, because dioxus
     // does not mark `checked` volatile and so writes nothing when a re-render
-    // computes the same value (`components::form::mapps1212_checkbox_resync_tests`
+    // computes the same value (`components::form::checkbox_resync_tests`
     // measures both halves). Rendering the intent is what gives the cancel
     // path that difference to carry.
     // SPEC-8.6.6: the checkbox renders this intent, cleared on cancel and on a failed save.
@@ -632,7 +632,7 @@ fn ICloudContactsSettingsBody() -> Element {
     }
 }
 
-/// MAPPS-1212: the enable checkbox renders the user's intent, not only the
+/// The enable checkbox renders the user's intent, not only the
 /// server's answer.
 ///
 /// A scan rather than a render, because what has to hold is that four places
@@ -641,17 +641,15 @@ fn ICloudContactsSettingsBody() -> Element {
 /// them reverted leaves a box that shows off while the server says on, and the
 /// page looks correct in every other condition.
 ///
-/// `components::form::mapps1212_checkbox_resync_tests` is the behaviour half:
+/// `components::form::checkbox_resync_tests` is the behaviour half:
 /// it measures that an unchanged `checked` reaches no DOM node, which is why
 /// re-reading the server cannot stand in for this.
 #[cfg(test)]
-mod mapps1212_enable_intent_tests {
+mod enable_intent_tests {
     #[test]
     fn the_enable_checkbox_renders_the_intent_and_every_path_clears_it() {
         let src = include_str!("settings_contact_sync_icloud.rs");
-        let head = &src[..src
-            .find("mod mapps1212_enable_intent_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod enable_intent_tests").expect("this module")];
 
         assert!(
             head.contains("let mut wanted = use_signal(|| None::<bool>);"),
@@ -705,7 +703,7 @@ mod tests {
 
     /// The two reads are independent: an iCloud card built from a response whose
     /// Google half is connected still reads its own connection, which is the
-    /// whole point of PMS-1409.
+    /// whole point of the provider split.
     #[test]
     fn the_icloud_card_reads_the_icloud_connection() {
         let both = overview(serde_json::json!({
@@ -834,7 +832,7 @@ mod tests {
         // The one shared route this page calls. Without the provider it would
         // start an import on the tenant's GOOGLE connection while the button
         // says iCloud, which is the mistake the query parameter's default
-        // (server PMS-1409) makes easy.
+        // (set by the server) makes easy.
         const SHARED: &str = "/integrations/contact-sync/runs";
         let at = head.find(SHARED).expect("the shared route is called");
         assert!(

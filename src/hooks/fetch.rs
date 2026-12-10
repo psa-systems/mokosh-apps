@@ -38,7 +38,7 @@ pub fn active_tenant_generation() -> u64 {
     0
 }
 
-/// MAPPS-635 F: per-contact portal-role assignment generation. Bumped
+/// Per-contact portal-role assignment generation. Bumped
 /// on every successful "Update roles" / "Grant + send email" write so
 /// every `use_resource` that reads it re-fetches, matching the
 /// [`TENANT_GENERATION`] pattern. Fixes the report that the Portal
@@ -74,7 +74,7 @@ pub fn active_portal_roles_generation() -> u64 {
 #[cfg(not(feature = "web"))]
 pub fn bump_portal_roles_generation() {}
 
-/// MAPPS-695: fall back to an empty list, saying which outcome happened.
+/// Fall back to an empty list, saying which outcome happened.
 ///
 /// A dropdown's option list, a badge that hides itself, a related-records
 /// card: on all of them a failed read and a tenant that genuinely has none
@@ -101,7 +101,7 @@ pub fn list_or_empty<T, E: std::fmt::Display>(what: &str, result: Result<Vec<T>,
     }
 }
 
-/// App-wide "is mokosh-server reachable" flag (MAPPS-333). `true`
+/// App-wide "is mokosh-server reachable" flag. `true`
 /// (reachable) on boot; flipped to `false` by the classification helpers
 /// below when a request fails with a "down" condition, and back to
 /// `true` on the first response that proves the server is answering.
@@ -117,11 +117,11 @@ pub fn list_or_empty<T, E: std::fmt::Display>(what: &str, result: Result<Vec<T>,
 // SPEC-4.26.1
 pub static SERVER_REACHABLE: GlobalSignal<bool> = Signal::global(|| true);
 
-/// MAPPS-348: sticky "the current user's bunyip account was deleted" flag.
+/// Sticky "the current user's bunyip account was deleted" flag.
 /// Flipped to `true` the moment ANY fetch on the SPA sees a `410 Gone`
 /// response carrying `error.code == "ACCOUNT_DELETED"` (the terminal
 /// signal mokosh-server emits from every auth extractor when
-/// `users.deleted_at` is set - see mokosh-server MAPPS-348). Never
+/// `users.deleted_at` is set - set by mokosh-server). Never
 /// flipped back to `false`: this is a one-way transition, the same
 /// deletion the Bunyip webhook triggered on the server. The AppLayout
 /// reads it via [`crate::hooks::use_account_deleted`] and renders the
@@ -152,7 +152,7 @@ pub(crate) fn note_account_deleted() {
 /// Force every `use_resource` that reads [`active_tenant_generation`] to
 /// re-fetch, without changing the token.
 ///
-/// MAPPS-504: the browser gets this for free from a page reload. The
+/// The browser gets this for free from a page reload. The
 /// desktop build has no reload, so the one caller that told the user to
 /// reload after replacing all their data (the import panel in
 /// `pages::settings`) drives the refetch directly.
@@ -162,7 +162,7 @@ pub fn bump_tenant_generation() {
     *TENANT_GENERATION.write() += 1;
 }
 
-/// MAPPS-504: raised when the fetch layer has ended the session and the
+/// Raised when the fetch layer has ended the session and the
 /// user has to be put back on the login screen.
 ///
 /// The browser does that with a full page reload, which resets every
@@ -187,7 +187,7 @@ pub(crate) fn note_session_ended() {
     }
 }
 
-/// PMS-1330: a single flaky request (transient 5xx, dropped connection on
+/// A single flaky request (transient 5xx, dropped connection on
 /// one call out of many) must not flip the "server unresponsive" banner,
 /// because the banner then fires on routine actions where the server is
 /// responding normally and loses signal. Only after this many consecutive
@@ -196,7 +196,7 @@ pub(crate) fn note_session_ended() {
 // SPEC-4.26.5
 const CONSECUTIVE_FAILURES_FOR_DOWN: u32 = 2;
 
-/// PMS-1330: how many back-to-back failures we have observed since the
+/// How many back-to-back failures we have observed since the
 /// last success. Resets to zero on any response (even a 4xx), because the
 /// server answering at all proves it is reachable; climbs on a 5xx or a
 /// transport failure. The banner flips once this reaches
@@ -206,8 +206,8 @@ static CONSECUTIVE_FAILURES: GlobalSignal<u32> = Signal::global(|| 0);
 
 /// Classify a completed HTTP response. Any response at all - even a 4xx -
 /// proves the server is reachable, so it clears the "down" state. A `5xx`
-/// is treated as a signal toward "down" per MAPPS-333 but only trips the
-/// banner once PMS-1330's consecutive-failure threshold is reached: a
+/// is treated as a signal toward "down" but only trips the
+/// banner once the consecutive-failure threshold is reached: a
 /// one-off 5xx is often a transient restart or race, not an outage, and
 /// flipping the banner on it produced the false-positives the ticket
 /// described. A `4xx` (auth, validation) is NOT "down" and keeps
@@ -220,7 +220,7 @@ pub(crate) fn note_response_status(status: u16) {
     } else {
         record_success();
     }
-    // MAPPS-428: a status that could mean "this tab is running a bundle
+    // A status that could mean "this tab is running a bundle
     // older than the deployed one" also kicks an immediate `build_sha`
     // check, so the app-wide update banner appears in the same
     // interaction that produced the error rather than up to five minutes
@@ -235,8 +235,8 @@ pub(crate) fn note_response_status(status: u16) {
 
 /// Classify a transport-level failure: the opaque browser fetch rejection
 /// (which the console frequently renders as a CORS error even though no
-/// CORS misconfiguration exists), DNS failure, or timeout. Per PMS-1330
-/// this ticks the consecutive-failure counter rather than tripping the
+/// CORS misconfiguration exists), DNS failure, or timeout. This
+/// ticks the consecutive-failure counter rather than tripping the
 /// banner outright, so a single flaky call does not raise a false alarm.
 /// (Mokosh App sets no CSP of its own, so there is no CSP-block case to
 /// distinguish from a genuine outage here.)
@@ -268,7 +268,7 @@ fn record_success() {
 /// Pure decision: given the current consecutive-failure count and the
 /// threshold, return the next count and whether the "down" transition
 /// should fire now. Lets the signal-free logic be unit-tested without a
-/// Dioxus runtime (PMS-1330).
+/// Dioxus runtime.
 // SPEC-4.26.6
 pub(crate) fn classify_failure(current: u32, threshold: u32) -> (u32, bool) {
     let next = current.saturating_add(1);
@@ -287,27 +287,27 @@ fn set_server_reachable(reachable: bool) {
 
 /// API client for making HTTP requests
 pub mod api {
-    // MAPPS-504: `gloo-net` in the browser, `reqwest` on the desktop,
+    // `gloo-net` in the browser, `reqwest` on the desktop,
     // same builder either way (see `crate::platform::http`).
     #[cfg(feature = "app")]
     use crate::platform::http::{MultipartExt, Request};
     #[cfg(feature = "app")]
     use serde::{de::DeserializeOwned, Serialize};
 
-    /// MAPPS-649: derive the Mokosh API base URL.
+    /// Derive the Mokosh API base URL.
     ///
     /// Resolution order:
     ///   1. `window.__MOKOSH_CONFIG__.api_base` if set by the prod
     ///      container's entrypoint. Self-hosters on a custom hostname
     ///      override here without rebuilding the image.
-    ///   2. Portal-host derivation (MAPPS-649): when the current host equals
-    ///      the configured `portal_host` (e.g. `portal.psa.systems`), point
+    ///   2. Portal-host derivation: when the current host equals
+    ///      the configured `portal_host` (e.g. `portal.example.org`), point
     ///      at `api.<apex>/api/v1` where `<apex>` is the portal host minus
-    ///      its leading label (`psa.systems`). Dev's bare
+    ///      its leading label (`example.org`). Dev's bare
     ///      `portal.localhost:PORT` collapses to same-origin `/api/v1` so
     ///      the Dioxus dev proxy reaches mokosh-server.
     ///   3. Host-prefix derivation for the canonical `msp.<tld>` staff
-    ///      deploys (`msp.a8n.systems` -> `api.msp.a8n.systems`).
+    ///      deploys (`msp.example.com` -> `api.msp.example.com`).
     ///   4. Same-origin `/api/v1` for dev (localhost, IP address, or any
     ///      host that doesn't match the cases above) so the Dioxus dev
     ///      server can proxy to a local backend.
@@ -319,14 +319,14 @@ pub mod api {
         RESOLVED.get_or_init(resolve_api_base).clone()
     }
 
-    /// MAPPS-858: counts calls to [`resolve_api_base`], the parse/config-read
+    /// Counts calls to [`resolve_api_base`], the parse/config-read
     /// path [`api_base`] used to run on every call. Test-only: it exists so
     /// `api_base_resolves_the_parse_path_only_once` can prove the `OnceLock`
     /// in `api_base` keeps that count at 1 across many calls.
     #[cfg(all(test, feature = "app"))]
     static RESOLVE_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-    /// MAPPS-858: the actual resolution, run once per process lifetime and
+    /// The actual resolution, run once per process lifetime and
     /// cached by [`api_base`]. Split out so the `OnceLock` wrapper stays a
     /// one-liner and every early `return` below still lands in the cache.
     #[cfg(feature = "app")]
@@ -372,7 +372,7 @@ pub mod api {
         "/api/v1".to_string()
     }
 
-    /// MAPPS-504: a desktop binary has no origin, so a relative base
+    /// A desktop binary has no origin, so a relative base
     /// would address nothing. The build can bake one in with
     /// `MOKOSH_API_BASE`; failing that this points at a mokosh-server on
     /// the local machine, which is right for development and wrong
@@ -387,7 +387,7 @@ pub mod api {
         }
     }
 
-    /// PMS-758: the API's ORIGIN, without the `/api/v1` path.
+    /// The API's ORIGIN, without the `/api/v1` path.
     ///
     /// [`api_base`] is a base for API CALLS, so it carries the version prefix.
     /// A few values the server hands back are already paths from the origin,
@@ -412,12 +412,12 @@ pub mod api {
         base.strip_suffix("/api/v1").unwrap_or(base).to_string()
     }
 
-    /// PMS-751: strip trailing slashes from a configured API base.
+    /// Strip trailing slashes from a configured API base.
     ///
     /// Every call site joins with `format!("{}{}", api_base(), path)` and every
     /// path starts with `/`, so a base ending in one produces `/api/v1//tenants`.
     /// Staging is configured exactly that way
-    /// (`window.__MOKOSH_CONFIG__.api_base = "https://api.msp.a8n.systems/api/v1/"`),
+    /// (`window.__MOKOSH_CONFIG__.api_base = "https://api.msp.example.com/api/v1/"`),
     /// and it only goes unnoticed because something in front of the server
     /// collapses the duplicate. That is a proxy behaviour to be grateful for,
     /// not to rely on: the day it stops, every request in the app fails at once.
@@ -429,7 +429,7 @@ pub mod api {
         base.trim_end_matches('/').to_string()
     }
 
-    /// PMS-729: the current browser-visible host (`window.location.host`,
+    /// The current browser-visible host (`window.location.host`,
     /// including port). Attached as `X-Forwarded-Host` on every portal-side
     /// fetch below so the mokosh-server host-to-tenant extractor sees the
     /// real `{slug}.client.<apex>` value even when a dev reverse proxy
@@ -476,7 +476,7 @@ pub mod api {
     /// does not. Startup sets the same token twice (the OIDC callback, then
     /// rehydration / `complete_login`); the previous unconditional bump made
     /// every `active_tenant_generation`-subscribed resource fetch twice on
-    /// mount (MAPPS-187).
+    /// mount.
     #[cfg(feature = "app")]
     pub fn set_access_token(token: Option<String>) {
         // SPEC-4.27.2
@@ -515,7 +515,7 @@ pub mod api {
         ACCESS_TOKEN.with(|t| *t.borrow_mut() = token);
     }
 
-    // --- Access-token renewal on the request path (MAPPS-435) ------------
+    // --- Access-token renewal on the request path ------------
     //
     // The 30 second refresh loops in `crate::hooks::auth` cannot be what keeps
     // a dead bearer off the wire: a tab that the browser discarded and
@@ -564,7 +564,7 @@ pub mod api {
     /// nothing is persisted (dev bypass, sessionStorage disabled), which is
     /// also "nothing to renew from".
     ///
-    /// MAPPS-661: also read by the mount-time session confirmation in
+    /// Also read by the mount-time session confirmation in
     /// `crate::hooks::auth`, which asks the same question of the same two
     /// stores and must not answer it a second, drifting way.
     #[cfg(feature = "app")]
@@ -593,7 +593,7 @@ pub mod api {
     /// Whether `token` is the agent bearer this SPA currently holds.
     ///
     /// This is the lane check. The portal session token lives in its own
-    /// holder and never matches (MAPPS-395), and a request that carries no
+    /// holder and never matches, and a request that carries no
     /// bearer at all (`POST /auth/login`) matches nothing, so neither can
     /// reach the agent renewal or sign-out paths.
     #[cfg(feature = "app")]
@@ -817,14 +817,14 @@ pub mod api {
         set_access_token(None);
         // Clears the standalone session too (see `storage::clear_auth`).
         crate::modules::oidc::storage::clear_auth();
-        // MAPPS-504: in the browser the full reload is what drops the
+        // In the browser the full reload is what drops the
         // cleared state onto the login screen. A desktop window has no
         // reload, so it raises `SESSION_ENDED` instead and the watcher at
         // the app root (`crate::hooks::auth::use_session_end_watch`)
         // clears `AuthContext`, which is what the route guard reads.
         // Either way the user ends up on the login screen; what must not
         // happen is the session ending with nothing on screen changing.
-        // MAPPS-518 URL swap: tenant login lives at /client/login now.
+        // URL swap: tenant login lives at /client/login now.
         // SPEC-4.31.6
         #[cfg(target_arch = "wasm32")]
         if let Err(e) = crate::platform::location::set_href("/client/login") {
@@ -835,7 +835,7 @@ pub mod api {
         super::note_session_ended();
     }
 
-    // MAPPS-395: the client-portal session token, a separate token class from
+    // The client-portal session token, a separate token class from
     // `ACCESS_TOKEN`. mokosh-server mints it at `POST /portal/auth/login` with
     // `typ: "portal_access"` over a `contacts` row, and every `/portal/*` route
     // rejects an agent bearer (`typ: "access"`) with 401. The two holders never
@@ -847,7 +847,7 @@ pub mod api {
     #[cfg(feature = "app")]
     thread_local! {
         static PORTAL_ACCESS_TOKEN: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
-        // PMS-729 phase 2 H2: refresh token holder. Memory-only, sibling of
+        // Refresh token holder. Memory-only, sibling of
         // the access-token slot. Rotation replaces it; logout clears it.
         static PORTAL_REFRESH_TOKEN: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
     }
@@ -885,11 +885,11 @@ pub mod api {
     }
 
     /// Set the portal refresh token. In-memory only; the sessionStorage
-    /// mirror MAPPS-917 added as an interim XSS bound is gone (MAPPS-920
-    /// moved the refresh-token lifecycle to the HttpOnly cookie minted
+    /// mirror added as an interim XSS bound is gone (the
+    /// refresh-token lifecycle moved to the HttpOnly cookie minted
     /// server-side, which the browser sends automatically). A hard reload
     /// now either resumes through the cookie or lands at the sign-in
-    /// page; the latter was already MAPPS-917's accepted trade-off.
+    /// page; the latter was already the mirror's accepted trade-off.
     #[cfg(feature = "app")]
     // SPEC-4.29.2
     pub fn set_portal_refresh_token(token: Option<String>) {
@@ -912,30 +912,30 @@ pub mod api {
     // either identity) does not accidentally cross the two: the
     // `_contact_authed` helpers read ONLY this slot, and the staff
     // helpers read ONLY `ACCESS_TOKEN`. Refresh lives in the HttpOnly
-    // `mokosh:contact_token` cookie mokosh-server mints (MAPPS-920); the
-    // sessionStorage mirror MAPPS-917 added as an interim bound is gone,
+    // `mokosh:contact_token` cookie mokosh-server mints; the
+    // sessionStorage mirror added as an interim bound is gone,
     // since the browser now sends the cookie to
     // `POST /contact/auth/refresh` on a hard refresh or deep-link.
     #[cfg(feature = "app")]
     thread_local! {
         static CONTACT_ACCESS_TOKEN: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
         static CONTACT_REFRESH_TOKEN: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
-        /// MAPPS-604: the Company UUID the current contact session is
+        /// The Company UUID the current contact session is
         /// scoped to. Populated from the `contact.company_id` field on
         /// every /contact/auth/{login,refresh,login-link/select}
-        /// response (PMS-935 extends the wire shape with this id). Pages
+        /// response (the wire shape carries this id). Pages
         /// read it via [`current_contact_company_id`] to build scoped
         /// URLs (e.g. the Cross-Company probe check) without re-parsing
         /// the current route.
         static CONTACT_COMPANY_ID: std::cell::RefCell<Option<uuid::Uuid>> = const { std::cell::RefCell::new(None) };
-        /// MAPPS-609: the UUID of the Contact behind the current session.
+        /// The UUID of the Contact behind the current session.
         /// Populated from the `contact.contact_id` field on every
         /// /contact/auth/{login,refresh,login-link/select} response
-        /// (PMS-937 extends the wire shape). Pages read it via
+        /// (the wire shape carries it). Pages read it via
         /// [`current_contact_id`] to gate ownership-scoped controls -
         /// specifically the "edit ticket" Edit affordance on
         /// ticket detail (rendered only for the ticket's reporter).
-        /// Optional so a pre-PMS-937 server that omits the field still
+        /// Optional so an older server that omits the field still
         /// deserialises; the store is left at `None` and any ownership
         /// gate that requires the id falls closed.
         static CONTACT_ID: std::cell::RefCell<Option<uuid::Uuid>> = const { std::cell::RefCell::new(None) };
@@ -947,7 +947,7 @@ pub mod api {
     /// staff `/login`. Written by the contact-login page on success;
     /// cleared alongside the refresh token on logout.
     ///
-    /// DEPRECATED post MAPPS-589 (prompt 011): kept for one release
+    /// DEPRECATED since prompt 011: kept for one release
     /// cycle so a cold-load on old client code still finds a value.
     /// New writes flow through both this key and
     /// [`CONTACT_LAST_PORTAL_ID_STORAGE_KEY`]; bootstrap prefers the
@@ -955,13 +955,13 @@ pub mod api {
     #[cfg(target_arch = "wasm32")]
     pub const CONTACT_LAST_SLUG_STORAGE_KEY: &str = "mokosh:contact_last_slug";
 
-    /// MAPPS-589 (prompt 011): `localStorage` key that remembers "this
+    /// Prompt 011: `localStorage` key that remembers "this
     /// browser last signed in as a contact on Portal ID N" so the
     /// AuthGuard bounce for an expired session can send them to
     /// `/portal/{portal_id}/login` (the new URL shape) rather than the
     /// slug-based path. Written by every contact login flow that gets
     /// a Portal ID (either from the URL handle or from the server
-    /// response's `contact.portal_id` field, once PMS-928 lands).
+    /// response's `contact.portal_id` field, when sent).
     /// Cleared alongside the refresh token on logout.
     #[cfg(target_arch = "wasm32")]
     pub const CONTACT_LAST_PORTAL_ID_STORAGE_KEY: &str = "mokosh:contact_last_portal_id";
@@ -992,7 +992,7 @@ pub mod api {
 
     /// Set the contact refresh token. In-memory only; the HttpOnly
     /// `mokosh:contact_token` cookie mokosh-server mints is the durable
-    /// mirror now (MAPPS-920). `None` clears the in-memory slot; the
+    /// mirror now. `None` clears the in-memory slot; the
     /// cookie is cleared by the logout path's response.
     #[cfg(feature = "app")]
     // SPEC-4.29.2
@@ -1009,7 +1009,7 @@ pub mod api {
 
     /// Log a browser-storage write that the browser refused (quota, private
     /// mode, blocked storage). The values written are best-effort hints, so
-    /// nothing stops on a failure, but it is no longer silent (MAPPS-1239).
+    /// nothing stops on a failure, but it is no longer silent.
     #[cfg(target_arch = "wasm32")]
     fn note_storage_write(op: &str, key: &str, result: Result<(), wasm_bindgen::JsValue>) {
         if let Err(e) = result {
@@ -1060,7 +1060,7 @@ pub mod api {
         None
     }
 
-    /// MAPPS-589 (prompt 011): remember the last Portal ID this
+    /// Prompt 011: remember the last Portal ID this
     /// browser signed in on. Written by every contact login flow that
     /// receives a numeric Portal ID; preferred by the AuthGuard
     /// cold-load bootstrap over the legacy slug key.
@@ -1081,7 +1081,7 @@ pub mod api {
         let _ = value;
     }
 
-    /// MAPPS-615 (prompt 014): drop the last-Portal-ID hint so a
+    /// Prompt 014: drop the last-Portal-ID hint so a
     /// visitor who explicitly says "not my portal" on the step 2 page
     /// does not immediately bounce back to `/portal/{that}/login` via
     /// the AuthGuard cold-load or last-slug-remember paths. Called
@@ -1102,7 +1102,7 @@ pub mod api {
         }
     }
 
-    /// MAPPS-589 (prompt 011): read the last-known Portal ID this
+    /// Prompt 011: read the last-known Portal ID this
     /// browser signed in on. `None` when no contact login carrying a
     /// Portal ID has happened yet (the legacy slug-only flow leaves
     /// this key unset).
@@ -1127,7 +1127,7 @@ pub mod api {
         None
     }
 
-    /// MAPPS-604: overwrite the Company UUID this contact session is
+    /// Overwrite the Company UUID this contact session is
     /// scoped to. `None` clears it (called on logout / session drop).
     #[cfg(feature = "app")]
     // SPEC-4.29.4
@@ -1135,9 +1135,9 @@ pub mod api {
         CONTACT_COMPANY_ID.with(|slot| *slot.borrow_mut() = id);
     }
 
-    /// MAPPS-604: read the Company UUID this contact session is scoped
+    /// Read the Company UUID this contact session is scoped
     /// to. `None` before the first `/contact/auth/*` response that
-    /// carries `company_id` (pre-PMS-935 servers omit the field, so a
+    /// carries `company_id` (older servers omit the field, so a
     /// contact signed in against an older mokosh sees `None` and
     /// callers fall back to whatever URL-derived id they have).
     #[cfg(feature = "app")]
@@ -1146,7 +1146,7 @@ pub mod api {
         CONTACT_COMPANY_ID.with(|slot| *slot.borrow())
     }
 
-    /// MAPPS-609: overwrite the contact UUID this session belongs to.
+    /// Overwrite the contact UUID this session belongs to.
     /// `None` clears it (called on logout / session drop).
     #[cfg(feature = "app")]
     // SPEC-4.29.4
@@ -1154,9 +1154,9 @@ pub mod api {
         CONTACT_ID.with(|slot| *slot.borrow_mut() = id);
     }
 
-    /// MAPPS-609: read the contact UUID the current session belongs to.
+    /// Read the contact UUID the current session belongs to.
     /// `None` before the first `/contact/auth/*` response that carries
-    /// `contact_id` (pre-PMS-937 servers omit the field, so a contact
+    /// `contact_id` (older servers omit the field, so a contact
     /// signed in against an older mokosh sees `None`; callers that need
     /// ownership must treat that as "unknown" and fall closed).
     #[cfg(feature = "app")]
@@ -1193,7 +1193,7 @@ pub mod api {
         }
     }
 
-    /// MAPPS-630: clear every remnant of the STAFF session. Called on
+    /// Clear every remnant of the STAFF session. Called on
     /// contact sign-in so the two planes stay mutually exclusive
     /// within one browser origin. Mirrors what a full staff logout
     /// clears: the in-memory access token, both OIDC + standalone
@@ -1218,7 +1218,7 @@ pub mod api {
         }
     }
 
-    /// MAPPS-630: cross-plane isolation on sign-in. Call at every
+    /// Cross-plane isolation on sign-in. Call at every
     /// path that lands a fresh STAFF access token (standalone login
     /// success, OIDC callback exchange, platform-login success). No
     /// return value; the effect is entirely in the token holders.
@@ -1230,7 +1230,7 @@ pub mod api {
         crate::hooks::branding::clear_effective_branding();
     }
 
-    /// MAPPS-630: cross-plane isolation on sign-in. Call at every
+    /// Cross-plane isolation on sign-in. Call at every
     /// path that lands a fresh CONTACT access token (portal password
     /// login success, magic-link redeem success, contact set-password
     /// -then-auto-login).
@@ -1245,7 +1245,7 @@ pub mod api {
     // module; the non-`app` build compiles the module with no items.
 
     /// Map a transport-level send failure to a `String` error, classifying
-    /// it as a server-unreachable condition (MAPPS-333) on the way out.
+    /// it as a server-unreachable condition on the way out.
     /// Used only at `.send()` sites - serialization (`.json()`) failures
     /// keep the plain mapping since they are not connectivity problems.
     #[cfg(feature = "app")]
@@ -1271,7 +1271,7 @@ pub mod api {
         let url = format!("{}{}", api_base(), path);
 
         let response = Request::get(&url).send().await.map_err(transport_err)?;
-        // Every completed response is classified here, once (MAPPS-1239).
+        // Every completed response is classified here, once.
         super::note_response_status(response.status());
 
         if response.ok() {
@@ -1283,7 +1283,7 @@ pub mod api {
 
     /// Tolerant GET that returns the HTTP status and raw body together,
     /// instead of collapsing any non-2xx into an `Err`. Used by the
-    /// System Status page (PMS-237) to read diagnostic endpoints like
+    /// System Status page to read diagnostic endpoints like
     /// `/ready`, which deliberately answers `503` with a JSON breakdown
     /// when a dependency is down. A transport-level failure (server
     /// unreachable, DNS, CORS) is still an `Err`.
@@ -1295,7 +1295,7 @@ pub mod api {
         let response = Request::get(&url).send().await.map_err(transport_err)?;
         let status = response.status();
         // Classify the probe result so the recovery poll's `/ready` hit
-        // flips the app back to reachable on success (MAPPS-333).
+        // flips the app back to reachable on success.
         super::note_response_status(status);
         let body = response.text().await.map_err(|e| e.to_string())?;
         Ok((status, body))
@@ -1306,7 +1306,7 @@ pub mod api {
     /// `{"error":{"message","errors":[...]}}` envelope so forms that still
     /// use the `String`-error helpers surface the real validation message
     /// (e.g. "Title must be between 1 and 500 characters") instead of a bare
-    /// "Request failed with status: 422" (MAPPS-210). The `_typed` helpers
+    /// "Request failed with status: 422". The `_typed` helpers
     /// carry the field-level envelope separately via `handle_response`; this
     /// is the flat-string sibling for the many existing callers. Falls back
     /// to the status line when the body is not a recognised envelope.
@@ -1314,15 +1314,15 @@ pub mod api {
     // SPEC-4.32.1
     async fn status_error(response: crate::platform::http::Response) -> String {
         let status = response.status();
-        // MAPPS-1239: NOT classified here. Every caller classifies the
+        // NOT classified here. Every caller classifies the
         // response at its send site, once, on the 2xx path too; classifying
         // again here counted one 5xx as two consecutive failures and tripped
-        // the PMS-1330 threshold of 2 on a single error.
+        // the threshold of 2 on a single error.
         // fetch-error-logging-allow: the request already failed and its status
         // is what gets reported; an unreadable body only costs the server's own
         // message, and the status-class fallback is used in its place.
         let body = response.text().await.unwrap_or_default();
-        // MAPPS-818: mokosh-server's 429 body is `{"error":"rate_limited",...}`,
+        // mokosh-server's 429 body is `{"error":"rate_limited",...}`,
         // a string `error` rather than the canonical `{code,message}` object, so
         // it never parses as `ErrorResponse` below. Read the wait here, once,
         // before that parse is attempted.
@@ -1333,7 +1333,7 @@ pub mod api {
         // SPEC-4.32.6: an unparseable body takes the status-class fallback below.
         match serde_json::from_str::<crate::utils::error::ErrorResponse>(&body) {
             Ok(env) => {
-                // MAPPS-348: 410 Gone with `ACCOUNT_DELETED` is the terminal
+                // 410 Gone with `ACCOUNT_DELETED` is the terminal
                 // signal from mokosh-server that the bunyip account was
                 // deleted (users.deleted_at is set). Flip the global signal
                 // so AppLayout renders the terminal modal; the returned
@@ -1352,7 +1352,7 @@ pub mod api {
                         .collect::<Vec<_>>()
                         .join("; ")
                 } else if is_generic_auth_message(status, &env.error.message) {
-                    // MAPPS-624: the server ships a generic
+                    // The server ships a generic
                     // "Authentication required" / "Access denied"
                     // message on 401/403. Surfacing it verbatim
                     // reads to a signed-in caller as "your session
@@ -1374,7 +1374,7 @@ pub mod api {
         }
     }
 
-    /// MAPPS-624: recognise the server's generic 401/403 envelope
+    /// Recognise the server's generic 401/403 envelope
     /// messages so we override them with the plane-aware
     /// [`permission_message`]. Anything else (e.g. "This organization
     /// is not active" for a suspended tenant, MFA-required copy)
@@ -1416,7 +1416,7 @@ pub mod api {
         "You don't have permission to perform this action.".into()
     }
 
-    /// MAPPS-282: replace the developer-facing "Request failed with status:
+    /// Replace the developer-facing "Request failed with status:
     /// 422" string fallback with a user-facing message keyed on the status
     /// class. This is the last-resort branch in `status_error` (server
     /// returned a non-2xx with no `ErrorResponse` envelope and no field
@@ -1426,7 +1426,7 @@ pub mod api {
     /// `ApiError::user_message` treatment; this brings the legacy callers
     /// to at least non-developer-facing parity.
     ///
-    /// MAPPS-624: "Your session has expired" reads as an incorrect
+    /// "Your session has expired" reads as an incorrect
     /// signal when the caller is authenticated and only lacks
     /// permission for the specific endpoint (e.g. a portal contact
     /// hitting a staff-only URL). Treat 401 the same as 403 whenever
@@ -1434,7 +1434,7 @@ pub mod api {
     /// when the browser has no session at all, which is the true
     /// "session expired" case a returning visitor would hit.
     ///
-    /// MAPPS-1239: this doc sat fused onto `is_generic_auth_message`.
+    /// This doc sat fused onto `is_generic_auth_message`.
     #[cfg(feature = "app")]
     // SPEC-4.32.8
     fn user_friendly_status(status: u16) -> String {
@@ -1451,7 +1451,7 @@ pub mod api {
         }
     }
 
-    /// MAPPS-818: the one place a 429's body is read for its wait, shared by
+    /// The one place a 429's body is read for its wait, shared by
     /// the string-returning helpers ([`status_error`]) and the typed ones
     /// ([`handle_response`]). Falls back to the generic phrasing when the
     /// body carries no usable `retry_after_seconds`.
@@ -1466,9 +1466,9 @@ pub mod api {
 
     /// The [`ApiError`] for a non-2xx response whose body has been read.
     ///
-    /// MAPPS-1239: the one envelope parse every typed helper uses. The
+    /// The one envelope parse every typed helper uses. The
     /// no-content and bytes helpers each carried their own copy of it, and
-    /// none of those copies had the MAPPS-818 429 branch, so a rate-limited
+    /// none of those copies had the 429 branch, so a rate-limited
     /// response surfaced the raw `rate_limited` JSON as its message. A 429
     /// now reads "Too many requests. ..." on every path. Otherwise the
     /// standard `{"error":{...}}` envelope, or the body capped at 200
@@ -1528,7 +1528,7 @@ pub mod api {
             .send()
             .await
             .map_err(transport_err)?;
-        // Every completed response is classified here, once (MAPPS-1239).
+        // Every completed response is classified here, once.
         super::note_response_status(response.status());
 
         if agent_lane && response.status() == 401 {
@@ -1541,10 +1541,10 @@ pub mod api {
         }
     }
 
-    // --- Whole-list reads (MAPPS-528) ------------------------------------
+    // --- Whole-list reads ------------------------------------
     //
     // mokosh-server rejects a `per_page` above `PaginationParams::MAX_PER_PAGE`
-    // with a 400 (MAPPS-542); it once CLAMPED anything larger instead, so a
+    // with a 400; it once CLAMPED anything larger instead, so a
     // page that asked for 200 got 100 rows and no sign that the rest existed.
     // Fifteen call sites asked for 200 or 500 and read `resp.data` once. These
     // helpers are the single way to read a whole collection: they request the
@@ -1615,7 +1615,7 @@ pub mod api {
             .send()
             .await
             .map_err(transport_err)?;
-        // Every completed response is classified here, once (MAPPS-1239).
+        // Every completed response is classified here, once.
         super::note_response_status(response.status());
 
         if response.ok() {
@@ -1642,7 +1642,7 @@ pub mod api {
             .send()
             .await
             .map_err(transport_err)?;
-        // Every completed response is classified here, once (MAPPS-1239).
+        // Every completed response is classified here, once.
         super::note_response_status(response.status());
 
         if agent_lane && response.status() == 401 {
@@ -1672,7 +1672,7 @@ pub mod api {
             .send()
             .await
             .map_err(transport_err)?;
-        // Every completed response is classified here, once (MAPPS-1239).
+        // Every completed response is classified here, once.
         super::note_response_status(response.status());
 
         if agent_lane && response.status() == 401 {
@@ -1686,7 +1686,7 @@ pub mod api {
     }
 
     /// PATCH request with auth token. The first caller is the saved
-    /// dashboards module (PMS-453), which surfaces partial-update
+    /// dashboards module, which surfaces partial-update
     /// semantics (toggle `is_default`, edit just the name); a PUT
     /// helper would have invited callers to send the whole row and
     /// blow away unset fields, which is the wrong shape for that
@@ -1707,7 +1707,7 @@ pub mod api {
             .send()
             .await
             .map_err(transport_err)?;
-        // Every completed response is classified here, once (MAPPS-1239).
+        // Every completed response is classified here, once.
         super::note_response_status(response.status());
 
         if agent_lane && response.status() == 401 {
@@ -1732,7 +1732,7 @@ pub mod api {
             .send()
             .await
             .map_err(transport_err)?;
-        // Every completed response is classified here, once (MAPPS-1239).
+        // Every completed response is classified here, once.
         super::note_response_status(response.status());
 
         if agent_lane && response.status() == 401 {
@@ -1761,7 +1761,7 @@ pub mod api {
             .send()
             .await
             .map_err(transport_err)?;
-        // Every completed response is classified here, once (MAPPS-1239).
+        // Every completed response is classified here, once.
         super::note_response_status(response.status());
 
         if agent_lane && response.status() == 401 {
@@ -1774,7 +1774,7 @@ pub mod api {
         }
     }
 
-    /// MAPPS-429: PUT a single file as `multipart/form-data` under the part
+    /// PUT a single file as `multipart/form-data` under the part
     /// name `file`, with the caller's bearer token.
     ///
     /// The body is assembled by the browser from a `FormData` carrying a
@@ -1812,7 +1812,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// MAPPS-587: POST a single file as `multipart/form-data` under the part
+    /// POST a single file as `multipart/form-data` under the part
     /// name `file`, with the caller's bearer token.
     ///
     /// The same shape as [`put_file_authed`] and split from it only by method:
@@ -1855,7 +1855,7 @@ pub mod api {
     // Authorization header and let the server's 401 surface naturally;
     // the OIDC SPA pattern then redirects to the login page.
     //
-    // MAPPS-435: each renews a spent token before it reads the holder, so the
+    // Each renews a spent token before it reads the holder, so the
     // bearer that goes out is one the SPA believes in. The 401 recovery lives
     // one level down, in the `_with_auth` helpers, which is also where the
     // page code that resolves its own bearer arrives.
@@ -1871,7 +1871,7 @@ pub mod api {
     }
 
     /// Auto-authed sibling of [`get_all_with_auth`]: reads a whole list,
-    /// paging until a short page (MAPPS-528).
+    /// paging until a short page.
     #[cfg(feature = "app")]
     // SPEC-4.34.3, SPEC-4.29.13, SPEC-4.36.4
     pub async fn get_all_authed<T: DeserializeOwned>(path: &str) -> Result<Vec<T>, String> {
@@ -1924,7 +1924,7 @@ pub mod api {
     }
 
     /// Auto-authed PUT with a JSON body against an endpoint that answers
-    /// 204 (MAPPS-1156).
+    /// 204.
     ///
     /// `put_authed` parses the response, so a 204 fails there on an empty
     /// body rather than on anything that went wrong. The staff-plane
@@ -1947,7 +1947,7 @@ pub mod api {
             .send()
             .await
             .map_err(transport_err)?;
-        // Every completed response is classified here, once (MAPPS-1239).
+        // Every completed response is classified here, once.
         super::note_response_status(response.status());
         if agent_lane && response.status() == 401 {
             note_agent_unauthorized().await;
@@ -1969,7 +1969,7 @@ pub mod api {
         post_no_content_with_auth(path, &t).await
     }
 
-    // --- Portal-authed wrappers (MAPPS-395) ------------------------------
+    // --- Portal-authed wrappers ------------------------------
     //
     // The `/portal/*` tree is guarded by mokosh-server's
     // `portal_auth_middleware`, which decodes the bearer and rejects anything
@@ -1995,7 +1995,7 @@ pub mod api {
     }
 
     /// Portal sibling of [`get_all_authed`]: reads a whole `/portal/*` list
-    /// on the portal bearer, paging until a short page (MAPPS-528).
+    /// on the portal bearer, paging until a short page.
     #[cfg(feature = "app")]
     pub async fn get_all_portal_authed<T: DeserializeOwned>(path: &str) -> Result<Vec<T>, String> {
         let t = current_portal_access_token().ok_or_else(portal_not_signed_in)?;
@@ -2037,7 +2037,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// PMS-729 phase 2 §7 slice B / I2: portal-authed multipart POST for
+    /// Portal-authed multipart POST for
     /// attaching a file to one of the customer's own ticket notes. The
     /// browser sets the `Content-Type: multipart/form-data; boundary=...`
     /// header itself from the `FormData` body, so this helper deliberately
@@ -2067,7 +2067,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// MAPPS-618 phase B: staff-authed PUT with a multipart body.
+    /// Staff-authed PUT with a multipart body.
     /// Powers the Company-scoped logo / favicon / background upload
     /// (`PUT /api/v1/companies/{id}/{asset}`). Deliberately omits the
     /// `Content-Type` header - the browser sets it (with the
@@ -2096,7 +2096,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// MAPPS-618 phase B: contact-authed PUT with a multipart body.
+    /// Contact-authed PUT with a multipart body.
     /// Powers the same asset uploads on the contact plane
     /// (`PUT /api/v1/contact/companies/self/{asset}`), gated on the
     /// caller holding `settings:manage_company_branding`.
@@ -2118,7 +2118,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// PMS-729 follow-up: portal-authed PUT with a JSON body that returns 204.
+    /// Portal-authed PUT with a JSON body that returns 204.
     /// Used by change-password. Surfaces `ApiError` so the caller can key on
     /// specific status codes (401 = current password wrong, 400 = new
     /// password fails policy) with typed `.message` for the server text.
@@ -2225,7 +2225,7 @@ pub mod api {
         Err(api_error_from_body(status, &body_text))
     }
 
-    /// PMS-729 phase 2 §7 slice B / I12: portal-authed empty-body PUT.
+    /// Portal-authed empty-body PUT.
     /// Used by the inbox mark-read call (`PUT
     /// /portal/notifications/{id}/read` responds 204 with no payload).
     /// Only checks the status; a 4xx surfaces through the standard
@@ -2251,7 +2251,7 @@ pub mod api {
         }
     }
 
-    /// PMS-729 phase 2 §7 slice D / I18: portal-authed DELETE that
+    /// Portal-authed DELETE that
     /// discards the response body. Used by the delegation revoke path
     /// (`DELETE /portal/company/delegations/{id}` responds 204). Only
     /// checks the status; a 4xx surfaces through `status_error`.
@@ -2276,7 +2276,7 @@ pub mod api {
         }
     }
 
-    /// PMS-729 phase 2 §7 slice B / I2: portal-authed download of a raw
+    /// Portal-authed download of a raw
     /// response body plus the server's `Content-Disposition` filename. The
     /// SPA holds the portal bearer in WASM memory so an attachment cannot
     /// be reached via a plain `<a href>`; this helper is what the
@@ -2380,7 +2380,7 @@ pub mod api {
         Err(api_error_from_body(status, &body_text))
     }
 
-    /// MAPPS-674: PUT with no body, no response body.
+    /// PUT with no body, no response body.
     /// `PUT /contact/payment-methods/{id}/default` is the caller: the
     /// server flips the picked row to default and returns 204, so there
     /// is nothing to deserialise either way.
@@ -2423,7 +2423,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// MAPPS-620 (mokosh-branding prompt 004): contact-plane PATCH.
+    /// mokosh-branding prompt 004: contact-plane PATCH.
     /// Powers `PATCH /contact/companies/self/branding` (JSONB merge
     /// subset of the caller's own Company branding). Same shape as
     /// [`put_contact_authed_typed`]; separate verb because the server
@@ -2467,7 +2467,7 @@ pub mod api {
         Err(api_error_from_body(status, &body_text))
     }
 
-    // --- Session-agnostic authed helpers (MAPPS-604) -------------------
+    // --- Session-agnostic authed helpers -------------------
     //
     // The prompt 013 pages (dashboard, tickets, billing, quotes,
     // contracts, assets, projects) share ONE URL space between the staff
@@ -2501,7 +2501,7 @@ pub mod api {
     /// The pair matters. [`get_authed_any`] picks the right bearer but
     /// hands back one page, and [`get_all_authed`] pages but only ever
     /// on the staff bearer, so a dual-plane list had to give up one of
-    /// the two (MAPPS-528 paging, or the contact-scoped response). A
+    /// the two (whole-list paging, or the contact-scoped response). A
     /// contact reading a long note thread through the single-page
     /// helper saw a list silently short at the page cap.
     ///
@@ -2519,12 +2519,12 @@ pub mod api {
 
     /// The bearer an `_any_` helper sends, and whether it is the staff one.
     ///
-    /// MAPPS-1239: the contact bearer first, as before. On the staff path the
+    /// The contact bearer first, as before. On the staff path the
     /// token is renewed BEFORE it is sent and the caller runs
-    /// `note_agent_unauthorized` on a 401, the MAPPS-435 invariant every other
+    /// `note_agent_unauthorized` on a 401, the invariant every other
     /// staff-bearer sender keeps; these four sent a spent token and left the
-    /// user on the error. A contact's 401 stays the contact plane's business
-    /// (MAPPS-768), and an anonymous one is the caller's to render.
+    /// user on the error. A contact's 401 stays the contact plane's business,
+    /// and an anonymous one is the caller's to render.
     #[cfg(feature = "app")]
     async fn any_bearer() -> (Option<String>, bool) {
         if let Some(t) = current_contact_access_token() {
@@ -2555,7 +2555,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// MAPPS-607: typed POST that picks the caller's bearer (contact
+    /// Typed POST that picks the caller's bearer (contact
     /// first, staff second, anon otherwise) the same way
     /// [`get_authed_any_typed`] does. Used by the ticket detail's
     /// Reopen and Attach controls and the asset detail's Report an
@@ -2587,7 +2587,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// MAPPS-609: typed PATCH that picks the caller's bearer (contact
+    /// Typed PATCH that picks the caller's bearer (contact
     /// first, staff second, anon otherwise) the same way
     /// [`post_authed_any_typed`] does. Used by the ticket detail's
     /// contact-visible Edit button, which fires `PATCH /tickets/{id}`
@@ -2619,7 +2619,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// MAPPS-607: bytes GET that picks the caller's bearer (contact
+    /// Bytes GET that picks the caller's bearer (contact
     /// first, staff second, anon otherwise) - shape identical to
     /// [`get_authed_bytes`] except for the two-bearer selection. Used
     /// by the invoice and quote detail Download PDF controls, both on
@@ -2661,9 +2661,9 @@ pub mod api {
         Ok((bytes, filename))
     }
 
-    // --- Platform-authed wrappers (MAPPS-518) ---------------------------
+    // --- Platform-authed wrappers ---------------------------
     //
-    // MAPPS-518: the platform super-admin persona lives in
+    // The platform super-admin persona lives in
     // `platform_admins` on the server, with its own JWT typ
     // (`"platform"`) and its own bearer minted at
     // `POST /api/v1/platform/login`. The client stashes that bearer
@@ -2680,12 +2680,12 @@ pub mod api {
     // sessionStorage; they never fall back to the tenant bearer
     // (mirroring the portal-authed helpers above).
 
-    /// MAPPS-518: the sessionStorage key `/platform/login` writes to.
+    /// The sessionStorage key `/platform/login` writes to.
     /// Kept in sync with `pages::platform_login::PLATFORM_TOKEN_KEY`.
     #[cfg(target_arch = "wasm32")]
     const PLATFORM_TOKEN_KEY: &str = "mokosh:platform_token";
 
-    /// MAPPS-518: read the current platform-admin bearer from
+    /// Read the current platform-admin bearer from
     /// sessionStorage. `None` when the operator has not signed in on
     /// `/platform/login` (or the browser blocks sessionStorage).
     #[cfg(feature = "app")]
@@ -2781,7 +2781,7 @@ pub mod api {
         post_no_content_with_auth(path, &t).await
     }
 
-    /// MAPPS-946: shared body-error parsing for the two `_json_no_content`
+    /// Shared body-error parsing for the two `_json_no_content`
     /// platform helpers below, factored out so each does not duplicate the
     /// `ErrorResponse` decode.
     #[cfg(feature = "app")]
@@ -2796,7 +2796,7 @@ pub mod api {
         api_error_from_body(status, &body_text)
     }
 
-    /// MAPPS-946: platform-authed PUT with a JSON body that answers 200 with
+    /// Platform-authed PUT with a JSON body that answers 200 with
     /// no body (`PUT /platform/me/password`). Mirrors
     /// [`post_authed_json_no_content`] for the tenant-bearer family.
     #[cfg(feature = "app")]
@@ -2822,7 +2822,7 @@ pub mod api {
         Err(platform_status_error(resp).await)
     }
 
-    /// MAPPS-946: platform-authed POST with a JSON body that answers 200
+    /// Platform-authed POST with a JSON body that answers 200
     /// with no body (`POST /platform/me/mfa/disable`).
     #[cfg(feature = "app")]
     // SPEC-4.35.2, SPEC-4.29.12
@@ -2847,7 +2847,7 @@ pub mod api {
         Err(platform_status_error(resp).await)
     }
 
-    /// MAPPS-946: sessionStorage key for the last-known MFA-enrolment state
+    /// The sessionStorage key for the last-known MFA-enrolment state
     /// of the signed-in platform admin, captured from the `/platform/login`
     /// response's `admin.mfa_enabled` (`pages::platform_login::PlatformAdminProfile`).
     /// There is no `GET /platform/me` among the four routes this settings
@@ -2882,7 +2882,7 @@ pub mod api {
 
     /// What a read of [`PLATFORM_MFA_ENABLED_KEY`] means.
     ///
-    /// MAPPS-1239: absent, unreadable and a stored `"false"` all answered
+    /// Absent, unreadable and a stored `"false"` all answered
     /// `false` with no trace. The answer is still `false` for each (the
     /// fail-closed default the callers rely on), but only a stored `"false"`
     /// is silent: an absent key is noted at debug, and unreadable storage or
@@ -2956,7 +2956,7 @@ pub mod api {
         /// truncated to a sensible length. `fields` carries the
         /// `error.errors[]` validation envelope (field / message / code)
         /// when present, so forms can surface a message next to the
-        /// offending input instead of only a status string (MAPPS-210).
+        /// offending input instead of only a status string.
         Status {
             code: u16,
             message: String,
@@ -3000,7 +3000,7 @@ pub mod api {
                     // envelope with the plane-aware permission
                     // message so a signed-in caller stops seeing
                     // "your session has expired" for a plain
-                    // permission miss (MAPPS-624).
+                    // permission miss.
                     401 | 403 if !is_generic_auth_message(*code, message) => message.clone(),
                     401 | 403 => permission_message(),
                     404 => "The requested resource was not found.".into(),
@@ -3008,14 +3008,14 @@ pub mod api {
                     // Surface the field-level validation messages when the
                     // server returned them, so a 422 reads as the actual
                     // rule ("Title must be ...") instead of the generic
-                    // envelope message (MAPPS-210).
+                    // envelope message.
                     422 if !fields.is_empty() => fields
                         .iter()
                         .map(|f| f.message.clone())
                         .collect::<Vec<_>>()
                         .join("; "),
                     422 if !message.is_empty() => message.clone(),
-                    // MAPPS-818: `message` is already the wait-aware text
+                    // `message` is already the wait-aware text
                     // `handle_response` built from the body, the single
                     // place a 429's `retry_after_seconds` is read.
                     429 => message.clone(),
@@ -3038,8 +3038,8 @@ pub mod api {
             }
         }
 
-        /// Server-provided field-level validation errors, if any
-        /// (MAPPS-210). Empty for transport / decode errors and for
+        /// Server-provided field-level validation errors, if any.
+        /// Empty for transport / decode errors and for
         /// non-2xx responses that carried no `error.errors[]` envelope.
         // SPEC-4.33.10
         pub fn field_errors(&self) -> &[crate::utils::error::FieldError] {
@@ -3051,7 +3051,7 @@ pub mod api {
 
         /// Validation message the server attached to a specific form field,
         /// if present. Lets a form route the message next to the offending
-        /// input (MAPPS-210).
+        /// input.
         // SPEC-4.33.10
         pub fn field_message(&self, field: &str) -> Option<String> {
             self.field_errors()
@@ -3085,7 +3085,7 @@ pub mod api {
         response: crate::platform::http::Response,
     ) -> Result<T, ApiError> {
         let status = response.status();
-        // Any response clears the "down" state; a 5xx sets it (MAPPS-333).
+        // Any response clears the "down" state; a 5xx sets it.
         super::note_response_status(status);
         if (200..300).contains(&status) {
             return response
@@ -3100,7 +3100,7 @@ pub mod api {
         // SPEC-4.33.3
         // SPEC-4.27.5
         let err = api_error_from_body(status, &body);
-        // MAPPS-348: mirror `status_error`'s terminal-state detection on the
+        // Mirror `status_error`'s terminal-state detection on the
         // typed path so a fetch on either helper flips the global
         // `ACCOUNT_DELETED` signal.
         if let ApiError::Status {
@@ -3160,7 +3160,7 @@ pub mod api {
     /// Bearer-authed GET that returns the raw response body plus the server's
     /// `Content-Disposition` filename. Used for attachment downloads the SPA
     /// cannot fetch through a plain `<a href>` because the bearer lives in WASM
-    /// memory rather than a cookie (the data export, MAPPS-364).
+    /// memory rather than a cookie (the data export).
     #[cfg(feature = "app")]
     // SPEC-4.35.6, SPEC-4.29.14
     pub async fn get_authed_bytes(path: &str) -> Result<(Vec<u8>, Option<String>), String> {
@@ -3194,19 +3194,19 @@ pub mod api {
         Ok((bytes, filename))
     }
 
-    /// MAPPS-641: `get_authed_bytes` with the failure kept as an [`ApiError`],
+    /// `get_authed_bytes` with the failure kept as an [`ApiError`],
     /// so a caller can say whether a download failed on the role (403), on a
     /// document that is gone (404), on the network or on the server, rather
     /// than showing the transport's string.
     #[cfg(feature = "app")]
     // SPEC-4.31.10, SPEC-4.35.6
     pub async fn get_authed_bytes_typed(path: &str) -> Result<(Vec<u8>, Option<String>), ApiError> {
-        // MAPPS-768: the contact's bearer first, the staff one second, the
+        // The contact's bearer first, the staff one second, the
         // `_any_` convention `post_authed_any_typed` and friends already
         // follow for a dual-plane route.
         //
         // Every document this fetches sits on a route that serves BOTH planes
-        // (PMS-1041 names the five invoice handlers, `get_invoice_pdf` among
+        // (the five invoice handlers, `get_invoice_pdf` among
         // them), and this helper read the staff bearer only. So a portal
         // customer pressing Download PDF sent no `Authorization` header at
         // all, got a 401, and was told "Your session has expired" while every
@@ -3215,7 +3215,7 @@ pub mod api {
         //
         // `ensure_fresh_access_token` stays on the staff path. It refreshes
         // the staff bearer and does nothing for a contact, whose rehydrate is
-        // the AuthGuard's (MAPPS-769); calling it for a contact would be a
+        // the AuthGuard's; calling it for a contact would be a
         // no-op with a misleading name attached.
         let contact = current_contact_access_token();
         if contact.is_none() {
@@ -3230,7 +3230,7 @@ pub mod api {
         let resp = req.send().await.map_err(network_err)?;
         let status = resp.status();
         super::note_response_status(status);
-        // MAPPS-768: only a STAFF 401 means the agent session is gone. A
+        // Only a STAFF 401 means the agent session is gone. A
         // contact's 401 here is the contact plane's business, and marking the
         // agent unauthorized would sign a staff user out of a tab they are
         // not even using.
@@ -3302,7 +3302,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// MAPPS-830: authed POST with a JSON body that answers 200 with no body
+    /// Authed POST with a JSON body that answers 200 with no body
     /// (`POST /auth/me/mfa/disable`). [`post_authed_typed`] would fail to
     /// decode the empty payload, so this variant only inspects the status,
     /// mirroring [`put_portal_authed_json_no_content`] for the bearer-authed
@@ -3341,7 +3341,7 @@ pub mod api {
         Err(api_error_from_body(status, &body_text))
     }
 
-    /// MAPPS-368: unauthed typed POST, for the standalone login form. Same as
+    /// Unauthed typed POST, for the standalone login form. Same as
     /// [`post_authed_typed`] but sends no bearer (the user is not signed in
     /// yet), so the caller can inspect `ApiError::Status { code, .. }` and map
     /// 401 -> "invalid credentials" / 429 -> "too many attempts".
@@ -3365,7 +3365,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// PMS-730: unauthed typed GET, for the public client request-form page.
+    /// Unauthed typed GET, for the public client request-form page.
     /// [`get_authed_typed`] would attach whatever bearer happens to be in
     /// memory, and the plain [`get`] collapses every failure to a `String`, so
     /// the caller could not tell 410 (link already submitted) from 400
@@ -3382,13 +3382,13 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// MAPPS-396: unauthed typed POST for an endpoint that answers 204 with no
+    /// Unauthed typed POST for an endpoint that answers 204 with no
     /// body (`POST /portal/auth/setup-password`). [`post_typed`] would fail to
     /// decode the empty payload, so this variant only inspects the status and
     /// keeps the typed error so the caller can tell 410 (replayed link) from
     /// 400 (expired / unknown link).
     ///
-    /// MAPPS-554 fix (2026-08-24 operator report: "Forget password in
+    /// Fix (2026-08-24 operator report: "Forget password in
     /// client portal doesn't actually work"): attach `X-Forwarded-Host`
     /// to match `post_typed` / `get_typed`. Without it, the portal's
     /// `POST /portal/auth/forgot-password` sees `Host: server:8080`
@@ -3450,7 +3450,7 @@ pub mod api {
         handle_response(resp).await
     }
 
-    /// PMS-731: typed PATCH. The forms surface (and the rest of the server's
+    /// Typed PATCH. The forms surface (and the rest of the server's
     /// partial-update routes) is PATCH rather than PUT, and only the
     /// `String`-error `patch_authed` existed, which loses the per-field 422
     /// envelope the editor needs to report a bad field set.
@@ -3515,7 +3515,7 @@ pub mod api {
         }
     }
 
-    /// MAPPS-858: `api_base()` used to re-run its parse/config-read path on
+    /// `api_base()` used to re-run its parse/config-read path on
     /// every one of its 54 call sites. This proves the `OnceLock` added to
     /// cache it actually gates the work down to one resolution per process.
     #[cfg(all(test, feature = "app"))]
@@ -3537,16 +3537,18 @@ pub mod api {
     }
 }
 
-/// MAPPS-1239: response classification, the `_any_` helpers' bearer
+/// Response classification, the `_any_` helpers' bearer
 /// handling, the shared error parse, and the storage traces.
 #[cfg(all(test, feature = "app"))]
-mod mapps_1239_tests {
+mod response_handling_tests {
     use super::api::{api_error_from_body, ApiError};
 
     const SRC: &str = include_str!("fetch.rs");
 
     fn production_src() -> &'static str {
-        &SRC[..SRC.find("mod mapps_1239_tests").expect("this module")]
+        &SRC[..SRC
+            .find("mod response_handling_tests")
+            .expect("this module")]
     }
 
     /// `(name, body)` for every fn in the production half, each body
@@ -3658,7 +3660,7 @@ mod mapps_1239_tests {
         }
     }
 
-    /// Finding 4: one envelope parse, with the MAPPS-818 rule.
+    /// Finding 4: one envelope parse, with the 429 rule.
     #[test]
     fn a_429_reads_too_many_requests_on_the_typed_paths() {
         let body = r#"{"error":"rate_limited","retry_after_seconds":30}"#;
@@ -3749,15 +3751,15 @@ mod mapps_1239_tests {
         let generic = code.find("fn is_generic_auth_message").unwrap();
         let doc_start = code[..generic].rfind("\n\n").unwrap();
         let doc = &code[doc_start..generic];
-        assert!(!doc.contains("MAPPS-282"), "{doc}");
+        assert!(!doc.contains("Replace the developer-facing"), "{doc}");
         assert!(!doc.contains("Treat 401 the same as 403"), "{doc}");
         let friendly = code.find("fn user_friendly_status").unwrap();
         let doc_start = code[..friendly].rfind("\n\n").unwrap();
-        assert!(code[doc_start..friendly].contains("MAPPS-282"));
+        assert!(code[doc_start..friendly].contains("Replace the developer-facing"));
     }
 }
 
-/// mokosh-contact-login: MAPPS-395 portal-lane tests removed with
+/// mokosh-contact-login: portal-lane tests removed with
 /// prompt 001 (`src/pages/portal.rs` retired; the `include_str!` below
 /// would fail at compile time otherwise). Contact-plane replacement
 /// lands in prompt 004.
@@ -3870,7 +3872,7 @@ mod tests_RETIRED {
             .1
     }
 
-    /// MAPPS-435 recurrence gate, and the invariant sweep in code: a request
+    /// Recurrence gate, and the invariant sweep in code: a request
     /// that carries the agent bearer renews a spent token BEFORE it sends, and
     /// treats the 401 it may still earn as a session event rather than page
     /// copy. Derived from the shape of the code (an `Authorization` header)
@@ -4023,14 +4025,14 @@ mod tests_RETIRED {
         }
     }
 
-    /// PMS-758: `logo_url` arrives as a path from the ORIGIN, so joining it to
+    /// `logo_url` arrives as a path from the ORIGIN, so joining it to
     /// the versioned API base produced `/api/v1/api/v1/...` and a broken image
     /// everywhere the logo appeared.
     #[test]
     fn the_api_origin_drops_the_version_prefix() {
         assert_eq!(
-            strip_api_version("https://api.msp.a8n.systems/api/v1"),
-            "https://api.msp.a8n.systems"
+            strip_api_version("https://api.msp.example.com/api/v1"),
+            "https://api.msp.example.com"
         );
         assert_eq!(
             strip_api_version("/api/v1"),
@@ -4044,19 +4046,19 @@ mod tests_RETIRED {
         );
     }
 
-    /// PMS-751: staging is configured with a trailing slash, which every join
+    /// Staging is configured with a trailing slash, which every join
     /// site turns into `/api/v1//tenants/...`. It survives only because
     /// something in front of the server collapses the duplicate.
     #[test]
     fn a_configured_api_base_never_keeps_a_trailing_slash() {
         assert_eq!(
-            normalize_api_base("https://api.msp.a8n.systems/api/v1/"),
-            "https://api.msp.a8n.systems/api/v1",
+            normalize_api_base("https://api.msp.example.com/api/v1/"),
+            "https://api.msp.example.com/api/v1",
             "this is the value staging actually serves"
         );
         assert_eq!(
-            normalize_api_base("https://api.msp.a8n.systems/api/v1"),
-            "https://api.msp.a8n.systems/api/v1",
+            normalize_api_base("https://api.msp.example.com/api/v1"),
+            "https://api.msp.example.com/api/v1",
             "a correctly configured base is left alone"
         );
         assert_eq!(
@@ -4065,7 +4067,7 @@ mod tests_RETIRED {
         );
     }
 
-    /// MAPPS-528: the client's copy of the cap is the server's constant, not
+    /// The client's copy of the cap is the server's constant, not
     /// a number typed twice. If mokosh-server moves `MAX_PER_PAGE`, the
     /// mirror in `src/utils/pagination.rs` moves with it and the `get_all_*`
     /// helpers follow, instead of silently asking over the new cap.
@@ -4158,7 +4160,7 @@ mod contact_session_tests {
         assert!(!has_contact_session());
     }
 
-    /// MAPPS-604: the Company UUID slot round-trips independently from
+    /// The Company UUID slot round-trips independently from
     /// the token holders; setting `None` clears it. Verifies the state
     /// wiring in `set_contact_company_id` /
     /// `current_contact_company_id`.
@@ -4172,7 +4174,7 @@ mod contact_session_tests {
         assert_eq!(current_contact_company_id(), None);
     }
 
-    /// MAPPS-609: the contact UUID slot round-trips independently from
+    /// The contact UUID slot round-trips independently from
     /// the token holders; setting `None` clears it. Verifies the state
     /// wiring in `set_contact_id` / `current_contact_id`, mirroring the
     /// company-id round-trip above.
@@ -4187,11 +4189,11 @@ mod contact_session_tests {
     }
 }
 
-/// PMS-1330: a single flaky request must not trip the "server
+/// A single flaky request must not trip the "server
 /// unresponsive" banner. The pure classifier below is what the live
 /// counter walks against the configured threshold.
 #[cfg(all(test, feature = "app"))]
-mod pms_1330_tests {
+mod reachability_threshold_tests {
     use super::classify_failure;
 
     #[test]

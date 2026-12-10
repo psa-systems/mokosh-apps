@@ -10,7 +10,7 @@ The image above is a placeholder; the shared Bunyip-to-Mokosh walkthrough replac
 
 ## Try it
 
-Live staging: **<https://msp.a8n.systems>**. This repository is what serves that page; sign in through the platform and click through the product.
+Live staging: **<https://msp.example.com>**. This repository is what serves that page; sign in through the platform and click through the product.
 
 > Staging shows features **in development**, not a polished demo. State is **wiped on every deploy** - accounts and data are throwaway. Do not reuse a real password.
 
@@ -32,13 +32,11 @@ The development home for this repository is <https://dev.a8n.run/psa-systems/mok
 
 ### Post-bump setup
 
-After pulling the common submodule bump that landed with MAPPS-1310: re-run `just install-hooks` (common's hook flow changed) and export `INTERNAL_NAMES_PROJECT_KEYS` (plus `_HOSTS`, `_IPS`, `_REPOS`) in your dev shell per PSTD-1.2.8. CI stays green; the local `pre-push` hook will fail on the roughly 7,000 pre-existing tracker refs in tracked files until a dedicated follow-up cleans them, and `--no-verify` is not acceptable.
+After pulling the common submodule bump that changed the hook flow: re-run `just install-hooks` and export `INTERNAL_NAMES_PROJECT_KEYS` (plus `_HOSTS`, `_IPS`, `_REPOS`) in your dev shell per PSTD-1.2.8. Tracked files carry no tracker refs, so the local `pre-push` hook is quiet on them. `--no-verify` is not acceptable.
 
 ## Security
 
-Please do not report a suspected vulnerability through the public issue tracker, on Forgejo or on either mirror: filing it there publishes it. Contact a maintainer privately instead. The private disclosure address and the `SECURITY.md` that this section will point to are being decided under [GOV-59]; no interim public contact is provided until that lands.
-
-[GOV-59]: https://niceguyit.myjetbrains.com/youtrack/issue/GOV-59
+Please do not report a suspected vulnerability through the public issue tracker, on Forgejo or on either mirror: filing it there publishes it. Contact a maintainer privately instead. The private disclosure address and the `SECURITY.md` that this section will point to are still being decided; no interim public contact is provided until then.
 
 ## License
 

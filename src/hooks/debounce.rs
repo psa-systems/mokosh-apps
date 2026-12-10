@@ -46,11 +46,11 @@ pub fn use_debounced_signal(source: Signal<String>, ms: u32) -> Signal<String> {
 }
 
 /// Exercise [`use_debounced_signal`] against real `Signal`s
-/// inside a bare `VirtualDom`, mirroring `mapps837_search_resets_page_tests`
+/// inside a bare `VirtualDom`, mirroring `search_resets_page_tests`
 /// in `pages/tickets.rs`.
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(test)]
-mod mapps855_debounce_tests {
+mod debounce_tests {
     use super::use_debounced_signal;
     use dioxus::dioxus_core::NoOpMutations;
     use dioxus::prelude::*;

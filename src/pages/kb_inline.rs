@@ -1,8 +1,8 @@
-//! Inline comments on the rendered article (MAPPS-744).
+//! Inline comments on the rendered article.
 //!
 //! A comment anchored to a passage: the reader selects text, presses
 //! "Comment on selection", and the anchor is captured from the RENDERED
-//! text (`utils::anchor::capture`) and sent with the comment (PMS-1130).
+//! text (`utils::anchor::capture`) and sent with the comment.
 //! On every render of the body, every anchored root is resolved against the
 //! rendered text again (`utils::anchor::resolve`), the ranges are split at
 //! every overlap (`split_overlaps`) and wrapped in `<mark>` elements after
@@ -35,7 +35,7 @@ const UNANCHORABLE_HINT: &str =
 
 /// A comment that carries an anchor this client cannot read. `place` skips it,
 /// so it is neither marked nor an orphan; the callers log it so a malformed
-/// anchor is findable rather than silently invisible (SPEC-12.2.4, MAPPS-1226).
+/// anchor is findable rather than silently invisible (SPEC-12.2.4).
 pub fn anchor_unreadable(c: &KbComment) -> bool {
     c.anchor
         .as_ref()
@@ -92,15 +92,14 @@ pub fn place(text: &str, roots: &[KbComment]) -> (Vec<MarkSpec>, Vec<uuid::Uuid>
     (specs, orphans)
 }
 
-/// MAPPS-745: the quotes of the anchored roots that resolve in the article
+/// The quotes of the anchored roots that resolve in the article
 /// as saved (`before`) and no longer resolve in the unsaved body (`after`).
 /// What the editor warns about on save. A root already orphaned before the
 /// edit is not this edit's doing and is left out.
 // SPEC-12.2.5: charge an edit only with anchors it breaks.
 ///
 /// `people` is the directory the article page renders mentions with, so the
-/// text compared here is the text the page's anchors were placed in
-/// (MAPPS-1241).
+/// text compared here is the text the page's anchors were placed in.
 pub fn orphaned_by_edit(
     before: &str,
     after: &str,
@@ -432,7 +431,7 @@ Then call the customer back.
         .is_empty());
     }
 
-    /// MAPPS-1226: an anchor that does not parse is skipped by `place`, so
+    /// An anchor that does not parse is skipped by `place`, so
     /// nothing marked it and nothing called it an orphan. It is now named.
     #[test]
     fn an_unreadable_anchor_is_named_rather_than_silently_skipped() {
@@ -456,7 +455,7 @@ Then call the customer back.
         assert!(head.contains("for id in unreadable_anchors(&roots) {"));
     }
 
-    /// MAPPS-1226: a selection that exists but cannot be anchored is not told
+    /// A selection that exists but cannot be anchored is not told
     /// to "select some text first".
     #[test]
     fn a_selection_that_cannot_be_anchored_says_why() {
@@ -475,7 +474,7 @@ Then call the customer back.
         assert_ne!(UNANCHORABLE_HINT, NO_SELECTION_HINT);
     }
 
-    /// MAPPS-1226: the click on "Comment on selection" always answers, even
+    /// The click on "Comment on selection" always answers, even
     /// when the body cannot be read.
     #[test]
     fn an_unreadable_body_after_a_click_shows_a_hint() {

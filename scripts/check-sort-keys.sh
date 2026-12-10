@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-527 sort-key guard: no page hardcodes a `?sort=` value.
+# Sort-key guard: no page hardcodes a `?sort=` value.
 #
 # mokosh-server validates `sort` against a per-endpoint allow-list inside
 # `PaginationParams::order_by` and silently drops anything else, answering in

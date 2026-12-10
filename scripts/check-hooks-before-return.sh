@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-602 guard: every hook in a component runs before every early return.
+# Guard: every hook in a component runs before every early return.
 #
 # Dioxus identifies a hook by the ORDER it was called in. A `use_*` call that
 # sits after a `return` runs on some renders and not others, so the render that
@@ -161,5 +161,5 @@ echo "A hook after an early return runs on some renders and not others, so the"
 echo "render that takes the exit leaves the component a hook short and the next"
 echo "one panics in dioxus-core. WASM does not unwind, so that panic poisons the"
 echo "runtime and the page stops responding entirely. Move the hook above every"
-echo "\`return\` in the component. MAPPS-602."
+echo "\`return\` in the component."
 exit 1

@@ -1,4 +1,4 @@
-//! Calendar / scheduling client DTOs (PMS-58).
+//! Calendar / scheduling client DTOs.
 //!
 //! These mirror the JSON shapes mokosh-server emits from
 //! `src/modules/calendar/models.rs`. Only the fields the client renders
@@ -48,7 +48,7 @@ pub struct AppointmentResponse {
     #[serde(default)]
     pub site_id: Option<Uuid>,
     pub assigned_to_id: Uuid,
-    /// MAPPS-1044: server-resolved assignee display name joined via a
+    /// server-resolved assignee display name joined via a
     /// tenant-scoped LEFT JOIN on `users` (mokosh-server
     /// `AppointmentResponse::assigned_to_name`). Preferred over the
     /// `use_user_roster` cache for the per-row label so the calendar
@@ -109,7 +109,7 @@ pub struct CreateAppointmentRequest {
     pub ticket_id: Option<Uuid>,
     // The server's `CreateAppointmentRequest` also accepts `task_id` and
     // `site_id` foreign keys; carry them so the SPA can link an
-    // appointment to a task or site (MAPPS-138). Omitted from the JSON
+    // appointment to a task or site. Omitted from the JSON
     // when empty, like the other optional FKs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub task_id: Option<Uuid>,
@@ -162,7 +162,7 @@ pub struct UpdateAppointmentRequest {
     /// RFC 5545 RRULE for the series, or `None` for a one-off. Unlike the
     /// other fields this is always serialized (sent as `null` when empty)
     /// so emptying the input clears an existing recurrence rather than
-    /// leaving the prior rule in place (MAPPS-236).
+    /// leaving the prior rule in place.
     // SPEC-3.12.4: no skip attribute on purpose, so None is sent as null.
     pub recurrence_rule: Option<String>,
 }
@@ -172,7 +172,7 @@ pub struct UpdateAppointmentRequest {
 // ============================================================================
 
 /// A reusable, named scheduling shape from
-/// `GET /api/v1/scheduling-templates` (MAPPS-253). Two kinds: `dispatch`
+/// `GET /api/v1/scheduling-templates`. Two kinds: `dispatch`
 /// (on-site work, with optional pre/post travel buffers) and `calendar`
 /// (client interactions and status updates). Carries a default duration,
 /// type, travel buffers, and optional defaults so the appointment form can

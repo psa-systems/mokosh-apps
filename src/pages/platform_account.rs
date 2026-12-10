@@ -1,8 +1,8 @@
-//! MAPPS-946: platform-admin self-service page (password + MFA).
+//! Platform-admin self-service page (password + MFA).
 //!
-//! PMS-1293 / PMS-1300 built the platform-admin MFA lifecycle server-side,
-//! explicitly modeled on the contact plane's `/me/mfa` routes. MAPPS-830
-//! built the client MFA surface for that contact plane; this page is the
+//! The server's platform-admin MFA lifecycle is
+//! explicitly modeled on the contact plane's `/me/mfa` routes. The app
+//! already had the client MFA surface for that contact plane; this page is the
 //! same surface for the platform-admin plane. It renders inside the
 //! shared `AppShell` for a caller who holds only a platform bearer (no
 //! tenant `AuthContext`), calling exactly the four routes at
@@ -101,7 +101,7 @@ pub fn PlatformAccountPage() -> Element {
             subtitle: "Password and two-factor authentication for your platform-admin sign-in, independent of any tenant.",
         }
         // SPEC-6.1.4: password card and MFA-state card.
-        // MAPPS-966: the two cards are gapped, not stacked edge to edge.
+        // The two cards are gapped, not stacked edge to edge.
         div { class: "space-y-6",
             PlatformPasswordCard {}
             PlatformMfaCard { mfa_enabled: mfa_enabled() }
@@ -243,7 +243,7 @@ fn PlatformMfaCard(props: PlatformMfaCardProps) -> Element {
 
     rsx! {
         Card {
-            // MAPPS-967: label and description on the Card; the enabled/not-enabled
+            // Label and description on the Card; the enabled/not-enabled
             // line stays in the body because it is state, not part of the label.
             title: "Two-factor authentication".to_string(),
             subtitle: "A TOTP code from an authenticator app, held on this platform-admin account."

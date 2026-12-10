@@ -2,24 +2,23 @@
 //!
 //! The contact access AND refresh tokens live in memory only; the
 //! durable mirror is the server-minted HttpOnly `mokosh:contact_token`
-//! cookie (MAPPS-920 / MAPPS-1117), which the browser attaches
+//! cookie, which the browser attaches
 //! automatically and which survives a hard reload / deep link even
 //! though the in-memory tokens do not. This module owns the two flows
 //! that surround that cookie:
 //!
 //! - `refresh_contact_session` posts to `/contact/auth/refresh`, which
-//!   succeeds or fails on the server's reading of that cookie
-//!   (MAPPS-1169), and on success writes both fresh tokens through the
+//!   succeeds or fails on the server's reading of that cookie,
+//!   and on success writes both fresh tokens through the
 //!   fetch helpers. When the server refuses the refresh it clears both so
 //!   the visitor lands on `/portal/{slug}/login` rather than looping; a
-//!   network error or a 5xx keeps the session, as the staff plane does
-//!   (MAPPS-1238). Either way the cause is logged.
+//!   network error or a 5xx keeps the session, as the staff plane does.
+//!   Either way the cause is logged.
 //! - `use_contact_auto_refresh` runs a periodic loop that calls
 //!   `refresh_contact_session` while a session is held, so a long-lived
 //!   tab keeps its access token fresh without a user round-trip. It
 //!   also registers a `window` `focus` listener so the caps + roles on
-//!   the SPA rehydrate the instant the visitor tabs back into the app
-//!   (MAPPS-616).
+//!   the SPA rehydrate the instant the visitor tabs back into the app.
 
 use dioxus::prelude::*;
 
@@ -52,7 +51,7 @@ struct RefreshResp {
 struct RefreshContactSnippet {
     #[serde(default)]
     caps: Vec<String>,
-    /// MAPPS-589 (prompt 011): carried when PMS-928 has landed so the
+    /// Prompt 011: carried when the server sends it, so the
     /// AuthGuard bootstrap can prefer the Portal-ID bounce path.
     /// Optional so the deserialise still round-trips a legacy
     /// response body that pre-dates the field.
@@ -62,19 +61,19 @@ struct RefreshContactSnippet {
     /// transition window that keeps `portal_slug` on the server).
     #[serde(default)]
     portal_slug: String,
-    /// MAPPS-604 (prompt 013): the Company UUID this session is scoped
-    /// to. `Option` because pre-PMS-935 servers omit the field; on a
+    /// Prompt 013: the Company UUID this session is scoped
+    /// to. `Option` because older servers omit the field; on a
     /// legacy response the SPA falls back to its old URL-derived path.
     #[serde(default)]
     company_id: Option<uuid::Uuid>,
-    /// MAPPS-609: the UUID of the Contact behind this session. `Option`
-    /// because pre-PMS-937 servers omit the field; on a legacy response
+    /// The UUID of the Contact behind this session. `Option`
+    /// because older servers omit the field; on a legacy response
     /// the SPA leaves the store empty and ownership gates (e.g. the
     /// ticket-detail Edit button) fall closed.
     #[serde(default)]
     contact_id: Option<uuid::Uuid>,
-    /// MAPPS-621 (mokosh-branding prompt 005): merged brand for this
-    /// contact's tenant + Company. Populated since MAPPS-617 lands on
+    /// mokosh-branding prompt 005: merged brand for this
+    /// contact's tenant + Company. Populated by
     /// the server; empty on legacy responses so the SPA falls back to
     /// coded defaults.
     #[serde(default)]
@@ -86,12 +85,12 @@ struct RefreshContactSnippet {
 /// The in-memory refresh token, when present, is sent as a request-body
 /// hint; the request also carries the HttpOnly `mokosh:contact_token`
 /// cookie the browser attaches automatically, which is what makes a
-/// cold load (empty in-memory token) work (MAPPS-1169). Whether the
+/// cold load (empty in-memory token) work. Whether the
 /// refresh can succeed is therefore a server decision, not something
 /// this function can rule out in advance. On a 2xx it writes both the
 /// new access + refresh tokens through the setters and returns `Ok`.
 ///
-/// MAPPS-1238: a failure is logged with its cause, and only a refusal ends
+/// A failure is logged with its cause, and only a refusal ends
 /// the session. A 4xx (or a 2xx this build cannot read) clears both tokens,
 /// the capabilities and the branding, so a stale refresh cannot loop the
 /// visitor through repeated bootstrap attempts. A network error or a 5xx is
@@ -117,10 +116,10 @@ pub async fn refresh_contact_session() -> Result<(), String> {
                 .unwrap_or_default();
             crate::hooks::fetch::api::set_contact_access_token(Some(resp.access_token));
             crate::hooks::fetch::api::set_contact_refresh_token(Some(resp.refresh_token));
-            // MAPPS-589 (prompt 011): mirror last_slug + last_portal_id
+            // Prompt 011: mirror last_slug + last_portal_id
             // from the refresh response, so a long-lived tab that has
             // never re-logged-in also picks up the Portal ID as soon as
-            // PMS-928 starts returning it.
+            // the server starts returning it.
             // SPEC-4.9.4: slug only when non-empty; other scope fields as received.
             if let Some(snippet) = resp.contact.as_ref() {
                 if !snippet.portal_slug.is_empty() {
@@ -129,14 +128,14 @@ pub async fn refresh_contact_session() -> Result<(), String> {
                 if let Some(pid) = snippet.portal_id {
                     crate::hooks::fetch::api::set_contact_last_portal_id(&pid.to_string());
                 }
-                // MAPPS-604: pick up the session's Company scope from
+                // Pick up the session's Company scope from
                 // the refresh response so pages can build Company-scoped
                 // URLs without a second round-trip.
                 crate::hooks::fetch::api::set_contact_company_id(snippet.company_id);
-                // MAPPS-609: pick up the session's Contact UUID so the
+                // Pick up the session's Contact UUID so the
                 // ticket-detail Edit button can gate on ownership.
                 crate::hooks::fetch::api::set_contact_id(snippet.contact_id);
-                // MAPPS-621: paint the fresh brand into the global
+                // Paint the fresh brand into the global
                 // signal so `AuthLayout` and the theming pipeline
                 // repaint on the very next render (a role's brand
                 // reveal / a tenant brand tweak lands in the SPA
@@ -155,7 +154,7 @@ pub async fn refresh_contact_session() -> Result<(), String> {
             tracing::warn!("contact session refresh refused; signing the contact out: {e}");
             crate::hooks::fetch::api::clear_contact_session();
             crate::hooks::capabilities::clear_contact_capabilities();
-            // MAPPS-621: brand goes with the session; falling back to
+            // Brand goes with the session; falling back to
             // the coded default while unauthenticated keeps the
             // login page neutral.
             crate::hooks::branding::clear_effective_branding();
@@ -191,7 +190,7 @@ pub async fn refresh_contact_session() -> Result<(), String> {
 ///
 /// Two triggers, layered:
 ///
-/// - Periodic tick every 2 minutes (was 12 min prior to MAPPS-616).
+/// - Periodic tick every 2 minutes (was 12 min before).
 ///   Server mints a 15-minute access token so 2 minutes still leaves
 ///   plenty of margin; the trade is 6x more `/refresh` calls per idle
 ///   session per hour, which is cheap. Cadence caps the WORST-CASE
@@ -214,7 +213,7 @@ pub fn use_contact_auto_refresh() {
             // SPEC-4.9.7: wait first, then refresh only while a contact session is held.
             gloo_timers::future::TimeoutFuture::new(120_000).await;
             if crate::hooks::fetch::api::has_contact_session() {
-                // MAPPS-1238: the failure is logged, with its cause, inside
+                // The failure is logged, with its cause, inside
                 // `refresh_contact_session`; there is nothing more to do here.
                 let _ = refresh_contact_session().await;
             }
@@ -229,7 +228,7 @@ pub fn use_contact_auto_refresh() {
     });
 }
 
-/// MAPPS-616: register a single `window` `focus` listener that fires
+/// Register a single `window` `focus` listener that fires
 /// `refresh_contact_session` on tab-focus regain, but only when a
 /// contact session is held. Guarded by a thread-local `bool` so a
 /// remount / hot-reload does not stack duplicate listeners; the
@@ -257,7 +256,7 @@ fn install_focus_refresh_listener() {
             return;
         }
         dioxus::prelude::spawn(async move {
-            // Logged inside `refresh_contact_session` (MAPPS-1238).
+            // Logged inside `refresh_contact_session`.
             let _ = refresh_contact_session().await;
         });
     }) as Box<dyn FnMut(web_sys::Event)>);
@@ -270,7 +269,7 @@ fn install_focus_refresh_listener() {
     FOCUS_INSTALLED.with(|f| f.set(true));
 }
 
-/// MAPPS-1238: a refresh failure ends the contact session only when the
+/// A refresh failure ends the contact session only when the
 /// server refused it.
 #[cfg(all(test, feature = "web"))]
 mod refresh_policy_tests {

@@ -4,7 +4,7 @@
 @plugin "@tailwindcss/forms";
 @plugin "@tailwindcss/typography";
 
-/* MAPPS-584: the layer the corrections below live in, declared here so it is
+/* The layer the corrections below live in, declared here so it is
    ordered LAST.
 
    @tailwindcss/typography emits every `.prose` rule into `@layer utilities`.
@@ -52,7 +52,7 @@
 }
 
 /* ------------------------------------------------------------------ *
- * Semantic theme tokens (MAPPS-259).
+ * Semantic theme tokens.
  *
  * Components read these through the utilities generated below
  * (bg-app, bg-surface, bg-surface-2, bg-raised, text-content,
@@ -97,7 +97,7 @@
 
 :root {
   /* Base: Light */
-  /* MAPPS-655: keys every browser-painted sub-widget (number spinner, date picker
+  /* Keys every browser-painted sub-widget (number spinner, date picker
      indicator, search clear, colour swatch) to the active base mode. Without it the UA
      paints them from its own light palette even under .dark. */
   color-scheme: light;
@@ -127,7 +127,7 @@
   --accent: #0f766e; /* fill chosen to pass WCAG AA with --on-accent text */
   --on-accent: #ffffff;
 
-  /* MAPPS-573: syntax-highlight palette, one token per class the Rust
+  /* Syntax-highlight palette, one token per class the Rust
      highlighter emits (src/utils/highlight.rs CLASSES). Light values are
      chosen against --surface-2, which is what a code block sits on; the
      .dark block below re-pairs every one of them. Hues are deliberately
@@ -152,7 +152,7 @@
      later in this file already outranks the plugin's background-color and
      border-color at specificity 0,0,1; setting `background-image` there
      to var(--select-chevron) wins the same way. Stroke matches the number
-     spinner's muted register (MAPPS-655's --muted weight), so the two
+     spinner's muted register (the --muted weight), so the two
      read at the same level. */
   --select-chevron: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20fill='none'%20viewBox='0%200%2020%2020'%3E%3Cpath%20stroke='%23475569'%20stroke-linecap='round'%20stroke-linejoin='round'%20stroke-width='1.5'%20d='m6%208%204%204%204-4'/%3E%3C/svg%3E");
 }
@@ -175,7 +175,7 @@
   --accent: #2dd4bf;
   --on-accent: #042f2e;
 
-  /* MAPPS-573: every --hl-* token re-paired for the dark surface. Each one
+  /* Every --hl-* token re-paired for the dark surface. Each one
      defined in :root has to reappear here, or it keeps its light value and
      goes unreadable on the dark code block. */
   --hl-com: #7d8da5;
@@ -213,7 +213,7 @@
 
 /* Custom base styles */
 @layer base {
-  /* MAPPS-990 (mirrors BUNYIP-867): `<html>` is no longer the scroll
+  /* Mirrors bunyip: `<html>` is no longer the scroll
      container - `AppShell`'s `main` is (src/components/layout.rs) - so both
      are pinned to the viewport height with nothing of their own to scroll.
      `<html>` also carries the theme background now, not just `body`, so a
@@ -231,7 +231,7 @@
     overflow: hidden;
   }
 
-  /* MAPPS-423: restore the pointer cursor on clickable controls. Tailwind
+  /* Restore the pointer cursor on clickable controls. Tailwind
      v4's preflight sets `button { cursor: default }`, so nothing in the app
      looked clickable on hover. Disabled controls are excluded here and keep
      `cursor-not-allowed` from the `disabled:` utilities on Button/IconButton. */
@@ -279,7 +279,7 @@
     background-image: initial;
   }
 
-  /* MAPPS-655: the browser paints the number spinner itself, so `color-scheme` on
+  /* The browser paints the number spinner itself, so `color-scheme` on
      :root / .dark above is what keys its hue to the active base mode. This drops it to
      the text-subtle register so it sits level with neighbouring controls instead of
      shouting, and returns it to full strength on hover and focus. WebKit/Chromium only;
@@ -296,7 +296,7 @@
     opacity: 1;
   }
 
-  /* MAPPS-479: native <select> popup rows. Chromium and Firefox paint the
+  /* Native <select> popup rows. Chromium and Firefox paint the
      option list from the element's own colors; left unstyled it falls back to
      the OS palette and clashes with the themed control. */
   select option,
@@ -314,7 +314,7 @@
     color: var(--subtle);
   }
 
-  /* Checkbox and radio styling. A radio stays round (MAPPS-966): a shared
+  /* Checkbox and radio styling. A radio stays round: a shared
      `rounded` made every radio a small square that read as a checkbox. */
   input[type="checkbox"],
   input[type="radio"] {
@@ -346,7 +346,7 @@
   }
 }
 
-/* Auto-hiding scrollbars (MAPPS-970, ported from BUNYIP-848): a 5px thumb, no track, a 14px grab
+/* Auto-hiding scrollbars (ported from bunyip): a 5px thumb, no track, a 14px grab
    zone; assets/scrollbar-autohide.js reveals it and scripts/check-scrollbars.sh gates it. */
 @property --sb-alpha {
   syntax: "<number>";
@@ -384,7 +384,7 @@
   }
 }
 
-/* Any `scrollbar-width` / `scrollbar-color` Chromium sees makes it drop these rules (YOTUN-208),
+/* Any `scrollbar-width` / `scrollbar-color` Chromium sees makes it drop these rules,
    so those two live in the Firefox block alone. */
 ::-webkit-scrollbar {
   width: 14px;
@@ -415,7 +415,7 @@
 }
 
 /* Firefox lacks ::-webkit-scrollbar and pixel widths, so `thin` is allowed here and nowhere else.
-   MAPPS-990 (mirrors BUNYIP-867): Firefox does not repaint `scrollbar-color` when only a registered
+   Firefox does not repaint `scrollbar-color` when only a registered
    custom property it depends on changes, so the old `var(--sb-alpha)` version left the thumb always
    visible. The value itself now switches literally on the `data-scrollbar-active` attribute instead. */
 @supports not selector(::-webkit-scrollbar) {
@@ -447,14 +447,13 @@
   }
 }
 
-/* MAPPS-573: corrections to @tailwindcss/typography for the Markdown we
+/* Corrections to @tailwindcss/typography for the Markdown we
    actually render (KB articles, ticket and project descriptions). Scoped to
    `.prose` so nothing here leaks into the app chrome.
 
-   The reference for all of it is the JetBrains rendering of the same source,
-   attached to MAPPS-573. */
+   The reference for all of it is the JetBrains rendering of the same source. */
 @layer prose {
-  /* MAPPS-584: an author's colour has to reach the text they wrapped.
+  /* An author's colour has to reach the text they wrapped.
      `<span style="color:red">**REST API**</span>` is the shape they write, and
      the sanitizer keeps that style, but the plugin sets an EXPLICIT colour on
      `strong`, `code` and `kbd`, and an explicit colour on a descendant beats
@@ -530,11 +529,11 @@
     vertical-align: top;
   }
 
-  /* MAPPS-578: a resolved @mention. A chip, so it reads as a reference to a
+  /* A resolved @mention. A chip, so it reads as a reference to a
      person rather than as running text, and distinct from a link because it
      does not always navigate: only a viewer who can open the team roster gets
      a destination, and there is no per-user page to send anyone else to.
-     MAPPS-603: no cursor and no hover, because a chip does not navigate for
+     No cursor and no hover, because a chip does not navigate for
      anybody. It used to route to the team page for an Admin, which does not
      list team members, so the click took a reader away from what they were
      reading to a page that said nothing about the person. What a mention is
@@ -555,7 +554,7 @@
     color: var(--accent-100);
   }
 
-  /* MAPPS-592: list density.
+  /* List density.
 
      The plugin sets `li { margin: 0.5em 0 }`. Adjacent margins collapse, so
      every item sits 8px from the next on top of a 28px line box, and a
@@ -603,7 +602,7 @@
     margin-right: 0.4rem;
     vertical-align: baseline;
   }
-  /* An interactive checkbox (MAPPS-573, via PMS-348) has to look clickable. */
+  /* An interactive checkbox has to look clickable. */
   .prose :where(input[type="checkbox"]:not([disabled])):not(:where([class~="not-prose"] *)) {
     cursor: pointer;
   }
@@ -611,7 +610,7 @@
 
 /* Custom component styles */
 @layer components {
-  /* MAPPS-483: one recipe for every floating dropdown panel (the picker
+  /* One recipe for every floating dropdown panel (the picker
      lists, the overflow menus, the user menu, the notification list).
      Positioning, width and max-height stay at the call site; only the
      surface is shared, so a panel cannot drift off the themed edge. */

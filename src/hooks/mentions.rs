@@ -1,11 +1,11 @@
-//! The directory `@handle` resolves and completes against (MAPPS-592).
+//! The directory `@handle` resolves and completes against.
 //!
 //! Three places need the same list and each had fetched it for itself: the
 //! renderer, to turn a handle into a chip; the KB editor, to complete one while
 //! it is typed; and now the ticket description editor. The endpoint choice is
 //! the part worth sharing rather than the request.
 //!
-//! MAPPS-860: sharing the endpoint choice was not sharing the fetch. Every
+//! Sharing the endpoint choice was not sharing the fetch. Every
 //! `Markdown` instance without an explicit `people` prop still ran its own
 //! `use_resource`, so a page rendering many instances (a ticket's journal, a
 //! KB article's comments) fired one request per instance despite a comment
@@ -21,7 +21,7 @@ use crate::utils::mentions::Mention;
 
 /// Shared "has any consumer asked for the directory yet" flag. Its own type,
 /// not a bare `Signal<bool>`: context is keyed by type, and the reference-list
-/// flags sharing that type overwrote each other (MAPPS-1001).
+/// flags sharing that type overwrote each other.
 #[derive(Clone, Copy)]
 // SPEC-4.21.3
 struct DirectoryWanted(Signal<bool>);
@@ -92,7 +92,7 @@ async fn fetch_directory() -> Option<Vec<Mention>> {
 
 /// Everyone who can be mentioned, or `None` when the list could not be read.
 ///
-/// `GET /auth/directory` (PMS-921), never `/auth/users`. The latter is
+/// `GET /auth/directory`, never `/auth/users`. The latter is
 /// `RequireManager`, so a Technician got a 403 and saw every mention as plain
 /// text, and got no completion at all: a KB article is written for technicians
 /// and its mentions assign ownership, so the reader who most needed to know who
@@ -107,8 +107,8 @@ async fn fetch_directory() -> Option<Vec<Mention>> {
 /// blocking a page over.
 ///
 /// `enabled` is each caller's own gate (a surface that renders text of
-/// unknown provenance and wants mentions off), unchanged from before
-/// MAPPS-860. Passing `true` from any single mount is enough to trigger (and
+/// unknown provenance and wants mentions off), unchanged by the shared
+/// fetch. Passing `true` from any single mount is enough to trigger (and
 /// thereafter share, via [`use_mention_directory_provider`]) the one
 /// underlying fetch; passing `false` never blocks a directory another
 /// consumer already cached.
@@ -142,7 +142,7 @@ pub fn mention_people(directory: &Resource<Option<Vec<Mention>>>) -> Vec<Mention
 mod tests {
     const SRC: &str = include_str!("mentions.rs");
 
-    /// PMS-921: the unprivileged directory, never the manager-gated user list.
+    /// The unprivileged directory, never the manager-gated user list.
     /// Pinned here now that this is the only definition, so the rule cannot be
     /// lost by editing whichever copy a reader happened to open.
     #[test]

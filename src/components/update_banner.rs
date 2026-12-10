@@ -3,13 +3,13 @@
 //!
 //! The version skew is read from mokosh-server's public
 //! `GET /api/v1/version` endpoint; on any fetch error the banner
-//! renders nothing, and the error is logged at warn (MAPPS-1247), so
+//! renders nothing, and the error is logged at warn, so
 //! "could not check for updates" is findable rather than looking exactly
 //! like "no update". Non-admin users never see it (the check is in
 //! this component, not the layout, so adding it does not change
 //! non-admin renders).
 //!
-//! MAPPS-1040: also gated on [`crate::modules::oidc::is_standalone`].
+//! Also gated on [`crate::modules::oidc::is_standalone`].
 //! The banner's remediation (`docker compose pull && docker compose up
 //! --detach` on the host) only makes sense to someone who controls the
 //! host, the compose file, and the image tags. On a SaaS deployment
@@ -52,7 +52,7 @@ fn dismissal_key(v: &SystemVersion) -> String {
     format!("{DISMISS_KEY_PREFIX}s{s}-c{c}")
 }
 
-/// MAPPS-1040: the banner's remediation only applies to a standalone
+/// The banner's remediation only applies to a standalone
 /// operator who controls the host; a SaaS tenant admin does not, so role
 /// alone is no longer sufficient.
 // SPEC-5.71.1: both admin and standalone are required
@@ -74,14 +74,14 @@ pub fn UpdateBanner() -> Element {
     // context): it re-runs the fetch when admin-ness flips and skips the
     // network call entirely while the user is not an admin, keeping the
     // hook order stable without burning a `GET /api/v1/version` on every
-    // non-admin mount. MAPPS-187: reading `auth` directly re-fired this
+    // non-admin mount. Reading `auth` directly re-fired this
     // resource because the context is written more than once during startup
     // (OIDC callback, then rehydration) with the same user; the memo only
     // notifies when the bool actually changes, so /version is fetched once.
     let auth = use_auth();
     // SPEC-5.71.3: admin check lives in this component
     let is_admin = use_memo(move || auth.read().user.as_ref().is_some_and(|u| u.role.is_admin()));
-    // MAPPS-1040: standalone-ness never changes within a session (it is
+    // Standalone-ness never changes within a session (it is
     // derived from build-time OIDC config), but folding it into the same
     // memo that keys the fetch below keeps the gate in one place and
     // reuses the identical value for the render-time early return.
@@ -90,7 +90,7 @@ pub fn UpdateBanner() -> Element {
         should_check_for_update(is_admin(), crate::modules::oidc::is_standalone())
     });
     let mut dismissed_local = use_signal(|| false);
-    // MAPPS-203: read the cached App-root version signal first. If it
+    // Read the cached App-root version signal first. If it
     // already carries a result, the banner skips its `Reserving` state
     // entirely on this mount - no reserve-then-collapse animation, no
     // page jump. Only the very first admin mount of the App's lifetime
@@ -99,10 +99,10 @@ pub fn UpdateBanner() -> Element {
     // Keep the local fetch so the banner refreshes on each admin
     // navigation; the cache is updated when it resolves so subsequent
     // mounts benefit. The non-admin early-out below means we still
-    // skip the network call entirely for non-admins (MAPPS-187).
+    // skip the network call entirely for non-admins.
     // SPEC-5.71.6: gate false resolves to an error with no request
     //
-    // MAPPS-1247: `None` means the gate refused, which is not a fetch result.
+    // `None` means the gate refused, which is not a fetch result.
     // It used to be the sentinel `Err("not admin")`, which the effect below
     // wrote into the shared App-root cache, so an admin mounting later read a
     // recorded "failure" first and sat Collapsed until its own fetch landed.
@@ -134,15 +134,15 @@ pub fn UpdateBanner() -> Element {
         return rsx! {};
     }
 
-    // PMS-313 + MAPPS-203: zero layout shift across both first paint
+    // Zero layout shift across both first paint
     // AND every subsequent navigation.
     //
-    // PMS-313 fixed the first-paint case: the async version check used
+    // First, the first-paint case, since fixed: the async version check used
     // to make this component render nothing until a result arrived,
     // then pop a ~40px banner in and shove the TopBar / sidebar /
     // content down on every admin login.
     //
-    // MAPPS-203 fixes the subsequent-nav case: because every page
+    // Second, the subsequent-nav case: because every page
     // re-mounts AppLayout (and therefore this component), the local
     // `use_resource` started at `None` every time, dropping us into
     // `Reserving` for one tick before transitioning to `Collapsed`,
@@ -155,7 +155,7 @@ pub fn UpdateBanner() -> Element {
     //
     // Resolution order: cached -> live resource -> Reserving.
     // `read()` here for its checked lifetime; `read_unchecked()` would
-    // subscribe identically (MAPPS-834), so this is not a reactivity choice.
+    // subscribe identically, so this is not a reactivity choice.
     enum BannerState {
         /// Version check in flight: reserve height, paint nothing.
         Reserving,
@@ -220,7 +220,7 @@ pub fn UpdateBanner() -> Element {
                     BannerState::Show(v) => {
                         let server_update = v.server.update_available();
                         let client_update = v.client.update_available();
-                        // MAPPS-370: the loaded client bundle is newer than the
+                        // The loaded client bundle is newer than the
                         // server it talks to, so the server image lags. Distinct
                         // message and remediation from the client-stale case.
                         let server_behind = v.client.running_ahead();
@@ -327,13 +327,13 @@ mod tests {
     }
 }
 
-/// MAPPS-1247: a failed version check is logged, and the gate is not cached
+/// A failed version check is logged, and the gate is not cached
 /// as a failure.
 #[cfg(test)]
-mod mapps_1247_tests {
+mod version_check_failure_tests {
     fn code() -> String {
         let src = include_str!("update_banner.rs");
-        src[..src.find("mod mapps_1247_tests").unwrap()]
+        src[..src.find("mod version_check_failure_tests").unwrap()]
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")

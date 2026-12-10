@@ -1,4 +1,4 @@
-//! Currency formatting (MAPPS-197).
+//! Currency formatting.
 //!
 //! One implementation so every screen renders money identically: grouped
 //! thousands, two decimal places, a leading `$`, a `-` sign for negatives, and
@@ -34,7 +34,7 @@ pub fn format_money(amount: Decimal) -> String {
     format!("{sign}${grouped}.{frac_part}")
 }
 
-/// Format minor units (cents) as `$1,234.56` (MAPPS-1157).
+/// Format minor units (cents) as `$1,234.56`.
 ///
 /// Bills and expenses store money as `i64` minor units, matching the
 /// schema's `*_minor` columns, where invoices serialise a decimal string.
@@ -54,8 +54,8 @@ pub fn format_money_opt(amount: Option<Decimal>) -> String {
     }
 }
 
-/// What a value that is present but cannot be shown as money renders as
-/// (MAPPS-1241). Distinct from `-`, which means "no amount", so a failed
+/// What a value that is present but cannot be shown as money renders as.
+/// Distinct from `-`, which means "no amount", so a failed
 /// conversion is not mistaken for an absent one; the value is logged.
 pub const INVALID_AMOUNT: &str = "Invalid amount";
 
@@ -79,7 +79,7 @@ pub fn format_money_f64(v: Option<f64>) -> String {
 /// Format a server-serialized decimal string (billing amounts arrive as
 /// strings, e.g. `"60000.00"`). An empty value renders as `-`, matching
 /// `format_money_opt`/`format_money_f64`; an unparseable one renders as
-/// [`INVALID_AMOUNT`] and is logged with the value (MAPPS-1241). A call site that
+/// [`INVALID_AMOUNT`] and is logged with the value. A call site that
 /// wants a zero default instead of `-` must supply `"0"` explicitly, e.g.
 /// `.unwrap_or_else(|| "0".into())`, before calling this function.
 pub fn format_money_str(raw: &str) -> String {
@@ -129,7 +129,7 @@ mod tests {
         assert_eq!(format_money_str("not-a-number"), INVALID_AMOUNT);
     }
 
-    /// MAPPS-1241: a failed conversion is not rendered like an absent amount.
+    /// A failed conversion is not rendered like an absent amount.
     #[test]
     fn a_failed_conversion_is_distinct_from_no_amount() {
         assert_eq!(format_money_f64(Some(f64::NAN)), INVALID_AMOUNT);

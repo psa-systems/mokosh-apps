@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-917 guard: the portal and contact refresh tokens are never written to
+# Guard: the portal and contact refresh tokens are never written to
 # localStorage. They live in sessionStorage (tab-scoped) until an HttpOnly
 # cookie flow exists. Usage: check-refresh-token-storage.sh [--self-test]
 # SPEC-2.1.1: no-arg invocation, exit 0 / nonzero contract.
@@ -38,7 +38,7 @@ if [ "${1:-}" = "--self-test" ]; then
 fi
 
 if ! check_file "$FILE"; then
-    echo "MAPPS-917: refresh tokens must use sessionStorage, not localStorage ($FILE)" >&2
+    echo "refresh-token storage guard: refresh tokens must use sessionStorage, not localStorage ($FILE)" >&2
     exit 1
 fi
 echo "refresh-token storage guard ok"

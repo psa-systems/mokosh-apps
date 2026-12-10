@@ -1,15 +1,15 @@
-//! MAPPS-1084: landing page for the grant-invitation email link.
+//! Landing page for the grant-invitation email link.
 //!
 //! The owner-outbox flow mints an invitation and bunyip emails the grantee a
 //! link that lands here as `/accept-grant?token=<plaintext>`. The page is
 //! behind `AuthGuard` so a signed-out grantee runs through sign-in first and
 //! returns here; it fetches the invitation metadata by token
 //! (`GET /api/v1/grants/invitations/by-token/{token}`), renders the inviter
-//! name (PMS-1499), account name, role and expiry, and offers Accept /
+//! name, account name, role and expiry, and offers Accept /
 //! Decline (`POST .../accept`, `POST .../decline`).
 //!
 //! On accept, the server returns `InvitationResponse` with `tenant_slug`
-//! (PMS-1499) and a membership row materialises asynchronously. The page
+//! and a membership row materialises asynchronously. The page
 //! refetches the memberships list, bumps the tenant generation (so any
 //! `use_resource` under the active tenant refetches, matching how
 //! `TenantSwitcher` installs a session), and navigates to `/dashboard`.
@@ -35,7 +35,7 @@ use crate::Route;
 /// Shape of `GET /api/v1/grants/invitations/by-token/{token}`
 /// (`InvitationMetadata` on the server, grant_invitations_routes.rs:207).
 ///
-/// `inviter_name` arrives with PMS-1499; a server that predates the fix
+/// `inviter_name` is a later addition; a server that predates it
 /// omits it, which serde's `#[default]` treats as `None` and the renderer
 /// falls back to a generic "You were invited to..." line.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -57,7 +57,7 @@ pub(crate) struct InvitationMetadata {
 /// Shape of `POST /api/v1/grants/invitations/by-token/{token}/accept`.
 ///
 /// The server returns `InvitationResponse` (grant_invitations_routes.rs:98),
-/// which carries `tenant_slug` on PMS-1499 servers; a client that lands on
+/// which carries `tenant_slug` on newer servers; a client that lands on
 /// an older server reads `None` and falls back to a plain navigate.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub(crate) struct AcceptResponse {
@@ -65,7 +65,7 @@ pub(crate) struct AcceptResponse {
     pub(crate) tenant_slug: Option<String>,
 }
 
-/// MAPPS-1170: classification of a failed `by-token` metadata fetch. Three
+/// Classification of a failed `by-token` metadata fetch. Three
 /// branches so the renderer can distinguish "the invitation is gone" from
 /// "the signed-in grantee does not match the invitation's email" from "the
 /// network/server blew up".
@@ -126,7 +126,7 @@ pub(crate) fn humanize_role(role: &str) -> String {
 
 // SPEC-6.1.22: exactly one of loading, invalid, mismatch, transient-error,
 // or the accept/decline card, with no accept/decline on a non-pending status.
-/// MAPPS-1084 AC (a): the by-token accept-grant page.
+/// The by-token accept-grant page.
 #[component]
 pub fn AcceptGrantPage(token: String) -> Element {
     use_page_title("Accept invitation");
@@ -137,7 +137,7 @@ pub fn AcceptGrantPage(token: String) -> Element {
     let mut done_message: Signal<Option<String>> = use_signal(|| None);
 
     let token_for_resource = token.clone();
-    // MAPPS-1170: keep the Err arm so the renderer can tell "invitation
+    // Keep the Err arm so the renderer can tell "invitation
     // gone" (404/410) from "wrong signed-in email" (403) from "please
     // retry" (anything else). The previous `.inspect_err(...).ok()`
     // collapsed every failure into the same `None` the resource shows
@@ -264,13 +264,13 @@ pub fn AcceptGrantPage(token: String) -> Element {
             }
         } else {
             match snap {
-                // Still in flight: skeleton (unchanged from MAPPS-1084).
+                // Still in flight: skeleton.
                 None => rsx! {
                     div { class: "mt-4",
                         crate::components::DetailSkeleton { rows: 3 }
                     }
                 },
-                // MAPPS-1170: the three documented error branches get
+                // The three documented error branches get
                 // distinct UI so a dead link stops being mistaken for a
                 // still-loading one.
                 Some(Err(MetadataError::Invalid)) => rsx! {
@@ -372,7 +372,7 @@ pub fn AcceptGrantPage(token: String) -> Element {
 mod tests {
     use super::*;
 
-    /// MAPPS-1084 / PMS-1162: the picker vocabulary. The six application
+    /// The picker vocabulary. The six application
     /// roles plus `super_admin` humanise to their title-case display name;
     /// an unknown role passes through unchanged so a future role the SPA
     /// has not yet learned renders as itself rather than a blank.
@@ -390,7 +390,7 @@ mod tests {
     }
 
     /// The metadata type reads the server's shape (grant_invitations_routes.rs:207).
-    /// Serde defaults on every field so a server that predates PMS-1499
+    /// Serde defaults on every field so an older server
     /// (no `inviter_name`) decodes without error and the renderer falls back.
     #[test]
     fn metadata_decodes_the_server_shape_with_inviter_name() {
@@ -410,10 +410,10 @@ mod tests {
         assert_eq!(meta.status, "pending");
     }
 
-    /// A pre-PMS-1499 server returns no `inviter_name`; the type decodes
+    /// An older server returns no `inviter_name`; the type decodes
     /// successfully and the renderer's fallback kicks in.
     #[test]
-    fn metadata_decodes_a_pre_pms_1499_server_without_inviter_name() {
+    fn metadata_decodes_an_older_server_without_inviter_name() {
         let body = serde_json::json!({
             "mokosh_account_name": "Acme Corp",
             "mokosh_account_slug": "acme",
@@ -425,7 +425,7 @@ mod tests {
         assert_eq!(meta.inviter_name, None);
     }
 
-    /// `AcceptResponse` reads `tenant_slug` when present (PMS-1499) and
+    /// `AcceptResponse` reads `tenant_slug` when present and
     /// `None` when a pre-fix server omits it.
     #[test]
     fn accept_response_decodes_with_or_without_tenant_slug() {
@@ -439,7 +439,7 @@ mod tests {
         assert_eq!(without.tenant_slug, None);
     }
 
-    /// MAPPS-1170: the three error branches the page renders distinctly.
+    /// The three error branches the page renders distinctly.
     /// `classify_metadata_error` is the pure function the renderer uses to
     /// decide which card goes up; pin every HTTP status + the two non-HTTP
     /// error shapes so a regression that bucketed, say, 500 as `Invalid`
@@ -507,11 +507,11 @@ mod tests {
         );
     }
 
-    /// MAPPS-1170 regression guard: the renderer must branch on the three
+    /// Regression guard: the renderer must branch on the three
     /// error shapes AND still carry the loading-skeleton branch, so a
     /// future rewrite that forgets one of them is caught at build.
     /// A source-grep is cheaper than wiring the Dioxus renderer into a
-    /// unit test; both the `starts_with_SELECT` test on PMS-1517 and the
+    /// unit test; both the `starts_with_SELECT` test and the
     /// tenant_switcher wiring tests follow the same shape.
     #[test]
     fn the_page_renders_all_three_error_branches_plus_the_skeleton() {

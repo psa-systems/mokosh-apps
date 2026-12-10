@@ -6053,7 +6053,7 @@ mod editor_ux_tests {
         let code = code_only();
         assert!(
             code.contains("crate::platform::clipboard::on_paste_image("),
-            "the paste listener lives in the platform layer (MAPPS-504)"
+            "the paste listener lives in the platform layer"
         );
         assert!(
             code.contains("EventHandler::new(move |f: (String, String, Vec<u8>)| {"),
@@ -6157,7 +6157,7 @@ mod editor_ux_tests {
         );
         assert!(
             code.contains("let open = meta_open();"),
-            "MAPPS-612: the panel's open state is real, not derived from whether \
+            "the panel's open state is real, not derived from whether \
              the form is finished - a derived one collapsed around the focused \
              field on the first character typed"
         );
@@ -6206,7 +6206,7 @@ mod editor_ux_tests {
 }
 
 #[cfg(test)]
-mod mapps612_details_panel_tests {
+mod details_panel_tests {
     use super::meta_must_be_open;
 
     #[test]
@@ -6241,12 +6241,10 @@ mod mapps612_details_panel_tests {
 
 /// The page hygiene items.
 #[cfg(test)]
-mod mapps740_page_hygiene_tests {
+mod page_hygiene_tests {
     fn head() -> &'static str {
         let src = include_str!("knowledge_base.rs");
-        &src[..src
-            .find("mod mapps740_page_hygiene_tests")
-            .expect("this module")]
+        &src[..src.find("mod page_hygiene_tests").expect("this module")]
     }
 
     /// Edit leads as the primary action, opening a ticket is a real
@@ -6326,7 +6324,7 @@ mod mapps740_page_hygiene_tests {
 /// Attribution, version rows, and the restore that shows its
 /// diff first.
 #[cfg(test)]
-mod mapps739_history_tests {
+mod history_tests {
     use super::{attribution_parts, change_kind_label, person_label};
     use chrono::{DateTime, TimeZone, Utc};
 
@@ -6415,7 +6413,7 @@ mod mapps739_history_tests {
     #[test]
     fn restore_shows_its_diff_and_reports_its_failure() {
         let src = include_str!("knowledge_base.rs");
-        let head = &src[..src.find("mod mapps739_history_tests").expect("this module")];
+        let head = &src[..src.find("mod history_tests").expect("this module")];
         let card = &head[head.find("fn VersionHistoryCard(").expect("the card")..];
         let card = &card[..card
             .find("// New / edit article pages")
@@ -6458,12 +6456,12 @@ mod mapps739_history_tests {
 
 /// The table of contents and the linked tickets panel.
 #[cfg(test)]
-mod mapps741_rail_tests {
+mod rail_tests {
     use super::{relation_label, toc_indent_rem, KB_ARTICLE_BODY_ID};
 
     fn head() -> &'static str {
         let src = include_str!("knowledge_base.rs");
-        &src[..src.find("mod mapps741_rail_tests").expect("this module")]
+        &src[..src.find("mod rail_tests").expect("this module")]
     }
 
     #[test]
@@ -6548,12 +6546,10 @@ mod mapps741_rail_tests {
 /// The editor shows the inline anchors and warns before it
 /// orphans one.
 #[cfg(test)]
-mod mapps745_editor_anchor_tests {
+mod editor_anchor_tests {
     fn head() -> &'static str {
         let src = include_str!("knowledge_base.rs");
-        &src[..src
-            .find("mod mapps745_editor_anchor_tests")
-            .expect("this module")]
+        &src[..src.find("mod editor_anchor_tests").expect("this module")]
     }
 
     /// The form submits through the acknowledgement flow: the first call
@@ -6611,7 +6607,7 @@ mod mapps745_editor_anchor_tests {
 /// `app` feature with a real DOM, so, as in `editor_ux_tests`, what is pinned is
 /// the decision as it appears in the source.
 #[cfg(test)]
-mod mapps1225_error_visibility_tests {
+mod error_visibility_tests {
     use super::*;
     use crate::utils::error::FieldError;
 
@@ -6620,7 +6616,7 @@ mod mapps1225_error_visibility_tests {
     fn code() -> String {
         let src = include_str!("knowledge_base.rs");
         let end = src
-            .find("mod mapps1225_error_visibility_tests")
+            .find("mod error_visibility_tests")
             .expect("this module is part of this file");
         src[..end]
             .lines()

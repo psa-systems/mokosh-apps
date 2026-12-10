@@ -1,4 +1,4 @@
-//! MAPPS-674: portal-contact saved payment methods.
+//! Portal-contact saved payment methods.
 //!
 //! A contact holding `payment_methods:manage_own` (built-in Billing
 //! Contact) reaches `/settings/payment-methods`, sees every card they have
@@ -16,7 +16,7 @@
 //!   so a failed detach keeps the row and the contact can retry.
 //!
 //! A contact without the cap sees the portal's explained state with Ask for
-//! access (MAPPS-780), never the capability's internal name. Nothing links to
+//! access, never the capability's internal name. Nothing links to
 //! this page yet: there is no sidebar entry, so it is reached by URL, and the
 //! staff-copy note that used to sit here described an entry that does not
 //! exist.
@@ -66,7 +66,7 @@ struct StartAddPaymentMethodResponse {
     checkout_url: String,
 }
 
-/// MAPPS-780: the gate, ahead of anything that fetches.
+/// The gate, ahead of anything that fetches.
 ///
 /// The page told a customer without the capability to "Ask your MSP to grant
 /// you the payment_methods:manage_own capability" - an internal identifier
@@ -74,7 +74,7 @@ struct StartAddPaymentMethodResponse {
 /// explained state with Ask for access.
 ///
 /// A wrapper rather than an early return inside the body, because the body's
-/// MAPPS-602 shape calls every hook before its return, including the list
+/// hooks-before-return shape calls every hook before its return, including the list
 /// fetch: a contact who could not manage payment methods sent a request that
 /// was refused on every visit. With the gate out here the body, and its fetch,
 /// only mounts for a contact who can use it.
@@ -97,7 +97,7 @@ pub fn ContactPaymentMethodsPage() -> Element {
 
 #[component]
 fn ContactPaymentMethodsBody() -> Element {
-    // MAPPS-602: every hook fires BEFORE any early return.
+    // Every hook fires BEFORE any early return.
     let mut reload_tick = use_signal(|| 0u64);
     // SPEC-10.48.3: the tick re-runs this fetch after each successful action.
     let methods_resource = use_resource(move || {
@@ -120,14 +120,14 @@ fn ContactPaymentMethodsBody() -> Element {
     });
     let mut action_error = use_signal(String::new);
     let mut add_saving = use_signal(|| false);
-    // MAPPS-788: `pending_remove` carries the (id, label) of the row whose
+    // `pending_remove` carries the (id, label) of the row whose
     // Remove button was clicked; the dialog renders with the same brand +
     // last4 label the row itself shows. `removing` gates the dialog's
     // loading state so a click during the in-flight DELETE does not
     // double-fire.
     let mut pending_remove = use_signal::<Option<(String, String)>>(|| None);
     let mut removing = use_signal(|| false);
-    // MAPPS-1231: the card whose Set default is in flight, so a repeat click
+    // The card whose Set default is in flight, so a repeat click
     // is ignored like Add and Remove ignore theirs.
     let default_saving = use_signal(|| None::<String>);
 
@@ -146,7 +146,7 @@ fn ContactPaymentMethodsBody() -> Element {
             subtitle: "Save a card for future invoices and pick which one is your default. Card data is typed into Stripe's own page and never touches your MSP.",
         }
 
-        // MAPPS-966: the banners and the card are gapped, not stacked.
+        // The banners and the card are gapped, not stacked.
         div { class: "space-y-6",
             if let Some(msg) = load_error {
                 ErrorBanner { "{msg}" }
@@ -157,7 +157,7 @@ fn ContactPaymentMethodsBody() -> Element {
 
             Card {
                 title: "Saved cards".to_string(),
-                // MAPPS-967: the heading-row control moves to `actions`, which is
+                // The heading-row control moves to `actions`, which is
                 // what keeps it on the header's baseline now that the heading is
                 // the card's own rather than a flex row in the body.
                 actions: rsx! {
@@ -176,14 +176,14 @@ fn ContactPaymentMethodsBody() -> Element {
                                 spawn(async move {
                                     #[cfg(feature = "app")]
                                     {
-                                        // MAPPS-674: return to this same page after
+                                        // Return to this same page after
                                         // Stripe finishes or the customer cancels. The
                                         // page's own resource re-fetches on mount, so
                                         // the new card appears once the webhook has
                                         // landed.
                                         let base = Route::ContactPaymentMethods {}.to_string();
                                         // SPEC-10.49.1
-                                        // MAPPS-1231: without an origin the URLs were
+                                        // Without an origin the URLs were
                                         // relative, which Stripe refuses.
                                         let (success_url, cancel_url) = match return_urls(
                                             crate::platform::location::origin(),
@@ -212,7 +212,7 @@ fn ContactPaymentMethodsBody() -> Element {
                                                 #[cfg(target_arch = "wasm32")]
                                                 {
                                                     if let Some(win) = web_sys::window() {
-                                                        // MAPPS-1231: a refused redirect used to
+                                                        // A refused redirect used to
                                                         // return silently; say it instead.
                                                         match win.location().replace(&resp.checkout_url) {
                                                             Ok(()) => return,
@@ -350,7 +350,7 @@ fn ContactPaymentMethodsBody() -> Element {
     }
 }
 
-/// MAPPS-1231: Stripe's return URLs, absolute, or why they cannot be built.
+/// Stripe's return URLs, absolute, or why they cannot be built.
 fn return_urls(origin: Option<String>, base: &str) -> Result<(String, String), String> {
     match origin.map(|o| o.trim().trim_end_matches('/').to_string()).filter(|o| !o.is_empty()) {
         Some(origin) => Ok((format!("{origin}{base}?added=1"), format!("{origin}{base}"))),
@@ -462,15 +462,15 @@ fn humanise_brand(raw: &str) -> String {
 
 use crate::Route;
 
-/// MAPPS-1231: the payment-methods findings from the specification pass.
+/// The payment-methods findings from the specification pass.
 #[cfg(test)]
-mod mapps1231_payment_method_tests {
+mod payment_method_finding_tests {
     use super::return_urls;
 
     fn head() -> &'static str {
         let src = include_str!("payment_methods.rs");
         &src[..src
-            .find("mod mapps1231_payment_method_tests")
+            .find("mod payment_method_finding_tests")
             .expect("this module")]
     }
 

@@ -4,7 +4,7 @@
 //! `/_mokosh_config.js` that sets `window.__MOKOSH_CONFIG__` from
 //! env vars at container start. This module is the SPA-side reader.
 //!
-//! MAPPS-504: on the desktop build there is no container and no window
+//! On the desktop build there is no container and no window
 //! global, so the same fields come from a `config.json` in the per-user
 //! config directory (or a `MOKOSH_<FIELD>` environment variable). Both
 //! are read through [`crate::platform::config`]; the lookup order below
@@ -24,7 +24,7 @@
 /// Read a string field of the runtime configuration. Returns `None`
 /// when it is absent or empty, so the caller's own fallback chain runs.
 ///
-/// MAPPS-504: the source is [`crate::platform::config`] -
+/// The source is [`crate::platform::config`] -
 /// `window.__MOKOSH_CONFIG__` in the browser, `config.json` under the
 /// per-user config directory on the desktop.
 // SPEC-3.7.1: absent and empty both yield None.
@@ -33,7 +33,7 @@ pub fn get(field: &str) -> Option<String> {
 }
 
 // SPEC-3.7.2: locked off unless explicitly `true` or `1`.
-/// MAPPS-880: the server's KB attachment size cap
+/// The server's KB attachment size cap
 /// (`KB_ATTACHMENT_MAX_BYTES`), operator-tunable independently of the
 /// client build. Returns `None` when the field is absent, empty, or not
 /// a valid byte count, so the caller falls back to its own compile-time
@@ -43,7 +43,7 @@ pub fn kb_attachment_max_bytes() -> Option<usize> {
     parse_byte_count("kb_attachment_max_bytes", &get("kb_attachment_max_bytes")?)
 }
 
-/// MAPPS-1235: an operator who set the value meant it, so a typo is logged
+/// An operator who set the value meant it, so a typo is logged
 /// with the value before the compile-time default takes over.
 fn parse_byte_count(field: &str, raw: &str) -> Option<usize> {
     raw.trim()
@@ -54,7 +54,7 @@ fn parse_byte_count(field: &str, raw: &str) -> Option<usize> {
         .ok()
 }
 
-/// MAPPS-649: resolve the single portal host (typically
+/// Resolve the single portal host (typically
 /// `portal.<apex>`) the running deploy serves the portal from. Checks
 /// (in order) the container-emitted `window.__MOKOSH_CONFIG__.portal_host`
 /// and the compile-time `MOKOSH_PORTAL_HOST` env fallback. Returns
@@ -76,7 +76,7 @@ pub fn portal_host() -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// MAPPS-649: build the sign-in URL a customer follows to reach a
+/// Build the sign-in URL a customer follows to reach a
 /// specific Company's portal. `portal_id` is the 9-digit numeric id
 /// on `companies.portal_id`. Returns `None` when no portal host is
 /// configured, so the caller can render a generic hint instead of a
@@ -94,7 +94,7 @@ pub fn portal_url_for_portal_id(portal_id: i64) -> Option<String> {
     Some(format!("{scheme}://{host}/portal/{portal_id}/login"))
 }
 
-/// MAPPS-649: the portal root URL (`https://portal.<apex>`) - useful
+/// The portal root URL (`https://portal.<apex>`) - useful
 /// for a "here is where your customers sign in" hint on the tenant /
 /// Company detail pages when a specific `portal_id` is not yet
 /// available. Returns `None` when no portal host is configured.
@@ -109,9 +109,9 @@ pub fn portal_root_url() -> Option<String> {
     Some(format!("{scheme}://{host}"))
 }
 
-/// MAPPS-1235: an operator typo is logged; one flag vocabulary.
+/// An operator typo is logged; one flag vocabulary.
 #[cfg(test)]
-mod mapps1235_runtime_config_tests {
+mod runtime_config_parse_tests {
     use super::parse_byte_count;
 
     #[test]
@@ -131,7 +131,7 @@ mod mapps1235_runtime_config_tests {
     fn the_unused_flag_parser_is_gone() {
         let src = include_str!("runtime_config.rs");
         let head = &src[..src
-            .find("mod mapps1235_runtime_config_tests")
+            .find("mod runtime_config_parse_tests")
             .expect("this module")];
         assert!(!head.contains("pub fn flag_enabled("));
     }

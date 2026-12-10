@@ -371,7 +371,7 @@ The company create/edit form's Website field (`validate_website_field` in
 normalizes rather than rejects:
 
 - A scheme-less value is treated as a bare host and saved as `https://<value>`, keeping
-  any path, query or fragment typed after it, so `DentalArtsPractice.com` is accepted.
+  any path, query or fragment typed after it, so `ExampleCompany.com` is accepted.
   The server's own deserializer applies the same rule, so the two agree.
 - `http://` and `https://` pass through unchanged. Every other scheme
   (`javascript:`, `data:`, `vbscript:`, `mailto:`, ...) is still rejected, as is any

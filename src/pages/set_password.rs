@@ -1,8 +1,8 @@
-//! MAPPS-552: dedicated first-time password setup page.
+//! Dedicated first-time password setup page.
 //!
 //! Reached by the welcome-email link a fresh client-admin receives
 //! after their tenant is minted (see mokosh-server's
-//! `TenantService::mint_and_send_welcome`, MAPPS-448 / MAPPS-552).
+//! `TenantService::mint_and_send_welcome`).
 //! Distinct from `pages::reset_password::StandaloneResetPassword`
 //! (which handles forgot-password for an existing tenant user) so
 //! the URL bar reads `/set-password/{token}`, the page heading says
@@ -17,17 +17,17 @@
 //! page instead of a spinner.
 //!
 //! The submit posts `POST /api/v1/auth/reset-password` (the sole
-//! password-write endpoint post-MAPPS-551 - setup and forgot-password
+//! password-write endpoint - setup and forgot-password
 //! share the same server handler, which writes ONLY the specific
 //! users row).
 //!
-//! MAPPS-553 fix: after success, the "Go to sign in" button hard-navs
+//! After success, the "Go to sign in" button hard-navs
 //! to the tenant subdomain login (`<slug>.client.<suffix>/login`),
-//! NOT `/login` on the apex. Pre-553 the button routed via the
+//! NOT `/login` on the apex. It used to route via the
 //! Dioxus navigator to `Route::Login`, which on the mokosh apex sent
 //! the fresh client-admin to the platform-admin unified login and
 //! made the account look like "a mokosh platform account" instead of
-//! a per-client credential (operator report 2026-08-24). Post-553 the
+//! a per-client credential (operator report 2026-08-24). Now the
 //! button crosses origins via `window.location.href` (the Dioxus
 //! router cannot cross origins), and falls back to a same-origin
 //! `/login` when either the tenant slug or the portal host suffix
@@ -103,7 +103,7 @@ pub fn SetPasswordPage(token: String) -> Element {
         }
         _ => None,
     };
-    // MAPPS-553: remember the tenant slug so the post-success button
+    // Remember the tenant slug so the post-success button
     // can hard-nav to the tenant subdomain login. Stored in a signal
     // rather than derived inline in the click handler so the button
     // callback doesn't have to re-borrow the resource state (which
@@ -210,7 +210,7 @@ pub fn SetPasswordPage(token: String) -> Element {
                         r#type: "button".to_string(),
                         class: "w-full".to_string(),
                         onclick: move |_| {
-                            // MAPPS-553: post-set-password lands on
+                            // Post-set-password lands on
                             // the tenant subdomain login, not the
                             // mokosh apex `/login`. Requires a hard
                             // cross-origin navigation (the Dioxus
@@ -222,7 +222,7 @@ pub fn SetPasswordPage(token: String) -> Element {
                             // is missing.
                             #[cfg(target_arch = "wasm32")]
                             {
-                                // MAPPS-649: the portal is one host now,
+                                // The portal is one host now,
                                 // so bounce to the portal root; the
                                 // visitor enters their Company ID at
                                 // step 1. Fall back to same-origin

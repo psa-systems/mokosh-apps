@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-624 guard: the page width cap lives on the page, never back in the shell.
+# Guard: the page width cap lives on the page, never back in the shell.
 #
 # `AppShell` used to wrap its `Outlet` in `max-w-7xl mx-auto`, so all 92 routed
 # pages were 1280px wide whether that suited them or not, and the KB reading
@@ -25,12 +25,12 @@ CAP='max-w-7xl mx-auto'
 # that decision; the guard fails if a listed route carries the cap anyway, so
 # the list cannot drift into a stale comment.
 #
-# MAPPS-652 added the two KB article editor routes. An editing surface is the
+# The two KB article editor routes opt out too. An editing surface is the
 # one place where the content, not the chrome, should get the width, and the
 # cap was also what made collapsing the sidebar useless there: `mx-auto` turns
 # the reclaimed 12rem into two 6rem margins instead of writing area.
 #
-# MAPPS-693 added the ticket record, which hosts three of the same editors. It
+# So does the ticket record, which hosts three of the same editors. It
 # pairs the opt-out with a fixed 20rem details track in `src/pages/tickets.rs`,
 # so the width lands on the editors rather than on the column of dropdowns
 # beside them. The short-input forms (TicketNew, the company and contact forms)
@@ -149,7 +149,7 @@ if [ "${1:-}" = "--self-test" ]; then
   trap 'rm -r "$tmp"' EXIT
   status=0
 
-  # The shape that shipped before MAPPS-624: the cap back around the Outlet.
+  # The shape that shipped before this rule: the cap back around the Outlet.
   sed 's|main { class: "flex-1 overflow-y-auto overscroll-contain py-6 px-4 sm:px-6 lg:px-8 @container",|main { class: "flex-1 overflow-y-auto overscroll-contain py-6 @container",\n                    div { class: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",|' \
     src/components/layout.rs > "$tmp/recapped-layout.rs"
   if run_guard src/lib.rs "$tmp/recapped-layout.rs" >/dev/null 2>&1; then
