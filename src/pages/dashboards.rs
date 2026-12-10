@@ -1,4 +1,4 @@
-//! PMS-453 Phase 1: saved-dashboards management page.
+//! Saved-dashboards management page.
 //!
 //! Lists the caller's own saved dashboards (default-first), lets the
 //! user create a new one, pin a different row as the post-login
@@ -51,12 +51,12 @@ struct UpdateDashboardBody {
 #[component]
 pub fn SavedDashboardsPage() -> Element {
     use_page_title("Dashboards");
-    // MAPPS-939: resolve once for the whole row list, not once per row's
+    // Resolve once for the whole row list, not once per row's
     // "Updated" cell.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     let mut version = use_signal(|| 0u32);
-    // MAPPS-357: primary resource -> explicit unavailable state on outage.
+    // Primary resource -> explicit unavailable state on outage.
     // Refetch stays driven by the `version` bump after each mutation (the
     // closure reads it, keeping the existing tenant + version subscriptions);
     // use_remote_resource additionally auto-refetches on reconnect and on org
@@ -72,17 +72,17 @@ pub fn SavedDashboardsPage() -> Element {
     let mut show_create = use_signal(|| false);
     let mut new_name = use_signal(String::new);
     let mut new_is_default = use_signal(|| false);
-    // MAPPS-436: the row Delete only opens the dialog; it holds the id plus the
+    // The row Delete only opens the dialog; it holds the id plus the
     // dashboard name so the message can name the row being destroyed.
     let mut pending_delete = use_signal(|| None::<(Uuid, String)>);
     let mut deleting = use_signal(|| false);
 
-    // MAPPS-357: writes (create / pin default / delete) are blocked while the
+    // Writes (create / pin default / delete) are blocked while the
     // server is unreachable; `can_mutate` disables their buttons below.
     // SPEC-14.4.16: create, pin, and delete are all blocked while unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
-    // MAPPS-357: early return placed AFTER every use_* hook so hook order is
+    // Early return placed AFTER every use_* hook so hook order is
     // preserved (rules of hooks). A fetch that fails while the server is still
     // reachable (a 4xx) degrades to an empty list and keeps the normal
     // empty-state; only a real outage swaps in ContentUnavailable.
@@ -93,7 +93,7 @@ pub fn SavedDashboardsPage() -> Element {
             crate::components::ContentUnavailable { title: "Dashboards".to_string() }
         };
     }
-    // MAPPS-404: capture the loading state before value_or_default() consumes
+    // Capture the loading state before value_or_default() consumes
     // the resource, so the list below shows a loading table on the first fetch
     // instead of the "No saved dashboards" empty state.
     let is_loading = rows_resource.is_loading();
@@ -123,7 +123,7 @@ pub fn SavedDashboardsPage() -> Element {
         });
     };
 
-    // MAPPS-436: the DELETE fires from the ConfirmDialog's `onconfirm` only.
+    // The DELETE fires from the ConfirmDialog's `onconfirm` only.
     // SPEC-14.4.17: delete fires only from this confirm handler, and a
     // second call while one is already in flight is a no-op.
     let on_confirm_delete = move |_: ()| {
@@ -197,7 +197,7 @@ pub fn SavedDashboardsPage() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block the create entry point while down.
+                    // Block the create entry point while down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't create a dashboard while the server is unreachable".to_string()),
                     onclick: move |_| show_create.set(true),
@@ -207,7 +207,7 @@ pub fn SavedDashboardsPage() -> Element {
         }
         Card {
             if is_loading {
-                // MAPPS-404: shimmer table rows while the first fetch is in
+                // Shimmer table rows while the first fetch is in
                 // flight, instead of the "No saved dashboards yet" empty state
                 // that then pops to the real table once the list resolves. The
                 // header mirrors the populated table's columns.
@@ -223,7 +223,7 @@ pub fn SavedDashboardsPage() -> Element {
                     crate::components::TableLoading { columns: 4 }
                 }
             } else if rows.is_empty() {
-                // MAPPS-440: the empty state belongs inside the table, as the
+                // The empty state belongs inside the table, as the
                 // shared row every other list uses, not as a bare div beside it.
                 Table {
                     TableHead {
@@ -298,7 +298,7 @@ pub fn SavedDashboardsPage() -> Element {
                                                 if !row_default {
                                                     Button {
                                                         variant: ButtonVariant::Secondary,
-                                                        // MAPPS-357: block pin while down.
+                                                        // Block pin while down.
                                                         disabled: !can_mutate,
                                                         title: (!can_mutate).then(|| "Can't change the default while the server is unreachable".to_string()),
                                                         onclick: move |_| on_pin(id),
@@ -307,7 +307,7 @@ pub fn SavedDashboardsPage() -> Element {
                                                 }
                                                 Button {
                                                     variant: ButtonVariant::Danger,
-                                                    // MAPPS-357: block delete while down.
+                                                    // Block delete while down.
                                                     disabled: !can_mutate,
                                                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                                                     onclick: move |_| {
@@ -351,7 +351,7 @@ pub fn SavedDashboardsPage() -> Element {
                     }
                     Button {
                         variant: ButtonVariant::Primary,
-                        // MAPPS-357: block submit while the server is down.
+                        // Block submit while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't create a dashboard while the server is unreachable".to_string()),
                         onclick: on_create_submit,
@@ -396,12 +396,12 @@ mod tests {
     use super::*;
     use crate::hooks::{classify_remote, RemoteData};
 
-    // MAPPS-357: the saved-dashboards list is this page's PRIMARY resource,
+    // The saved-dashboards list is this page's PRIMARY resource,
     // loaded through `use_remote_resource`, which routes its outcome through
     // the pure `classify_remote`. This exercises the full server-down ->
     // reconnect sequence for that concrete resource type, extending the
     // coverage pattern from `hooks/remote_data.rs` onto a retrofitted page
-    // (the MAPPS-357 acceptance criterion) so a regression that reintroduced
+    // (the retrofit acceptance criterion) so a regression that reintroduced
     // the `.ok().unwrap_or_default()` swallow (empty list during an outage)
     // would fail here.
     fn sample_row() -> SavedDashboard {

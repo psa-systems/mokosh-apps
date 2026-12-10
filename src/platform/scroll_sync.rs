@@ -1,4 +1,4 @@
-//! Keep two scroll boxes at the same relative position (MAPPS-600).
+//! Keep two scroll boxes at the same relative position.
 //!
 //! The KB editor's split view is a `<textarea>` of Markdown beside a rendered
 //! preview, and until this they were two unrelated scroll boxes: reading the
@@ -19,7 +19,7 @@
 //! preview runs ahead of the source through it. That is the known cost, and it
 //! is still far better than two panes in unrelated places.
 //!
-//! ## Sync to cursor (PMS-949)
+//! ## Sync to cursor
 //!
 //! An image is that divergence at its worst - one source line, several hundred
 //! rendered ones - and it was reported as "difficult to match after scrolling a
@@ -64,7 +64,7 @@ pub fn link(source_id: &str, preview_id: &str) {
     use wasm_bindgen::closure::Closure;
     use wasm_bindgen::JsCast;
 
-    // MAPPS-1237: the effect that calls this runs once the split view is
+    // The effect that calls this runs once the split view is
     // rendered, so a missing document or pane means the panes silently scroll
     // apart. Say which, as the listener failure below does.
     let Some(document) = web_sys::window().and_then(|w| w.document()) else {
@@ -89,7 +89,7 @@ pub fn link(source_id: &str, preview_id: &str) {
     if source.has_attribute(INSTALLED_ATTR) {
         return;
     }
-    // MAPPS-1237: a marker that did not stick means the next call installs a
+    // A marker that did not stick means the next call installs a
     // second pair of listeners and every scroll fires twice; log it.
     for (el, id) in [(&source, source_id), (&preview, preview_id)] {
         if let Err(e) = el.set_attribute(INSTALLED_ATTR, "1") {
@@ -113,7 +113,7 @@ pub fn link(source_id: &str, preview_id: &str) {
         let echo = echo.clone();
         let cb = Closure::wrap(Box::new(move |_evt: web_sys::Event| {
             // SPEC-3.47.6
-            // PMS-949: a jump we made ourselves, from "sync to cursor". It is
+            // A jump we made ourselves, from "sync to cursor". It is
             // not a position the author chose to be proportional to, so it is
             // swallowed rather than answered - otherwise landing the preview on
             // the caret's block would drag the source pane away from the caret.
@@ -187,7 +187,7 @@ fn take_programmatic() -> bool {
 
 /// Put the preview's scroll box on its `index`th top-level block.
 ///
-/// PMS-949: the answer to a tall image pulling the panes apart. The proportional
+/// The answer to a tall image pulling the panes apart. The proportional
 /// link is right about "40% down" and wrong about which paragraph that is, so
 /// this maps the caret exactly instead: `crate::utils::markdown` says which
 /// top-level block the caret is in, and the Nth block renders as the Nth child
@@ -241,7 +241,7 @@ pub fn scroll_to_block(preview_id: &str, index: usize, expected: usize) -> bool 
     true
 }
 
-/// MAPPS-699: the same jump, performed in the webview.
+/// The same jump, performed in the webview.
 ///
 /// The walk, the count check and the offset arithmetic are the browser's,
 /// restated in JavaScript, because none of it needs a value back in Rust. The
@@ -291,7 +291,7 @@ const PROGRAMMATIC_FLAG: &str = "__mokoshScrollProgrammatic";
 #[cfg(target_arch = "wasm32")]
 const INSTALLED_ATTR: &str = "data-scroll-synced";
 
-/// MAPPS-699: the same link, wired inside the webview.
+/// The same link, wired inside the webview.
 ///
 /// One injected script and no channel, because nothing has to come back: both
 /// listeners, the proportional mapping and the echo guard all read and write
@@ -335,7 +335,7 @@ pub fn link(source_id: &str, preview_id: &str) {
     crate::platform::dom::watch_textarea_selection(source_id);
 }
 
-/// MAPPS-1237: the browser `link`'s failure paths, pinned in source (they
+/// The browser `link`'s failure paths, pinned in source (they
 /// need a DOM to drive).
 #[cfg(test)]
 mod link_failure_tests {
@@ -410,7 +410,7 @@ mod tests {
         );
     }
 
-    /// PMS-949: a jump this module makes is not a position the author chose, so
+    /// A jump this module makes is not a position the author chose, so
     /// the proportional link must not answer it. Without this, landing the
     /// preview on the caret's block would immediately drag the source pane away
     /// from the caret, which is the one thing the button exists to avoid.
@@ -520,7 +520,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-699: the desktop half, pinned in source the way
+    /// The desktop half, pinned in source the way
     /// `platform::dom::desktop_wiring_tests` pins the rest of the channel.
     ///
     /// It needs a webview to evaluate JavaScript in, so no host test can drive
@@ -580,7 +580,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-699: the desktop jump reads the caret, or it lands on block zero.
+    /// The desktop jump reads the caret, or it lands on block zero.
     ///
     /// `platform::dom::textarea_selection` answers from the webview only for an
     /// element something is watching, and this is what puts the source pane on

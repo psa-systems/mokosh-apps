@@ -1249,7 +1249,7 @@ mod tests {
 /// the server (`overview.restart()`) would re-tick the box. It cannot. Only a
 /// rendered value that DIFFERS from the last rendered value moves that node.
 #[cfg(test)]
-mod mapps1212_checkbox_resync_tests {
+mod checkbox_resync_tests {
     use super::*;
     use dioxus::dioxus_core::Mutation;
     use std::cell::RefCell;

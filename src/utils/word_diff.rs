@@ -1,7 +1,7 @@
-//! Word-level diff of two versions of a value (MAPPS-601).
+//! Word-level diff of two versions of a value.
 //!
-//! MAPPS-596 stopped a long change-history entry dominating the pane by putting
-//! it behind a `Details` toggle. Expanding one still showed the old value and
+//! A long change-history entry stopped dominating the pane once it was put
+//! behind a `Details` toggle. Expanding one still showed the old value and
 //! the new value whole, side by side, and for a description edit that is close
 //! to unreadable: two strings that are identical except for a sentence
 //! somewhere in the middle, both cut off at 160 characters, and the reader is
@@ -13,7 +13,7 @@
 //!
 //! `similar` is the obvious candidate and does far more than this needs
 //! (character diffs, unified output, inline refinement), all of which lands in
-//! a WASM bundle that is, as of MAPPS-867's `opt-level = "z"` release build,
+//! a WASM bundle that is, with the `opt-level = "z"` release build,
 //! already ~12MB raw (~3.9MB gzipped). What is actually required is an LCS
 //! over word tokens, which is textbook and fits in a page. It is also pure,
 //! so it is tested on strings with no browser involved.
@@ -95,7 +95,7 @@ fn tokenize(s: &str) -> Vec<&str> {
 
 #[cfg(test)]
 thread_local! {
-    // Test-only call counter (MAPPS-864), so a test can assert a render path
+    // Test-only call counter, so a test can assert a render path
     // calls this at most once per field rather than recomputing the diff for
     // a summary and again for the expanded view. Thread-local: `cargo test`
     // runs each test on its own thread, and this crate's tests run in
@@ -183,7 +183,7 @@ fn push_run(out: &mut Vec<Piece>, piece: Piece) {
 
 /// Longest common subsequence over the two token slices, emitted as runs.
 ///
-/// `pub(crate)` since MAPPS-739: `line_diff` runs the same table over lines,
+/// `pub(crate)` because `line_diff` runs the same table over lines,
 /// tokens that happen to end in `\n` rather than a space, so the one
 /// implementation serves both granularities.
 pub(crate) fn lcs_into(a: &[&str], b: &[&str], out: &mut Vec<Piece>) {

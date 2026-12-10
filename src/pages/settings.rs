@@ -10066,10 +10066,7 @@ mod tests {
         assert_eq!(parse_sort_order(""), Ok(0));
         assert_eq!(parse_sort_order("  "), Ok(0));
         assert_eq!(parse_sort_order(" 12 "), Ok(12));
-        assert!(
-            parse_sort_order("-3").is_err(),
-            "the field is min 0 (MAPPS-1233)"
-        );
+        assert!(parse_sort_order("-3").is_err(), "the field is min 0");
         assert!(parse_sort_order("2147483648").is_err());
         assert!(parse_sort_order("1.5").is_err());
         assert!(parse_sort_order("first").is_err());
@@ -10617,7 +10614,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod mapps979_per_group_advanced_tests {
+mod per_group_advanced_tests {
     use super::{
         advanced_count_in_group, surfaces_in_group, SettingsGroupKey, SurfaceContext,
         PREF_ADVANCED_PREFIX, SETTINGS_GROUP_ORDER, SETTINGS_SURFACES,
@@ -10778,7 +10775,7 @@ mod mapps979_per_group_advanced_tests {
     fn the_global_advanced_toggle_is_gone() {
         let src = include_str!("settings.rs");
         let all = &src[..src
-            .find("mod mapps979_per_group_advanced_tests")
+            .find("mod per_group_advanced_tests")
             .expect("this module")];
         // Comment lines are exempt: this page DOCUMENTS the preference it
         // replaced, and a guard that cannot be documented gets reworded instead
@@ -10796,7 +10793,7 @@ mod mapps979_per_group_advanced_tests {
         ] {
             assert!(
                 !head.contains(banned),
-                "{banned:?} is still in this page; the global mode is what MAPPS-979 removed"
+                "{banned:?} is still in this page; the global mode was removed"
             );
         }
     }
@@ -10806,7 +10803,7 @@ mod mapps979_per_group_advanced_tests {
 /// carries its own group's name.
 /// The lookup-editor and RMM findings from the specification pass.
 #[cfg(test)]
-mod mapps1233_tests {
+mod lookup_and_rmm_tests {
     use super::{
         describe_test_result, mapping_delete_label, parse_sort_order, parse_sync_interval,
         PaymentTermRow, RmmConnectionRow,
@@ -10814,7 +10811,7 @@ mod mapps1233_tests {
 
     fn code() -> String {
         let src = include_str!("settings.rs");
-        src[..src.find("mod mapps1233_tests").expect("this module")]
+        src[..src.find("mod lookup_and_rmm_tests").expect("this module")]
             .lines()
             .map(|l| l.find("//").map_or(l, |i| &l[..i]))
             .collect::<Vec<_>>()
@@ -10923,7 +10920,7 @@ mod mapps1233_tests {
 }
 
 #[cfg(test)]
-mod mapps1120_settings_section_tests {
+mod settings_section_tests {
     use super::{
         split_into_sections, surfaces_in_group, SettingsGroupKey, SettingsSection, SettingsSurface,
         SurfaceContext, SETTINGS_GROUP_ORDER, SETTINGS_SURFACES,
@@ -11105,7 +11102,7 @@ mod mapps1120_settings_section_tests {
 /// per-surface, so a new personal setting ships by marking its own tile and
 /// nothing in routing changes.
 #[cfg(test)]
-mod pms1350_personal_vs_administrative_tests {
+mod personal_vs_administrative_tests {
     use super::{
         surfaces_in_group, SettingsGroupKey, SurfaceContext, SurfaceVisibility,
         SETTINGS_GROUP_ORDER, SETTINGS_SURFACES,
@@ -11218,12 +11215,14 @@ mod pms1350_personal_vs_administrative_tests {
 /// The hub, organization, import and scheduling findings from
 /// the specification pass.
 #[cfg(test)]
-mod mapps1232_tests {
+mod hub_and_scheduling_tests {
     use super::{setting_in_range, AssetTypeFormState, AssetTypeRow, ReminderSettings, SettingRow};
 
     fn code() -> String {
         let src = include_str!("settings.rs");
-        src[..src.find("mod mapps1232_tests").expect("this module")]
+        src[..src
+            .find("mod hub_and_scheduling_tests")
+            .expect("this module")]
             .lines()
             .map(|l| l.find("//").map_or(l, |i| &l[..i]))
             .collect::<Vec<_>>()

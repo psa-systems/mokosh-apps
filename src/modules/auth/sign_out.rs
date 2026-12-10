@@ -1,9 +1,9 @@
-//! MAPPS-522: the one sign-out sequence, shared by every path that ends a
+//! The one sign-out sequence, shared by every path that ends a
 //! session.
 //!
 //! Signing out used to call only the identity provider's logout endpoint, so
 //! the mokosh session that `POST /api/v1/auth/login` created on a standalone
-//! deployment (MAPPS-368) was never revoked and outlived the sign-out meant to
+//! deployment was never revoked and outlived the sign-out meant to
 //! end it. Every step now runs BEFORE the redirect and is awaited: the
 //! provider does not return control to the SPA, so anything still unsent when
 //! `location.replace` fires is never sent.
@@ -27,12 +27,12 @@ fn post_logout_target(cfg: &OidcConfig) -> String {
 /// The URL sign-out ends on.
 ///
 /// With an issuer configured that is bunyip's RP-initiated
-/// `GET /v1/auth/logout?url=<absolute>`, which clears the `.a8n.systems`-scoped
+/// `GET /v1/auth/logout?url=<absolute>`, which clears the `.example.com`-scoped
 /// cookies via Set-Cookie and then 302s straight to `url`.
 pub fn logout_redirect_url() -> String {
     let cfg = OidcConfig::for_current_origin();
     let target = post_logout_target(&cfg);
-    // MAPPS-368: a standalone deployment has no OP. Interpolating its empty
+    // A standalone deployment has no OP. Interpolating its empty
     // issuer produced the origin-relative `/v1/auth/logout?url=...`, which
     // resolves against this SPA and 404s, so go to the landing page directly.
     // SPEC-3.5.1: no issuer means the landing page directly, never a provider URL.
@@ -69,7 +69,7 @@ async fn revoke_mokosh_session() {
 }
 
 /// Revoke every mokosh session this user holds, not just this one
-/// (MAPPS-889's "sign out everywhere"), with the bearer the SPA still holds.
+/// ("sign out everywhere"), with the bearer the SPA still holds.
 ///
 /// Same quiet-return posture as [`revoke_mokosh_session`]: nothing to revoke
 /// when no agent bearer is held.
@@ -90,7 +90,7 @@ async fn revoke_all_mokosh_sessions() {
     }
 }
 
-/// Revoke the OP's refresh-token family (MAPPS-336) so a leaked refresh token
+/// Revoke the OP's refresh-token family so a leaked refresh token
 /// does not survive the user clicking "Log out".
 async fn revoke_provider_refresh_token() {
     // SPEC-3.5.5: only when a refresh token is stored; failure is logged and not blocking.
@@ -117,7 +117,7 @@ async fn revoke_provider_refresh_token() {
 /// the in-memory auth state. On desktop [`crate::platform::location::replace`]
 /// hands the URL to the OS and returns without navigating the window, so
 /// without an explicit clear here the window would keep rendering the
-/// signed-in app on a bearer token the server has just revoked (MAPPS-815).
+/// signed-in app on a bearer token the server has just revoked.
 /// `set_access_token(None)` drops the token immediately; `note_session_ended`
 /// raises the same flag a 401-driven sign-out uses, which the app-root watcher
 /// ([`crate::hooks::auth::use_session_end_watch`]) picks up to clear
@@ -136,15 +136,14 @@ pub async fn sign_out() {
 }
 
 /// End every session this user holds, everywhere, then leave for
-/// [`logout_redirect_url`] (MAPPS-889).
+/// [`logout_redirect_url`].
 ///
 /// Same shape and failure posture as [`sign_out`]: the revoke needs the
 /// bearer that local state is about to clear, so it runs first; a failed
 /// revoke is logged and does not block the redirect. The provider
 /// refresh-token revoke still runs too: `POST /auth/logout-all` only reaches
 /// mokosh-server's own session table, not the OP's refresh-token family, so
-/// skipping it would leave that token valid for the rest of its own life
-/// (MAPPS-336).
+/// skipping it would leave that token valid for the rest of its own life.
 pub async fn sign_out_everywhere() {
     // SPEC-3.5.8: same shape as sign_out, with the provider token revoke still run.
     revoke_all_mokosh_sessions().await;
@@ -161,7 +160,7 @@ pub async fn sign_out_everywhere() {
 ///
 /// Never the OP's logout endpoint. A portal identity is a `contacts` row that
 /// has no bunyip account at all, so sending it to bunyip's sign-in page was
-/// sending a customer somewhere they cannot sign in (MAPPS-532).
+/// sending a customer somewhere they cannot sign in.
 ///
 /// The account name the login form wants is not carried over: `tenant_slug` is
 /// part of the portal credential and this SPA never stored the one that was
@@ -174,7 +173,7 @@ pub fn portal_login_url() -> String {
         .unwrap_or_else(|| "/portal/login".to_string())
 }
 
-/// Revoke the portal session server-side (MAPPS-532).
+/// Revoke the portal session server-side.
 ///
 /// `POST /portal/auth/logout` stamps a cutoff on the contact, so every portal
 /// token they hold stops being accepted; without this the token stayed valid
@@ -243,7 +242,7 @@ mod tests {
         ),
     ];
 
-    /// MAPPS-522 recurrence gate. A sign-out path that builds the provider
+    /// Recurrence gate. A sign-out path that builds the provider
     /// logout URL for itself is a path that skipped the mokosh revoke, which
     /// is the whole defect. The URL is built in exactly one place.
     #[test]
@@ -287,7 +286,7 @@ mod tests {
         rest[..end].to_string()
     }
 
-    /// MAPPS-532: the portal identity has no bunyip account, so its sign-out
+    /// The portal identity has no bunyip account, so its sign-out
     /// must never hand the browser to the OP. The two exits are separate
     /// functions precisely so this is checkable.
     #[test]
@@ -304,7 +303,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-532: the revoke is the point of the change. Without the call the
+    /// The revoke is the point of the change. Without the call the
     /// portal token stays valid for the rest of its 8-hour TTL, which is the
     /// defect this module already exists to prevent on the agent side.
     #[test]
@@ -332,7 +331,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-889: the revoke is the point of the change. Without the call
+    /// The revoke is the point of the change. Without the call
     /// every other session outlives the click, which is the defect the
     /// issue exists to close.
     #[test]
@@ -361,7 +360,7 @@ mod tests {
         );
     }
 
-    // mokosh-contact-login (prompt 001): the MAPPS-532 test that pinned
+    // mokosh-contact-login (prompt 001): the test that pinned
     // `PortalUserMenu` to `sign_out_portal()` retired with the menu itself
     // when the customer-portal `/portal/*` route family was dropped. See
     // `src/components/layout.rs` above line 1483: "PortalLayout +

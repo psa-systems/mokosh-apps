@@ -1119,7 +1119,7 @@ pub enum Route {
     // never the tenant's.
     #[route("/settings/integrations/google-client")]
     SettingsGoogleClient {},
-    // Google Contacts import (server PSA-70).
+    // Google Contacts import.
     // The OAuth callback and the `contact_sync.failing` mail both land here.
     #[route("/settings/integrations/google-contacts")]
     SettingsGoogleContacts {},
@@ -3001,8 +3001,8 @@ mod emailed_link_routes {
         // Where that `?next=` lands after sign-in. The login page restores it
         // only if it parses as a route, so the target is checked in its own
         // right rather than assumed.
-        // src/modules/contact_sync/runs.rs: the `contact_sync.failing` mail
-        //, and service.rs: where Google's consent screen returns
+        // src/modules/contact_sync/runs.rs: the `contact_sync.failing` mail,
+        // and service.rs: where Google's consent screen returns
         // the browser.
         (
             "contact_sync::notify_failing",

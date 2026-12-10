@@ -83,7 +83,7 @@ sequencing that produced it and [`desktop.md`](desktop.md) has the build.
 - `server` is never enabled by any build here. It gates the mirrored server
   halves of `src/modules/*` and `src/utils/error.rs`, which are byte-identical
   copies of mokosh-server code kept for diffing, so the gate excludes them from
-  every build this repository actually runs (MAPPS-141).
+  every build this repository actually runs.
 - `dev_admin_bypass` is the opt-in dev shortcut that auto-signs the client in
   from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Off by default in every profile,
   including debug; see the login bypass section of
@@ -131,15 +131,15 @@ revision, described in [`versioning.md`](versioning.md).
 
 `src/pages/` is one module per route, but a handful of top-level routes do not
 say what they are for from the path alone. This list exists so a reader
-searching for a route path or a feature name finds the module and the issue
-that shipped it, instead of nothing:
+searching for a route path or a feature name finds the module, instead of
+nothing:
 
 | Route | Module | What it is |
 | --- | --- | --- |
-| `/companies/:company_id/documentation` | [`company_documentation.rs`](../src/pages/company_documentation.rs) | Per-client aggregate of assets, credentials and KB for an on-call technician. [PSA-13](https://niceguyit.myjetbrains.com/youtrack/issue/PSA-13), [PMS-800](https://niceguyit.myjetbrains.com/youtrack/issue/PMS-800) |
-| `/admin/features` | [`admin_features.rs`](../src/pages/admin_features.rs) | Admin-only feature-toggle list, backed by `src/hooks/features.rs`'s `FEATURE_MAP`. [PMS-1414](https://niceguyit.myjetbrains.com/youtrack/issue/PMS-1414), [MAPPS-955](https://niceguyit.myjetbrains.com/youtrack/issue/MAPPS-955) |
-| `/settings/integrations/xero`, `/settings/integrations/quickbooks` | [`settings_invoice_issuer.rs`](../src/pages/settings_invoice_issuer.rs) | Connect, or disconnect, one of the two invoice issuers. [MAPPS-1144](https://niceguyit.myjetbrains.com/youtrack/issue/MAPPS-1144), [MAPPS-1099](https://niceguyit.myjetbrains.com/youtrack/issue/MAPPS-1099), [MAPPS-1145](https://niceguyit.myjetbrains.com/youtrack/issue/MAPPS-1145) |
-| `/settings/integrations/xero/mappings`, `/settings/integrations/quickbooks/mappings` | [`settings_invoice_issuer_mappings.rs`](../src/pages/settings_invoice_issuer_mappings.rs) | Which client is which customer at the connected issuer, required before it can invoice anyone. [MAPPS-1146](https://niceguyit.myjetbrains.com/youtrack/issue/MAPPS-1146) |
+| `/companies/:company_id/documentation` | [`company_documentation.rs`](../src/pages/company_documentation.rs) | Per-client aggregate of assets, credentials and KB for an on-call technician. |
+| `/admin/features` | [`admin_features.rs`](../src/pages/admin_features.rs) | Admin-only feature-toggle list, backed by `src/hooks/features.rs`'s `FEATURE_MAP`. |
+| `/settings/integrations/xero`, `/settings/integrations/quickbooks` | [`settings_invoice_issuer.rs`](../src/pages/settings_invoice_issuer.rs) | Connect, or disconnect, one of the two invoice issuers. |
+| `/settings/integrations/xero/mappings`, `/settings/integrations/quickbooks/mappings` | [`settings_invoice_issuer_mappings.rs`](../src/pages/settings_invoice_issuer_mappings.rs) | Which client is which customer at the connected issuer, required before it can invoice anyone. |
 
 ## Where the rest is documented
 

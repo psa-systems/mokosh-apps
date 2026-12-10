@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-432 guard: /auth/callback must classify a failed exchange on the
+# Guard: /auth/callback must classify a failed exchange on the
 # `FlowError` variant, never on its rendered message. The prose match this
 # replaces (`e.starts_with("storage:")`) meant rewording an `#[error(...)]`
 # attribute silently changed auth behaviour with no compile error.

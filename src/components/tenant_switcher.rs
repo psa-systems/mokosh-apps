@@ -1,4 +1,4 @@
-//! MAPPS-494 (MAPPS-474 phase 5): in-app team switcher.
+//! In-app team switcher.
 //!
 //! Renders a compact dropdown in the TopBar that lists every team
 //! membership the identity holds, marks the active one, lets the
@@ -7,7 +7,7 @@
 //!
 //! A "team" in the UI is what the code calls a tenant: either the
 //! user's own mokosh or another user's mokosh they have been granted
-//! access to (BUNYIP-673's cross-account grant model, still being
+//! access to (bunyip's cross-account grant model, still being
 //! built). The Cloudflare-account-membership shape - one owner, many
 //! invited members, each with their own permission set - is the
 //! target the vocabulary already lines up with.
@@ -19,7 +19,7 @@
 //! - Create: POST `/api/v1/tenants/additional` -> TenantResponse.
 //!   Refetch the membership list so the new tenant appears in the
 //!   dropdown; the operator can then switch into it.
-//! - Leave (MAPPS-948): DELETE `/api/v1/my-grants/{grant_id}` -> 204, then
+//! - Leave: DELETE `/api/v1/my-grants/{grant_id}` -> 204, then
 //!   refetch the membership list so the row goes. Offered only on a row that
 //!   came from a GRANT and is not the active one. A seat the identity holds in
 //!   its own right has nothing to leave (that is a tenant to delete, not a
@@ -30,9 +30,9 @@
 //!   treated as "it is gone" and refetch rather than raising an error at
 //!   somebody who asked for exactly that outcome.
 //!
-//! MAPPS-497 item 3: memberships are loaded by the app-root
-//! `use_memberships_loader` hook (which points at mokosh's endpoint
-//! as of item 3). This component no longer runs its own load-once
+//! Memberships are loaded by the app-root
+//! `use_memberships_loader` hook (which points at mokosh's
+//! endpoint). This component no longer runs its own load-once
 //! effect; it just reads `AuthContext.memberships` for render.
 
 use dioxus::prelude::*;
@@ -43,10 +43,10 @@ use crate::hooks::auth::MembershipView;
 use crate::modules::oidc::storage::{save_standalone, StandaloneSession};
 use crate::{CurrentUser, Route};
 
-/// MAPPS-1084: inbox row from `GET /api/v1/my-grants/invitations`
+/// Inbox row from `GET /api/v1/my-grants/invitations`
 /// (`InvitationResponse` on the server, grant_invitations_routes.rs:98).
 /// Only the fields the switcher's row renders or acts on. Serde `default`
-/// on every one so a server that predates PMS-1499 (no `tenant_slug`)
+/// on every one so an older server (no `tenant_slug`)
 /// still decodes.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 // SPEC-5.68.1: every field defaults when absent.
@@ -61,7 +61,7 @@ pub struct PendingInvite {
     pub expires_at: String,
 }
 
-/// MAPPS-497 item 1: global signal so the create-org modal can be
+/// Global signal so the create-org modal can be
 /// opened from anywhere in the top-of-page chrome (TenantSwitcher
 /// dropdown when memberships >= 2, UserMenu when memberships <= 1 and
 /// the switcher trigger is hidden).
@@ -91,7 +91,7 @@ struct AdditionalBody {
 #[derive(Deserialize)]
 struct TenantResp {}
 
-/// MAPPS-948: the grant id a row's Leave control acts on, or `None` when the row
+/// The grant id a row's Leave control acts on, or `None` when the row
 /// has nothing to leave.
 ///
 /// Two conditions, and each excludes a different thing:
@@ -99,7 +99,7 @@ struct TenantResp {}
 /// * No grant id means the identity holds this seat in its own right, so there
 ///   is no grant to revoke. Deleting that tenant is a different act with a
 ///   different endpoint, and offering Leave for it would promise something this
-///   call cannot do. A revoked grant also arrives as `None` (server PMS-1393
+///   call cannot do. A revoked grant also arrives as `None` (the server
 ///   joins only live rows), so a seat whose access the owner already withdrew
 ///   does not offer Leave either.
 /// * The ACTIVE row is excluded because leaving the tenant the session is scoped
@@ -117,7 +117,7 @@ pub fn leave_target(membership: &MembershipView, is_active: bool) -> Option<Stri
 }
 
 /// Re-read `/auth/memberships` into the auth context after a create, leave
-/// or accept (MAPPS-1246). The three call sites used `if let Ok` with no else,
+/// or accept. The three call sites used `if let Ok` with no else,
 /// so a failed refetch left a stale list and closed as if it worked. A failure
 /// is logged here and returned for the caller to show.
 #[cfg(feature = "app")]
@@ -144,7 +144,7 @@ const INVITES_UNAVAILABLE: &str =
     "Invitations could not be loaded. Close and reopen this menu to try again.";
 
 /// The invitations to list, and whether the load failed. Still loading
-/// counts as neither (MAPPS-1246).
+/// counts as neither.
 fn split_invites(
     snapshot: Option<&Result<Vec<PendingInvite>, String>>,
 ) -> (Vec<PendingInvite>, bool) {
@@ -156,7 +156,7 @@ fn split_invites(
 }
 
 /// What the switcher says when the team list did not refresh after an
-/// action that itself succeeded (MAPPS-1246).
+/// action that itself succeeded.
 fn stale_teams_message(done: &str) -> String {
     format!("{done}, but the team list could not be refreshed. Refresh the page to see it.")
 }
@@ -172,7 +172,7 @@ pub fn TenantSwitcher() -> Element {
     let mut new_org_slug = use_signal(String::new);
     let mut error = use_signal(String::new);
     let mut saving = use_signal(|| false);
-    // MAPPS-497 item 3: the load-once effect that lived here previously
+    // The load-once effect that lived here previously
     // is retired; `crate::hooks::auth::use_memberships_loader`
     // (mounted at the app root) is now the sole loader and hits
     // mokosh's `/api/v1/auth/memberships` endpoint.
@@ -187,7 +187,7 @@ pub fn TenantSwitcher() -> Element {
         }
     }));
 
-    // MAPPS-497 item 2: capture whether the operator is currently on
+    // Capture whether the operator is currently on
     // the Dashboard. If they are, staying put after a switch is
     // right; every scoped view lives under Dashboard, so re-mounting
     // the same route is wasted work when the generation bump alone
@@ -230,7 +230,7 @@ pub fn TenantSwitcher() -> Element {
             // acceptance path).
             a.server_loaded = false;
         }
-        // MAPPS-497 item 2: bump the tenant generation so every
+        // Bump the tenant generation so every
         // tenant-scoped resource that reads `active_tenant_generation`
         // inside a `use_resource` closure refetches under the new
         // scope. Preserves the operator's current page when they were
@@ -317,7 +317,7 @@ pub fn TenantSwitcher() -> Element {
                     // SPEC-5.67.4: refetch the list, then reset and close; SPEC-5.67.11: the refetch outcome.
                     Ok(_created) => {
                         // Refetch memberships so the new tenant shows up in
-                        // the dropdown. MAPPS-1246: a failed refetch keeps
+                        // the dropdown. A failed refetch keeps
                         // the dialog open and says the team exists, rather
                         // than closing over a stale list. The fields are
                         // cleared so a second Create cannot make it twice.
@@ -349,7 +349,7 @@ pub fn TenantSwitcher() -> Element {
         });
     };
 
-    // MAPPS-948: the grant the operator has asked to leave, held while the
+    // The grant the operator has asked to leave, held while the
     // confirmation is open. `Option<(grant_id, tenant_name)>` rather than a
     // bare id so the dialog can name the team being left: "leave a workspace"
     // with no name in it is the shape of prompt people click through.
@@ -376,7 +376,7 @@ pub fn TenantSwitcher() -> Element {
                     // revoke the owner performed first does not raise an error.
                     Ok(()) | Err(ApiError::Status { code: 404, .. }) => {
                         leaving.set(None);
-                        // MAPPS-1246: the panel stays open to show a failed
+                        // The panel stays open to show a failed
                         // refresh instead of closing over a stale list.
                         match refresh_memberships(auth_write, "leaving a team").await {
                             Ok(()) => open.set(false),
@@ -393,7 +393,7 @@ pub fn TenantSwitcher() -> Element {
         });
     };
 
-    // MAPPS-1084 AC (b): pending grant invitations the signed-in user
+    // Pending grant invitations the signed-in user
     // can accept or decline. Reads `GET /api/v1/my-grants/invitations`,
     // which is a cross-tenant endpoint (an invitation lives on the
     // owner's tenant, not the grantee's), so it refetches on tenant
@@ -402,7 +402,7 @@ pub fn TenantSwitcher() -> Element {
     let open_now = *open.read();
     let gen_now = *crate::hooks::fetch::TENANT_GENERATION.read();
     // SPEC-5.68.1: reloads on panel open state and tenant generation.
-    // MAPPS-1246: the failure is kept, so the panel can say the
+    // The failure is kept, so the panel can say the
     // invitations could not be loaded instead of showing an empty inbox.
     let mut pending_invites: Resource<Result<Vec<PendingInvite>, String>> =
         use_resource(use_reactive(&(open_now, gen_now), |(_, _)| async move {
@@ -443,7 +443,7 @@ pub fn TenantSwitcher() -> Element {
                         // Bump the tenant generation so every active
                         // use_resource under the current tenant refetches.
                         //
-                        // MAPPS-1246: and refresh the team list here, as
+                        // And refresh the team list here, as
                         // create and leave do. The comment used to say the
                         // memberships loader would pick the grant up, but
                         // that loader only runs while `memberships_loaded` is
@@ -506,7 +506,7 @@ pub fn TenantSwitcher() -> Element {
         let a = auth.read();
         // SPEC-5.66.5: listed in case-insensitive name order (sorted below).
         let mut list = a.memberships.clone();
-        // PMS-1339: the app-root loader sets this once the list has arrived, so
+        // The app-root loader sets this once the list has arrived, so
         // the slot below can reserve its width while the answer is still unknown
         // instead of appearing later and pushing the profile icon sideways.
         let loading = !a.memberships_loaded;
@@ -532,17 +532,17 @@ pub fn TenantSwitcher() -> Element {
         return rsx! { Fragment {} };
     }
 
-    // MAPPS-497 item 1: hide the trigger + dropdown when the identity
+    // Hide the trigger + dropdown when the identity
     // has 0 or 1 memberships (nothing to switch to). The create-org
     // Modal is rendered unconditionally below because UserMenu can also
     // open it via the SHOW_CREATE_ORG global signal.
     //
-    // MAPPS-1084 AC (c): a pending grant invitation is also a reason
+    // A pending grant invitation is also a reason
     // to open the switcher (the grantee has to Accept it from
     // somewhere), so pending invitations count into the gate.
     // SPEC-5.66.2: the trigger gate counts invitations with memberships.
     let show_trigger = memberships.len() + invites.len() >= 2 || !invites.is_empty();
-    // PMS-1339: the trigger's width arrives late. Memberships load after the
+    // The trigger's width arrives late. Memberships load after the
     // first paint, so the switcher was zero-wide and then suddenly a team name
     // wide, and because the action cluster is right-aligned everything to its
     // right - the bell, the badge, the profile icon - slid left as it appeared.
@@ -573,7 +573,7 @@ pub fn TenantSwitcher() -> Element {
                         span { class: "inline max-w-[7rem] sm:max-w-[10rem] truncate font-medium text-content",
                             "{active_name}"
                         }
-                        // PMS-1339: the caret is gone. It was a hand-drawn SVG
+                        // The caret is gone. It was a hand-drawn SVG
                         // path ("avoids a dep on an icon we don't own yet")
                         // sitting immediately left of the profile icon, and it
                         // said nothing the Popover's own hover, focus ring and
@@ -589,7 +589,7 @@ pub fn TenantSwitcher() -> Element {
                         if next { error.set(String::new()); }
                     },
                     onclose: move |_| open.set(false),
-                    // MAPPS-1084 AC (b): pending grant invitations. Rendered
+                    // Pending grant invitations. Rendered
                     // above the memberships list so a grantee who opens the
                     // switcher to accept a team sees the Accept control
                     // first, not a scroll-past of their existing teams.
@@ -658,7 +658,7 @@ pub fn TenantSwitcher() -> Element {
                         {memberships.iter().map(|m| {
                             let tenant_id = m.tenant_id.clone();
                             let is_active = Some(tenant_id.clone()) == active_id_str;
-                            // MAPPS-948: only a granted, non-active seat can be
+                            // Only a granted, non-active seat can be
                             // left. The row therefore holds two controls in a
                             // flex rather than being one big button, because a
                             // button inside a button is not a thing a browser
@@ -790,7 +790,7 @@ pub fn TenantSwitcher() -> Element {
                     }
                 }
             }
-            // MAPPS-948: leaving a team removes standing access, so it asks
+            // Leaving a team removes standing access, so it asks
             // first, like every other destructive action in this app. The
             // message says what leaving does NOT do as well, because "leave"
             // next to a team name reads like it might delete the team.
@@ -817,10 +817,10 @@ pub fn TenantSwitcher() -> Element {
     }
 }
 
-/// MAPPS-1246: an invitation load failure is not an empty inbox, and every
+/// An invitation load failure is not an empty inbox, and every
 /// memberships refetch reports a failure.
 #[cfg(test)]
-mod mapps_1246_tests {
+mod refresh_failure_tests {
     use super::{split_invites, stale_teams_message, PendingInvite};
 
     fn invite(id: &str) -> PendingInvite {
@@ -853,7 +853,7 @@ mod mapps_1246_tests {
     #[test]
     fn create_leave_and_accept_all_refresh_through_the_logging_helper() {
         let src = include_str!("tenant_switcher.rs");
-        let code = &src[..src.find("mod mapps_1246_tests").unwrap()];
+        let code = &src[..src.find("mod refresh_failure_tests").unwrap()];
         assert!(!code.contains("if let Ok(list) = crate::hooks::fetch::api::get_authed_typed::<"));
         for after in [
             "\"creating a team\"",
@@ -910,14 +910,14 @@ mod tests {
         let old: MembershipView = serde_json::from_str(
             r#"{"tenant_id":"2f1c2f1e-0000-4000-8000-00000000abcd","tenant_name":"Acme"}"#,
         )
-        .expect("a pre-PMS-1393 payload must still parse");
+        .expect("a payload without the grant id must still parse");
         assert_eq!(old.mokosh_bunyip_grant_id, None);
         assert_eq!(leave_target(&old, false), None);
     }
 
-    /// MAPPS-948's own acceptance criterion is a grep, so this is it in
+    /// The Leave control's acceptance criterion is a grep, so this is it in
     /// executable form: the component calls the endpoint, and it calls the
-    /// endpoint PMS-1210 mounted rather than a path that merely looks like it.
+    /// endpoint the server mounted rather than a path that merely looks like it.
     #[test]
     fn the_component_calls_the_leave_endpoint() {
         let src = include_str!("tenant_switcher.rs");
@@ -938,9 +938,9 @@ mod tests {
         );
     }
 
-    /// MAPPS-1084 AC (b)/(c): the inbox row type decodes the server's shape
+    /// AC (b)/(c): the inbox row type decodes the server's shape
     /// and the switcher wires the id-scoped accept/decline endpoints
-    /// (PMS-1500) rather than the by-token ones (which the inbox has no
+    /// rather than the by-token ones (which the inbox has no
     /// token to call with).
     #[test]
     fn pending_invite_decodes_the_server_shape() {
@@ -965,7 +965,7 @@ mod tests {
         assert_eq!(inv.tenant_slug.as_deref(), Some("acme"));
     }
 
-    /// AC (b)/(c): the switcher calls PMS-1500's id-scoped routes
+    /// AC (b)/(c): the switcher calls the id-scoped routes
     /// (`/my-grants/invitations/{id}/accept` and `.../decline`), reads
     /// the inbox at `/my-grants/invitations`, and the `show_trigger`
     /// gate folds pending invites in alongside memberships.
@@ -975,11 +975,11 @@ mod tests {
         let head = &src[..src.find("mod tests").expect("this module")];
         assert!(
             head.contains("/my-grants/invitations/{invite_id}/accept"),
-            "AC (b): Accept must call the id-scoped PMS-1500 endpoint, not the by-token one"
+            "AC (b): Accept must call the id-scoped endpoint, not the by-token one"
         );
         assert!(
             head.contains("/my-grants/invitations/{invite_id}/decline"),
-            "AC (b): Decline must call the id-scoped PMS-1500 endpoint"
+            "AC (b): Decline must call the id-scoped endpoint"
         );
         assert!(
             head.contains("\"/my-grants/invitations\""),
@@ -991,7 +991,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-974: a non-404 failure of `DELETE /my-grants/{grant_id}` (e.g. a
+    /// A non-404 failure of `DELETE /my-grants/{grant_id}` (e.g. a
     /// 500) sets the `error` signal via `Err(e) => error.set(e.user_message())`
     /// (:317), but that is only visible if the open `ConfirmDialog` is told
     /// about it. Asserts the invocation passes the signal through.

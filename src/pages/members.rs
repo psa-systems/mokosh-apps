@@ -1,5 +1,5 @@
 #![cfg(feature = "multi-tenant")]
-//! MAPPS-877 unified members page: shell (phase 2) + People tab (phase 3).
+//! Unified members page: shell + People tab.
 //!
 //! One route (`/settings/members?tab=...`), three tabs (People, Teams,
 //! Invitations). The Teams and Invitations panes are stubs here; phases 4
@@ -34,11 +34,11 @@ use crate::utils::url::urlencoding_minimal;
 use crate::Route;
 
 /// The six-ish roles the server accepts on both `/users` and `/grants`.
-/// Matches the PMS-1162 projection; a seventh role (`super_admin`) is
+/// Matches the server's role projection; a seventh role (`super_admin`) is
 /// deliberately absent from the picker because it is bootstrap-only and
 /// the server refuses to assign it through either endpoint. Rendered as
 /// `SelectOption`s on every row's role picker.
-/// PMS-588: `admin` reads as "Owner" to users. Keep this table in step
+/// `admin` reads as "Owner" to users. Keep this table in step
 /// with `crate::utils::roles::display_role_label`; the two are the one
 /// source of truth for role labels in the SPA.
 const ROLE_PICKER: &[(&str, &str)] = &[
@@ -129,7 +129,7 @@ impl Tab {
 // `MemberRow` (`mokosh-server/crates/mokosh-types/src/members.rs`) is
 // backward compatible on the wire and will NOT surface as a fetch error,
 // so it silently never reaches this enum unless someone cross-checks the
-// two definitions by hand (MAPPS-1033). Check both variants against the
+// two definitions by hand. Check both variants against the
 // server's whenever either changes.
 
 /// One row of the unified list.
@@ -154,7 +154,7 @@ pub enum MemberRow {
         #[serde(default)]
         team_memberships: Vec<TeamChip>,
         /// `Some(_)` when this `users` row was placed by a cross-account
-        /// grant (BUNYIP-674). The SPA renders "Guest" beside the name
+        /// grant. The SPA renders "Guest" beside the name
         /// and the destructive actions revoke the grant rather than
         /// deactivate the user.
         #[serde(default)]
@@ -200,7 +200,7 @@ const PER_PAGE: usize = 25;
 
 /// Filter values threaded into `fetch_members_page`'s query string. Each
 /// field is appended as its same-named query parameter when non-empty and
-/// omitted otherwise, matching the server's `MembersFilter` (MAPPS-1032).
+/// omitted otherwise, matching the server's `MembersFilter`.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct MembersFilters {
     q: String,
@@ -228,7 +228,7 @@ impl MembersFilters {
     }
 }
 
-/// Fetch exactly one page of `/members` (MAPPS-1069): one request per
+/// Fetch exactly one page of `/members`: one request per
 /// filter settle, the same server-side pagination pattern the Teams tab
 /// (`members_teams_tab.rs:154-173`) already uses, instead of the retired
 /// `fetch_all_members` helper's page-walking loop.
@@ -449,7 +449,7 @@ async fn remove(row: &MemberRow) -> Result<(), String> {
     }
 }
 
-/// MAPPS-1104: after a successful remove, send the operator back to page
+/// After a successful remove, send the operator back to page
 /// one, mirroring the same reset every filter change in this file already
 /// does (see the `oninput`/`onchange` handlers below). Without this, removing
 /// the sole row on a page beyond page one leaves `current_page` pointing past
@@ -464,14 +464,14 @@ fn reset_page_after_remove(current_page: &mut Signal<usize>) {
     current_page.set(1);
 }
 
-/// MAPPS-1104: exercises `reset_page_after_remove` against a real `Signal`
-/// inside a bare `VirtualDom`, mirroring `mapps837_search_resets_page_tests`
+/// Exercises `reset_page_after_remove` against a real `Signal`
+/// inside a bare `VirtualDom`, mirroring the search-resets-page tests
 /// in `tickets.rs`. A plain `#[test]` cannot drive a `use_resource` restart,
 /// so this pins both halves of the acceptance criteria: the signal becomes 1,
 /// and the resource that reads it next fetches page 1.
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(test)]
-mod mapps1104_remove_resets_page_tests {
+mod remove_resets_page_tests {
     use super::reset_page_after_remove;
     use dioxus::dioxus_core::NoOpMutations;
     use dioxus::prelude::*;
@@ -558,7 +558,7 @@ pub fn MembersPage(props: MembersPageProps) -> Element {
     let is_org_tenant = auth.read().is_org_tenant();
     let navigator = use_navigator();
     let active = Tab::from_query(&props.tab);
-    // MAPPS-602: every hook runs before the first early return below so
+    // Every hook runs before the first early return below so
     // the hook count stays stable across renders.
     let mut show_invite_user = use_signal(|| false);
 
@@ -772,11 +772,11 @@ fn PeoplePane(can_mutate: bool) -> Element {
     let mut role_filter = use_signal(String::new);
     let mut kind_filter = use_signal(String::new);
     let mut team_filter = use_signal(String::new);
-    // MAPPS-855 pattern: debounce the search box so a burst of keystrokes
+    // Debounce the search box so a burst of keystrokes
     // fires one refetch per pause in typing rather than one per keystroke.
     // SPEC-6.6.2: 300ms debounce; search/filter changes reset the current page.
     let search_debounced = crate::hooks::use_debounced_signal(search, 300);
-    // MAPPS-1069: paging state for the roster, reset to page 1 on every
+    // Paging state for the roster, reset to page 1 on every
     // search/filter change (the `assets.rs` pattern) so a stale page number
     // from a bigger result set never strands the operator on an out-of-range
     // page of a smaller one.
@@ -1186,11 +1186,11 @@ fn PeopleBody(props: PeopleBodyProps) -> Element {
 }
 
 // ---------------------------------------------------------------------------
-// Invitations tab (MAPPS-877 phase 5)
+// Invitations tab
 //
-// PMS-1208's grant-invitation surface shipped as `/api/v1/grants/invitations`
+// The grant-invitation surface shipped as `/api/v1/grants/invitations`
 // (owner outbox + CRUD) and `/api/v1/my-grants/invitations` (grantee inbox,
-// PMS-1500 added the id-scoped accept/decline there). This tab renders the
+// the id-scoped accept/decline was added there). This tab renders the
 // pending team-invitations from `GET /invitations`, the same source the
 // admin page reads, so the operator has a working "who have I invited" view
 // in one place inside the members page. Cross-account grants an owner sent
@@ -1392,7 +1392,7 @@ mod tests {
     use uuid::Uuid;
 
     #[test]
-    fn role_picker_label_renders_admin_as_owner_per_pms_588() {
+    fn role_picker_label_renders_admin_as_owner() {
         assert_eq!(role_picker_label("admin"), "Owner");
     }
 

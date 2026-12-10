@@ -1,8 +1,8 @@
-//! Handing the user a file (MAPPS-504).
+//! Handing the user a file.
 //!
 //! The bytes are already in memory: the export endpoint needs the
 //! bearer token, so the page fetches it itself rather than letting an
-//! `<a href>` navigate (MAPPS-364).
+//! `<a href>` navigate.
 //!
 //! `Ok(None)` means the host took the file and will tell the user where
 //! it went - that is the browser's download shelf. `Ok(Some(path))`
@@ -22,7 +22,7 @@ pub async fn save_bytes_as_file(bytes: &[u8], filename: &str) -> Result<Option<S
     let url = web_sys::Url::create_object_url_with_blob(&blob)
         .map_err(|_| "could not create the download URL".to_string())?;
 
-    // MAPPS-1236: every step after the URL exists can fail, and each early
+    // Every step after the URL exists can fail, and each early
     // return used to leave the blob pinned for the page's lifetime. The
     // steps run in a closure so the URL is revoked on every exit.
     let result = click_download(&url, filename);
@@ -73,14 +73,14 @@ pub async fn save_bytes_as_file(bytes: &[u8], filename: &str) -> Result<Option<S
 /// directory, else documents, else home.
 ///
 /// Split out so the write below can be driven against a directory chosen by
-/// the caller (MAPPS-1073). The test for the traversal rule used to call
+/// the caller. The test for the traversal rule used to call
 /// `save_bytes_as_file` itself, which meant it wrote into whichever of these
 /// three the machine actually had: a developer's real Downloads folder, and
 /// inside `just pre-push`'s container, `/`, because that container runs as a
 /// uid with no passwd entry and no `HOME`, so all three resolvers fall
 /// through to the root. The test failed there on every clean checkout
-/// (`could not write /evil: Permission denied`), which is tracked upstream as
-/// PC-94; a unit test should not have been reaching for a real user directory
+/// (`could not write /evil: Permission denied`), which is tracked upstream;
+/// a unit test should not have been reaching for a real user directory
 /// either way.
 #[cfg(not(target_arch = "wasm32"))]
 // SPEC-3.35.3
@@ -95,7 +95,7 @@ fn resolved_download_dir() -> Result<std::path::PathBuf, String> {
 ///
 /// The containment is the property worth stating: `filename` arrives from a
 /// server-sent `Content-Disposition` or a caller-built name, so it goes
-/// through `sanitize_filename` (MAPPS-1046) before any `join`, and
+/// through `sanitize_filename` before any `join`, and
 /// `unique_path` then picks a non-colliding name inside the same directory.
 #[cfg(not(target_arch = "wasm32"))]
 // SPEC-3.35.4
@@ -115,7 +115,7 @@ async fn save_bytes_into(
 
         let filename = sanitize_filename(&filename);
         let path = unique_path(&dir, &filename)?;
-        // MAPPS-1236: `create_new`, so a file that appeared at `path` after
+        // `create_new`, so a file that appeared at `path` after
         // `unique_path` looked is reported, never overwritten.
         let mut file = std::fs::OpenOptions::new()
             .write(true)
@@ -142,7 +142,7 @@ fn sanitize_filename(filename: &str) -> String {
 }
 
 /// A browser tab opened before the PDF bytes exist, so the pop-up blocker
-/// sees it as a direct result of the click (MAPPS-1005). The desktop build
+/// sees it as a direct result of the click. The desktop build
 /// has no such tab; its `PreviewTab` is a marker that [`show_bytes_in_tab`]
 /// ignores in favor of the system PDF viewer.
 #[cfg(target_arch = "wasm32")]
@@ -199,7 +199,7 @@ pub async fn show_bytes_in_tab(tab: PreviewTab, bytes: &[u8]) -> Result<(), Stri
     let window = tab.0;
     let shown = fill_preview_tab(&window, bytes);
     if shown.is_err() {
-        // MAPPS-1244: a tab that will never show the document is closed, as
+        // A tab that will never show the document is closed, as
         // the fetch-failure path already does; this function owns the tab
         // once it is called, so the caller has no way to.
         let _ = window.close();
@@ -223,7 +223,7 @@ fn fill_preview_tab(window: &web_sys::Window, bytes: &[u8]) -> Result<(), String
         .map_err(|_| "could not create the preview URL".to_string())?;
 
     if window.location().set_href(&url).is_err() {
-        // MAPPS-1236: the tab never navigates, so its `load` below would
+        // The tab never navigates, so its `load` below would
         // never fire to revoke the URL; release it now.
         let _ = web_sys::Url::revoke_object_url(&url);
         return Err("could not show the PDF in the new tab".to_string());
@@ -296,7 +296,7 @@ fn unique_path_within(
         .map(|e| format!(".{}", e.to_string_lossy()))
         .unwrap_or_default();
     // Bounded so a directory that somehow rejects every name cannot spin
-    // here. MAPPS-1236: past the cap this is an error; it used to hand back
+    // here. Past the cap this is an error; it used to hand back
     // `name (1000).ext` unchecked, which the write then overwrote.
     for n in 1..=max_suffix {
         let candidate = dir.join(format!("{stem} ({n}){ext}"));
@@ -332,7 +332,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-1236: the write refuses to replace a file that appeared after
+    /// The write refuses to replace a file that appeared after
     /// `unique_path` looked, and the browser save revokes its URL on every
     /// exit, not only after a successful click.
     #[test]
@@ -346,12 +346,14 @@ mod tests {
         );
         assert!(flat.contains("let result = click_download(&url, filename); let _ = web_sys::Url::revoke_object_url(&url);"));
         assert!(
-            flat.contains("if window.location().set_href(&url).is_err() { // MAPPS-1236"),
+            flat.contains(
+                "if window.location().set_href(&url).is_err() { // The tab never navigates"
+            ),
             "show_bytes_in_tab revokes on a failed navigation"
         );
     }
 
-    /// MAPPS-1236: once every numbered name is taken, the answer is an
+    /// Once every numbered name is taken, the answer is an
     /// error naming the directory and file, not a path that already exists.
     #[test]
     fn unique_path_past_the_cap_is_an_error_not_an_existing_file() {
@@ -376,7 +378,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// MAPPS-1073: the same property MAPPS-1046 added, asserted against a
+    /// The same containment property, asserted against a
     /// directory this test owns.
     ///
     /// It used to call `save_bytes_as_file`, which resolves
@@ -384,7 +386,7 @@ mod tests {
     /// whatever real directory the machine had: a developer's actual Downloads
     /// folder, and `/` inside `just pre-push`'s container, where it failed on
     /// every clean checkout because that container runs as a uid with no
-    /// `HOME` (PC-94). Driving `save_bytes_into` states the containment
+    /// `HOME`. Driving `save_bytes_into` states the containment
     /// without depending on the environment having a writable per-user
     /// directory, or on the test cleaning up after itself in someone's home.
     #[tokio::test]

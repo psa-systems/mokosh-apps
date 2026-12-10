@@ -1,4 +1,4 @@
-//! MAPPS-292: unsaved-changes guard for long forms.
+//! Unsaved-changes guard for long forms.
 //!
 //! A form opts in by calling [`use_unsaved_guard`] with a `ReadSignal<bool>`
 //! that reads true while the form is dirty. The hook mirrors that signal into
@@ -11,7 +11,7 @@
 //!   a generic "Leave site?" dialog regardless of the string returned; we set
 //!   `returnValue` to a non-empty string for legacy compatibility).
 //! - Desktop: `platform::window_close` intercepts the window close request and
-//!   raises the app's own confirmation modal (MAPPS-506).
+//!   raises the app's own confirmation modal.
 //!
 //! Both read [`UNSAVED_CHANGES`], so the two hosts prompt off one flag rather
 //! than off two copies that can disagree.
@@ -22,11 +22,11 @@
 //! (`beforeunload`, the window close request). It does NOT yet intercept
 //! Dioxus router transitions (Link clicks, navigator.push) because Dioxus
 //! 0.7's router does not expose a transition-guard API; that part of the
-//! unsaved-changes story is tracked as MAPPS-910. The browser cover is the
+//! unsaved-changes story is not built yet. The browser cover is the
 //! highest-impact half of the data-loss surface the QA report flagged (closing
 //! the tab on a half-filled Company form lost ~10 fields silently).
 //!
-//! Cleanup (MAPPS-1240). There is exactly one `beforeunload` listener for
+//! Cleanup. There is exactly one `beforeunload` listener for
 //! the app, installed by the first guarded form to mount and kept for the
 //! life of the page; it reads the shared flag, so it never needs replacing.
 //! The previous design stored the closure and replaced it on every mount,
@@ -47,7 +47,7 @@ use wasm_bindgen::prelude::*;
 #[cfg(all(feature = "app", target_arch = "wasm32"))]
 use wasm_bindgen::JsCast;
 
-/// MAPPS-506: the app-wide "a mounted form holds unsaved edits" flag, and the
+/// The app-wide "a mounted form holds unsaved edits" flag, and the
 /// only one. `beforeunload` on the web and the desktop window-close guard both
 /// read it, so a change to what counts as dirty reaches both hosts at once.
 ///
@@ -70,8 +70,8 @@ thread_local! {
 
 #[cfg(feature = "app")]
 thread_local! {
-    /// The mounted guarded forms that are dirty right now, by guard id
-    /// (MAPPS-1240). [`UNSAVED_CHANGES`] is "this is not empty".
+    /// The mounted guarded forms that are dirty right now, by guard id.
+    /// [`UNSAVED_CHANGES`] is "this is not empty".
     static DIRTY_FORMS: std::cell::RefCell<std::collections::BTreeSet<u64>> =
         const { std::cell::RefCell::new(std::collections::BTreeSet::new()) };
     static NEXT_GUARD_ID: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
@@ -111,7 +111,7 @@ fn forget_form(id: u64) -> bool {
 /// Publish `dirty()` into the app-wide unsaved-changes flag for as long as
 /// the calling form is mounted, and (on the web) make sure the one
 /// `beforeunload` prompt that reads it is installed. The flag is raised
-/// while ANY mounted guarded form is dirty (MAPPS-1240).
+/// while ANY mounted guarded form is dirty.
 #[cfg(feature = "app")]
 pub fn use_unsaved_guard(dirty: ReadSignal<bool>) {
     // Resolve the global once, here in the component, where the Dioxus runtime
@@ -161,7 +161,7 @@ fn use_beforeunload(shared: Signal<bool>) {
         };
         let cb: BeforeUnloadClosure =
             Closure::wrap(Box::new(move |e: web_sys::BeforeUnloadEvent| {
-                // MAPPS-299: the `beforeunload` listener stays installed
+                // The `beforeunload` listener stays installed
                 // until wasm is replaced, which can outlive the signal
                 // it reads (e.g. a sibling crash tears the component
                 // tree down before the listener fires). `Signal::read`
@@ -208,18 +208,18 @@ fn use_beforeunload(shared: Signal<bool>) {
 #[cfg(not(feature = "app"))]
 pub fn use_unsaved_guard(_dirty: dioxus::prelude::ReadSignal<bool>) {}
 
-/// MAPPS-850: the two-host invariant, source-scanned so a future refactor
+/// The two-host invariant, source-scanned so a future refactor
 /// cannot silently break it. Both hosts (browser via `beforeunload`,
 /// desktop via `platform::window_close`) read the same `UNSAVED_CHANGES`
 /// signal; deleting either arm removes the ONLY unsaved-changes guard on
 /// that host, and both have been mis-flagged as "stale" in an earlier
-/// audit (MAPPS-845). The test reads the two sources directly so the
+/// audit. The test reads the two sources directly so the
 /// scan runs on native `cargo test --lib` without a browser or a desktop
 /// runtime.
-/// MAPPS-1240: the dirty flag is "some mounted form is dirty", and the
+/// The dirty flag is "some mounted form is dirty", and the
 /// browser listener is installed once rather than replaced.
 #[cfg(all(test, feature = "app"))]
-mod mapps_1240_tests {
+mod dirty_form_tracking_tests {
     use super::{forget_form, next_guard_id, note_form_dirty};
 
     #[test]
@@ -249,7 +249,7 @@ mod mapps_1240_tests {
     #[test]
     fn the_beforeunload_listener_is_installed_once_and_never_dropped() {
         let src = include_str!("unsaved_guard.rs");
-        let code = &src[..src.find("mod mapps_1240_tests").unwrap()];
+        let code = &src[..src.find("mod dirty_form_tracking_tests").unwrap()];
         assert!(
             !code.contains("UNSAVED_HANDLER"),
             "no stored closure to replace"
@@ -264,7 +264,7 @@ mod mapps_1240_tests {
 }
 
 #[cfg(test)]
-mod mapps850_two_host_guard_invariant_tests {
+mod two_host_guard_invariant_tests {
     /// The browser arm: `use_unsaved_guard` on `wasm32` installs a
     /// `beforeunload` listener whose closure reads `UNSAVED_CHANGES`,
     /// and the same signal is what `dirty` writes into. Removing any
@@ -280,7 +280,7 @@ mod mapps850_two_host_guard_invariant_tests {
         );
         assert!(
             src.contains("add_event_listener_with_callback(\"beforeunload\","),
-            "the browser arm adds a beforeunload listener; MAPPS-850 pins this"
+            "the browser arm adds a beforeunload listener"
         );
         // The listener body reads the shared signal.
         assert!(
@@ -293,13 +293,13 @@ mod mapps850_two_host_guard_invariant_tests {
     /// half of the guard lives, and its module doc explicitly names
     /// `beforeunload` as the browser arm so the two are impossible to
     /// mistake for duplicates. Both docs are load-bearing evidence that
-    /// closes MAPPS-850 (and preempts its likely re-audit).
+    /// they are not duplicates (and preempts a re-audit).
     #[test]
     fn the_desktop_arm_lives_in_platform_window_close_and_references_the_browser_arm() {
         let desktop = include_str!("../platform/window_close.rs");
         assert!(
             desktop.contains("beforeunload"),
-            "platform::window_close doc names beforeunload as the browser arm; MAPPS-850 pins this cross-reference"
+            "platform::window_close doc names beforeunload as the browser arm"
         );
         // A future refactor MIGHT rename the internal state; the name of
         // the shared signal is fixed by both arms, so the desktop arm
@@ -312,7 +312,7 @@ mod mapps850_two_host_guard_invariant_tests {
 
     /// The module doc names the two-arm shape. A future rewrite that
     /// drops the "browser owns beforeunload; desktop owns window_close"
-    /// paragraph is exactly the shape MAPPS-845 misread, so pin it.
+    /// paragraph is exactly the shape an audit once misread, so pin it.
     #[test]
     fn the_module_doc_names_both_arms() {
         let src = include_str!("unsaved_guard.rs");

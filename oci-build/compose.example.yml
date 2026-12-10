@@ -52,7 +52,7 @@ services:
       # to fall through to compile-time defaults.
       MOKOSH_HUB_BASE_URL: https://example.com
 
-      # MAPPS-649: the single host the client portal is served from
+      # The single host the client portal is served from
       # (typically `portal.<apex>`). The visitor addresses their
       # Company from the URL path (`/portal/{portal_id}/*`), so a
       # DNS wildcard is no longer required - one A/AAAA record for

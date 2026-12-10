@@ -6,7 +6,7 @@
 # tests) alongside the ~35 bash guards, secrets scan and a push-only
 # dependency scan.
 #
-# MAPPS-452: this stays a private workflow rather than calling
+# This stays a private workflow rather than calling
 # psa-systems/common's reusable check.yml, because the reusable one runs a
 # single host-target compile and cannot express this repo's target matrix (the
 # wasm32 SPA build plus the no-default-features desktop feature set) or the
@@ -17,7 +17,7 @@
 # `check` on HEAVY runs fmt + host clippy + wasm clippy on every PR, so
 # a PR into `develop` stays fast (lint only). `check-full` on HEAVY
 # runs the same plus the desktop feature-set compile and unit tests
-# only on a PR whose base is `main` (MAPPS-1313): the develop -> main
+# only on a PR whose base is `main`: the develop -> main
 # promotion PR is where the full suite blocks the merge. Push events
 # run nothing heavy under this model. `guards` on MEDIUM runs every
 # bash / nu / just guard plus the doc-link + config-docs + CI-parity
@@ -75,7 +75,7 @@ concurrency:
 # SPEC-1.12.1 / SPEC-1.12.2 / SPEC-1.12.6: now five under the develop
 # model (classify, check, check-full, guards, secrets, dependency-scan).
 jobs:
-  # MAPPS-1221/PC-134/PSTD-1.3.1: classify the PR diff with the shared `common`
+  # PSTD-1.3.1: classify the PR diff with the shared `common`
   # action instead of a repo-local classifier, so the skip rule stays in one
   # place across the fleet. `result` is one of `code`, `comments-only` or
   # `non-code` (always `code` outside a pull_request event); the `check` job
@@ -140,7 +140,7 @@ jobs:
       - name: Stub generated CSS asset
         run: mkdir -p assets && touch assets/styles.css
 
-      # MAPPS-1221/PSTD-1.3.1: fmt still runs on a comments-only diff; only a
+      # PSTD-1.3.1: fmt still runs on a comments-only diff; only a
       # non-code (docs-only) diff skips it too.
       - name: Check formatting
         # SPEC-1.10.4: fmt skips only a non-code diff.
@@ -163,7 +163,7 @@ jobs:
   # SPEC-1.12.2: push-only full matrix, gated on `develop` only. A push to
   # `main` arrives from a `develop` merge whose commits already passed this
   # gate on the `develop` push, so re-running the full matrix on `main`
-  # just burns a HEAVY runner (MAPPS-1313). classify-diff is not consulted:
+  # just burns a HEAVY runner. classify-diff is not consulted:
   # a PR targeting `main` runs the full gate pre-merge; nothing runs it
   # on push to develop. Merging to develop stays fast (lint only); the
   # develop -> main promotion PR is where the heavy suite blocks merge.
@@ -205,7 +205,7 @@ jobs:
       - name: Check web/WASM build
         run: cargo clippy --locked --all-targets --target wasm32-unknown-unknown -- -D warnings
 
-      # MAPPS-534: CI had never compiled this feature combination. The steps
+      # CI had never compiled this feature combination. The steps
       # above cover wasm and the host default, so a desktop-only break - a
       # `#[cfg(feature = "desktop")]` arm, or a web-only import the desktop
       # feature set does not satisfy - merged green and surfaced to whoever
@@ -222,7 +222,7 @@ jobs:
 
   # SPEC-1.12.6: dependency scan, gated on push to `develop`. A push to
   # `main` carries the same Cargo.lock that `develop` just scanned, so
-  # re-running on `main` is pure duplication (MAPPS-1313). A later
+  # re-running on `main` is pure duplication. A later
   # advisory against an unchanged lock is caught by a separate scheduled
   # audit workflow, not by this job.
   # SPEC-1.4.11: a dependency vulnerability check on every pull request, so
@@ -238,7 +238,7 @@ jobs:
       - name: Clone the repository
         uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      # MAPPS-975: the CI image ships no cargo-audit, so an earlier `cargo audit`
+      # The CI image ships no cargo-audit, so an earlier `cargo audit`
       # was a silent no-op. A pinned release archive replaces `cargo install`,
       # which otherwise compiled cargo-audit from source on every run. The
       # sha256 is byte-pinned; a mismatch fails the step before extraction.
@@ -266,9 +266,9 @@ jobs:
           mkdir -p "${cargo_bin}"
           install -m 755 "/tmp/cargo-audit-x86_64-unknown-linux-musl-v${CARGO_AUDIT_VERSION}/cargo-audit" "${cargo_bin}/cargo-audit"
 
-      # MAPPS-918/MAPPS-976: block the build on any new RUSTSEC advisory
-      # against Cargo.lock. The four ignores below are the full backlog from
-      # MAPPS-976's triage, each with no fix available:
+      # Block the build on any new RUSTSEC advisory
+      # against Cargo.lock. The four ignores below are the full triaged
+      # backlog, each with no fix available:
       #   - RUSTSEC-2024-0436 (paste 1.0.15): unmaintained, last release
       #     (https://github.com/dtolnay/paste/issues/99); desktop-only, via
       #     dioxus-desktop -> image -> rav1e/ravif AVIF encoding.
@@ -319,7 +319,7 @@ jobs:
           # SPEC-1.8.13: submodules checked out so the common submodule's shared recipes resolve.
           submodules: true
 
-      # scripts/config-docs.nu (MAPPS-1027) reads the release tag list via
+      # scripts/config-docs.nu reads the release tag list via
       # `git tag --list "v*"`. The Forgejo build of `actions/checkout` honours
       # `fetch-tags: true` only when combined with `fetch-depth: 0`, which
       # pulls full history for a job that never walks `git log`; an explicit
@@ -334,7 +334,7 @@ jobs:
       - name: Start job metrics sampler
         uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@e728773130496a6e84e0d87de9390f3d98939019 # main
 
-      # MAPPS-452: a justfile that does not parse takes every recipe and the
+      # A justfile that does not parse takes every recipe and the
       # git hook down with it, and the hook is bypassable with --no-verify, so
       # both guards run here too. `--summary` parses the file and its imports
       # without executing a recipe body.
@@ -349,8 +349,8 @@ jobs:
           bash scripts/check-runner-labels.sh --self-test
           bash scripts/check-runner-labels.sh
 
-      # MAPPS-680: inside a Nushell `$"..."` string every `(` opens a
-      # subexpression, so `(MAPPS-421)` in a build-oci-image.yml message ran as
+      # Inside a Nushell `$"..."` string every `(` opens a
+      # subexpression, so a parenthesised note in a build-oci-image.yml message ran as
       # an external command and failed the publish job AFTER the image was
       # pushed. `nu --ide-check` parses it clean (the failure is at run time)
       # and the branch that prints it only runs on a branch push, so this guard
@@ -360,48 +360,48 @@ jobs:
           bash scripts/check-nu-interpolation.sh --self-test
           bash scripts/check-nu-interpolation.sh
 
-      # MAPPS-401: enforce the MAPPS-259 semantic tokens in CI. Without this
+      # Enforce the semantic theme tokens in CI. Without this
       # step the guard only ran locally, and hardcoded grays drifted back in.
-      # MAPPS-534: --self-test was on the local recipe and not here, so the
+      # --self-test was on the local recipe and not here, so the
       # guard could have stopped guarding in the one place that gates a merge.
       - name: Theme-token guard
         run: |
           bash scripts/check-theme-tokens.sh --self-test
           bash scripts/check-theme-tokens.sh
 
-      # MAPPS-433: a colour name input.css never defined emits no CSS at all,
+      # A colour name input.css never defined emits no CSS at all,
       # so the mistake is invisible in the browser and passes the theme-token
       # guard, which hunts the opposite mistake.
-      # MAPPS-437: --self-test proves the guard still rejects an undefined name.
+      # --self-test proves the guard still rejects an undefined name.
       # A guard that silently stopped guarding reports "clean" forever.
       - name: Defined-colour guard
         run: |
           bash scripts/check-defined-colors.sh --self-test
           bash scripts/check-defined-colors.sh
 
-      # MAPPS-423: pin Cancel destinations for shared create/edit forms and
+      # Pin Cancel destinations for shared create/edit forms and
       # keep the base-layer pointer-cursor rule that compensates for Tailwind
       # v4's `button { cursor: default }` preflight.
       - name: Cancel-route and cursor guard
         run: bash scripts/check-cancel-routes.sh
 
-      # MAPPS-432: /auth/callback classifies a failed exchange on the FlowError
+      # /auth/callback classifies a failed exchange on the FlowError
       # variant; a string match on the error message must not come back.
       - name: Auth-error-prose guard
         run: bash scripts/check-auth-error-prose.sh
 
-      # MAPPS-436: a Delete/Remove button only opens ConfirmDialog. MAPPS-189
-      # wired the dialog app-wide; row Deletes added later shipped with no
+      # A Delete/Remove button only opens ConfirmDialog. The dialog
+      # was wired app-wide once; row Deletes added later shipped with no
       # confirmation at all, so the rule is enforced rather than documented.
       - name: Destructive-confirm guard
-        # --self-test first (MAPPS-555): the guard silently reported clean on
+        # --self-test first: the guard silently reported clean on
         # any file following a raw string with an odd quote count, so a guard
         # that has stopped guarding now fails loudly before it is trusted.
         run: |
           bash scripts/check-confirm-destructive.sh --self-test
           bash scripts/check-confirm-destructive.sh
 
-      # MAPPS-574: a destructive delete that reduces the server's answer to
+      # A destructive delete that reduces the server's answer to
       # .is_ok() throws away the refusal, so the dialog closes and nothing says
       # why. Eight call sites had it; the reason was devtools-only.
       - name: Delete-result guard
@@ -411,37 +411,37 @@ jobs:
           bash scripts/check-delete-result.sh --self-test
           bash scripts/check-delete-result.sh
 
-      # MAPPS-446: three class omissions with no effect in the default theme
+      # Three class omissions with no effect in the default theme
       # (a heading with no weight, a form grid gated at md:, a name cell with
       # no colour token), so review does not catch them coming back.
       - name: Class-omission guard
         run: bash scripts/check-class-omissions.sh
 
-      # MAPPS-440: no DaisyUI class names, every full-screen auth surface on
+      # No DaisyUI class names, every full-screen auth surface on
       # AuthLayout, and the file-input class recipe only in FileField.
-      # MAPPS-534: --self-test, as above.
+      # --self-test, as above.
       - name: Kit-adoption guard
         run: |
           bash scripts/check-kit-adoption.sh --self-test
           bash scripts/check-kit-adoption.sh
 
-      # MAPPS-445: rendered text uses U+2026, never three ASCII periods. The
+      # Rendered text uses U+2026, never three ASCII periods. The
       # two spellings look alike in a diff, so the ASCII one kept coming back
-      # after MAPPS-410 standardized on the glyph. --self-test proves the guard
+      # after the app standardized on the glyph. --self-test proves the guard
       # still rejects it.
       - name: Ellipsis-glyph guard
         run: |
           bash scripts/check-ellipsis-glyph.sh --self-test
           bash scripts/check-ellipsis-glyph.sh
 
-      # PMS-1335: no em-dash (U+2014) or en-dash (U+2013) in src/, tests/ or
-      # docs/, via the shared `common` guard (MAPPS-1138).
+      # No em-dash (U+2014) or en-dash (U+2013) in src/, tests/ or
+      # docs/, via the shared `common` guard.
       - name: No-em-dash guard
         shell: nu {0}
         run: |
           just check-em-dash
 
-      # MAPPS-442: every settings list page renders the rich three-part
+      # Every settings list page renders the rich three-part
       # EmptyState with its "New <thing>" button as the CTA. The bare-message
       # mode compiles just as well, so the prose CTA is kept out by the guard.
       - name: Empty-state guard
@@ -449,16 +449,16 @@ jobs:
           bash scripts/check-empty-state.sh --self-test
           bash scripts/check-empty-state.sh
 
-      # MAPPS-439: every inline status banner renders StatusBanner, and all
-      # four BannerTone recipes stay in components/error_banner.rs. MAPPS-418
-      # extracted the red one only, so the other three states drifted into six
+      # Every inline status banner renders StatusBanner, and all
+      # four BannerTone recipes stay in components/error_banner.rs. Only the
+      # red one was extracted at first, so the other three states drifted into six
       # hand-rolled recipes that all compile and render.
       - name: Status-banner guard
         run: |
           bash scripts/check-status-banner.sh --self-test
           bash scripts/check-status-banner.sh
 
-      # MAPPS-438: a failed list fetch renders ErrorBanner over an empty table.
+      # A failed list fetch renders ErrorBanner over an empty table.
       # Tickets and Tenants invented rows instead (TKT-1234 / "Acme Corp",
       # four seeded tenants), on a path only a 4xx reaches, so the fabrication
       # never showed up in review or in a normal run.
@@ -467,7 +467,7 @@ jobs:
           bash scripts/check-no-demo-rows.sh --self-test
           bash scripts/check-no-demo-rows.sh
 
-      # MAPPS-530: the dev-SSO overlay routes the SPA over TLS, so a plain-http
+      # The dev-SSO overlay routes the SPA over TLS, so a plain-http
       # URL baked into it is mixed content the browser blocks. MOKOSH_HUB_BASE_URL
       # was http for two parity audits running; nothing in review catches a scheme.
       - name: dev-SSO scheme guard
@@ -475,7 +475,7 @@ jobs:
           bash scripts/check-dev-sso-scheme.sh --self-test
           bash scripts/check-dev-sso-scheme.sh
 
-      # MAPPS-527: the server drops a `?sort=` key it does not allow-list and
+      # The server drops a `?sort=` key it does not allow-list and
       # answers in its default order, so an invented key paints a sorted header
       # over rows that never moved. `company_type`, `company_name` and
       # `-updated_at` all shipped that way and survived three parity audits.
@@ -484,7 +484,7 @@ jobs:
           bash scripts/check-sort-keys.sh --self-test
           bash scripts/check-sort-keys.sh
 
-      # MAPPS-528: the server clamps an over-cap `per_page` instead of
+      # The server clamps an over-cap `per_page` instead of
       # rejecting it, so a page that asked for 200 got 100 rows and read them
       # as the whole list. Fifteen sites did that, across three parity audits,
       # and nothing in review or in a normal run showed it.
@@ -493,7 +493,7 @@ jobs:
           bash scripts/check-per-page-cap.sh --self-test
           bash scripts/check-per-page-cap.sh
 
-      # MAPPS-525: mokosh-types is a bare git dependency with no rev/tag/branch,
+      # mokosh-types is a bare git dependency with no rev/tag/branch,
       # so the only thing holding it still is the commit Cargo.lock resolved to,
       # and nothing advances that commit. A wire-format change on mokosh-server
       # main therefore never reaches this build: the audits measured the pin 92,
@@ -501,7 +501,7 @@ jobs:
       # step is the gate the shared crate was adopted for. The fix for a red
       # run is `cargo update --package mokosh-types`, reviewed with the diff.
       #
-      # MAPPS-537: it fails only when crates/mokosh-types actually differs. A
+      # It fails only when crates/mokosh-types actually differs. A
       # pin that is merely behind passes here and is chased by the weekly
       # types-pin-drift.yml instead, so another repository merging a docs typo
       # can no longer turn a reviewed PR red.
@@ -510,7 +510,7 @@ jobs:
           bash scripts/check-types-pin.sh --self-test
           bash scripts/check-types-pin.sh
 
-      # MAPPS-585: a shared field's value must be the `value:` attribute. As a
+      # A shared field's value must be the `value:` attribute. As a
       # textarea CHILD it is only the DEFAULT value, so the first keystroke
       # dirties the element and every later write lands on textContent instead.
       # That killed the whole Markdown toolbar for anyone who had typed.
@@ -521,7 +521,7 @@ jobs:
           bash scripts/check-hooks-before-return.sh --self-test
           bash scripts/check-hooks-before-return.sh
 
-      # MAPPS-1211: `SurfaceVisibility::StaffAdmin` is a hub-visibility flag and
+      # `SurfaceVisibility::StaffAdmin` is a hub-visibility flag and
       # nothing else. The route stays reachable, so Settings > Contact Roles
       # showed a non-admin the whole capability editor to anybody who typed the
       # URL. Nothing in the types joins the registry's data to the page's
@@ -532,7 +532,7 @@ jobs:
           bash scripts/check-admin-gate.sh --self-test
           bash scripts/check-admin-gate.sh
 
-      # MAPPS-1212: the browser toggles a checkbox's own node on click, and
+      # The browser toggles a checkbox's own node on click, and
       # dioxus does not mark `checked` volatile, so a re-render computing the
       # same value emits nothing and a cancelled turn-off leaves the box
       # showing a value nothing wrote. Two pages shipped that way, one with a
@@ -543,7 +543,7 @@ jobs:
           bash scripts/check-confirmed-toggle.sh --self-test
           bash scripts/check-confirmed-toggle.sh
 
-      # MAPPS-659: the pre-hydration theme applier read `localStorage.theme`
+      # The pre-hydration theme applier read `localStorage.theme`
       # while the app has always written `mokosh_theme`, so it never found a
       # stored preference and every load painted its first frame from the OS
       # match. The two names sit in different languages and no test read both.
@@ -552,20 +552,20 @@ jobs:
           bash scripts/check-theme-storage-key.sh --self-test
           bash scripts/check-theme-storage-key.sh
 
-      # MAPPS-970: auto-hiding scrollbars. A global `scrollbar-color` made Chromium drop every
+      # Auto-hiding scrollbars. A global `scrollbar-color` made Chromium drop every
       # webkit rule, and `scrollbar-hide` left the sidebar with no bar to grab.
       - name: Scrollbar guard
         run: |
           bash scripts/check-scrollbars.sh --self-test
           bash scripts/check-scrollbars.sh
 
-      # MAPPS-917: the portal and contact refresh tokens stay out of localStorage.
+      # The portal and contact refresh tokens stay out of localStorage.
       - name: Refresh-token storage guard
         run: |
           bash scripts/check-refresh-token-storage.sh --self-test
           bash scripts/check-refresh-token-storage.sh
 
-      # MAPPS-624: the width cap lives on each route component, not on AppShell.
+      # The width cap lives on each route component, not on AppShell.
       # Putting a max-w back on the shell re-caps the page that opted out, and a
       # route added without its own wrapper is full width by accident.
       - name: Page-width guard
@@ -573,7 +573,7 @@ jobs:
           bash scripts/check-page-width.sh --self-test
           bash scripts/check-page-width.sh
 
-      # MAPPS-695: every page awaited a fetch and ended in `.ok()`, so a 401, a
+      # Every page awaited a fetch and ended in `.ok()`, so a 401, a
       # 500, a decode mismatch and a genuinely empty tenant all reached the card
       # as the same `None` with nothing in the console to tell them apart.
       - name: Fetch error-logging guard
@@ -581,7 +581,7 @@ jobs:
           bash scripts/check-fetch-error-logging.sh --self-test
           bash scripts/check-fetch-error-logging.sh
 
-      # MAPPS-789: a busy surface renders TableLoading or DetailSkeleton, never
+      # A busy surface renders TableLoading or DetailSkeleton, never
       # a hand-rolled "Loading…" string. Fourth report of the class, and the
       # copied shape kept regrowing between audits, so the guard runs here too.
       - name: Loading-skeleton guard
@@ -589,17 +589,17 @@ jobs:
           bash scripts/check-loading-recipe.sh --self-test
           bash scripts/check-loading-recipe.sh
 
-      # MAPPS-584: @tailwindcss/typography writes .prose into `@layer utilities`
-      # and the MAPPS-573 corrections were written into `@layer components`, so
+      # @tailwindcss/typography writes .prose into `@layer utilities`
+      # and our Markdown corrections were written into `@layer components`, so
       # the plugin won every declaration the two shared and the whole block
-      # shipped inert. Nothing caught it because MAPPS-573's tests cover the
+      # shipped inert. Nothing caught it because their tests cover the
       # Rust renderer and the stylesheet had none.
       - name: Prose cascade-layer guard
         run: |
           bash scripts/check-prose-layer.sh --self-test
           bash scripts/check-prose-layer.sh
 
-      # MAPPS-534: a send button carries a MailIcon, a send action goes through
+      # A send button carries a MailIcon, a send action goes through
       # EmailPreview, and every listed path still has a caller. This ran only
       # in `just check` until now, so a PR that broke it merged green.
       - name: Email-affordance guard
@@ -607,7 +607,7 @@ jobs:
           bash scripts/check-email-affordance.sh --self-test
           bash scripts/check-email-affordance.sh
 
-      # MAPPS-545: every relative Markdown link resolves. MAPPS-540 found 49
+      # Every relative Markdown link resolves. An audit found 49
       # that did not, all of them from a file move that left the links inside
       # a relocated directory one level short. Nothing had caught them because
       # a broken link fails silently: three doc audits reported stale content
@@ -617,7 +617,7 @@ jobs:
           bash scripts/check-doc-links.sh --self-test
           bash scripts/check-doc-links.sh
 
-      # MAPPS-534: the guard over this file. Every command in a `just check`
+      # The guard over this file. Every command in a `just check`
       # recipe must appear in a `run:` block here, so the next guard added
       # cannot be added to one of the two places and not the other. It compares
       # command lines rather than recipe names, because two of the four drifts
@@ -635,7 +635,7 @@ jobs:
           nu scripts/check-develop-model.nu --self-test
           nu scripts/check-develop-model.nu
 
-      # MAPPS-1027: fails if docs/configuration.md disagrees with
+      # Fails if docs/configuration.md disagrees with
       # config/variables.toml or with the `${MOKOSH_...}` reads in
       # oci-build/entrypoint.sh. Self-test first (same shape as
       # check-link-preview), so a guard that stopped guarding fails
@@ -646,7 +646,7 @@ jobs:
           nu scripts/config-docs.nu self-test
           nu scripts/config-docs.nu check
 
-      # MAPPS-650 / PMS-946: David asked the user-facing identifier read
+      # The user-facing identifier reads
       # "Company ID", not "Portal ID". Grep the contact-plane pages for
       # a regression: if a fresh string lands under
       # src/pages/contact_portal/ that says "Portal ID", fail the PR.
@@ -656,7 +656,7 @@ jobs:
       - name: Company ID copy guard
         run: just check-company-id-copy
 
-      # MAPPS-967: a Card's heading is its `title` prop. 22 cards wrote their own
+      # A Card's heading is its `title` prop. 22 cards wrote their own
       # `h2`/`h3` inside the body instead, so the app carried two heading styles
       # that differ in size, weight and inset, and both compile and render.
       - name: Card-heading guard
@@ -674,7 +674,7 @@ jobs:
     # Explicit runs-on here because a cross-repo reusable `uses:` on this
     # Forgejo instance does not resolve the caller's `vars.*`, so the runner
     # wait message comes back with empty labels. Shaped like bunyip's secrets
-    # job (BUNYIP-786): the composite action runs as named steps of this job,
+    # job: the composite action runs as named steps of this job,
     # a failing scanner is named in the UI, and the URL-form stops Renovate's
     # github-actions manager from treating `psa-systems/common` as github.com.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}

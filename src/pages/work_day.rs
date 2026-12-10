@@ -1,4 +1,4 @@
-//! MAPPS-730: the work day, on the Time page. Server side is PMS-950: a day
+//! The work day, on the Time page. On the server a day
 //! is a chain of `work` and `break` segments (`work_day_segments`), clocking
 //! in opens a `work` segment, a break closes it and opens a `break` one in
 //! one transaction, clocking out closes whichever is open, and
@@ -14,7 +14,7 @@
 //! setting is off, and the day view says so in `track_breaks`, which is what
 //! hides the break buttons.
 //!
-//! MAPPS-753 re-weighted the card around its actual job. Three things about
+//! The card is weighted around its actual job. Three things about
 //! it are decisions rather than styling, and each is easy to undo by accident.
 //!
 //! **The elapsed figure is anchored on a server value, not on the client
@@ -33,16 +33,16 @@
 //! present or absent, border weight) and by words, with colour as
 //! reinforcement only.
 //!
-//! MAPPS-754 added the correction. PMS-1145 gave the server
-//! `PUT`/`DELETE /workday/segments/{id}`; until this, nothing in this app
+//! Segment correction uses the server's
+//! `PUT`/`DELETE /workday/segments/{id}`; before it, nothing in this app
 //! could reach them, so a mis-tapped clock-in was visible on this card and
 //! not fixable from it. Two things about how it is gated.
 //!
 //! **Whether to draw the control is decided here, and whether to allow it is
 //! decided by the server.** `timesheets/segment_editing` is fetched once and
 //! evaluated against the segment's owner and the caller's role, so a control
-//! is offered only where the request would succeed - the `can_edit` idea from
-//! PMS-974 without a server field to carry it. That means the rule exists in
+//! is offered only where the request would succeed - the `can_edit` idea
+//! without a server field to carry it. That means the rule exists in
 //! two places, which is a real cost and is accepted deliberately: the server
 //! still enforces, this only decides what to render, and a disagreement
 //! surfaces as the server's own refusal rather than as a wrong write.
@@ -56,7 +56,7 @@
 //! and a restarted resource reads `None` again, so rendering nothing while
 //! pending made the whole strip disappear on a cycle. The last loaded day is
 //! held and re-rendered while the next one is in flight; only the very first
-//! load renders nothing, which is what MAPPS-746 decided and its test pins.
+//! load renders nothing, which is deliberate and pinned by a test.
 
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use dioxus::prelude::*;
@@ -134,7 +134,7 @@ struct RemoteBreakdown {
 // older or newer server payload still decodes.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct RemoteWorkDay {
-    /// MAPPS-754: whose day this is. Every segment on it belongs to this
+    /// Whose day this is. Every segment on it belongs to this
     /// person, so the correction policy needs no per-segment owner. `Option`
     /// because an older server may not send it, and a day with no owner
     /// offers no correction rather than guessing one.
@@ -142,7 +142,7 @@ struct RemoteWorkDay {
     user_id: Option<uuid::Uuid>,
     #[serde(default)]
     date: String,
-    /// MAPPS-754 (PMS-1146): where `date` came from - `requested`,
+    /// Where `date` came from - `requested`,
     /// `open_segment` or `today`. A string rather than an enum so an older
     /// server that omits it, or a newer one that adds a value, decodes to
     /// `None` and the card falls back to comparing dates rather than failing
@@ -169,7 +169,7 @@ struct RemoteWorkDay {
     breakdown: RemoteBreakdown,
 }
 
-/// MAPPS-1205: the viewing context the `last_day` fallback was captured for.
+/// The viewing context the `last_day` fallback was captured for.
 /// A refetch under the same key reuses the held day (that is the whole point
 /// of the fallback), but a user, tenant or date switch invalidates it.
 type LastDayKey = (u64, Option<uuid::Uuid>, Option<NaiveDate>);
@@ -186,12 +186,12 @@ enum DayLoad {
     ModulesOff,
 }
 
-/// MAPPS-753: what the reconciliation slot says about the signed gap.
+/// What the reconciliation slot says about the signed gap.
 ///
 /// `unlogged` is the server's own signed figure: positive when time was
 /// clocked and not attributed to any work item, negative when more was logged
-/// than clocked. The wording drops "accounted for", which MAPPS-751 called
-/// jargon and which is: it is an accounting word for a technician-facing
+/// than clocked. The wording drops "accounted for", which is
+/// jargon: it is an accounting word for a technician-facing
 /// sentence, and the state it names most often is the one needing an action.
 // SPEC-9.56.5: the three wordings of the signed gap.
 pub(crate) fn unlogged_label(unlogged: i64) -> String {
@@ -208,8 +208,8 @@ pub(crate) fn unlogged_label(unlogged: i64) -> String {
 /// Sixteen hours: long enough that a genuine long day or a double shift does
 /// not trip it, short enough that a Monday-evening miss is flagged on Tuesday
 /// morning rather than on Wednesday. Hardcoded on purpose for now - a real
-/// threshold belongs to the tenant and to a server that can act on it
-/// (PMS-1146), and inventing a tenant setting the server does not read would
+/// threshold belongs to the tenant and to a server that can act on it,
+/// and inventing a tenant setting the server does not read would
 /// be a promise this client cannot keep.
 // SPEC-9.55.2: fixed client constant, not a tenant setting.
 // SPEC-9.3.8: fixed client-side constant; no tenant setting for it exists server-side.
@@ -280,7 +280,7 @@ impl ClockState {
     }
 }
 
-/// MAPPS-754: an `HH:MM` on a given day, in the viewer's zone, as an instant.
+/// An `HH:MM` on a given day, in the viewer's zone, as an instant.
 ///
 /// A `<input type="time">` yields a wall clock and nothing else, and the
 /// segment's timestamps are instants, so the day and the zone are what join
@@ -316,9 +316,9 @@ pub(crate) fn utc_to_local_time(dt: DateTime<Utc>, tz: chrono_tz::Tz) -> String 
     dt.with_timezone(&tz).format("%H:%M").to_string()
 }
 
-/// MAPPS-754: the tenant's segment-correction policy, as this card needs it.
+/// The tenant's segment-correction policy, as this card needs it.
 ///
-/// The names are the server's closed set (`SegmentEditPolicy`, PMS-1145) and
+/// The names are the server's closed set (`SegmentEditPolicy`) and
 /// the default for an unset or unrecognised value is the server's too. The
 /// page that WRITES this setting owns the list and its wording
 /// (`settings_timesheet_editing`); this is only the read.
@@ -343,14 +343,14 @@ pub(crate) fn segment_edit_allowed(
     }
 }
 
-/// MAPPS-753: the line that names the day when it is not the reader's today.
+/// The line that names the day when it is not the reader's today.
 ///
 /// `GET /workday` with no date returns the OPEN segment's date, not today, so
 /// a clock left running overnight shows yesterday's card - correct, and
 /// baffling if the card does not say so. `None` when the day being shown IS
 /// today, because then there is nothing to explain.
 ///
-/// MAPPS-754 made it read `date_source` (PMS-1146) first. What that buys is
+/// It reads `date_source` first. What that buys is
 /// narrow and worth stating exactly: when the server says it answered with
 /// `today`, the card believes it, instead of re-deciding "is this today?"
 /// against this client's own clock and zone. Those agree almost always and
@@ -382,7 +382,7 @@ pub(crate) fn other_day_note(
     })
 }
 
-/// MAPPS-1009: whether `WorkDayStrip` should skip `GET /workday` rather
+/// Whether `WorkDayStrip` should skip `GET /workday` rather
 /// than send a request the server is certain to answer 404, because the
 /// module gate is known off. `None` (still loading, or an unreadable
 /// generation) keeps today's behaviour of asking anyway and mapping a 404 to
@@ -418,9 +418,9 @@ pub(crate) fn day_query(date: Option<NaiveDate>, user_id: Option<uuid::Uuid>) ->
     }
 }
 
-/// MAPPS-746: what the Time page says in place of the clock when the
+/// What the Time page says in place of the clock when the
 /// server answers 404 for the day, which is the timesheets module being
-/// off for the tenant (PMS-943: a `personal` tenant starts with it off, an
+/// off for the tenant (a `personal` tenant starts with it off, an
 /// `org` with it on; migration 120 backfilled the same rule). Named, so a
 /// reader can ask for the right thing; there is no module page in this
 /// client yet, so it does not promise a link it cannot make.
@@ -430,8 +430,8 @@ pub(crate) const MODULES_OFF_NOTICE: &str = "Clocking in and out needs the Times
 /// The strip on the Time page: clock in and out, breaks when the tenant
 /// tracks them, the day's segments, the per-item breakdown and the gap.
 // SPEC-9.50.1: mounted by the Time page; has no route of its own.
-/// The name shown for a viewed day whose owner is not in the roster
-/// (MAPPS-1251). The id rides in the tooltip.
+/// The name shown for a viewed day whose owner is not in the roster.
+/// The id rides in the tooltip.
 const UNKNOWN_PERSON: &str = "an unknown person";
 
 #[component]
@@ -451,7 +451,7 @@ pub fn WorkDayStrip() -> Element {
     // what picks up time logged elsewhere and re-anchors the elapsed figures
     // on a fresh server value. `clock_tick` only re-renders, so the displayed
     // minute rolls over promptly without a request behind it: before
-    // MAPPS-753 the only tick was the refetch, so the timer cost a full
+    // this, the only tick was the refetch, so the timer cost a full
     // `GET /workday` per minute and still sat stale for up to sixty seconds.
     let mut refetch_tick = use_signal(|| 0u32);
     let mut clock_tick = use_signal(|| 0u32);
@@ -462,7 +462,7 @@ pub fn WorkDayStrip() -> Element {
     // the first-load silent state instead of flashing the previous selection's
     // segments under the new label.
     let mut last_day = use_signal(|| None::<(LastDayKey, Box<RemoteWorkDay>, DateTime<Utc>)>);
-    // MAPPS-754: which segment's correction form is open, and what is typed
+    // Which segment's correction form is open, and what is typed
     // in it. One at a time: two open forms on a strip this size is a way to
     // save the wrong one.
     let mut correcting = use_signal(|| None::<uuid::Uuid>);
@@ -473,7 +473,7 @@ pub fn WorkDayStrip() -> Element {
     let mut edit_start = use_signal(String::new);
     let mut edit_end = use_signal(String::new);
     let can_mutate = crate::hooks::use_can_mutate();
-    // MAPPS-939: resolve once for the whole strip, not once per segment chip.
+    // Resolve once for the whole strip, not once per segment chip.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
 
@@ -490,10 +490,10 @@ pub fn WorkDayStrip() -> Element {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let _reachable = crate::hooks::use_server_reachable();
         let _tick = refetch_tick();
-        // MAPPS-1022: read inside this closure, not captured from the
+        // Read inside this closure, not captured from the
         // component body, so a flags change restarts this resource on its
         // own account instead of waiting for the tenant, connectivity or
-        // tick dependency to happen to fire too. MAPPS-1127: the plain read,
+        // tick dependency to happen to fire too. The plain read,
         // not the hook: a hook called from this future lands in the strip's
         // hook list outside render and panics the next render.
         // SPEC-9.50.11: plain accessor, never the hook, inside this future.
@@ -555,7 +555,7 @@ pub fn WorkDayStrip() -> Element {
             clock_tick.with_mut(|t| *t = t.wrapping_add(1));
         }
     });
-    // MAPPS-754: the tenant's correction policy, fetched once. It decides
+    // The tenant's correction policy, fetched once. It decides
     // whether to DRAW the controls; the server decides whether to allow the
     // request. An unreadable settings list reads as the server's default,
     // which is what an older server without the setting also gives.
@@ -582,12 +582,12 @@ pub fn WorkDayStrip() -> Element {
         }
     });
 
-    // MAPPS-860: shared roster cache, not a per-page fetch.
+    // Shared roster cache, not a per-page fetch.
     // SPEC-9.7.13: the Viewing picker's list comes from this shared cache.
     let users_resource = crate::hooks::use_user_roster(is_admin);
 
     let snap = day_resource.read_unchecked().clone();
-    // MAPPS-753: hold the day the last load produced. A resource that has
+    // Hold the day the last load produced. A resource that has
     // been restarted reads `None` again, so without this the card vanished
     // and the page jumped every time the refetch tick fired.
     let current_key: LastDayKey = (
@@ -607,9 +607,9 @@ pub fn WorkDayStrip() -> Element {
     }
     let (day, fetched_at) = match snap {
         // Loading. A placeholder here would move the page twice on every load
-        // for a strip that is usually small, so the FIRST load stays silent
-        // (MAPPS-746); a later one re-renders what it already had. MAPPS-1205:
-        // only reuse the held day when its key matches the current viewing
+        // for a strip that is usually small, so the FIRST load stays silent;
+        // a later one re-renders what it already had. Only
+        // reuse the held day when its key matches the current viewing
         // context; a user or tenant switch has to re-render as the first-load
         // silent state, not flash the previous selection.
         // SPEC-9.51.7: reuse the held day while a reload is in flight.
@@ -620,7 +620,7 @@ pub fn WorkDayStrip() -> Element {
             Some((key, prev, at)) if key == current_key => (*prev, at),
             _ => return rsx! {},
         },
-        // MAPPS-746: the two states this used to hide. Both hid the clock
+        // The two states this used to hide. Both hid the clock
         // with nothing on the page to say why, and the nav's Timesheets
         // entries do not follow the module flag, so the reader had every
         // reason to expect a clock and no way to learn where it went.
@@ -679,7 +679,7 @@ pub fn WorkDayStrip() -> Element {
             busy.set(false);
         });
     };
-    // MAPPS-754: the correction mutators. Same non-optimistic shape as
+    // The correction mutators. Same non-optimistic shape as
     // `post` above and for a stronger reason - this is attendance data, so a
     // failed correction must not leave a corrected time on the screen. The
     // server's own refusal is surfaced verbatim: each of the 400/403/409
@@ -726,7 +726,7 @@ pub fn WorkDayStrip() -> Element {
                 // SPEC-9.7.12: segment-delete against its own dedicated endpoint.
                 let path = format!("/workday/segments/{id}");
                 // SPEC-9.60.3: DELETE then reload; SPEC-9.60.4: failure text unprefixed.
-                // MAPPS-1251: the confirmation closes only once the delete
+                // The confirmation closes only once the delete
                 // has succeeded; a refusal stays in the dialog, which shows
                 // `action_error` and the busy state while this runs.
                 match crate::hooks::fetch::api::delete_authed(&path).await {
@@ -809,7 +809,7 @@ pub fn WorkDayStrip() -> Element {
         .map(|d| d.format("%A, %-d %b").to_string())
         .unwrap_or_else(|_| date_value.clone());
     let users = users_resource.read_unchecked().clone().unwrap_or_default();
-    // MAPPS-1063: an empty `viewing_name` renders as "'s day" with no trace of
+    // An empty `viewing_name` renders as "'s day" with no trace of
     // who the day belongs to. Log the substitution through the shared helper
     // when the picked id did not resolve against the roster.
     let viewing_name = match picked_user() {
@@ -820,7 +820,7 @@ pub fn WorkDayStrip() -> Element {
                 .and_then(|u| u.display_name());
             match resolved {
                 Some(name) => (name, None),
-                // MAPPS-1251: a visible placeholder carrying the id, not an
+                // A visible placeholder carrying the id, not an
                 // empty name ("this is 's day").
                 None => {
                     // SPEC-9.53.10: the unresolved id is logged.
@@ -841,7 +841,7 @@ pub fn WorkDayStrip() -> Element {
     let disabled_title =
         (!can_mutate).then(|| "Can't change the day while the server is unreachable".to_string());
 
-    // MAPPS-754: may this caller correct THIS day's segments? Every segment
+    // May this caller correct THIS day's segments? Every segment
     // on a day belongs to one person, so the answer is per day and not per
     // segment. A day whose owner the server did not name offers nothing
     // rather than guessing that it is the caller's own.
@@ -870,10 +870,10 @@ pub fn WorkDayStrip() -> Element {
         Card { class: "mb-6",
             title: "Work day".to_string(),
             div { class: "space-y-4",
-                // (Admin only) whose day is being read. MAPPS-967 moved the
-                // card's name to `title`, so this row holds the picker alone
+                // (Admin only) whose day is being read. The
+                // card's name moved to `title`, so this row holds the picker alone
                 // and its former flex spacer went with the heading. The picker
-                // is labelled and out of the action row: MAPPS-751 read it as a
+                // is labelled and out of the action row, where it read as a
                 // mode selector for the clock, which it never was.
                 div { class: "flex flex-wrap items-center gap-3",
                     // SPEC-9.53.5: admin-only picker; SPEC-9.53.8: never for others.
@@ -899,7 +899,7 @@ pub fn WorkDayStrip() -> Element {
                             }
                         }
                     }
-                    // MAPPS-1206: the picker above also carries the "My day"
+                    // The picker above also carries the "My day"
                     // reset. If the roster resolves empty (transient failure
                     // or a race) while an admin already has `picked_user` set,
                     // the whole `<select>` goes away and there is no way back
@@ -1001,7 +1001,7 @@ pub fn WorkDayStrip() -> Element {
                                     }
                                     // Match the Medium cadence of the adjacent Start/End-break buttons
                                     // instead of carrying the solo `Large` the clock-in state uses when no
-                                    // break controls sit beside it (PMS-1349).
+                                    // break controls sit beside it.
                                     // SPEC-9.54.2: clock out.
                                     Button {
                                         variant: ButtonVariant::Danger,
@@ -1141,7 +1141,7 @@ pub fn WorkDayStrip() -> Element {
                                     {segment_span_el(seg.started_at, seg.ended_at, pref.as_deref(), tz)}
                                     " "
                                     span { class: "text-muted", "({fmt_duration(seg.minutes)})" }
-                                    // MAPPS-754: offered only where the
+                                    // Offered only where the
                                     // tenant's policy and this caller's role
                                     // would let the request through. The
                                     // server still decides; this decides
@@ -1327,7 +1327,7 @@ pub fn WorkDayStrip() -> Element {
                                 loading: *busy.read(),
                                 // SPEC-9.9.7: the correction form is cleared before the
                                 // delete fires; the confirmation stays open, busy, until
-                                // it settles (MAPPS-1251). `delete_segment` no-ops while
+                                // it settles. `delete_segment` no-ops while
                                 // busy, so it cannot be sent twice.
                                 onconfirm: move |_| {
                                     correcting.set(None);
@@ -1461,13 +1461,13 @@ fn ticket_label(t: &RemoteTicketLine) -> String {
     }
 }
 
-/// MAPPS-1251: the removal message, the removal dialog's lifetime, and the
+/// The removal message, the removal dialog's lifetime, and the
 /// unresolved owner's name.
 #[cfg(test)]
-mod mapps_1251_tests {
+mod removal_and_owner_tests {
     fn code() -> String {
         let src = include_str!("work_day.rs");
-        src[..src.find("mod mapps_1251_tests").unwrap()].to_string()
+        src[..src.find("mod removal_and_owner_tests").unwrap()].to_string()
     }
 
     fn flat() -> String {
@@ -1510,8 +1510,8 @@ mod tests {
     use super::*;
 
     /// The signed gap reads back as the server reports it, and the wording
-    /// no longer says "accounted for" (MAPPS-751 called it jargon, because it
-    /// is - it is an accounting word in a technician's sentence).
+    /// no longer says "accounted for" (it was jargon:
+    /// it is an accounting word in a technician's sentence).
     #[test]
     fn the_unlogged_slot_reads_the_servers_number() {
         assert_eq!(unlogged_label(0), "All clocked time is logged");
@@ -1558,7 +1558,7 @@ mod tests {
         assert_eq!(other_day_note("not-a-date", None, today, true), None);
     }
 
-    /// MAPPS-754: when the server says it answered with today, the card does
+    /// When the server says it answered with today, the card does
     /// not second-guess it against its own clock. The case this exists for is
     /// the one where the two disagree: a client whose day has already rolled
     /// over (a skewed clock, or the minutes either side of midnight) must not
@@ -1608,7 +1608,7 @@ mod tests {
         assert_eq!(without.date_source, None);
     }
 
-    /// MAPPS-754: the policy decides whether the control is drawn, and the
+    /// The policy decides whether the control is drawn, and the
     /// three names are the server's. `off` refuses the owner too, which is
     /// the half a reader is most likely to assume is exempt.
     #[test]
@@ -1759,7 +1759,7 @@ mod tests {
         assert!(!ClockState::Out.container_class().contains("border-2"));
     }
 
-    /// MAPPS-1009: no request goes out once the flags are loaded and say
+    /// No request goes out once the flags are loaded and say
     /// either gate module is off; an unknown state (`None`) still asks, so
     /// the 404 fallback below keeps covering it.
     #[test]
@@ -1813,9 +1813,9 @@ mod tests {
     }
 }
 
-/// MAPPS-746: the strip says why the clock is absent.
+/// The strip says why the clock is absent.
 #[cfg(test)]
-mod mapps746_strip_says_why_tests {
+mod strip_says_why_tests {
     use super::MODULES_OFF_NOTICE;
 
     /// Only the loading state renders nothing; a failed load offers a retry
@@ -1824,16 +1824,14 @@ mod mapps746_strip_says_why_tests {
     #[test]
     fn a_failed_load_and_a_disabled_module_both_say_so() {
         let src = include_str!("work_day.rs");
-        let head = &src[..src
-            .find("mod mapps746_strip_says_why_tests")
-            .expect("this module")];
-        // MAPPS-753 / MAPPS-1205: the FIRST load stays silent when nothing
+        let head = &src[..src.find("mod strip_says_why_tests").expect("this module")];
+        // The FIRST load stays silent when nothing
         // matches `last_day`. A restarted resource reads `None` again, so a
         // bare `None => rsx! {}` made the whole card disappear on every
         // refetch tick; the match arm above routes through `last_day()` and
         // falls through to `_ => return rsx! {},` when the cached day is
-        // missing or its key does not match the current viewing context
-        // (MAPPS-1205), which is still the first-load silent state.
+        // missing or its key does not match the current viewing context,
+        // which is still the first-load silent state.
         assert!(
             head.contains("None => match last_day() {"),
             "a refetch re-renders the last day rather than blanking the card"
@@ -1864,9 +1862,9 @@ mod mapps746_strip_says_why_tests {
     }
 }
 
-/// MAPPS-1022: `should_skip_workday`'s input must be read inside
+/// `should_skip_workday`'s input must be read inside
 /// `day_resource`'s own closure so Dioxus's dependency tracker attaches the
-/// resource's own subscription to it, the same defect class MAPPS-847 fixed
+/// resource's own subscription to it, the same defect class once fixed
 /// for `page`/`search`/`status` on the other list pages. This reproduces
 /// that shape with a signal standing in for `MODULE_FLAGS` (a `GlobalSignal`
 /// shared across the whole test binary is not safe to flip from one test)
@@ -1879,7 +1877,7 @@ mod mapps746_strip_says_why_tests {
 /// crate it cannot see.
 // SPEC-9.8.2: wasm32 excluded because this relies on a dev-only async runtime.
 #[cfg(all(test, not(target_arch = "wasm32")))]
-mod mapps1022_reactive_dependency_tests {
+mod reactive_dependency_tests {
     use super::should_skip_workday;
     use crate::hooks::modules::ModuleFlags;
     use dioxus::dioxus_core::NoOpMutations;
@@ -1958,7 +1956,7 @@ mod mapps1022_reactive_dependency_tests {
     }
 }
 
-/// MAPPS-1127: a hook called from the day resource's future registered itself
+/// A hook called from the day resource's future registered itself
 /// outside render, and the next render that reached that slot froze the app
 /// on the Time page. A source scan, because the panic only shows once a real
 /// load resolves.

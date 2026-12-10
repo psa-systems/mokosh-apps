@@ -1,8 +1,6 @@
 # Contributing to mokosh-apps
 
-mokosh-apps follows the PSA Systems engineering standard for branching, CI, and releases. Read it before opening your first PR:
-
-**[PSA-A-7: Engineering standard - gitflow branch model and tiered CI](https://niceguyit.myjetbrains.com/youtrack/articles/PSA-A-7)**
+mokosh-apps follows the PSA Systems engineering standard for branching, CI, and releases. Read [the develop branch model](docs/specification.md#112-develop-branch-model) before opening your first PR.
 
 ## The short version
 
@@ -11,4 +9,4 @@ mokosh-apps follows the PSA Systems engineering standard for branching, CI, and 
 - **Dependency updates** arrive as Renovate PRs against `develop`.
 - **Releases** are a `develop` to `main` PR: it runs the full suite as the gate, then tags the release and builds the image.
 
-See PSA-A-7 for the full job breakdown, the exact branch-protection settings, the dependency-scan policy, the new-repo adoption checklist, and the gotchas.
+See [specification section 1.12](docs/specification.md#112-develop-branch-model) for the full job breakdown.

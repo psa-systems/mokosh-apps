@@ -709,7 +709,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
 /// Each view-mode helper carries its own doc, and a dropped
 /// file that cannot be read is reported.
 #[cfg(test)]
-mod mapps_1245_tests {
+mod doc_placement_tests {
     #[test]
     fn docs_sit_on_their_own_functions_and_read_failures_are_reported() {
         let src = include_str!("markdown_editor.rs");

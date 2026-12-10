@@ -15,7 +15,7 @@ never by redefining the recipe. `just check-justfile` fails on a shadowed one.
 | --- | --- |
 | `just dev` | Start `dx serve` in Docker, bound to the host's private LAN address. See [`quickstart.md`](quickstart.md#start-the-dev-server). |
 | `just dev-release` | The same, in `--release` mode. Slower rebuilds, but the way through when the debug post-processing step chokes on the unstripped WASM. |
-| `just dev-sso` | Start the Traefik-routed SSO stack at `https://${USER}-mokosh.a8n.run`, for testing the OIDC redirect. |
+| `just dev-sso` | Start the Traefik-routed SSO stack at `https://${USER}-mokosh.${DEV_DOMAIN}`, for testing the OIDC redirect. |
 | `just down` | Stop the dev stack in either mode. Volumes are preserved. |
 | `just restart` | `down` then `dev-sso`. |
 | `just desktop-run` | Build and run the desktop app with hot reload. See [`desktop.md`](desktop.md). |

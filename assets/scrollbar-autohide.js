@@ -1,4 +1,4 @@
-// MAPPS-970: auto-hiding scrollbars, ported line for line from bunyip's app.js (BUNYIP-848).
+// auto-hiding scrollbars, ported line for line from bunyip's app.js.
 // A same-origin file because the CSP refuses inline script; it runs before and apart from WASM.
 (function () {
   // Thumbs rest hidden under html[data-scrollbars="auto"] and show while their container

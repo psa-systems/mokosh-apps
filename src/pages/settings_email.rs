@@ -1,8 +1,8 @@
-//! Settings > Email (MAPPS-887).
+//! Settings > Email.
 //!
-//! Deployment-wide SMTP configuration, mokosh-server PMS-638/788/1013:
+//! Deployment-wide SMTP configuration on mokosh-server:
 //! `GET`/`PUT /settings/email`, `POST /settings/email/test-send`, and
-//! `POST /settings/email/verify`. Like App name (MAPPS-885), this is a
+//! `POST /settings/email/verify`. Like App name, this is a
 //! system-tenant setting effective for every tenant on the deployment,
 //! not a per-tenant one, so it gets its own page rather than joining
 //! Organization.
@@ -125,11 +125,11 @@ fn EmailSettingsForm() -> Element {
     let snap = settings_resource.read_unchecked();
     let is_loading = snap.is_none();
     let fetch_failed = matches!(*snap, Some(crate::pages::settings::OperatorLoad::Failed));
-    // MAPPS-1234: nothing loaded means nothing to edit. The form used to stay
+    // Nothing loaded means nothing to edit. The form used to stay
     // live after a failed load, and Save sent blanks that cleared every
     // override.
     let form_locked = is_loading || fetch_failed;
-    // PMS-1280: the relay belongs to the deployment's operator.
+    // The relay belongs to the deployment's operator.
     let not_operator = matches!(
         *snap,
         Some(crate::pages::settings::OperatorLoad::NotOperator)
@@ -219,7 +219,7 @@ fn EmailSettingsForm() -> Element {
         });
     };
 
-    // MAPPS-1114 worked example: the Retry link on the failure toast
+    // Worked example: the Retry link on the failure toast
     // re-fires the test send. The retry handler bumps a counter signal,
     // and a `use_effect` keyed on that counter calls the send body
     // again. The one-level indirection avoids a `Callback`-captures-itself
@@ -328,7 +328,7 @@ fn EmailSettingsForm() -> Element {
             },
         }
 
-        // MAPPS-966: the cards are gapped, not stacked edge to edge.
+        // The cards are gapped, not stacked edge to edge.
         div { class: "space-y-6",
             // SPEC-11.42.2
             if fetch_failed {
@@ -489,7 +489,7 @@ fn EmailSettingsForm() -> Element {
 }
 
 /// The SMTP port the form sends: blank is `None` (fall back to the
-/// deployment's configuration), 1..=65535 is the port. MAPPS-1234: 0 parses
+/// deployment's configuration), 1..=65535 is the port. 0 parses
 /// as a `u16` but is not a port, and the message already said "between 1".
 fn parse_port(raw: &str) -> Result<Option<u16>, String> {
     let raw = raw.trim();
@@ -504,7 +504,7 @@ fn parse_port(raw: &str) -> Result<Option<u16>, String> {
 
 #[cfg(test)]
 mod tests {
-    /// The page is admin only and calls all three routes MAPPS-887 names.
+    /// The page is admin only and calls all three email routes.
     #[test]
     fn the_page_is_admin_only_and_calls_the_three_email_routes() {
         let src = include_str!("settings_email.rs");
@@ -521,9 +521,9 @@ mod tests {
     }
 }
 
-/// MAPPS-1234: the email settings findings from the specification pass.
+/// The email settings findings from the specification pass.
 #[cfg(test)]
-mod mapps1234_email_tests {
+mod email_tests {
     use super::parse_port;
 
     #[test]
@@ -538,7 +538,7 @@ mod mapps1234_email_tests {
     #[test]
     fn a_failed_load_locks_the_form() {
         let src = include_str!("settings_email.rs");
-        let head = &src[..src.find("mod mapps1234_email_tests").expect("this module")];
+        let head = &src[..src.find("mod email_tests").expect("this module")];
         assert!(head.contains("let form_locked = is_loading || fetch_failed;"));
         assert!(
             !head.contains("disabled: is_loading ||"),

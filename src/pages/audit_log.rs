@@ -177,7 +177,7 @@ fn field_diff_is_object_payload(
 // SPEC-14.6.10: per-field diff only when at least one side is a JSON object; drops keys blank on both sides.
 /// Build the per-field diff rows `(label, old, new)` from the entry's
 /// `old_values` / `new_values` JSON objects, keeping only keys whose value
-/// actually changed (PSA-1035). Returns an empty vec when neither payload is
+/// actually changed. Returns an empty vec when neither payload is
 /// a JSON object (fall back to raw JSON, see [`field_diff_is_object_payload`])
 /// or when both are objects but no key differs (a no-op update).
 fn field_diff_rows(

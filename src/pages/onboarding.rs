@@ -6,11 +6,11 @@
 //! `profile_completed = false` user to this screen and gates all other
 //! authenticated routes behind it.
 //!
-//! PMS-752: this screen asks for the ORGANISATION name, not the user's
+//! This screen asks for the ORGANISATION name, not the user's
 //! name, and that is not a cosmetic swap.
 //!
-//! It used to collect first + last name and PUT them to `/auth/me`. PMS-512
-//! made bunyip the owner of those names and removed them from
+//! It used to collect first + last name and PUT them to `/auth/me`. The server
+//! then made bunyip the owner of those names and removed them from
 //! `UpdateUserRequest`, so the values were accepted by the browser and
 //! discarded by the server; worse, `profile_completed_at` moved to
 //! `upsert_user_from_oidc`, stamped only on a login whose claims carry both
@@ -22,19 +22,19 @@
 //! What it collects now is a value mokosh does own and does need: the
 //! organisation name every client sees on request-form and invitation email,
 //! which otherwise stays "My workspace" until someone finds Settings. Saving
-//! calls `PUT /api/v1/tenants/current` (PMS-751), then
+//! calls `PUT /api/v1/tenants/current`, then
 //! `POST /api/v1/auth/me/complete-onboarding` to stamp the profile (server-side
 //! guarded by `WHERE profile_completed_at IS NULL` so a replay cannot overwrite
-//! a later bunyip refresh). Contact name and phone are MAPPS-429: they need
+//! a later bunyip refresh). Contact name and phone need
 //! somewhere to be written first.
 //!
-//! MAPPS-524: the organisation half of that is asked only of admins.
-//! `PUT /tenants/current` is admin-gated on mokosh-server (PMS-751: the name
+//! The organisation half of that is asked only of admins.
+//! `PUT /tenants/current` is admin-gated on mokosh-server (the name
 //! is customer-facing, so it is tenant-wide configuration), and every invite
 //! goes out as the lowest-privilege role (`src/pages/invitations.rs`). A technician
 //! with no bunyip name claims therefore filled this screen in, read "Could not
 //! save: Access denied" from the org save, and never reached the stamp that
-//! releases the AuthGuard: MAPPS-430's failure mode, narrowed to the
+//! releases the AuthGuard: the stuck-onboarding failure, narrowed to the
 //! population invites create. A non-admin now gets the confirmation screen and
 //! the stamp alone.
 //!
@@ -59,7 +59,7 @@ struct OrganizationRequest {
     branding: OnboardingBranding,
 }
 
-/// MAPPS-429: organisation metadata, distinct from the user's own identity.
+/// Organisation metadata, distinct from the user's own identity.
 /// Contact name and phone are required here because a client who receives a
 /// request form should always have someone to ask; the logo is optional and
 /// uploads separately (it is a file, not a JSON field).
@@ -67,7 +67,7 @@ struct OrganizationRequest {
 struct OnboardingBranding {
     support_contact_name: String,
     support_phone: String,
-    /// PMS-755: optional here, unlike the phone. Demanding two channels before
+    /// Optional here, unlike the phone. Demanding two channels before
     /// an MSP can finish setting up is a tax on the common case.
     #[serde(skip_serializing_if = "String::is_empty")]
     support_email: String,
@@ -95,7 +95,7 @@ enum OnboardingCall {
     CompleteOnboarding,
 }
 
-/// MAPPS-524: what submitting the screen sends, in order. The submit handler
+/// What submitting the screen sends, in order. The submit handler
 /// executes exactly this list, so the role branch is one testable decision
 /// rather than conditions scattered through an async block.
 ///
@@ -120,9 +120,9 @@ pub fn Onboarding() -> Element {
     let mut auth = crate::hooks::use_auth();
     let nav = use_navigator();
 
-    // MAPPS-524: the role decides which screen this is. Read with the same
+    // The role decides which screen this is. Read with the same
     // `use_auth()` shape as `src/pages/settings.rs`, but gated on
-    // `server_loaded` (MAPPS-317): the optimistic rehydrate seeds
+    // `server_loaded`: the optimistic rehydrate seeds
     // `UserRole::default()` (Technician), so an admin who lands here before
     // /me reconciles would otherwise be shown the non-admin screen and could
     // press through it, skipping the organisation entirely.
@@ -143,7 +143,7 @@ pub fn Onboarding() -> Element {
     let mut logo_error = use_signal(String::new);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-518: per-field inline error slots, fed by the FormGuard in
+    // Per-field inline error slots, fed by the FormGuard in
     // handle_submit. The form-level `error` banner is kept for the server
     // save failure, which has no single field to attach to.
     let mut org_name_error = use_signal(String::new);
@@ -155,7 +155,7 @@ pub fn Onboarding() -> Element {
     // URL), bounce them to the dashboard. Otherwise this route would
     // let a user re-trigger the onboarding flow for no reason.
     //
-    // MAPPS-317: also gated on `server_loaded`. The AuthGuard now
+    // Also gated on `server_loaded`. The AuthGuard now
     // only redirects to /onboarding/profile after /me has reconciled,
     // so by the time this effect runs the auth signal is settled.
     // If this effect still fires unexpectedly the tracing line below
@@ -184,9 +184,9 @@ pub fn Onboarding() -> Element {
         let phone = contact_phone.read().trim().to_string();
         let email = contact_email.read().trim().to_string();
 
-        // PMS-518: validate through the shared FormGuard so every missing field
+        // Validate through the shared FormGuard so every missing field
         // surfaces at once, each in its own slot, and the first is focused.
-        // MAPPS-524: only the admin screen has these fields to validate.
+        // Only the admin screen has these fields to validate.
         if is_admin {
             let mut guard = FormGuard::new();
             org_name_error.set(guard.field(
@@ -242,10 +242,10 @@ pub fn Onboarding() -> Element {
                             >("/tenants/current", &body)
                             .await;
                             match saved {
-                                // MAPPS-571: the org loader has already run and
+                                // The org loader has already run and
                                 // cached whatever the tenant was called before
                                 // this screen, which for a fresh tenant is the
-                                // seeded "My workspace" (PMS-751). Without this
+                                // seeded "My workspace". Without this
                                 // the admin names their company, lands on the
                                 // dashboard, and the top bar shows them the
                                 // placeholder they just replaced.
@@ -274,7 +274,7 @@ pub fn Onboarding() -> Element {
                             }
                         }
 
-                        // MAPPS-429: the logo, if one was chosen. After the
+                        // The logo, if one was chosen. After the
                         // details and before the stamp, and a failure here does
                         // NOT block the rest: a logo is the one optional thing
                         // on this screen, and refusing to complete onboarding
@@ -345,7 +345,7 @@ pub fn Onboarding() -> Element {
 
     let brand = crate::branding::product_name();
 
-    // MAPPS-524: hold the screen until /me has reconciled, so the branch below
+    // Hold the screen until /me has reconciled, so the branch below
     // reads the authoritative role rather than the rehydrate's default.
     // SPEC-6.4.17: gate the admin form on server_loaded, not the optimistic default.
     if !server_loaded {
@@ -356,7 +356,7 @@ pub fn Onboarding() -> Element {
         };
     }
 
-    // MAPPS-524: a non-admin is not asked for the organisation, the contact or
+    // A non-admin is not asked for the organisation, the contact or
     // the logo, because the server would refuse every one of those writes. The
     // only action left on the screen is the stamp that releases the gate.
     if !is_admin {
@@ -474,20 +474,20 @@ pub fn Onboarding() -> Element {
                             oninput: move |e: FormEvent| contact_email.set(e.value()),
                         }
 
-                        // MAPPS-429: optional, and read into memory here rather
+                        // Optional, and read into memory here rather
                         // than uploaded on selection: nothing else on this
                         // screen has been saved yet, and a logo attached to a
                         // tenant whose details were never submitted is litter.
                         FileField {
                             name: "org_logo",
-                            // MAPPS-443: matches the settings field. The help line
+                            // Matches the settings field. The help line
                             // below now opens with "Optional.", so keeping it in the
                             // label too said it twice on one control.
                             label: "Logo",
                             accept: "image/png,image/jpeg,image/webp,image/gif",
                             disabled: saving(),
                             error: logo_error(),
-                            // MAPPS-443: verbatim from the settings logo field. The
+                            // Verbatim from the settings logo field. The
                             // two screens render the same field with the same accept
                             // list and the same 1 MB cap, and this copy is the longer
                             // of the two because it says where the logo actually shows
@@ -543,7 +543,7 @@ mod tests {
     use super::OnboardingCall::*;
     use super::*;
 
-    /// MAPPS-524: `PUT /tenants/current` is admin-gated on mokosh-server, and
+    /// `PUT /tenants/current` is admin-gated on mokosh-server, and
     /// this page will not stamp a profile after a failed org save, so a
     /// non-admin who sent it would be stuck on this screen for good.
     #[test]

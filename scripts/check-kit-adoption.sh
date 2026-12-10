@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# MAPPS-440 guards: three surfaces that had drifted off the shared kit, each
+# Guards: three surfaces that had drifted off the shared kit, each
 # invisible to the compiler because the offending markup still renders.
-# MAPPS-483 adds a fourth, for the same reason.
+# A fourth was added for the same reason.
 #
 # 1. No DaisyUI class names. `input input-bordered` is DaisyUI syntax and the
 #    project has no DaisyUI, so the class emits nothing and the field falls
@@ -16,10 +16,10 @@
 #    six of the eleven panels drift onto `ring-1 ring-black/5`, an edge that is
 #    invisible on the dark surface, so both spellings fail here.
 # 5. `bg-accent` paired with `text-on-accent` in one class string is the
-#    Button component's Primary recipe (components/button.rs). MAPPS-407
-#    fixed a hand-rolled regrowth of it once already, so a new copy fails
-#    here (MAPPS-793). A handful of pre-existing, not-yet-migrated copies
-#    are allow-listed below; that debt is tracked as a subtask of MAPPS-793.
+#    Button component's Primary recipe (components/button.rs). A hand-rolled
+#    regrowth of it was fixed once already, so a new copy fails
+#    here. A handful of pre-existing, not-yet-migrated copies
+#    are allow-listed below.
 #
 # SPEC-2.1.1: invocable with no arguments, scanning the default root and
 # printing a `clean`/`FAIL` line.
@@ -59,7 +59,7 @@ if [ "${1:-}" = "--self-test" ]; then
     {
       printf '    class: "file:mr-3 file:rounded-md",\n'
       printf '    r#type: "file",\n'
-      # Hidden-picker branch (MAPPS-607): a second `r#type: "file"` in the
+      # Hidden-picker branch: a second `r#type: "file"` in the
       # same file, no `file:` recipe on it.
       printf '    r#type: "file",\n'
     } > "$fixtures/src/components/form.rs"
@@ -135,7 +135,7 @@ if [ "$shell_hits" != "$shell_expected" ]; then
 fi
 
 # Fail if AuthLayout stops supplying either piece, which would make the check
-# above pass while the pages it points at lost the branding anyway. MAPPS-509:
+# above pass while the pages it points at lost the branding anyway.
 # the wordmark is the deployment's brand from runtime config, so the needle is
 # the helper call, not the product name it defaults to.
 # SPEC-2.5.20: AuthLayout must render the product-name helper and VersionFooter.
@@ -178,7 +178,7 @@ fi
 # SPEC-2.5.20: raw `r#type: "file"` outside components/form.rs's own two.
 file_sites=$(grep -rc 'r#type: "file"' "$root" --include='*.rs' | grep -v ':0$' || true)
 # `FileField` renders the raw input in two shapes: the visible field and the
-# hidden-picker mode (MAPPS-607, one <input> for a caller that opens the
+# hidden-picker mode (one <input> for a caller that opens the
 # picker with a synthesised click on a sibling button, which Safari discards
 # for a detached input). Both live in components/form.rs, so a healthy tree
 # has exactly two matches - both in that one file.
@@ -228,7 +228,7 @@ if [ -n "$hits" ]; then
 fi
 
 # --- 5. accent button recipe ---------------------------------------------
-# MAPPS-805 routed the three real controls that had copied the recipe
+# A later change routed the three real controls that had copied the recipe
 # (theme_picker's demo button, calendar's ViewToggleButton, contact_portal's
 # picker Link) through `components::button::Button`. The one entry that
 # stays is `components/table.rs`, and only because the recipe there sits on
@@ -236,8 +236,7 @@ fi
 # state, not an interactive Button - a `Button { disabled: true }` would
 # render `<button aria-disabled>` which reads to assistive tech as an
 # unavailable control rather than "you are here"). A shared `Indicator`
-# component that reuses Button's Primary class would remove the last copy;
-# tracked as a follow-up of MAPPS-805.
+# component that reuses Button's Primary class would remove the last copy.
 # SPEC-2.5.20: hand-copied accent-button recipe (bg-accent with
 # text-on-accent) outside components/button.rs and the documented
 # components/table.rs exception.

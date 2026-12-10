@@ -61,7 +61,7 @@ struct DashTimeEntry {
     notes: Option<String>,
 }
 
-/// MAPPS-543: the active-project tile now reads `meta.total` off a one-row
+/// The active-project tile now reads `meta.total` off a one-row
 /// `?status=active` request, so no field of a project row is rendered. The type
 /// remains as the envelope's row parameter, deliberately empty: adding a field
 /// back would decode data nothing reads.
@@ -91,11 +91,11 @@ fn priority_badge(name: &str) -> BadgeVariant {
 }
 
 // ============================================================================
-// MAPPS-604: contact-plane dashboard body.
+// Contact-plane dashboard body.
 // ============================================================================
 
 /// Wire shape returned by mokosh-server's `GET
-/// /api/v1/contact/dashboard/summary` (PMS-935). Every count is scoped
+/// /api/v1/contact/dashboard/summary`. Every count is scoped
 /// to the caller's `company_id` by `RequireContactAuth` on the server;
 /// the client only renders whatever the endpoint hands back and never
 /// aggregates rows itself.
@@ -169,7 +169,7 @@ fn activity_kind_label(kind: &str) -> &'static str {
 // and a recent-activity list sourced from one summary endpoint.
 #[component]
 fn ContactDashboardBody() -> Element {
-    // MAPPS-939: resolve once for the whole activity list, not once per row.
+    // Resolve once for the whole activity list, not once per row.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     let summary_resource = use_resource(|| async {
@@ -203,7 +203,7 @@ fn ContactDashboardBody() -> Element {
     let quotes_label = summary.active_quotes.to_string();
     let contracts_label = summary.active_contracts.to_string();
 
-    // MAPPS-705: per-tile capability gates. Each tile links to a page
+    // Per-tile capability gates. Each tile links to a page
     // the caller may not open; render only the tiles whose read cap the
     // caller holds. A tile whose cap is missing would otherwise send
     // the visitor into a 403 loop.
@@ -212,7 +212,7 @@ fn ContactDashboardBody() -> Element {
     let can_read_invoices = crate::hooks::capabilities::use_capability("invoices:read");
     let can_read_quotes = crate::hooks::capabilities::use_capability("quotes:read");
     let can_read_contracts = crate::hooks::capabilities::use_capability("contracts:read");
-    // MAPPS-705: empty-state landing. A contact whose JWT carries no
+    // Empty-state landing. A contact whose JWT carries no
     // caps has no tab to open; render a self-describing card instead
     // of the 4-tile grid + empty activity list. Skipped when the load
     // hasn't returned yet so an incoming caps snapshot doesn't flicker
@@ -255,7 +255,7 @@ fn ContactDashboardBody() -> Element {
             }
         } else {
             if load_error {
-                // MAPPS-966: gapped from the stats grid below it.
+                // Gapped from the stats grid below it.
                 Card { class: "mb-6",
                     div { class: "py-6 text-center text-sm text-red-600 dark:text-red-400",
                         "Could not load your dashboard. Refresh to retry."
@@ -365,10 +365,10 @@ fn ContactDashboardBody() -> Element {
     }
 }
 
-/// Main dashboard page component. MAPPS-604: a signed-in contact sees
+/// Main dashboard page component. A signed-in contact sees
 /// a Company-scoped summary body, NOT the staff dashboard. Choosing
 /// which body to render happens BEFORE any hook fires (this component
-/// owns none) so MAPPS-602 (hooks-before-return guard) stays green:
+/// owns none) so the hooks-before-return guard stays green:
 /// the two bodies live in their own components and each runs its own
 /// hooks unconditionally.
 // SPEC-14.4.2: the contact-vs-staff body choice happens before any hook
@@ -390,11 +390,11 @@ pub fn DashboardPage() -> Element {
 /// hook here fires unconditionally on the staff plane.
 #[component]
 fn StaffDashboardBody() -> Element {
-    // MAPPS-351: the dashboard report is this page's PRIMARY resource. All
+    // The dashboard report is this page's PRIMARY resource. All
     // four loads go through `use_remote_resource`, which (a) preserves a
     // failed fetch instead of swallowing it to an empty default, and (b)
     // subscribes to the server-reachable flag so every resource
-    // auto-refetches the instant the MAPPS-333 recovery poll flips the
+    // auto-refetches the instant the recovery poll flips the
     // server back. If the primary is `Unavailable` (failed while the server
     // is down) we render the honest ContentUnavailable body instead of an
     // empty, misleading dashboard. (These hooks run unconditionally and in
@@ -404,7 +404,7 @@ fn StaffDashboardBody() -> Element {
     let report_data = crate::hooks::use_remote_resource(|| async {
         crate::hooks::fetch::api::get_authed::<DashboardReport>("/reports/dashboard").await
     });
-    // MAPPS-543: each of these three read the server's default 25 rows and
+    // Each of these three read the server's default 25 rows and
     // treated them as the whole table, so a tenant past 25 got a quietly wrong
     // KPI rather than an absent one. Each is now asked for what its tile
     // actually needs, which is a different answer in all three cases.
@@ -445,7 +445,7 @@ fn StaffDashboardBody() -> Element {
     })
     .value_or_default();
 
-    // MAPPS-366: set the tab title unconditionally, BEFORE the unavailable
+    // Set the tab title unconditionally, BEFORE the unavailable
     // early return (rules of hooks). The persistent AppShell reads it.
     use_page_title("Dashboard");
     if report_data.is_unavailable() {
@@ -454,7 +454,7 @@ fn StaffDashboardBody() -> Element {
             crate::components::ContentUnavailable { title: "Dashboard".to_string(), show_dashboard_link: false }
         };
     }
-    // MAPPS-404: capture the loading state before value_or_default() consumes
+    // Capture the loading state before value_or_default() consumes
     // the resource, so the body below can gate on the primary report's first
     // fetch and show a skeleton instead of zeroed stats / empty tables.
     // SPEC-14.4.6: loading state captured before the resource value is read.
@@ -485,7 +485,7 @@ fn StaffDashboardBody() -> Element {
         PageHeader {
             title: "Dashboard",
             subtitle: "Welcome back! Here's what's happening today.",
-                // MAPPS-256: entry point into the full-screen TV view,
+                // Entry point into the full-screen TV view,
                 // shown only when the user has enabled it in settings.
                 actions: rsx! {
                     if crate::hooks::tv_view::is_enabled() {
@@ -499,7 +499,7 @@ fn StaffDashboardBody() -> Element {
             }
 
             if is_loading {
-                // MAPPS-404: while the primary dashboard report is still
+                // While the primary dashboard report is still
                 // loading, show a shape-matching skeleton (stat-row + content
                 // cards) instead of zeroed StatCards ("0") and empty
                 // "No ... yet." tables that then pop to real data once the
@@ -567,7 +567,7 @@ fn StaffDashboardBody() -> Element {
                         }
                         TableBody {
                             if recent_tickets.is_empty() {
-                                // MAPPS-388: centered across the table.
+                                // Centered across the table.
                                 TableEmptyRow { columns: 3, class: "text-subtle italic", "No tickets yet." }
                             } else {
                                 for t in recent_tickets.iter() {
@@ -656,7 +656,7 @@ fn StaffDashboardBody() -> Element {
                         }
                         TableBody {
                             if recent_time.is_empty() {
-                                // MAPPS-388: centered across the table.
+                                // Centered across the table.
                                 TableEmptyRow { columns: 3, class: "text-subtle italic", "No time logged yet." }
                             } else {
                                 for e in recent_time.iter() {
@@ -687,7 +687,7 @@ fn StaffDashboardBody() -> Element {
 }
 
 // ============================================================================
-// MAPPS-256: full-screen, team-scoped wall-monitor "TV view".
+// Full-screen, team-scoped wall-monitor "TV view".
 // ============================================================================
 
 /// Empty dispatch payload used as the loading / error fallback so the
@@ -706,12 +706,12 @@ fn short_id(id: &uuid::Uuid) -> String {
     id.to_string().chars().take(8).collect()
 }
 
-/// Full-screen team-scoped TV view for wall monitors (MAPPS-256).
+/// Full-screen team-scoped TV view for wall monitors.
 ///
 /// Renders WITHOUT `AppLayout`: a bare full-bleed container with the
 /// essential board (today's technician appointments + open ticket
 /// status), no `TopBar` / `Sidebar` / banners / `ToastRoot` and no action
-/// buttons. Data is team-scoped via the PMS-406 parameters: the ticket
+/// buttons. Data is team-scoped via query parameters: the ticket
 /// list uses `?team_id=<uuid>` when a single team is pinned in settings,
 /// otherwise the server-resolved `?my_teams=true` union, so the board
 /// never shows tickets outside the viewer's team(s). The KPI aggregate
@@ -722,7 +722,7 @@ fn short_id(id: &uuid::Uuid) -> String {
 // SPEC-14.4.9: team-scoped board; SPEC-14.4.10: 30s auto-refresh tick.
 #[component]
 pub fn DashboardTvPage() -> Element {
-    // MAPPS-939: resolve once for the whole appointment list, not once per
+    // Resolve once for the whole appointment list, not once per
     // row's start/end time cells.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
@@ -751,7 +751,7 @@ pub fn DashboardTvPage() -> Element {
     // Empty string = the "my teams" union; a uuid = that single team.
     let team = crate::hooks::tv_view::selected_team();
 
-    // Tickets, team-scoped (PMS-406). `my_teams=true` resolves the
+    // Tickets, team-scoped. `my_teams=true` resolves the
     // caller's teams server-side so no other team's tickets are shipped.
     let tickets_resource = {
         let team = team.clone();
@@ -776,7 +776,7 @@ pub fn DashboardTvPage() -> Element {
     };
 
     // KPI aggregate. Team-scoped only when a single team is pinned. Goes
-    // through `use_remote_resource` (MAPPS-840) so a failed fetch is kept
+    // through `use_remote_resource` so a failed fetch is kept
     // as an explicit `Unavailable` state instead of collapsing straight to
     // an all-zero report: an all-zero row is also what a quiet tenant
     // looks like, so "loaded, zero breaches" and "failed to load" must
@@ -841,7 +841,7 @@ pub fn DashboardTvPage() -> Element {
 
     // Technician names. Gated to Admin / Manager server-side (the roster
     // cache attempts the fetch regardless; a non-privileged viewer just gets
-    // an empty cached roster back). MAPPS-860: shared roster cache, not a
+    // an empty cached roster back). Shared roster cache, not a
     // per-page fetch re-run on every kiosk auto-refresh tick.
     // SPEC-14.4.9: roster lookup is gated server-side; a non-privileged
     // viewer's cached roster comes back empty rather than erroring.
@@ -858,7 +858,7 @@ pub fn DashboardTvPage() -> Element {
         .unwrap_or_else(empty_dispatch);
     let users = users_resource.read_unchecked().clone().unwrap_or_default();
 
-    // MAPPS-1063: a roster user with no server-side name still gets a map
+    // A roster user with no server-side name still gets a map
     // entry, but we log the "Unknown" substitution so it is findable. The
     // appointments table's cell wiring handles the different case (an id
     // that is NOT in the roster at all).
@@ -893,7 +893,7 @@ pub fn DashboardTvPage() -> Element {
     appointments.sort_by_key(|a| a.start_time);
 
     rsx! {
-        // Canonical kiosk shell (MAPPS-800): no AppLayout, so no TopBar /
+        // Canonical kiosk shell: no AppLayout, so no TopBar /
         // Sidebar / banners / ToastRoot mount above it. `BigLayout` supplies
         // the full-bleed shell, title strip, and live clock that every other
         // `/big/*` route uses, instead of a hand-rolled full-viewport div.
@@ -1059,7 +1059,7 @@ fn short_id_str(id: &str) -> String {
     id.chars().take(8).collect()
 }
 
-/// TV board KPI strip (MAPPS-840). A separate component so the "don't show
+/// TV board KPI strip. A separate component so the "don't show
 /// zero on a failed load" rule is unit-testable via `dioxus_ssr` without
 /// standing up `DashboardTvPage`'s resources. When `sla_unavailable` is set
 /// (the `/reports/dashboard` fetch failed) the SLA tiles render an explicit
@@ -1104,7 +1104,7 @@ fn TvKpiStrip(
 }
 
 // ============================================================================
-// MAPPS-604: pure-function tests for the contact-dashboard classifiers.
+// Pure-function tests for the contact-dashboard classifiers.
 // ============================================================================
 
 #[cfg(test)]
@@ -1159,7 +1159,7 @@ mod contact_dashboard_tests {
 }
 
 // ============================================================================
-// MAPPS-840: the TV board must not show "0" SLA breaches when its data
+// The TV board must not show "0" SLA breaches when its data
 // fetch failed.
 // ============================================================================
 
@@ -1203,7 +1203,7 @@ mod tv_kpi_strip_tests {
     }
 
     /// A successful load with genuinely zero breaches renders the real 0,
-    /// unchanged from before MAPPS-840.
+    /// unchanged by the failed-load handling.
     #[test]
     fn successful_load_with_zero_breaches_shows_the_real_zero() {
         let out = render(TvKpiStripProps {

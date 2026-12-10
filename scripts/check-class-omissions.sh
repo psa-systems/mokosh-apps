@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-446 guards: three class omissions, each one word away from the class
+# Guards: three class omissions, each one word away from the class
 # every sibling site already uses, and none of them visible in the default
 # theme. That is why they are enforced rather than reviewed.
 #
@@ -91,7 +91,7 @@ cell_out=$(
   find src -name '*.rs' -print0 | xargs -0 awk -v colour="$colour" '
     /TableCell \{[ \t]*$/ { cell = 1; next }
     cell {
-      # MAPPS-569: a name cell may now carry attributes before its children -
+      # A name cell may now carry attributes before its children -
       # `onactivate` makes the cell the row keyboard path - so skip comment and
       # attribute lines rather than testing only the line immediately after
       # `TableCell {`. Without this the guard silently stopped seeing twelve of

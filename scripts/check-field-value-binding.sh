@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-585 guard: a form field's value is an attribute, never a child.
+# Guard: a form field's value is an attribute, never a child.
 #
 # `Textarea` rendered its value as the text child of `<textarea>`:
 #
@@ -17,7 +17,7 @@
 # the author typed a character - which, in an editor, is always. Worse than
 # silent: the transform landed in the signal, so the preview showed it, and the
 # next keystroke sent the stale DOM text back up through `oninput` and overwrote
-# it. Verified in a browser before and after; see MAPPS-585.
+# it. Verified in a browser before and after.
 #
 # What fails: a `textarea { ... }` element in the shared form components whose
 # value is passed as a trailing string child, or one with no `value:` attribute
@@ -127,5 +127,5 @@ fi
 echo
 echo "A textarea's text child is its DEFAULT value: once the user types, writing"
 echo "it changes textContent and nothing visible. Pass \`value: \"{...}\"\` instead,"
-echo "the way Input does. MAPPS-585."
+echo "the way Input does."
 exit 1

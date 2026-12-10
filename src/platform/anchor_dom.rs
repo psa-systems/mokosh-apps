@@ -1,4 +1,4 @@
-//! Inline comments in the rendered article: the DOM half (MAPPS-744).
+//! Inline comments in the rendered article: the DOM half.
 //!
 //! `utils::anchor` decides WHERE a quote is, as `char` ranges over the
 //! rendered text. This module is everything that touches the document to
@@ -111,7 +111,7 @@ pub fn clear_highlights(container_id: &str) {
 // SPEC-3.30.4, SPEC-3.30.5, SPEC-3.30.13: applied after the sanitizer, so no attribute must survive it.
 pub fn apply_highlights(container_id: &str, specs: &[MarkSpec]) {
     use wasm_bindgen::JsCast;
-    // MAPPS-1236: every early return below leaves the article with fewer
+    // Every early return below leaves the article with fewer
     // marks than it has comments and nothing else says so, so each one logs.
     let Some(root) = container(container_id) else {
         tracing::warn!("no #{container_id} to highlight inline comments in");
@@ -270,7 +270,7 @@ pub fn clear_selection() {
 /// Report the owners of any mark the reader activates, by click or by
 /// Enter / Space while it is focused. One delegated listener per
 /// container, installed once (a flag on the element says so). The
-/// callback is an `EventHandler` for the MAPPS-586 reason.
+/// callback is an `EventHandler` because a raw DOM listener has no dioxus scope.
 #[cfg(target_arch = "wasm32")]
 pub fn watch_mark_activation(
     container_id: &str,
@@ -313,7 +313,7 @@ pub fn watch_mark_activation(
             on_open.call(ids);
         }
     }) as Box<dyn FnMut(web_sys::KeyboardEvent)>);
-    // MAPPS-1236: the marker above is set before either listener exists. If
+    // The marker above is set before either listener exists. If
     // attaching fails, clear it and say so, as `clipboard.rs` does, or every
     // later install returns early and the marks stay dead for the page's
     // lifetime with nothing in the console.
@@ -421,7 +421,7 @@ pub fn apply_highlights(container_id: &str, specs: &[MarkSpec]) {
             .collect::<Vec<_>>(),
     )
     .unwrap_or_else(|e| {
-        // MAPPS-1236: `[]` draws no marks at all; say why.
+        // `[]` draws no marks at all; say why.
         tracing::error!("could not serialise the inline comment marks: {e}");
         "[]".to_string()
     });
@@ -482,7 +482,7 @@ pub async fn mark_positions(container_id: &str) -> Vec<MarkPosition> {
                 })
                 .collect()
         })
-        // MAPPS-1236: an empty answer hides every margin card, so the reason
+        // An empty answer hides every margin card, so the reason
         // has to reach the log.
         .inspect_err(|e| tracing::warn!("mark positions read failed on the desktop: {e}"))
         .unwrap_or_default()
@@ -569,7 +569,7 @@ pub fn focus_mark(container_id: &str, comment_id: &str) {
     ));
 }
 
-/// MAPPS-1236: the failure paths that used to be silent. Pinned in source,
+/// The failure paths that used to be silent. Pinned in source,
 /// since each needs a DOM or a webview to drive.
 #[cfg(test)]
 mod failure_logging_tests {

@@ -1,10 +1,10 @@
-//! The payables ledger (MAPPS-1157, server MAPPS-1100 Phases B and 2).
+//! The payables ledger.
 //!
 //! A bill is what the MSP owes a vendor: the opposite direction from an
 //! invoice, with its own lifecycle (`draft -> approved -> paid`, or
 //! `void`). The server has carried the whole thing since Phase B and
 //! nothing called it, so no bill could be entered, and the delegation
-//! MAPPS-1155 shipped could not be exercised by a human at all.
+//! the delegation feature shipped could not be exercised by a human at all.
 //!
 //! # Minor units, not decimal strings
 //!
@@ -26,12 +26,12 @@
 //!
 //! Approve and void are the two status transitions the server mounts.
 //! `paid` is reached by recording payments (`POST /bills/{id}/payments`,
-//! MAPPS-1166) until nothing remains, never by a button of its own. A bill
+//! until nothing remains, never by a button of its own. A bill
 //! cannot be edited after creation, so the page offers no Edit.
 
 use std::collections::HashMap;
 
-/// MAPPS-1230: the vendor a bill names, as shown, plus why when it is the
+/// The vendor a bill names, as shown, plus why when it is the
 /// placeholder. "Unknown vendor" alone said nothing about whether the vendor
 /// was deleted or the vendor list never loaded; the reason goes on the
 /// placeholder where the person can read it.
@@ -94,7 +94,7 @@ pub struct RemoteBill {
     pub status: String,
     #[serde(default)]
     pub notes: Option<String>,
-    /// MAPPS-1155: who holds this bill, when it was delegated.
+    /// Who holds this bill, when it was delegated.
     #[serde(default)]
     pub external_provider: Option<String>,
     #[serde(default)]
@@ -119,8 +119,8 @@ struct RemoteBillLine {
 }
 
 /// `BillWithLines`, which the server FLATTENS: the bill's own fields sit
-/// at the top level with `lines` beside them, not under a `bill` key
-/// (MAPPS-1164). Without the flatten here the whole response fails to
+/// at the top level with `lines` beside them, not under a `bill` key.
+/// Without the flatten here the whole response fails to
 /// deserialise and the detail page renders its skeleton forever.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct RemoteBillWithLines {
@@ -137,7 +137,7 @@ struct NamedRow {
     name: String,
 }
 
-/// One row of `GET /bills/{id}/payments` (PMS-1536, MAPPS-1166). The
+/// One row of `GET /bills/{id}/payments`. The
 /// method is validated server-side against the CHECK set
 /// (`check`, `credit_card`, `ach`, `wire`, `cash`, `other`), so the SPA
 /// renders whatever came rather than branching on the string.
@@ -156,8 +156,7 @@ pub(crate) struct RemoteBillPayment {
     pub notes: Option<String>,
 }
 
-/// The list path for a page, a status and a search (MAPPS-1167, server
-/// PMS-1539).
+/// The list path for a page, a status and a search.
 ///
 /// Each filter is sent only when it is set: the server reads `status` and
 /// `q` and ignores neither, so a `status=` or `q=` left on every URL would
@@ -242,7 +241,7 @@ fn scaled_from_str(raw: &str, places: u32) -> Option<i64> {
 }
 
 /// The four statuses the server's CHECK allows, with the label the picker
-/// shows (MAPPS-1167).
+/// shows.
 ///
 /// One list rather than a second copy inside the `Select`: a test asserts
 /// `status_badge` gives each of these its own label, so the filter and the
@@ -287,8 +286,8 @@ pub(crate) fn can_void(status: &str) -> bool {
     status == "draft" || status == "approved"
 }
 
-/// A payment can be recorded only on an `approved` bill (MAPPS-1166, server
-/// PMS-1536). A part-paid bill stays `approved` so this covers both the
+/// A payment can be recorded only on an `approved` bill.
+/// A part-paid bill stays `approved` so this covers both the
 /// first-time and the top-up cases; the server returns the remaining
 /// balance in the refusal message when an amount is over, so the UI shows
 /// the server's message rather than hiding the button.
@@ -299,7 +298,7 @@ pub(crate) fn can_record_payment(status: &str) -> bool {
 
 /// The payment methods `bill_payments.payment_method` CHECK accepts. In
 /// one place so the modal's picker and `check-ui-copy` guards read the
-/// same list the server validates against (PMS-1536).
+/// same list the server validates against.
 pub(crate) const BILL_PAYMENT_METHODS: &[(&str, &str)] = &[
     // SPEC-10.31.8
     ("check", "Check"),
@@ -338,13 +337,13 @@ fn BillListBody() -> Element {
     let current_page = (*page.read()).max(1);
     let status_text = status.read().clone();
     let search_text = search.read().clone();
-    // MAPPS-931: debounce the search so a burst of keystrokes fires one
+    // Debounce the search so a burst of keystrokes fires one
     // refetch per pause rather than one per keystroke.
     // SPEC-10.30.4
     let search_debounced = crate::hooks::use_debounced_signal(search, 300);
     let mut resource = use_resource(move || {
         // Read inside the closure so the resource subscribes to the page
-        // and the filters itself (MAPPS-847).
+        // and the filters itself.
         let path = list_path(
             (*page.read()).max(1),
             &status.read(),
@@ -522,7 +521,7 @@ fn BillListBody() -> Element {
                                         },
                                         TableCell {
                                             // SPEC-10.30.9
-                                            // MAPPS-569: the row navigates, so this cell is the
+                                            // The row navigates, so this cell is the
                                             // keyboard path.
                                             onactivate: move |_| {
                                                 navigator.push(Route::BillDetail { id: id.to_string() });
@@ -810,7 +809,7 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
                     // SPEC-10.32.11
                     Ok(_) => onsaved.call(()),
                     // The delegated path refuses an unmapped vendor and an
-                    // unmapped expense category by name (MAPPS-1155), and
+                    // unmapped expense category by name, and
                     // that message names the page that fixes it, so it is
                     // shown as it came rather than summarised.
                     Err(err) => error.set(format!("Could not create the bill: {err}")),
@@ -1059,7 +1058,7 @@ fn BillDetailBody(id: String) -> Element {
     let error = use_signal(String::new);
     let busy = use_signal(|| false);
     let mut confirm_void = use_signal(|| false);
-    // MAPPS-1166: Record-a-payment modal state; mutated from the button
+    // Record-a-payment modal state; mutated from the button
     // and the modal's own on-saved callback, which refetches both the
     // bill (its `status` and `paid_minor` may have moved) and the
     // payments list.
@@ -1075,7 +1074,7 @@ fn BillDetailBody(id: String) -> Element {
             .ok()
     }));
 
-    // MAPPS-1166: payment rows beside the lines. A refetch happens when
+    // Payment rows beside the lines. A refetch happens when
     // the Record-a-payment modal saves; otherwise this is a one-shot read
     // per visit, like the lines are.
     let mut payments = use_resource(use_reactive(&bill_id, |bill_id| async move {
@@ -1105,7 +1104,7 @@ fn BillDetailBody(id: String) -> Element {
     });
 
     let snap = resource.read_unchecked().clone();
-    // MAPPS-1230: a failed load is `Some(None)`; folding it into `None` left
+    // A failed load is `Some(None)`; folding it into `None` left
     // the page on the skeleton for good.
     let load_failed = matches!(snap, Some(None));
     let data = snap.as_ref().and_then(|o| o.as_ref()).cloned();
@@ -1322,7 +1321,7 @@ fn BillDetailBody(id: String) -> Element {
                         }
                     }
 
-                    // MAPPS-1166: what has been paid, mirroring the invoice-
+                    // What has been paid, mirroring the invoice-
                     // side's payments table. Rendered whenever payments
                     // exist; a bill the MSP has not paid yet shows nothing
                     // here, which is the common case.
@@ -1352,7 +1351,7 @@ fn BillDetailBody(id: String) -> Element {
 #[component]
 fn PaymentsCard(payments_handle: Resource<Option<Vec<RemoteBillPayment>>>) -> Element {
     let snap = payments_handle.read_unchecked().clone();
-    // MAPPS-1230: a failed read rendered nothing, so a bill with payments
+    // A failed read rendered nothing, so a bill with payments
     // looked unpaid. Say it could not be loaded instead.
     if matches!(snap, Some(None)) {
         return rsx! {
@@ -1664,7 +1663,7 @@ mod tests {
     }
 
     /// The detail response is flattened, and this type has to read it
-    /// (MAPPS-1164).
+    /// (not nested under a `bill` key).
     ///
     /// A fixture in the server's actual shape rather than a round trip
     /// through our own `Serialize`: the bug was a client struct that
@@ -1727,7 +1726,7 @@ mod tests {
         });
         assert!(
             serde_json::from_value::<RemoteBillWithLines>(nested).is_err(),
-            "a `bill` key is the shape MAPPS-1164 removed"
+            "a `bill` key is the shape that was removed"
         );
     }
 
@@ -1787,7 +1786,7 @@ mod tests {
         assert!(!can_void("void"));
     }
 
-    /// MAPPS-1166 / PMS-1536: Record-a-payment is offered only on
+    /// Record-a-payment is offered only on
     /// `approved`. The server refuses `draft`, `void`, and `paid` for
     /// their own reasons; a part-paid bill stays `approved` so this one
     /// rule covers both the first payment and the top-up.
@@ -1800,7 +1799,7 @@ mod tests {
         assert!(!can_record_payment("unknown"));
     }
 
-    /// MAPPS-1166 / PMS-1536: the method list the modal picker exposes is
+    /// The method list the modal picker exposes is
     /// exactly the server's `bill_payments.payment_method` CHECK set. A
     /// value outside it is a 400 the service names a bad method; keep the
     /// two lists aligned here rather than discovering it at submit time.
@@ -1903,15 +1902,15 @@ mod tests {
     }
 }
 
-/// MAPPS-1230: the bills findings from the specification pass.
+/// The bills findings from the specification pass.
 #[cfg(test)]
-mod mapps1230_bill_tests {
+mod bill_finding_tests {
     use super::vendor_label;
     use std::collections::HashMap;
 
     fn head() -> &'static str {
         let src = include_str!("bills.rs");
-        &src[..src.find("mod mapps1230_bill_tests").expect("this module")]
+        &src[..src.find("mod bill_finding_tests").expect("this module")]
     }
 
     /// A failed bill load kept the skeleton up for good.

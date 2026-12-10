@@ -1,14 +1,14 @@
-//! PMS-472 + PMS-487: view + edit surfaces for saved dashboards.
+//! View + edit surfaces for saved dashboards.
 //!
-//! PMS-472 introduced the read-only render pipeline: layout JSONB ->
+//! The read-only render pipeline: layout JSONB ->
 //! typed `DashboardLayout` -> CSS-grid placement of widget cards.
 //!
-//! PMS-487 layers the editor (toggle, per-widget grid-coord inputs,
+//! The editor (toggle, per-widget grid-coord inputs,
 //! add-from-catalog, save round-trip through `PATCH /dashboards/{id}`)
 //! and replaces the placeholder bodies with real data fetches against
 //! existing PSA endpoints. The editor uses number inputs rather than
-//! drag-and-drop to avoid a heavy dnd dependency for the v1; PMS-487
-//! AC explicitly accepts this shape.
+//! drag-and-drop to avoid a heavy dnd dependency for the v1; the
+//! acceptance criteria explicitly accept this shape.
 
 use chrono::{Datelike, Duration, Utc, Weekday};
 use dioxus::prelude::*;
@@ -57,7 +57,7 @@ fn default_grid_span() -> u32 {
     4
 }
 
-// MAPPS-357: `Default` is required so this row can back a
+// `Default` is required so this row can back a
 // `use_remote_resource::<SavedDashboardRow>` (the hook's `T: Default` bound);
 // the default row is only ever produced for a non-outage failure the hook
 // degrades to `Ready(default)`, never rendered as real content.
@@ -122,12 +122,12 @@ pub fn catalog_lookup(key: &str) -> Option<&'static WidgetCatalogEntry> {
 #[component]
 pub fn SavedDashboardViewPage(id: String) -> Element {
     let version = use_signal(|| 0u32);
-    // MAPPS-357: computed once in the body (a plain reactive flag read) so the
+    // Computed once in the body (a plain reactive flag read) so the
     // editor's Save re-enables itself on reconnect. Read before any early
     // return, per the rules of hooks.
     let can_mutate = crate::hooks::use_can_mutate();
     let id_for_fetch = id.clone();
-    // MAPPS-357: the saved dashboard row is this page's PRIMARY resource - if
+    // The saved dashboard row is this page's PRIMARY resource - if
     // it fails to load, there is nothing meaningful to render. Move to
     // `use_remote_resource` so an outage surfaces the honest unavailable state
     // instead of a perpetual "Loading…". The fetcher returns the raw
@@ -142,7 +142,7 @@ pub fn SavedDashboardViewPage(id: String) -> Element {
                 .await
         }
     });
-    // MAPPS-366: set the tab title (the saved dashboard's name once loaded)
+    // Set the tab title (the saved dashboard's name once loaded)
     // unconditionally, BEFORE the unavailable early return, per the rules of
     // hooks. The persistent AppShell reads it.
     let title = row_resource
@@ -168,8 +168,8 @@ pub fn SavedDashboardViewPage(id: String) -> Element {
             None => rsx! {
                 PageHeader {
                     // The same trail as the loaded branch, so the crumbs do not
-                    // appear a beat after the header (PMS-1339 is partly about
-                    // exactly that kind of reflow).
+                    // appear a beat after the header (that is exactly the
+                    // kind of reflow to avoid).
                     title: "Dashboard".to_string(),
                     subtitle: "Loading…".to_string(),
                     breadcrumbs: rsx! {
@@ -195,11 +195,11 @@ pub fn SavedDashboardViewPage(id: String) -> Element {
 /// `/dashboard` entrypoint. Hits `/dashboards/default` first so a user
 /// who pinned a saved layout lands on it; absence of a pinned row
 /// renders the v1 hardcoded dashboard as the fallback.
-/// MAPPS-604: a contact-plane session has no `/dashboards/*` surface
+/// A contact-plane session has no `/dashboards/*` surface
 /// (those are staff-scoped saved layouts). Dispatch to the staff body
 /// or short-circuit to the hardcoded `DashboardPage` (which itself
 /// branches to the contact-summary path) BEFORE any hook fires, so
-/// MAPPS-602 (hooks-before-return guard) stays green: the staff body
+/// the hooks-before-return guard stays green: the staff body
 /// lives in its own component and runs its hooks unconditionally.
 // SPEC-14.4.21: /dashboard resolves to a pinned saved dashboard, or the
 // hardcoded dashboard if the caller has none pinned.
@@ -216,7 +216,7 @@ pub fn DefaultDashboardPage() -> Element {
 
 #[component]
 fn StaffDefaultDashboardBody() -> Element {
-    // MAPPS-357: the pinned-default lookup is this page's PRIMARY resource.
+    // The pinned-default lookup is this page's PRIMARY resource.
     // On an outage the old `.ok().flatten()` collapsed a failed fetch to
     // `None`, which silently fell through to the hardcoded dashboard and hid
     // the outage as "no pin". `use_remote_resource` keeps the failure so we
@@ -226,7 +226,7 @@ fn StaffDefaultDashboardBody() -> Element {
         crate::hooks::fetch::api::get_authed::<Option<SavedDashboardRow>>("/dashboards/default")
             .await
     });
-    // MAPPS-366: set the tab title unconditionally, BEFORE the unavailable
+    // Set the tab title unconditionally, BEFORE the unavailable
     // early return (rules of hooks). A pinned dashboard shows its own name; the
     // hardcoded fallback (None branch -> DashboardPage) sets "Dashboard" itself.
     let title = default_resource
@@ -337,7 +337,7 @@ fn render_with_editor(d: SavedDashboardRow, mut version: Signal<u32>, can_mutate
                 // Cancel only resets the in-memory draft (no server call), so
                 // it stays enabled while down; only Save writes to the server.
                 Button { variant: ButtonVariant::Secondary, onclick: on_cancel, "Cancel" }
-                // MAPPS-357: Save is the only control that writes to the server
+                // Save is the only control that writes to the server
                 // (PATCH /dashboards/{id}); block it while the server is
                 // unreachable so the click cannot silently fail.
                 Button {
@@ -355,7 +355,7 @@ fn render_with_editor(d: SavedDashboardRow, mut version: Signal<u32>, can_mutate
         }
     };
 
-    // PMS-1339: the trail this screen never had.
+    // The trail this screen never had.
     let crumbs = vec![
         crate::components::BreadcrumbItem {
             label: "Dashboards".to_string(),
@@ -376,7 +376,7 @@ fn render_with_editor(d: SavedDashboardRow, mut version: Signal<u32>, can_mutate
             },
         }
         if *editing.read() {
-            // MAPPS-357: the add-widget buttons, the per-widget coord inputs,
+            // The add-widget buttons, the per-widget coord inputs,
             // and Remove all mutate the in-memory `draft` only (never the
             // server); they are persisted solely by the disabled Save, so they
             // stay enabled while down - mirroring invitations.rs, where the invite
@@ -444,7 +444,7 @@ fn render_widget_cell(w: &WidgetSpec, idx: usize) -> Element {
     // SPEC-14.4.22: an unrecognized widget_key still renders, as a
     // placeholder, instead of blank-screening the page.
     let title = entry.map(|e| e.title).unwrap_or_else(|| {
-        // MAPPS-1063: a widget_key the catalog does not know is an
+        // A widget_key the catalog does not know is an
         // unresolved reference, not a legitimately-blank widget. Log
         // it via the string-keyed sibling of `unresolved`.
         let _ = crate::utils::unresolved_by_key(
@@ -600,7 +600,7 @@ fn grid_style(w: &WidgetSpec) -> String {
 
 // ---------------------------------------------------------------------------
 // Per-widget components. Each hits one tiny existing endpoint through
-// `use_remote_resource` (MAPPS-785) so a request in flight, a failed fetch,
+// `use_remote_resource` so a request in flight, a failed fetch,
 // and a genuinely empty result render as three distinct states instead of
 // the identical zero a bare `use_resource` + `.ok().unwrap_or_default()`
 // produced for all three.
@@ -657,10 +657,10 @@ fn WidgetTicketsByStatus() -> Element {
 
 #[component]
 fn WidgetTimeThisWeek() -> Element {
-    // MAPPS-984: one request to `/time-entries/summary?date_from=<monday>` for
+    // One request to `/time-entries/summary?date_from=<monday>` for
     // the sum the tile prints, rather than paging the whole week's rows and
     // adding them client-side. The old paginating loop could issue up to 100
-    // round trips to answer "one number"; MAPPS-842's recurrence guard (below
+    // round trips to answer "one number"; the paging recurrence guard (below
     // in the test module) is kept but keyed on the summary endpoint. Named
     // without the symbol the guard greps for so the test's substring check
     // does not trip on the historical reference.
@@ -728,10 +728,10 @@ struct InvoiceSummaryLite {
 
 #[component]
 fn WidgetOpenInvoices() -> Element {
-    // MAPPS-984 (closes MAPPS-842's follow-up): one request to
+    // One request to
     // `/invoices/summary?status=sent` returns the count and the summed balance
     // directly, so the widget no longer pages the whole filtered collection to
-    // derive the two numbers it prints. The MAPPS-842 recurrence guard below
+    // derive the two numbers it prints. The paging recurrence guard below
     // is kept but keyed on the summary endpoint.
     // SPEC-14.4.30: backed by the server-side summary aggregate.
     let summary = crate::hooks::use_remote_resource(|| async {
@@ -767,7 +767,7 @@ struct AuditEntryLite {
 
 #[component]
 fn WidgetRecentAuditLog() -> Element {
-    // MAPPS-939: resolve once for the whole row list, not once per row.
+    // Resolve once for the whole row list, not once per row.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     // SPEC-14.4.30: fixed first-page, 5-row request.
@@ -854,12 +854,12 @@ mod open_invoices_tests {
         after[..after.find("\nfn ").unwrap_or(after.len())].to_string()
     }
 
-    /// MAPPS-842 recurrence guard, repointed by MAPPS-984: `WidgetOpenInvoices`
+    /// Paging recurrence guard: `WidgetOpenInvoices`
     /// now reads the server-side aggregate at `/invoices/summary` instead of
     /// paging every row to derive the count and sum. The two historic
     /// regressions this guard watches for are both still blocked: a page of
-    /// `/invoices` presented as the whole set (the MAPPS-842 bug), and a bare
-    /// `get_all_authed` loop (the follow-up this ticket replaces).
+    /// `/invoices` presented as the whole set (the original bug), and a bare
+    /// `get_all_authed` loop (which the summary endpoint replaced).
     #[test]
     fn widget_open_invoices_reads_the_summary_endpoint() {
         let body = widget_body("WidgetOpenInvoices");
@@ -869,7 +869,7 @@ mod open_invoices_tests {
         );
         assert!(
             !body.contains("get_all_authed"),
-            "the paging loop is what MAPPS-984 removes; reintroducing it \
+            "the paging loop is what the summary endpoint removes; reintroducing it \
              defeats the summary endpoint: {body}"
         );
         assert!(
@@ -889,7 +889,7 @@ mod open_invoices_tests {
         );
         assert!(
             !body.contains("get_all_authed"),
-            "the paging loop is what MAPPS-984 removes: {body}"
+            "the paging loop is what the summary endpoint removes: {body}"
         );
     }
 }

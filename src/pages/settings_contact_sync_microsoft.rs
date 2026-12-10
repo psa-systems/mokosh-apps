@@ -1,7 +1,6 @@
-//! Settings > Integrations > Microsoft 365 Contacts (MAPPS-1124, server
-//! MAPPS-1101).
+//! Settings > Integrations > Microsoft 365 Contacts.
 //!
-//! The third contact-sync card. MAPPS-1101 shipped the whole server side (the
+//! The third contact-sync card. The server shipped the whole server side (the
 //! Graph client, the Entra consent round trip, the provider in `SUPPORTED`,
 //! the sync dispatch) and no surface in this app, so an admin could not start
 //! the flow and the URL `contact_sync::runs` builds for a Microsoft run
@@ -19,7 +18,7 @@
 //!
 //! # Two switches, and the one a tenant cannot touch
 //!
-//! `microsoft_enabled` is the organization's own switch (server PMS-1512) and
+//! `microsoft_enabled` is the organization's own switch and
 //! is editable here. `microsoft_configured` says whether the deployment's host
 //! holds an Entra ID client at all; a tenant cannot do anything about that, so
 //! the card says the integration is unavailable rather than offering a Connect
@@ -44,7 +43,7 @@ use crate::Route;
 // are the full set of endpoints this page calls.
 const STATUS_PATH: &str = "/integrations/contact-sync";
 
-/// The tenant switch for this integration (server PMS-1512).
+/// The tenant switch for this integration.
 // SPEC-8.3.1: tenant setting under category "integrations".
 const SETTING_CATEGORY: &str = "integrations";
 const SETTING_KEY: &str = "microsoft_contacts_enabled";
@@ -53,7 +52,7 @@ const SETTING_KEY: &str = "microsoft_contacts_enabled";
 const POLL_MS: u32 = 3_000;
 
 /// What the admin is agreeing to before they leave for Microsoft's consent
-/// screen (the PSA-70 K shape, Microsoft's version).
+/// screen (the consent block, Microsoft's version).
 ///
 /// Said before the redirect and not after, because the consent screen is where
 /// a customer's directory starts moving into a shared system and the moment to
@@ -182,7 +181,7 @@ struct SettingWrite {
 
 /// `POST /integrations/contact-sync/microsoft/authorize` answers where to send
 /// the browser. The SPA navigates rather than the server redirecting, so this
-/// page can say what is about to happen first (PSA-70 K).
+/// page can say what is about to happen first.
 // SPEC-8.2.7: `authorize_url` defaults to an empty string on absence.
 #[derive(Deserialize)]
 struct AuthorizeResponse {
@@ -619,7 +618,7 @@ mod tests {
     /// A deployment with no Entra client says so, instead of offering a Connect
     /// whose only outcome is an error nobody in this organization can act on.
     ///
-    /// This is the state the Google card has had since PMS-1430 and the iCloud
+    /// This is the state the Google card also has and the iCloud
     /// card can never reach: Apple needs no deployment-level client. It is
     /// reachable here, which is why the overview had to grow
     /// `microsoft_configured` rather than the page assuming true.
@@ -721,7 +720,7 @@ mod tests {
     }
 
     /// The consent block says what is about to happen before the browser
-    /// leaves, which is the one moment it is worth saying (PSA-70 K).
+    /// leaves, which is the one moment it is worth saying.
     #[test]
     fn the_consent_block_is_said_before_the_redirect() {
         let all = CONSENT_POINTS.join(" ");

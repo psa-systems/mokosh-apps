@@ -20,11 +20,11 @@ pub struct SettingFormModalProps {
     // SPEC-5.57.4: Delete is on by default.
     #[props(default = true)]
     pub deletable: bool,
-    /// Title shown on the destructive-confirmation dialog (MAPPS-189).
+    /// Title shown on the destructive-confirmation dialog.
     // SPEC-5.57.6: default confirmation title and message.
     #[props(default = "Confirm deletion".to_string())]
     pub delete_title: String,
-    /// Message shown on the destructive-confirmation dialog (MAPPS-189).
+    /// Message shown on the destructive-confirmation dialog.
     /// Override per editor for a more specific prompt.
     #[props(default = "Are you sure you want to delete this item? This action cannot be undone.".to_string())]
     pub delete_message: String,
@@ -43,14 +43,14 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
     let is_edit = props.is_edit;
     let deletable = props.deletable;
     let deleting = props.deleting;
-    // MAPPS-1233: Save and Delete are blocked while the server is
-    // unreachable, as the list pages' create buttons are (MAPPS-357); they
+    // Save and Delete are blocked while the server is
+    // unreachable, as the list pages' create buttons are; they
     // used to stay live and fail with a banner.
     let can_mutate = crate::hooks::use_can_mutate();
     let unreachable =
         (!can_mutate).then(|| "Can't save while the server is unreachable".to_string());
 
-    // MAPPS-189: destructive deletes confirm through the styled, themed,
+    // Destructive deletes confirm through the styled, themed,
     // focus-trapped ConfirmDialog instead of the native window.confirm().
     // The footer Delete button only opens the dialog; the caller's
     // `ondelete` fires from the dialog's confirm action below.

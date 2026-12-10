@@ -1,6 +1,6 @@
-//! Complete an `@mention` while typing (MAPPS-580).
+//! Complete an `@mention` while typing.
 //!
-//! Mention *rendering* has worked since MAPPS-578: a saved `@handle` resolves
+//! Mention *rendering* already works: a saved `@handle` resolves
 //! to a person and renders as a chip. Typing one was still guesswork, because
 //! the author had to know the handle before they typed it.
 //!
@@ -74,7 +74,7 @@ pub(crate) fn active_mention_and_rows(
 
 #[component]
 pub fn MentionAutocomplete(props: MentionAutocompleteProps) -> Element {
-    // MAPPS-784: the nav is `MarkdownEditor`'s, not this popover's own. The
+    // The nav is `MarkdownEditor`'s, not this popover's own. The
     // field's `onkeydown` has to decide, on the SAME open/active state this
     // panel renders, whether a key is the popover's or the textarea's, and
     // that only works with one nav shared through context rather than two
@@ -111,7 +111,7 @@ pub fn MentionAutocomplete(props: MentionAutocompleteProps) -> Element {
                 // Anchored under the field rather than at the caret. A
                 // caret-position popover needs the field's own text metrics,
                 // which means measuring a mirror element; that is a real
-                // improvement and is noted on MAPPS-580 rather than half-built
+                // improvement and is left out rather than half-built
                 // here. Under the field, the list is always adjacent to what
                 // is being typed on a body this size.
                 class: "dropdown-panel absolute z-20 left-0 right-0 mt-1 max-h-60 overflow-y-auto",
@@ -194,7 +194,7 @@ pub fn handle_keydown(
 
 #[cfg(test)]
 mod tests {
-    /// MAPPS-580: the trigger rule is shared with the renderer, not
+    /// The trigger rule is shared with the renderer, not
     /// reimplemented here. If this component grew its own idea of what an `@`
     /// means, the editor would offer completions the renderer will not resolve.
     #[test]
@@ -212,18 +212,18 @@ mod tests {
         );
     }
 
-    /// Mentions resolve against the PMS-921 staff directory, everywhere.
+    /// Mentions resolve against the staff directory, everywhere.
     ///
     /// `/auth/users` is `RequireManager`, so reading the roster from there
     /// leaves a Technician with a 403 and no autocomplete, which is the gap
-    /// PMS-921 was filed to close for the renderer. It is also the only source
+    /// the directory endpoint was added to close for the renderer. It is also the only source
     /// that carries `handle`, which is what resolution matches on.
     ///
-    /// Pinned because this exact collision already happened once: MAPPS-580 was
+    /// Pinned because this exact collision already happened once: the autocomplete was
     /// written against `/auth/users` on a branch that predated the rename, and
     /// merging both broke `main`.
     ///
-    /// MAPPS-592 turned it from a rule three files had to keep into one they
+    /// The shared hook turned it from a rule three files had to keep into one they
     /// cannot break: there is a single fetch now, in `hooks::mentions`, and
     /// what this guards is that nobody grows another.
     #[test]

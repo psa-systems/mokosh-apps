@@ -8542,7 +8542,7 @@ mod invoice_action_availability_tests {
         assert_eq!(
             page.matches("show_credit_note.set(true)").count(),
             1,
-            "two ways to open one modal is the duplicate entry point PMS-1334 removed"
+            "two ways to open one modal is the duplicate entry point that was removed"
         );
     }
 }
@@ -9223,19 +9223,19 @@ mod pay_option_tests {
     }
 }
 
-/// the five findings from the payments, tax-rate and gateway
+/// The five findings from the payments, tax-rate and gateway
 /// specification pass. The two checks are tested directly; the rest live in
 /// resources and handlers that run only under `app`, so they are pinned as
 /// source.
 #[cfg(test)]
-mod mapps1229_tests {
+mod payment_finding_tests {
     use super::{button_label_too_long, more_than_two_decimals};
     use rust_decimal::Decimal;
     use std::str::FromStr;
 
     fn code() -> String {
         let src = include_str!("billing.rs");
-        src[..src.find("mod mapps1229_tests").expect("this module")]
+        src[..src.find("mod payment_finding_tests").expect("this module")]
             .lines()
             .map(|l| l.find("//").map_or(l, |i| &l[..i]))
             .collect::<Vec<_>>()
@@ -9322,7 +9322,7 @@ mod mapps1229_tests {
 
 /// the locked-invoice note.
 #[cfg(test)]
-mod mapps643_locked_note_tests {
+mod locked_note_tests {
     use super::locked_invoice_note;
 
     /// Every frozen state has a note, a draft has none, and each note leads
@@ -9356,7 +9356,7 @@ mod mapps643_locked_note_tests {
         let off = locked_invoice_note("written_off").expect("written_off");
         assert!(
             off.contains("recovery"),
-            "PMS-1036: a late payment is a recovery, not refused"
+            "a late payment is a recovery, not refused"
         );
         for note in [sent, partly, paid, void, off] {
             assert!(!note.contains("finalized"), "{note}");
@@ -9412,11 +9412,11 @@ mod invoice_company_move_tests {
     }
 }
 
-/// the nine findings from the invoices specification pass. The
+/// The nine findings from the invoices specification pass. The
 /// pure decisions are tested directly; the wiring that only runs under `app`
 /// with a DOM is pinned as source.
 #[cfg(test)]
-mod mapps1228_tests {
+mod invoice_finding_tests {
     use super::{
         amend_unavailable, computed_tax_amount, edit_unavailable, humanize_payment_method,
         invoice_gate, is_relay_refusal, parse_pay_amount, payment_method_label,
@@ -9425,7 +9425,7 @@ mod mapps1228_tests {
 
     fn code() -> String {
         let src = include_str!("billing.rs");
-        src[..src.find("mod mapps1228_tests").expect("this module")]
+        src[..src.find("mod invoice_finding_tests").expect("this module")]
             .lines()
             .map(|l| l.find("//").map_or(l, |i| &l[..i]))
             .collect::<Vec<_>>()

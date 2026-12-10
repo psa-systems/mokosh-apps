@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-528 per_page guard: no call site asks for a page at or above the cap.
+# per_page guard: no call site asks for a page at or above the cap.
 #
 # mokosh-server caps `per_page` at `PaginationParams::MAX_PER_PAGE` (100) and
 # CLAMPS anything larger instead of rejecting it, so a page that asked for 200

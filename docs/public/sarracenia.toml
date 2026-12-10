@@ -1,4 +1,4 @@
-# Publishes this repo's user-facing docs to docs.a8n.systems under /docs/mokosh-apps.
+# Publishes this repo's user-facing docs to docs.example.com under /docs/mokosh-apps.
 # This file sits at docs/public/ so the publish-docs workflow runs sarracenia
 # from here as the walk root; sidebar content mounts directly under the
 # "Mokosh apps" top-level entry with no intermediate layers. Everything under
@@ -10,5 +10,6 @@ include = ["**/*.md"]
 exclude = []
 
 [storefront]
-url = "https://docs.a8n.systems"
+# Placeholder: publish-docs.yml substitutes the DOCS_STOREFRONT_URL Actions variable.
+url = "https://docs.example.com"
 site = "docs"

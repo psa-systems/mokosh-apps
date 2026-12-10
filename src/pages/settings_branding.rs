@@ -1,15 +1,15 @@
-//! MAPPS-622 (mokosh-branding prompt 003 sibling): staff-side tenant
+//! Staff-side tenant
 //! branding editor at `/settings/branding`.
 //!
-//! The Company detail page carries a per-Company override editor
-//! (MAPPS-619); THIS page edits the MSP-wide defaults every Company
+//! The Company detail page carries a per-Company override editor;
+//! THIS page edits the MSP-wide defaults every Company
 //! inherits from. Uses the same shared `BrandingEditor` component in
 //! its `StaffTenant` plane variant.
 //!
 //! Load: `GET /api/v1/tenants/current` returns the full tenant DTO;
 //! we pluck `branding` out for the editor. Save: `PUT
 //! /api/v1/tenants/current` with `{"branding": {...}}` (JSONB merge
-//! server-side, matches the PMS-758 pattern). Asset uploads go
+//! server-side). Asset uploads go
 //! through the new `PUT /api/v1/tenants/current/branding/{asset}`
 //! multipart route.
 //!
@@ -31,8 +31,8 @@ use crate::Route;
 struct TenantSnippet {
     #[serde(default)]
     branding: TenantBranding,
-    /// MAPPS-651 / MAPPS-648: tier-1 of the portal enablement chain
-    /// (PMS-915). `false` here disables portals for the whole MSP;
+    /// Tier-1 of the portal enablement chain.
+    /// `false` here disables portals for the whole MSP;
     /// flipping to `true` unlocks Company-level tier-2 enablement.
     #[serde(default)]
     portal_module_enabled: bool,
@@ -40,7 +40,7 @@ struct TenantSnippet {
 
 #[component]
 pub fn SettingsBrandingPage() -> Element {
-    // MAPPS-602: every hook fires BEFORE the not-admin early return.
+    // Every hook fires BEFORE the not-admin early return.
     // Otherwise the render that takes the exit leaves the component a
     // hook short and the next render panics dioxus-core.
     // SPEC-11.36.2: hooks stay above the admin early return.
@@ -55,7 +55,7 @@ pub fn SettingsBrandingPage() -> Element {
     });
     let mut error: Signal<String> = use_signal(String::new);
     let mut saving = use_signal(|| false);
-    // MAPPS-651 / MAPPS-648: tier-1 toggle-save signals. Hoisted above
+    // Tier-1 toggle-save signals. Hoisted above
     // the not-admin early return with the rest of the hooks.
     let mut toggle_saving = use_signal(|| false);
     let mut toggle_error: Signal<String> = use_signal(String::new);
@@ -77,12 +77,12 @@ pub fn SettingsBrandingPage() -> Element {
     };
     let portal_module_enabled = matches!(&*snap, Some(Some(t)) if t.portal_module_enabled);
     let loading = (*snap).is_none();
-    // MAPPS-1234: a failed load is `Some(None)`, which used to render the
+    // A failed load is `Some(None)`, which used to render the
     // editor seeded with empty defaults and an unchecked portal toggle; a
     // save from there would overwrite the real branding.
     let load_failed = matches!(&*snap, Some(None));
 
-    // MAPPS-651 / MAPPS-648: tier-1 toggle. Save posts
+    // Tier-1 toggle. Save posts
     // `{portal_module_enabled: v}` alone so a flip does not disturb
     // any other tenant field; the server merges via the same JSONB
     // pattern the branding save uses. Refetches on success so the
@@ -150,7 +150,7 @@ pub fn SettingsBrandingPage() -> Element {
             {
                 Ok(_) => {
                     // SPEC-11.37.3
-                    // MAPPS-635 G: use the shared toast infra so the
+                    // Use the shared toast infra so the
                     // "saved" confirmation lands above the fold, not
                     // as inline text below the card that could scroll
                     // off screen.
@@ -172,7 +172,7 @@ pub fn SettingsBrandingPage() -> Element {
     rsx! {
         // SPEC-11.36.6
         div { class: "max-w-5xl mx-auto space-y-6 p-6",
-            // PMS-1338: the way out. Appearance, the TV view and every other
+            // The way out. Appearance, the TV view and every other
             // settings leaf carry this; this page did not, so the only exit was
             // browser back.
             crate::pages::settings::SettingsBreadcrumb { current: Route::SettingsBranding {} }
@@ -188,11 +188,11 @@ pub fn SettingsBrandingPage() -> Element {
             } else if load_failed {
                 ErrorBanner { "Could not load the current branding, so it cannot be edited here. Refresh the page to try again." }
             } else {
-                // MAPPS-651 / MAPPS-648: tier-1 toggle sits above the
+                // The tier-1 toggle sits above the
                 // branding editor since it gates whether the whole
                 // portal surface is reachable at all. Turning off
                 // evicts every live portal session (mirrors the
-                // MAPPS-557 tenant-suspend semantic one tier down);
+                // tenant-suspend semantic one tier down);
                 // the toast message names that side-effect so the
                 // operator is not surprised.
                 // SPEC-11.38.1
@@ -236,15 +236,13 @@ pub fn SettingsBrandingPage() -> Element {
     }
 }
 
-/// MAPPS-1234: a failed tenant load rendered editable empty branding.
+/// A failed tenant load rendered editable empty branding.
 #[cfg(test)]
-mod mapps1234_branding_tests {
+mod branding_load_tests {
     #[test]
     fn a_failed_load_shows_no_editor() {
         let src = include_str!("settings_branding.rs");
-        let head = &src[..src
-            .find("mod mapps1234_branding_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod branding_load_tests").expect("this module")];
         assert!(head.contains("let load_failed = matches!(&*snap, Some(None));"));
         let failed = head
             .find("} else if load_failed {")

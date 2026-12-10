@@ -7,14 +7,14 @@
 # describe`) and passed in via --mode:
 # - release: an exact `v*` tag push. Publishes ONLY the immutable <version> artifact.
 # - latest:  a push to main. Publishes ONLY the rolling `latest` artifact.
-# - branch:  a push to an allow-listed feature branch (MAPPS-421). Publishes
+# - branch:  a push to an allow-listed feature branch. Publishes
 #            ONLY a tag derived from the branch name (`/` -> `-`), so staging can
 #            run the branch while `:latest` stays a main-only artifact. The
 #            allow-list is the workflow's `on: push: branches:` filter.
 # - dry-run: a workflow_dispatch. The caller builds and prints but mutates nothing.
 #
 # Deriving the mode from the trigger is what removes the twin-publish race
-# (governance GOV-13 / claude-run CLAUDE-122). The release commit is
+# from the fleet's publish workflows. The release commit is
 # simultaneously a push to `main` AND the `v*` tag push, so both workflow
 # events fire. With `git describe` as the source of truth, both runs resolved
 # the identical `[vX.Y.Z, latest]` set and raced to write the same destination

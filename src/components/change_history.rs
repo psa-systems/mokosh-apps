@@ -1,4 +1,4 @@
-//! Change-history entry rendering (MAPPS-596).
+//! Change-history entry rendering.
 //!
 //! An entity's change history is rendered on four surfaces: the project and
 //! task panes (`pages/projects.rs`), the asset pane (`pages/assets.rs`) and
@@ -11,7 +11,7 @@
 //! A description edit used to render up to 160 characters of old plus 160 of
 //! new: in a sidebar column roughly 45 characters wide, about fifteen wrapped
 //! lines for one entry, and five consecutive description edits were the entire
-//! pane. That is what MAPPS-596 reported.
+//! pane. That was the reported bug.
 //!
 //! It collapses BY SIZE, not always. A status change is one short line, and
 //! putting it behind a click would make that entry worse to serve the long
@@ -19,7 +19,7 @@
 //! behind a `Details` toggle once it is not; [`is_large`] is the rule and
 //! [`DETAIL_CHARS`] is the number.
 //!
-//! MAPPS-601 replaced the raw before/after with a word-level diff, so an
+//! A word-level diff replaced the raw before/after, so an
 //! expanded entry shows the clause that changed rather than two near-identical
 //! strings the reader has to compare by eye. Two consequences worth knowing:
 //! the 160-character cap moved off `fmt_change_value` and onto the path that
@@ -86,10 +86,10 @@ impl ChangeLine {
     /// versions share enough to be worth interleaving, both values whole when
     /// they do not.
     ///
-    /// MAPPS-601: computed at render rather than stored on the struct, which
+    /// Computed at render rather than stored on the struct, which
     /// stays cheap to clone and compare. `ChangeDetails` calls this once per
     /// line and reuses the result for both the collapse decision and the
-    /// expanded view (MAPPS-864); this method itself may still be called
+    /// expanded view; this method itself may still be called
     /// again from tests or other callers that need only one of the two.
     pub fn render(&self) -> Rendering {
         // SPEC-5.11.2
@@ -106,7 +106,7 @@ impl ChangeLine {
     /// is excluded: it is short, bounded by the column name, and the same on
     /// every entry for a given field, so it is not what makes an entry large.
     ///
-    /// MAPPS-601: measured on what will be SHOWN, not on the stored values.
+    /// Measured on what will be SHOWN, not on the stored values.
     /// The question `is_large` answers is whether this entry will dominate the
     /// pane, and after the diff that depends on how much changed rather than on
     /// how long the description is. Measuring the raw values would collapse an
@@ -266,11 +266,11 @@ pub struct ChangeHistoryEntryProps {
     /// printing a dash or a UUID.
     #[props(default)]
     pub who: String,
-    /// MAPPS-1037: hover text naming the unresolved id, empty when `who` is
+    /// Hover text naming the unresolved id, empty when `who` is
     /// resolved or is the "System" placeholder.
     #[props(default)]
     pub who_tooltip: String,
-    /// MAPPS-1037: `who` is the "System" placeholder for a system-issued
+    /// `who` is the "System" placeholder for a system-issued
     /// row; rendered in the muted style used for other "not set" values.
     #[props(default = false)]
     pub who_muted: bool,
@@ -321,8 +321,8 @@ mod tests {
         }
     }
 
-    /// A long description edit is what MAPPS-596 was reported for, and after
-    /// MAPPS-601 it is no longer large: the diff reduces it to the clause that
+    /// A long description edit is what the collapse was reported for, and with
+    /// the word diff it is no longer large: the diff reduces it to the clause that
     /// changed plus six words of context either side. Keeping it inline is the
     /// point of the diff, not a regression of the collapse.
     #[test]
@@ -448,7 +448,7 @@ mod tests {
         assert_eq!(l.new, "(empty)");
     }
 
-    /// MAPPS-601: a removal is struck through AND tinted, and an addition is
+    /// A removal is struck through AND tinted, and an addition is
     /// tinted a different way. Colour alone does not separate the two for a
     /// red/green colour-blind reader, which is a large share of the audience
     /// for a change log.
@@ -514,7 +514,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-596: the before/after block existed three times, as the same rsx
+    /// The before/after block existed three times, as the same rsx
     /// copy-pasted into the project, task and asset panes. `line-through` on a
     /// value is its signature, and it belongs to this component alone now. A
     /// page that inlines the block again gets its own collapse rule, or none.
@@ -534,7 +534,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-864: the word diff for a field used to run twice per entry
+    /// The word diff for a field used to run twice per entry
     /// render, once for the collapse decision and once for the expanded
     /// view. Rendering a real entry through `ChangeDetails` must call
     /// `diff_words` exactly once per line, not twice.

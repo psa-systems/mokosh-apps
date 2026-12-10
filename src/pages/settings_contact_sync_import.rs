@@ -1,4 +1,4 @@
-//! Settings > Integrations > Google Contacts > Import (MAPPS-809, PSA-70 E).
+//! Settings > Integrations > Google Contacts > Import.
 //!
 //! The first-run flow, and the place the "do not dump an address book into a
 //! shared CRM" rule is enforced: choose labels, preview, review, import.
@@ -13,7 +13,7 @@
 //!
 //! # A preview that is the import
 //!
-//! `POST /integrations/contact-sync/preview` (PMS-1242) reads the account once
+//! `POST /integrations/contact-sync/preview` reads the account once
 //! and runs every labelled record through the sync's own decision without
 //! writing anything. It answers each record's labels and outcome - create,
 //! link, review, already imported, excluded - and no names, so the per-label
@@ -48,7 +48,7 @@ pub const EVERYTHING: &str = "contactGroups/myContacts";
 // SPEC-8.2.5: identifies Google's built-in label among the account's own.
 pub const STARRED: &str = "contactGroups/starred";
 
-/// `POST /integrations/contact-sync/preview` (PMS-1242).
+/// `POST /integrations/contact-sync/preview`.
 // SPEC-8.2.5: every field below defaults on absence.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Preview {
@@ -167,7 +167,7 @@ fn plural(n: u32, one: &str, many: &str) -> String {
 
 /// The sentence the review step states before anything is written.
 ///
-/// PMS-1438: it states only what WILL happen. An outcome with a count of zero
+/// It states only what WILL happen. An outcome with a count of zero
 /// is left out rather than read aloud, because "link 0 contacts already in
 /// Mokosh" is a clause the reader has to parse to discover that nothing is
 /// happening, and a selection could produce two of them in one sentence. The
@@ -539,7 +539,7 @@ fn GoogleContactsImportBody() -> Element {
                                 }
                             }
                             ul { class: "list-disc space-y-1 pl-5 text-sm text-muted",
-                                // PMS-1438: shorter, and each still carries the
+                                // Shorter, and each still carries the
                                 // guarantee it exists for: nothing merges on a
                                 // name, a company is suggested and never linked,
                                 // and closing the page does not stop the import.
@@ -577,7 +577,7 @@ fn GoogleContactsImportBody() -> Element {
 
 /// The per-label figures under a checkbox.
 ///
-/// PMS-1438: zeros are left out here for the same reason they are left out of
+/// Zeros are left out here for the same reason they are left out of
 /// [`summary`]. These figures exist to be compared across labels at a glance,
 /// and `0 new, 0 to link, 0 to review, 1 already imported` makes the reader
 /// find the one number that is not zero.
@@ -677,13 +677,13 @@ mod tests {
             .find(|r| r.id == "contactGroups/clients")
             .unwrap();
         assert_eq!(label_help(&clients.counts), "1 new, 1 to link, 1 to review");
-        // PMS-1438: the three zeros this label used to read out are gone, so
+        // The three zeros this label used to read out are gone, so
         // the one figure that is not zero is the whole line.
         let zeta = rows.iter().find(|r| r.id == "contactGroups/zeta").unwrap();
         assert_eq!(label_help(&zeta.counts), "1 already imported");
     }
 
-    /// PMS-1438: a label whose every record is excluded says so, rather than
+    /// A label whose every record is excluded says so, rather than
     /// rendering an empty line where four figures used to be.
     #[test]
     fn a_label_with_nothing_to_import_says_so() {
@@ -699,7 +699,7 @@ mod tests {
         );
     }
 
-    /// PMS-1438: the sentence states only what will happen.
+    /// The sentence states only what will happen.
     ///
     /// The three cases that matter are the long one (every outcome non-zero,
     /// which has to stay readable), the ordinary one (the shape the screenshot
@@ -765,7 +765,7 @@ mod tests {
         assert!(summary(&Totals::default()).contains("change nothing"));
     }
 
-    /// PMS-1438: a selection whose every record is excluded still says something
+    /// A selection whose every record is excluded still says something
     /// true. Before the zeros were dropped the three fixed clauses covered this;
     /// now nothing would be left to join.
     #[test]
@@ -789,10 +789,7 @@ mod tests {
         let src = include_str!("settings_contact_sync_import.rs");
         let head = &src[..src.find("mod tests").expect("this module")];
         assert!(head.contains("if !crate::pages::settings::use_is_admin() {"));
-        assert!(
-            !head.contains("json!("),
-            "request bodies are typed (MAPPS-685)"
-        );
+        assert!(!head.contains("json!("), "request bodies are typed");
         let save = head
             .find("\"/integrations/contact-sync/selection\"")
             .expect("saves the selection");

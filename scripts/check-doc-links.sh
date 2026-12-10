@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# MAPPS-545 Markdown link guard.
+# Markdown link guard.
 #
-# MAPPS-540 took docs/ from 49 broken relative links to zero. Nothing stopped
+# docs/ once had 49 broken relative links, since fixed. Nothing stopped
 # the count climbing back, and it did not climb through carelessness the first
 # time: every one of the 49 came from a file move. `docs/dev-docs/` was
 # relocated without repointing the links inside it, so every `](../src/...)`
@@ -15,7 +15,7 @@
 #
 # This resolves a path against the tree, not prose wording: a doc link is a
 # cross-reference to a file, and only the filesystem can say whether it still
-# exists. mokosh-server's PMS-850 does the same thing in Nushell; this is bash
+# exists. mokosh-server has a guard that does the same thing in Nushell; this is bash
 # because every other guard here is, and one script is not worth a second guard
 # language on the runner.
 #
@@ -175,7 +175,7 @@ run_over() { # run_over <root>
       # A link's text may name the file it points at, e.g. `` [`foo.md`](foo.md) ``.
       # A rename that repoints the target without updating that text leaves a
       # reader unable to tell the stale name from an intentional one, which is
-      # the defect MAPPS-1286 fixed; this keeps it from coming back.
+      # a defect seen before; this keeps it from coming back.
       if [ -n "${text:-}" ]; then
         local stripped="${text#\`}"
         stripped="${stripped%\`}"
@@ -226,7 +226,7 @@ if [ "${1:-}" = "--self-test" ]; then
     rm -f "$fixtures/docs/sub/page.md"
     {
       # Resolves from the file's own directory, which is the defect that
-      # produced all 49 of MAPPS-540's broken links.
+      # produced all 49 of those broken links.
       printf 'See [real](../real.md) and [nested](nested.md).\n'
       printf 'An [anchor](#section), a [url](https://example.com), a [mail](mailto:a@b.c).\n'
       printf '[ref]: ../real.md\n'
@@ -274,7 +274,7 @@ if [ "${1:-}" = "--self-test" ]; then
     echo "self-test: a target one directory short fails the guard"
   fi
 
-  # MAPPS-1286: link text naming a `.md` filename must match its target's
+  # Link text naming a `.md` filename must match its target's
   # basename, the defect left behind by a file move that repointed the target
   # but not the text naming it.
   build_ok

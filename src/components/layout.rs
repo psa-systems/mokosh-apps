@@ -7,13 +7,13 @@ use super::icons::*;
 use super::popover::Popover;
 use super::tenant_switcher::TenantSwitcher;
 use super::theme_picker::ThemePickerButton;
-/// MAPPS-518: the sessionStorage key where `/platform/login` stashes
+/// The sessionStorage key where `/platform/login` stashes
 /// the platform-admin bearer (mirrors
 /// `pages::platform_login::PLATFORM_TOKEN_KEY`).
 #[cfg(target_arch = "wasm32")]
 const PLATFORM_TOKEN_KEY: &str = "mokosh:platform_token";
 
-/// MAPPS-518: is the platform-admin bearer present in sessionStorage?
+/// Is the platform-admin bearer present in sessionStorage?
 /// Used to gate the Tenants nav item (and any other UI that requires
 /// a platform-admin session, distinct from a tenant admin session).
 // SPEC-5.43.13, SPEC-5.43.14: non-blank platform token in session storage
@@ -35,9 +35,9 @@ use crate::modules::theme::SectionColor;
 use crate::Route;
 
 // ---------------------------------------------------------------------------
-// MAPPS-366: persistent application shell.
+// Persistent application shell.
 //
-// Before MAPPS-366 an `AppLayout` component wrapped each page individually, so
+// Previously an `AppLayout` component wrapped each page individually, so
 // every SPA navigation re-mounted the whole shell (top bar, sidebar, banners)
 // and the screen visibly repainted - the text blanked on the user<->admin
 // dashboard switch while the cached SVG icons did not. `AppShell` is that same
@@ -84,7 +84,7 @@ pub fn use_page_title(title: impl Into<String>) {
     }
 }
 
-/// MAPPS-366: the persistent app shell, mounted as a Dioxus `#[layout]` so it
+/// The persistent app shell, mounted as a Dioxus `#[layout]` so it
 /// survives navigation. Holds the chrome (top bar, sidebar, banners, toast +
 /// account-deleted overlays) and renders the routed page through `Outlet`, so
 /// navigation swaps only the routed subtree while the chrome stays mounted.
@@ -99,7 +99,7 @@ pub fn AppShell() -> Element {
     // SPEC-5.41.3
     let mut sidebar_open = use_signal(|| false);
 
-    // MAPPS-635 D8: staff users signed into their own MSP tenant get
+    // Staff users signed into their own MSP tenant get
     // the tenant's brand favicon + wordmark on the admin console
     // too, matching contact-plane painting. Fetch `/tenants/current`
     // ONCE per staff session mount and stuff the branding block
@@ -109,7 +109,7 @@ pub fn AppShell() -> Element {
     // Runs only when a staff bearer is held AND no brand has been
     // populated yet (contact-plane paths seed the signal from
     // /contact/auth/me + refresh; the two never race in a real
-    // browser session because MAPPS-630 makes the planes mutually
+    // browser session because sign-in makes the planes mutually
     // exclusive per origin).
     #[cfg(feature = "web")]
     // SPEC-5.41.5
@@ -119,7 +119,7 @@ pub fn AppShell() -> Element {
         }
         // If the signal is already populated (e.g. by a prior tenant
         // switch), skip; the switch handler is responsible for
-        // repainting. `peek`, not `read` (MAPPS-968): a tracked read re-ran
+        // repainting. `peek`, not `read`: a tracked read re-ran
         // this effect on its own write, refetching forever with no display name.
         if crate::hooks::branding::EFFECTIVE_BRANDING
             .peek()
@@ -136,7 +136,7 @@ pub fn AppShell() -> Element {
             }
             match crate::hooks::fetch::api::get_authed::<TenantSnippet>("/tenants/current").await {
                 Ok(t) => crate::hooks::branding::set_effective_branding(t.branding),
-                // MAPPS-1245: the shell keeps the default branding, and now
+                // The shell keeps the default branding, and now
                 // says why.
                 Err(e) => {
                     tracing::warn!("could not load the tenant branding; using the default: {e}")
@@ -147,7 +147,7 @@ pub fn AppShell() -> Element {
 
     rsx! {
         div { class: "h-screen flex flex-col bg-app overflow-hidden",
-            // MAPPS-428: topmost row. Renders nothing until a new SPA build
+            // Topmost row. Renders nothing until a new SPA build
             // is detected, so the healthy path reserves no height.
             super::UpdateAvailableBanner {}
             super::ServerStatusBanner {}
@@ -170,7 +170,7 @@ pub fn AppShell() -> Element {
                 // The routed page renders here. Only this subtree swaps on
                 // navigation; the chrome above and below stays mounted.
                 //
-                // MAPPS-624: `main` supplies the shared padding but no width
+                // `main` supplies the shared padding but no width
                 // cap. The `max-w-7xl mx-auto` that used to live here now sits
                 // on each route component in `src/lib.rs`, so how wide a page
                 // renders is that page's own choice; `KBArticleDetail` is the
@@ -201,7 +201,7 @@ pub fn Sidebar(props: SidebarProps) -> Element {
         "-translate-x-full"
     };
 
-    // MAPPS-250: outer-level rail collapse. App-root-owned so the choice
+    // Outer-level rail collapse. App-root-owned so the choice
     // survives the per-navigation AppLayout re-mount, exactly like the
     // scroll offset and per-section collapse. Only the desktop rail honors
     // it; the mobile drawer is unchanged.
@@ -223,7 +223,7 @@ pub fn Sidebar(props: SidebarProps) -> Element {
         // mobile drawer overlaps the top bar so it gets its own close
         // button at the top.
         //
-        // MAPPS-285: when the drawer is CLOSED, it is still in the DOM
+        // When the drawer is CLOSED, it is still in the DOM
         // and rendered off-canvas via `-translate-x-full` for the slide
         // animation. `lg:hidden` removes it from the accessibility tree
         // at the lg+ breakpoint (CSS `display: none`), but on smaller
@@ -255,10 +255,10 @@ pub fn Sidebar(props: SidebarProps) -> Element {
         }
 
         // Desktop sidebar - sits below the top bar in the flex column
-        // (no fixed positioning needed). MAPPS-346: the collapse toggle
+        // (no fixed positioning needed). The collapse toggle
         // moved out of an in-sidebar row (which left dead space under the
         // top bar) onto a half-circle handle straddling the right border.
-        // MAPPS-970: the sidebar's scrollbar auto-hides like every other pane
+        // The sidebar's scrollbar auto-hides like every other pane
         // (clean at rest, grabbable on approach) instead of being hidden outright.
         // The relative wrapper is NOT clipped so the handle can protrude past
         // the border; the aside inside owns the scroll.
@@ -298,7 +298,7 @@ pub fn Sidebar(props: SidebarProps) -> Element {
 }
 
 /// DOM id of the desktop sidebar's scroll container, used to restore and
-/// record its scroll offset across re-mounts (MAPPS-203). Only the
+/// record its scroll offset across re-mounts. Only the
 /// persistent desktop instance carries this id, so `getElementById` is
 /// unambiguous even though the mobile drawer renders the same component.
 // SPEC-5.42.6
@@ -306,7 +306,7 @@ const SIDEBAR_NAV_ID: &str = "mokosh-sidebar-nav";
 
 /// Read the current scroll offset of the sidebar nav from the DOM.
 ///
-/// MAPPS-511: `async` because the desktop has to ask its webview for the
+/// `async` because the desktop has to ask its webview for the
 /// value and wait for the answer. The browser answers from the document
 /// it is already in, so nothing suspends there.
 async fn read_sidebar_scroll() -> Option<i32> {
@@ -318,7 +318,7 @@ fn restore_sidebar_scroll(top: i32) {
     crate::platform::dom::set_scroll_top(SIDEBAR_NAV_ID, top);
 }
 
-/// MAPPS-358: while mokosh-server is unreachable, the sidebar collapses to
+/// While mokosh-server is unreachable, the sidebar collapses to
 /// just the Dashboard entry - every other destination renders the
 /// [`crate::components::ContentUnavailable`] "cannot connect" body during an
 /// outage, so offering their links only invites dead-end navigation. The
@@ -336,9 +336,9 @@ pub(crate) fn full_nav_visible(server_reachable: bool) -> bool {
 
 #[component]
 fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
-    // MAPPS-358: reading the reachability flag subscribes this sidebar, so it
+    // Reading the reachability flag subscribes this sidebar, so it
     // collapses to Dashboard-only the instant the server goes down and
-    // restores every section the instant the MAPPS-333 recovery poll flips the
+    // restores every section the instant the recovery poll flips the
     // flag back. `use_server_reachable` is `true` on non-`app` builds.
     let show_full_nav = full_nav_visible(crate::hooks::use_server_reachable());
 
@@ -354,19 +354,19 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
         .map(|u| u.role.is_admin())
         .unwrap_or(false);
 
-    // MAPPS-453: the documentation subdomain, if this deploy configured one.
+    // The documentation subdomain, if this deploy configured one.
     // Gates the Documentation nav entry below.
     let cfg = crate::modules::oidc::OidcConfig::for_current_origin();
     // Manager+ (manager/admin/super_admin) see the timesheet approvals queue,
-    // matching the server's RequireManager gate on approve/reject (MAPPS-194).
+    // matching the server's RequireManager gate on approve/reject.
     let can_manage = auth
         .read()
         .user
         .as_ref()
         .map(|u| u.role.can_manage_users())
         .unwrap_or(false);
-    // MAPPS-447 (revised for MAPPS-518): the Tenants nav opens the
-    // platform-admin console. Post MAPPS-518 the server gates
+    // The Tenants nav opens the
+    // platform-admin console. The server gates
     // `POST /api/v1/tenants` (and the other tenant-management
     // endpoints) on `RequirePlatformAdmin` (a `typ="platform"` JWT
     // from /platform/login), NOT on `users.role = 'super_admin'`.
@@ -374,7 +374,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
     // sessionStorage so the item only appears once the operator has
     // signed in on the platform plane.
     let is_platform_admin = platform_bearer_present();
-    // PMS-791 phase 2 / MAPPS-463: Teams nav is org-tenants-only per Q4
+    // Teams nav is org-tenants-only per Q4
     // default. Personal tenants (`kind='personal'`, single owner) hide
     // the item entirely; a personal tenant hitting /admin/teams directly
     // sees a ContentUnavailable page.
@@ -399,7 +399,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
         crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
     let show_timesheets =
         crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
-    // MAPPS-748: the two timesheet entries follow the tenant's module flag
+    // The two timesheet entries follow the tenant's module flag
     // the way the server does (every timesheet route 404s with it off), so
     // a switched-off feature is not listed. Off until the flags are known.
     // SPEC-5.43.6
@@ -415,14 +415,14 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
         crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
     let show_scheduling_templates =
         crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
-    // MAPPS-775: Contracts, Quotes and Invoices stay listed for a customer
+    // Contracts, Quotes and Invoices stay listed for a customer
     // who cannot read them, and lead to a page that says so and offers to ask.
     // Hiding them was the dead end: a customer emailed an invoice who finds no
     // Invoices section at all cannot tell a portal that will not show them
     // something from a portal that is broken, and has nowhere to ask. These
     // three are the areas with that explained state; the rest stay trimmed.
     let portal_contact = crate::hooks::fetch::api::has_contact_session();
-    // MAPPS-783: Tickets joins the three above. The built-in Billing Contact
+    // Tickets joins the three above. The built-in Billing Contact
     // role holds no ticket capability, so hiding the entry left the person
     // who pays a customer's invoices with no visible way to report a problem;
     // the page now explains the gap and offers to ask. Projects and Assets
@@ -444,7 +444,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
     let show_kb = crate::hooks::capabilities::use_capability("kb:read");
     let show_reports =
         crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
-    // MAPPS-620: contact-plane sidebar entry for the portal branding
+    // Contact-plane sidebar entry for the portal branding
     // editor. `use_capability` staff-bypasses to true, but staff have
     // their own edit surface (Settings > Portal Branding for the
     // tenant defaults, Company detail > Portal branding for a
@@ -464,7 +464,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
             false
         }
     };
-    // MAPPS-782: contact sessions only, whatever they hold. See the entry.
+    // Contact sessions only, whatever they hold. See the entry.
     // SPEC-5.43.8
     let payment_methods_link_visible = {
         #[cfg(feature = "web")]
@@ -476,7 +476,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
             false
         }
     };
-    // MAPPS-737: a contact holding `approvals:decide` (PMS-1084) gets a
+    // A contact holding `approvals:decide` gets a
     // Service Desk entry to the queue of approvals addressed to it. The
     // same contact-session AND cap shape as the branding link: staff
     // reach the queue through the top-bar badge and their navigation
@@ -512,7 +512,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
     let show_knowledge_section = show_kb;
     let show_analytics_section = show_reports;
 
-    // MAPPS-638: the Credit Notes entry matches the server's finance gate
+    // The Credit Notes entry matches the server's finance gate
     // (super_admin / admin / finance). Its Invoices and Payments siblings are
     // not gated today and render a locked state on the page instead; aligning
     // them is filed separately.
@@ -524,7 +524,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
         .map(|u| u.role.can_manage_billing())
         .unwrap_or(false);
 
-    // MAPPS-203: App-root-owned scroll offset that survives the
+    // App-root-owned scroll offset that survives the
     // AppLayout re-mount on each navigation. Only the persistent desktop
     // sidebar (`persist_scroll`) reads/writes it; the mobile drawer
     // closes on nav so it has nothing to preserve.
@@ -577,7 +577,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
                 if show_dashboard {
                     NavItem { to: Route::Dashboard {}, icon: rsx!(HomeIcon {}), label: "Dashboard", collapsed }
                 }
-                // MAPPS-620: direct sidebar entry for the contact-plane
+                // Direct sidebar entry for the contact-plane
                 // portal branding editor. Rendered ABOVE the
                 // `show_full_nav` gate so it stays reachable during
                 // a network wobble, and OUTSIDE the admin-only Admin
@@ -592,19 +592,19 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
                 if branding_link_visible {
                     NavItem { to: Route::ContactPortalBranding {}, icon: rsx!(PhotoIcon {}), label: "Portal Branding", collapsed }
                 }
-                // MAPPS-782: nothing linked to Payment Methods (MAPPS-674), so
+                // Nothing linked to Payment Methods, so
                 // a customer reached it only by typing its URL - including
                 // one who holds the capability the page was built for. Shown
                 // to every contact session, not only to a holder: a hidden
                 // entry is a dead end, and the page answers a contact without
-                // the capability with the explained state and Ask for access
-                // (MAPPS-780). Staff never see it, for the reason the branding
+                // the capability with the explained state and Ask for access.
+                // Staff never see it, for the reason the branding
                 // entry above states.
                 if payment_methods_link_visible {
                     NavItem { to: Route::ContactPaymentMethods {}, icon: rsx!(WalletIcon {}), label: "Payment Methods", collapsed }
                 }
 
-                // MAPPS-453: surface the docs subdomain in the main menu, not
+                // Surface the docs subdomain in the main menu, not
                 // buried under Applications. External link (new tab), shown
                 // only when a docs base is configured.
                 // SPEC-5.43.10
@@ -612,7 +612,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
                     DocsNavItem { href: cfg.docs_url(""), collapsed }
                 }
 
-            // MAPPS-358: every section below is hidden while the server is
+            // Every section below is hidden while the server is
             // unreachable, leaving Dashboard as the only navigable
             // destination. The links return the instant the recovery poll
             // marks the server reachable again.
@@ -690,18 +690,18 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
                     if show_payments {
                         NavItem { to: Route::PaymentList {}, icon: rsx!(CreditCardIcon {}), label: "Payments", collapsed }
                     }
-                    // MAPPS-638: PMS-953 Credit Notes + PMS-954 Statements are
+                    // Credit Notes + Statements are
                     // both finance-only reads, so gate them on the same
                     // has_finance check the server enforces (super_admin /
                     // admin / finance). Merged from origin/main; the
                     // surrounding cap-driven `show_*` structure is the
                     // contact-login-side layout.
                     if has_finance {
-                        // MAPPS-1157: payables, beside receivables and behind
+                        // Payables, beside receivables and behind
                         // the same finance gate the server enforces on
                         // `/bills`.
                         NavItem { to: Route::BillList {}, icon: rsx!(BanknotesIcon {}), label: "Bills", collapsed }
-                        // MAPPS-1163: claims sit beside bills because both are
+                        // Claims sit beside bills because both are
                         // money going out, and behind the same finance gate the
                         // server enforces on `/expenses`.
                         NavItem { to: Route::ExpenseList {}, icon: rsx!(ReceiptPercentIcon {}), label: "Expense Claims", collapsed }
@@ -735,7 +735,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
                 }
             }
 
-            // MAPPS-520 walkthrough: the platform super-admin has its
+            // The platform super-admin has its
             // OWN nav section (Tenants) that renders whenever a
             // mokosh-contact-login: the "Platform" sidebar section
             // retired. Its sole child was `TenantsNavItem`, which the
@@ -755,9 +755,9 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
             // EITHER the signed-in `users` row carries an admin-ish
             // role OR the caller holds a platform bearer.
             //
-            // Pre-MAPPS-518 the mokosh super-admin was a
+            // Originally the mokosh super-admin was a
             // `users.role='super_admin'` row and these items were
-            // part of their nav; post-518 the persona moved into
+            // part of their nav; later the persona moved into
             // `platform_admins` and the super-admin's tenant users
             // row was deleted by migration 133, which hid the whole
             // section for a pure platform admin. Adding the
@@ -771,7 +771,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
             // admin who does not also hold a tenant admin users row
             // will see the items but may hit an "auth required"
             // screen after navigating. Teaching each admin route to
-            // accept a platform bearer (mirroring the MAPPS-518
+            // accept a platform bearer (mirroring the
             // `TenantOrPlatformCaller` pattern already on the 5
             // dual-check tenant handlers) is tracked separately.
             // SPEC-5.43.13
@@ -799,12 +799,12 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
                     }
                     NavItem { to: Route::FormsBuilder {}, icon: rsx!(InboxArrowDownIcon {}), label: "Request Forms", collapsed }
                     NavItem { to: Route::SlaManagement {}, icon: rsx!(ShieldCheckIcon {}), label: "SLA Management", collapsed }
-                    // MAPPS-169: single entry into the centralized Settings hub.
+                    // Single entry into the centralized Settings hub.
                     NavItem { to: Route::SettingsHome {}, icon: rsx!(CogIcon {}), label: "Settings", collapsed }
                 }
             }
 
-            // MAPPS-946: the platform admin's own account page (password +
+            // The platform admin's own account page (password +
             // MFA on the `platform_admins` credential, distinct from the
             // Admin section above which is tenant-scoped). Gated solely on
             // holding a platform bearer, independent of `is_admin`, since a
@@ -831,7 +831,7 @@ fn SidebarContent(persist_scroll: bool, collapsed: bool) -> Element {
 }
 
 /// Compact version indicator in the layout footer. Shows the release version
-/// alone (PMS-712) and links through to System Status, which carries the full
+/// alone and links through to System Status, which carries the full
 /// build metadata - commit hash and build date for both the client and the API.
 /// David's call on the 2026-07-31 standup: the version number is the part useful
 /// to a general user (and the fastest way to confirm which build someone is on),
@@ -875,7 +875,7 @@ fn VersionFooter() -> Element {
     }
 }
 
-/// MAPPS-359: the accent hue for the category a [`NavItem`] sits in.
+/// The accent hue for the category a [`NavItem`] sits in.
 /// Provided by the enclosing [`NavSection`] and consumed by [`NavItem`] to
 /// tint its icon, so a whole category reads as one color family (Google
 /// Cloud console style) applied as an accent - the icon and the section
@@ -892,12 +892,12 @@ struct NavCategoryColor(SectionColor);
 #[derive(Props, Clone, PartialEq)]
 struct NavSectionProps {
     title: String,
-    /// MAPPS-359: this category's accent hue. Colors the section header and
+    /// This category's accent hue. Colors the section header and
     /// is handed down to each child [`NavItem`] via context to tint its
     /// icon.
     // SPEC-5.44.4
     color: SectionColor,
-    /// MAPPS-250: when the WHOLE rail is collapsed to the icon-only strip,
+    /// When the WHOLE rail is collapsed to the icon-only strip,
     /// the section header (title + per-section chevron) is hidden and the
     /// child icons render directly, since there is no room for the title and
     /// the per-section toggle is unreachable in the narrow strip. Defaults
@@ -911,7 +911,7 @@ struct NavSectionProps {
 #[component]
 fn NavSection(props: NavSectionProps) -> Element {
     let mut state = crate::hooks::use_sidebar_state();
-    // MAPPS-359: hand this category's hue down to every child NavItem so its
+    // Hand this category's hue down to every child NavItem so its
     // icon is tinted with the category color. Provided unconditionally (a
     // hook) before any early return, so the collapsed-rail branch below
     // still colors its icons.
@@ -926,7 +926,7 @@ fn NavSection(props: NavSectionProps) -> Element {
     // prior open/closed state.
     // SPEC-5.42.8, SPEC-5.42.9
     if props.rail_collapsed {
-        // MAPPS-346: `display: contents` so this section's icons become
+        // `display: contents` so this section's icons become
         // direct flex children of the nav. That lets the nav's
         // justify-between distribute every icon with one consistent gap
         // instead of spacing the section groups apart.
@@ -945,7 +945,7 @@ fn NavSection(props: NavSectionProps) -> Element {
         s.collapsed.insert(toggle_title.clone(), new_value);
     };
 
-    // MAPPS-359: tint the header label with the category hue (accent), with a
+    // Tint the header label with the category hue (accent), with a
     // lighter dark-mode shade. Hover still lifts to the primary content color
     // so the toggle affordance stays obvious.
     // SPEC-5.44.4
@@ -983,7 +983,7 @@ struct NavItemProps {
     // SPEC-5.44.6: guarded by a source-scan test
     icon: Element,
     label: String,
-    /// MAPPS-250: render as an icon-only link (label hidden, label moved to
+    /// Render as an icon-only link (label hidden, label moved to
     /// the `title` tooltip) when the whole rail is collapsed. Defaults to
     /// false so the mobile drawer and expanded desktop rail show full labels.
     #[props(default)]
@@ -991,7 +991,7 @@ struct NavItemProps {
 }
 
 /// Map a route to the nav list it lives under, so a detail page keeps its
-/// parent section highlighted (PMS-312). Routes without a list parent map to
+/// parent section highlighted. Routes without a list parent map to
 /// themselves, preserving exact-match highlighting for top-level pages.
 // SPEC-5.44.8
 fn section_route(route: &Route) -> Route {
@@ -1007,7 +1007,7 @@ fn section_route(route: &Route) -> Route {
         Route::QuoteNew { .. } => Route::QuoteList {},
         Route::RateCardDetail { .. } => Route::RateCardList {},
         // `/rate-cards/new` renders the list page with the create modal open,
-        // so it stays under the Rate Cards section (MAPPS-217).
+        // so it stays under the Rate Cards section.
         Route::RateCardNew { .. } => Route::RateCardList {},
         Route::InvoiceDetail { .. } => Route::InvoiceList {},
         Route::CreditNoteDetail { .. } => Route::CreditNoteList {},
@@ -1021,13 +1021,13 @@ fn section_route(route: &Route) -> Route {
 #[component]
 fn NavItem(props: NavItemProps) -> Element {
     // Highlight the item whose `to` matches the current route, treating a
-    // detail page as its parent list (PMS-312) so e.g. RateCardDetail keeps
+    // detail page as its parent list so e.g. RateCardDetail keeps
     // "Rate Cards" highlighted.
     let current_route: Route = use_route();
     // SPEC-5.44.7
     let is_active = section_route(&current_route) == props.to;
 
-    // MAPPS-359: tint the icon with the enclosing category's accent hue
+    // Tint the icon with the enclosing category's accent hue
     // (provided by NavSection). Items rendered outside any NavSection
     // (Dashboard) have no NavCategoryColor in context, so they fall back to
     // the neutral subtle icon that lifts to the content color on hover.
@@ -1101,7 +1101,7 @@ struct NavSubcategoryProps {
     title: String,
     /// The section icon, rendered at the left of the header row.
     icon: Element,
-    /// MAPPS-250 shape: skip rendering when the whole rail is collapsed.
+    /// Skip rendering when the whole rail is collapsed.
     /// The child NavItems still render directly through NavSection's
     /// `display: contents` branch, so their own icon-only strips stay
     /// reachable in the narrow rail.
@@ -1179,12 +1179,12 @@ fn NavSubcategory(props: NavSubcategoryProps) -> Element {
     }
 }
 
-// mokosh-contact-login: MAPPS-447's `TenantsNavItem` (and its
+// mokosh-contact-login: the `TenantsNavItem` (and its
 // `TenantsNavItemProps`) retired alongside the "Platform" sidebar
 // section above. It was already a no-op after the Clients-tab
 // retirement (prompt 001) and had no live callers on this branch.
 
-/// MAPPS-877 phase 6: the unified Members nav item. Was `TeamsNavItem`
+/// The unified Members nav item. Was `TeamsNavItem`
 /// pointing at `/admin/teams`; the Teams route is now a redirect stub
 /// (phase 2) and the full roster + sharing + invitations surface lives
 /// at `/settings/members`. Cfg-gated on `multi-tenant` so a
@@ -1217,7 +1217,7 @@ fn MembersNavItem(props: MembersNavItemProps) -> Element {
     rsx! {}
 }
 
-/// MAPPS-453: the sidebar's Documentation entry. `NavItem` is an internal
+/// The sidebar's Documentation entry. `NavItem` is an internal
 /// router `Link`; this is its visual twin for an off-site link (the docs
 /// subdomain), so it opens in a new tab and carries no active state.
 #[component]
@@ -1262,7 +1262,7 @@ pub struct TopBarProps {
 
 #[component]
 pub fn TopBar(props: TopBarProps) -> Element {
-    // MAPPS-729: the global search calls `/api/v1/search`, which is
+    // The global search calls `/api/v1/search`, which is
     // staff-only on the server (it indexes tickets, contacts and
     // companies, CRM entities a contact must not enumerate), so a
     // contact session never sees the box; every keystroke would be a
@@ -1273,21 +1273,21 @@ pub fn TopBar(props: TopBarProps) -> Element {
     let auth = crate::hooks::use_auth();
     // SPEC-5.45.2
     let active_org = auth.read().active_org_name().map(str::to_string);
-    // MAPPS-366: the page title lives in a shared signal each page sets via
+    // The page title lives in a shared signal each page sets via
     // use_page_title. Reading it HERE (in TopBar, a child of AppShell) rather
     // than in AppShell means a title change re-renders only the top bar, not
     // the Outlet/page - so a page and its ContentUnavailable / PermissionRequired
     // branch can both call use_page_title without fighting into a render loop.
     // SPEC-5.45.3
     let title = use_current_page_title().read().0.clone();
-    // MAPPS-509: the deployment's brand, from runtime config, so an
+    // The deployment's brand, from runtime config, so an
     // operator renames the tab and the wordmark without a rebuild.
     let brand = crate::branding::product_name();
     let logo = crate::branding::logo_src();
-    // MAPPS-287: keep document.title in sync. The loading placeholder
+    // Keep document.title in sync. The loading placeholder
     // ("Loading…", U+2026) reads as "no title yet" so the tab shows a clean
-    // brand name until the real title arrives. MAPPS-445 dropped the
-    // ASCII spelling; scripts/check-ellipsis-glyph.sh keeps it gone.
+    // brand name until the real title arrives. The
+    // ASCII spelling was dropped; scripts/check-ellipsis-glyph.sh keeps it gone.
     #[cfg(feature = "app")]
     {
         // SPEC-5.45.4
@@ -1297,9 +1297,9 @@ pub fn TopBar(props: TopBarProps) -> Element {
         } else {
             format!("{} | {}", t, brand)
         };
-        // MAPPS-504: `platform::dom` sets `document.title` in the browser
+        // `platform::dom` sets `document.title` in the browser
         // and the OS window title on the desktop, so the operator's brand
-        // name (MAPPS-509) reaches the window frame too.
+        // name reaches the window frame too.
         crate::platform::dom::set_title(&next);
     }
     rsx! {
@@ -1339,7 +1339,7 @@ pub fn TopBar(props: TopBarProps) -> Element {
                 }
             }
 
-            // Page title. MAPPS-346: the global search moved out to the
+            // Page title. The global search moved out to the
             // action cluster (it now collapses to an icon), freeing this
             // slot so the title can center across the bar.
             div { class: "flex-1 px-4 sm:px-6 lg:px-8 min-w-0 flex items-center justify-center",
@@ -1351,30 +1351,30 @@ pub fn TopBar(props: TopBarProps) -> Element {
             // Right side actions
             // SPEC-5.45.7: a child with nothing to show returns an empty rsx, never a placeholder
             div { class: "flex items-center px-4 sm:px-6 lg:px-8 space-x-4",
-                // MAPPS-346: global search, collapsed to a magnifier icon
+                // Global search, collapsed to a magnifier icon
                 // that expands the text entry leftward. Sits to the left of
-                // the theme picker. MAPPS-729: staff only.
+                // the theme picker. Staff only.
                 if show_search {
                     GlobalSearch {}
                 }
 
-                // Theme + accent picker (MAPPS-259), opens a centered modal.
+                // Theme + accent picker, opens a centered modal.
                 ThemePickerButton {}
 
                 // Notifications bell + inbox dropdown, wired to the
-                // server `notifications` module (MAPPS-132).
+                // server `notifications` module.
                 NotificationBell {}
 
-                // PMS-486: pending-approvals chip. Polls
+                // Pending-approvals chip. Polls
                 // `/approvals/pending` and renders a count badge that
                 // links to the standalone /approvals queue.
                 ApprovalsBadge {}
 
-                // MAPPS-494 (MAPPS-474 phase 5): tenant switcher.
+                // Tenant switcher.
                 // Dropdown listing every membership the identity holds
                 // + a "Create new team" action.
                 //
-                // PMS-1337: behind the organizations flag, off by default. The
+                // Behind the organizations flag, off by default. The
                 // feature is unbuilt and its charging model unresolved, and the
                 // trigger rendered only for two or more memberships while the
                 // create action sat in the user menu, so the control appeared,
@@ -1394,7 +1394,7 @@ pub fn TopBar(props: TopBarProps) -> Element {
 }
 
 /// How many rows the user menu renders: four, plus "Create new team" when
-/// the organizations flag is on (MAPPS-1245).
+/// the organizations flag is on.
 fn user_menu_rows(organizations_enabled: bool) -> usize {
     if organizations_enabled {
         5
@@ -1408,18 +1408,18 @@ fn user_menu_rows(organizations_enabled: bool) -> usize {
 /// leaving users hunting for Logout / Profile.
 #[component]
 fn UserMenu() -> Element {
-    // MAPPS-508: shared keyboard contract via use_dropdown_nav in menu
+    // Shared keyboard contract via use_dropdown_nav in menu
     // mode - Escape closes, Up/Down move the internal highlight, Tab and
     // Enter fall through to the browser.
     let mut nav = crate::hooks::dropdown_nav::use_dropdown_nav("user-menu").menu();
     // SPEC-5.46.3
     // The rows rendered below: Profile, Account Settings, System Status,
     // Create new team (only with the organizations flag), Logout.
-    // MAPPS-1245: this was a constant 5, so with the flag off (the default)
+    // This was a constant 5, so with the flag off (the default)
     // the highlight could move onto a fifth row that does not exist.
     let user_menu_rows = user_menu_rows(crate::modules::feature_flags::organizations_enabled());
-    // MAPPS-384: dismiss the dropdown on navigation. UserMenu lives in the
-    // persistent AppShell (MAPPS-366), so a route change re-renders the routed
+    // Dismiss the dropdown on navigation. UserMenu lives in the
+    // persistent AppShell, so a route change re-renders the routed
     // subtree WITHOUT re-mounting this component; without this the menu would
     // stay open across screens. `use_reactive!` re-runs the effect whenever the
     // current route changes, and only then.
@@ -1429,7 +1429,7 @@ fn UserMenu() -> Element {
         // `route` is the reactive dependency: every navigation changes it
         // and re-fires this effect to close the menu.
         let _ = &route;
-        // Untracked: `is_open()` here re-fired this on open and shut the menu (MAPPS-964).
+        // Untracked: `is_open()` here re-fired this on open and shut the menu.
         if nav.is_open_untracked() {
             nav.close();
         }
@@ -1448,12 +1448,12 @@ fn UserMenu() -> Element {
     //     actually navigates instead of resolving the URL against
     //     this SPA's Route enum.
     let hub_account_settings = cfg.hub_url("/settings");
-    // MAPPS-324: the "Apps" launcher link to the bunyip hub dashboard is
+    // The "Apps" launcher link to the bunyip hub dashboard is
     // hidden for now (multi-app switching isn't a flow we want to surface
     // yet). Restore by reinstating this binding and the `a` block below.
     // let hub_dashboard = cfg.hub_url("/dashboard");
 
-    // MAPPS-522: the whole sign-out sequence (revoke the mokosh session,
+    // The whole sign-out sequence (revoke the mokosh session,
     // revoke the OP refresh-token family, clear local storage, redirect off
     // this origin) lives in `modules::auth::sign_out`, shared with the portal
     // menu and the account-deleted overlay. It runs on a task so the closure
@@ -1461,7 +1461,7 @@ fn UserMenu() -> Element {
     // SPEC-5.46.5, SPEC-5.46.8
     let logout = move |_| {
         nav.close();
-        // MAPPS-605: a contact-plane session goes through its own
+        // A contact-plane session goes through its own
         // logout endpoint + destination. Route BEFORE touching the
         // staff/OIDC path so the two never cross: a staff session's
         // localStorage should not leak into the contact bounce and
@@ -1477,7 +1477,7 @@ fn UserMenu() -> Element {
                 spawn(async move {
                     // SPEC-5.46.6
                     let body = serde_json::json!({ "refresh_token": rt });
-                    // MAPPS-1245: a failed revoke leaves the session row live
+                    // A failed revoke leaves the session row live
                     // until its TTL; that is now on record.
                     if let Err(e) = crate::hooks::fetch::api::post_typed_no_content(
                         "/contact/auth/logout",
@@ -1519,7 +1519,7 @@ fn UserMenu() -> Element {
         // Staff sign-out: the whole sequence lives in
         // `modules::auth::sign_out::sign_out` (revoke mokosh session,
         // revoke OP refresh-token family, clear local storage, redirect
-        // off origin - MAPPS-522). Runs on a task so the closure stays
+        // off origin). Runs on a task so the closure stays
         // sync.
         spawn(async move {
             // SPEC-5.46.5
@@ -1528,8 +1528,8 @@ fn UserMenu() -> Element {
     };
 
     rsx! {
-        // MAPPS-384: match the sibling top-bar icons (theme picker /
-        // notification bell, MAPPS-359 surface tokens) so the profile
+        // Match the sibling top-bar icons (theme picker /
+        // notification bell, same surface tokens) so the profile
         // control highlights on hover and carries a tooltip. IconButton
         // was considered but its `rounded-md` + blue focus-ring base would
         // visually diverge from the `rounded-full` top-bar icons this is
@@ -1544,7 +1544,7 @@ fn UserMenu() -> Element {
                 // the button (`text-subtle`, `hover:text-content`) so it
                 // brightens on hover like the sibling top-bar icons. Pinning
                 // `text-subtle` here would override the button's hover color and
-                // leave the icon looking dead on hover (MAPPS-384 follow-up).
+                // leave the icon looking dead on hover.
                 UserCircleIcon { size: IconSize::Large }
             },
             width: "w-52",
@@ -1582,11 +1582,11 @@ fn UserMenu() -> Element {
                         href: "{hub_account_settings}",
                         "Account Settings"
                     }
-                    // MAPPS-324: "Apps" launcher link removed (hidden for
+                    // "Apps" launcher link removed (hidden for
                     // now); see the commented `hub_dashboard` binding above.
                     // System Status is a mokosh-side route (build
                     // versions + live API/dependency health), so route
-                    // internally with `Link` (PMS-237).
+                    // internally with `Link`.
                     Link {
                         to: Route::SystemStatus {},
                         role: "menuitem",
@@ -1594,14 +1594,14 @@ fn UserMenu() -> Element {
                         onclick: move |_| nav.close(),
                         "System Status"
                     }
-                    // MAPPS-497 item 1: create-org lives here too so a
+                    // Create-org lives here too so a
                     // single-membership identity (switcher trigger
                     // hidden) can still start a new org from the top
                     // bar. Same global signal the switcher dropdown
                     // uses; the modal itself is mounted inside
                     // TenantSwitcher and reacts to the signal.
                     //
-                    // PMS-1337: gated on the same flag as the switcher, and it
+                    // Gated on the same flag as the switcher, and it
                     // has to be. The modal this opens lives inside
                     // `TenantSwitcher`, so with the switcher gone the signal
                     // would set and nothing would render; and a create action
@@ -1651,7 +1651,7 @@ struct NotificationItem {
     #[serde(default)]
     read_at: Option<chrono::DateTime<chrono::Utc>>,
     created_at: chrono::DateTime<chrono::Utc>,
-    /// MAPPS-743: the deep link the server has stamped on every row since
+    /// The deep link the server has stamped on every row since
     /// migration 150 (`ticket`, `quote`, `kb_articles`, ...), which the bell
     /// ignored: a click only marked the row read. Both default so a row from
     /// an event with no single entity (the auth mails) decodes as before.
@@ -1661,7 +1661,7 @@ struct NotificationItem {
     entity_id: Option<uuid::Uuid>,
 }
 
-/// MAPPS-743: where a notification about this kind of entity takes the
+/// Where a notification about this kind of entity takes the
 /// reader. Both the singular the ticket and quote events stamp and the
 /// table-name plural the KB event stamps, so a new server event that picks
 /// either spelling lands. `None` is a row with nowhere to go, which keeps
@@ -1687,12 +1687,12 @@ struct NotificationPage {
 }
 
 /// Render a UTC instant in the viewer's local timezone, honouring the
-/// per-user `date_format_string` preference when set (PMS-253).
+/// per-user `date_format_string` preference when set.
 ///
 /// Thin wrapper around [`crate::utils::datetime::format_user_datetime`]:
 /// pulls the active user's format pref off the AuthContext, then
-/// delegates. The instant is rendered in the user's profile timezone
-/// (MAPPS-208); users without a format preference get a locale
+/// delegates. The instant is rendered in the user's profile timezone;
+/// users without a format preference get a locale
 /// rendering still pinned to that timezone.
 // SPEC-5.47.6
 fn format_local_datetime(
@@ -1710,7 +1710,7 @@ fn format_local_datetime(
 /// stub. Clicking an unread item POSTs `.../{id}/read` and refetches.
 #[component]
 fn NotificationBell() -> Element {
-    // MAPPS-508: shared keyboard contract via use_dropdown_nav in menu
+    // Shared keyboard contract via use_dropdown_nav in menu
     // mode - Escape closes, Up/Down move the internal highlight.
     let mut nav = crate::hooks::dropdown_nav::use_dropdown_nav("notification-bell").menu();
     // `use_resource` runs on mount and whenever `.restart()` is called
@@ -1744,7 +1744,7 @@ fn NotificationBell() -> Element {
     // SPEC-5.47.3
     let unread = items.iter().filter(|i| i.read_at.is_none()).count();
     let row_count = items.len();
-    // MAPPS-939: resolve once for the whole dropdown, not once per row.
+    // Resolve once for the whole dropdown, not once per row.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
 
@@ -1755,8 +1755,8 @@ fn NotificationBell() -> Element {
             trigger_class: "p-2 rounded-full text-subtle hover:text-content hover:bg-surface-2 relative",
             trigger: rsx! {
                 BellIcon {}
-                // Red dot only when something is actually unread. MAPPS-261:
-                // the dot's meaning must not rely on color alone, so it carries
+                // Red dot only when something is actually unread.
+                // The dot's meaning must not rely on color alone, so it carries
                 // an sr-only textual equivalent that names the unread count.
                 if unread > 0 {
                     span { class: "absolute top-1 right-1 block h-2 w-2 rounded-full bg-red-400",
@@ -1794,7 +1794,7 @@ fn NotificationBell() -> Element {
                         tz,
                         pref: pref.clone(),
                         on_read: move |_| inbox.restart(),
-                        // MAPPS-743: a row that navigates closes the panel
+                        // A row that navigates closes the panel
                         // behind it; the page it lands on is the point.
                         on_navigate: move |_| nav.close(),
                     }
@@ -1804,19 +1804,19 @@ fn NotificationBell() -> Element {
     }
 }
 
-/// PMS-486: top-bar pending-approvals chip. Polls `/approvals/pending/count`
+/// Top-bar pending-approvals chip. Polls `/approvals/pending/count`
 /// on mount + on every active-org switch (cheap on the server thanks to
-/// the PMS-451 partial indexes on `(approver_user_id) WHERE state =
+/// the partial indexes on `(approver_user_id) WHERE state =
 /// 'pending'` etc.). The badge collapses to nothing when there is no
 /// pending decision so the chrome stays clean for non-approvers.
 ///
-/// hits the count-only endpoint (MAPPS-872), so a badge
+/// hits the count-only endpoint, so a badge
 /// that only ever renders a number does not deserialize and clone the
 /// full pending-approvals list on every layout render.
 #[component]
 // SPEC-5.48.1, SPEC-5.48.2, SPEC-5.48.3, SPEC-5.48.4, SPEC-5.48.5
 fn ApprovalsBadge() -> Element {
-    // MAPPS-737: the server's contact arm requires `approvals:decide`, so
+    // The server's contact arm requires `approvals:decide`, so
     // a contact without it must not fire a 403 on every mount; staff
     // bypass the cap as everywhere.
     let can_decide = crate::hooks::capabilities::use_capability("approvals:decide");
@@ -1827,7 +1827,7 @@ fn ApprovalsBadge() -> Element {
         }
         // The badge collapses to nothing on an empty queue AND on a failed
         // read, so the log is the only thing that separates them.
-        // MAPPS-737: contact-first bearer, so the chip counts a contact's
+        // Contact-first bearer, so the chip counts a contact's
         // own queue on the contact plane.
         // `{ "count": N }`, not the row set, so an idle badge
         // pays for a scalar rather than a serialised Vec of full approval
@@ -1847,7 +1847,7 @@ fn ApprovalsBadge() -> Element {
     });
     let count = inbox.read_unchecked().unwrap_or(0);
     if count <= 0 {
-        // PMS-1339: NOTHING, not an empty `span`. The action cluster is a
+        // NOTHING, not an empty `span`. The action cluster is a
         // `space-x-4` flex row, so an empty element is still a child and still
         // takes its gap: on the common zero-count case that was a 1rem block of
         // dead space immediately right of the notification bell, present on every
@@ -1866,8 +1866,7 @@ fn ApprovalsBadge() -> Element {
     }
 }
 
-/// shape of `GET /approvals/pending/count` (MAPPS-872's
-/// server-side prerequisite). Kept beside its one caller instead of
+/// Shape of `GET /approvals/pending/count`. Kept beside its one caller instead of
 /// living in a shared module: it is the badge's private wire type, and
 /// a second reader is a rename waiting to happen.
 #[derive(Clone, serde::Deserialize)]
@@ -1878,7 +1877,7 @@ struct ApprovalsCount {
 /// A single inbox row. Unread rows are tinted and, on click, POST a
 /// mark-read then ask the parent to refetch via `on_read`.
 ///
-/// MAPPS-743: a row that names an entity the app has a page for also
+/// A row that names an entity the app has a page for also
 /// navigates there on click (and says so with an "Open" hint), after the
 /// mark-read has been sent; a row with nowhere to go keeps the old
 /// behaviour. Still a `<button>`, so the keyboard reaches it as before.
@@ -1956,7 +1955,7 @@ fn NotificationRow(
 /// Auth layout (login, signup, password reset)
 #[derive(Props, Clone, PartialEq)]
 pub struct AuthLayoutProps {
-    /// Card width class (MAPPS-440). The public request form renders a whole
+    /// Card width class. The public request form renders a whole
     /// form here and needs the wider card; every other auth page keeps the
     /// default. Applied to the wordmark, the card and the footer together so
     /// the three stay aligned.
@@ -1968,7 +1967,7 @@ pub struct AuthLayoutProps {
 
 #[component]
 pub fn AuthLayout(props: AuthLayoutProps) -> Element {
-    // MAPPS-621 (mokosh-branding prompt 005): paint the logo +
+    // mokosh-branding prompt 005: paint the logo +
     // wordmark from `EFFECTIVE_BRANDING`. Falls back to the coded
     // default when both tenant + Company sides are `None` (pre-brand
     // instance, unauthenticated pages that have not yet fetched a
@@ -1988,12 +1987,12 @@ pub fn AuthLayout(props: AuthLayoutProps) -> Element {
         .logo_url
         .clone()
         .filter(|s| !s.is_empty())
-        // MAPPS-635 A: version the URL so a fresh upload evicts the
+        // Version the URL so a fresh upload evicts the
         // 1h-cached bytes on the very next render, not an hour later.
-        // MAPPS-767: and make it absolute. The stored value is a path from
+        // And make it absolute. The stored value is a path from
         // the API origin, and this page is served from the SPA origin, so
-        // rendering it directly asked msp.a8n.systems for a file that lives
-        // on api.msp.a8n.systems.
+        // rendering it directly asked msp.example.com for a file that lives
+        // on api.msp.example.com.
         .map(|u| crate::hooks::branding::absolute_versioned_asset_url(&u, &brand));
     let support_email = brand.support_email.clone().filter(|s| !s.is_empty());
     let support_phone = brand.support_phone.clone().filter(|s| !s.is_empty());
@@ -2010,7 +2009,7 @@ pub fn AuthLayout(props: AuthLayoutProps) -> Element {
                             class: "h-16 w-16 object-contain",
                         }
                     } else {
-                        // MAPPS-509 recurrence guard: route the fallback through
+                        // Recurrence guard: route the fallback through
                         // the branding helper so an operator swapping in their
                         // own asset via `MOKOSH_BRAND_LOGO_URL` reaches this
                         // site too, and the built-in `asset!()` reference
@@ -2034,7 +2033,7 @@ pub fn AuthLayout(props: AuthLayoutProps) -> Element {
                 }
             }
 
-            // MAPPS-621: support-contact block. Renders under the
+            // Support-contact block. Renders under the
             // form on every login / set-password / reset-password
             // page so the visitor knows who to call when the flow
             // dead-ends.
@@ -2051,7 +2050,7 @@ pub fn AuthLayout(props: AuthLayoutProps) -> Element {
                         a { href: "mailto:{email}", class: "text-accent hover:underline", "{email}" }
                     }
                     if let Some(phone) = support_phone {
-                        // MAPPS-635 D3: tel: link so the phone is
+                        // tel: link so the phone is
                         // tappable on mobile. `tel:` accepts most
                         // free-form phone strings and strips the
                         // formatting characters itself.
@@ -2077,7 +2076,7 @@ pub fn AuthLayout(props: AuthLayoutProps) -> Element {
 #[derive(Props, Clone, PartialEq)]
 pub struct PageHeaderProps {
     title: String,
-    /// MAPPS-594: render this in place of the heading text.
+    /// Render this in place of the heading text.
     ///
     /// The ticket detail page edits its title where the title is, which is what
     /// the reference in the report does and what makes an in-page edit read as
@@ -2154,7 +2153,7 @@ pub struct BreadcrumbsProps {
     items: Vec<BreadcrumbItem>,
 }
 
-/// PMS-746: the `<List> > <record>` trail a detail page carries.
+/// The `<List> > <record>` trail a detail page carries.
 ///
 /// Every detail page builds the same two crumbs: the list it came from, then
 /// the record itself. The record is the page you are already on, so its crumb
@@ -2242,10 +2241,10 @@ pub fn EmptyState(props: EmptyStateProps) -> Element {
     }
 }
 
-/// MAPPS-1245: the user menu's row count follows what it renders, and the
+/// The user menu's row count follows what it renders, and the
 /// shell's silent failures are logged.
 #[cfg(test)]
-mod mapps_1245_tests {
+mod user_menu_and_failure_trace_tests {
     use super::user_menu_rows;
 
     #[test]
@@ -2261,7 +2260,7 @@ mod mapps_1245_tests {
     #[test]
     fn the_contact_revoke_and_the_branding_load_say_when_they_fail() {
         let src = include_str!("layout.rs");
-        let code = &src[..src.find("mod mapps_1245_tests").unwrap()];
+        let code = &src[..src.find("mod user_menu_and_failure_trace_tests").unwrap()];
         assert!(!code.contains("const USER_MENU_ROWS"));
         assert!(code.contains("contact logout could not revoke the session server-side"));
         assert!(code.contains("could not load the tenant branding; using the default: {e}"));
@@ -2283,7 +2282,7 @@ mod page_header_tests {
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// MAPPS-594: the slot replaces the heading TEXT and nothing else.
+    /// The slot replaces the heading TEXT and nothing else.
     ///
     /// A page that edits its title in place needs a different element where the
     /// `h2` is; it does not need its own breadcrumbs, its own actions or its own
@@ -2305,7 +2304,7 @@ mod page_header_tests {
         );
     }
 
-    /// MAPPS-1004: a fixed basis (`basis-64`) truncated "Invoice INV-000001"
+    /// A fixed basis (`basis-64`) truncated "Invoice INV-000001"
     /// beside its actions; the title must size to its text so actions wrap first.
     #[test]
     fn the_title_sizes_to_its_text_before_actions_share_the_row() {
@@ -2346,7 +2345,7 @@ mod tests {
     use crate::modules::theme::SectionColor;
     use crate::Route;
 
-    /// MAPPS-359 AC1: every sidebar row must render a distinct icon. Before
+    /// AC1: every sidebar row must render a distinct icon. Before
     /// this change six rows shared `DocumentIcon`, two shared `UsersIcon`,
     /// and two shared `CurrencyIcon`, so the rail read as blocks of identical
     /// glyphs. This walks the icons that now occupy those formerly-colliding
@@ -2354,7 +2353,7 @@ mod tests {
     /// icon actually renders (the exported `*_PATH` consts, so the guard can
     /// never drift from the rendered glyph). If a reassignment is ever
     /// reverted to a shared icon, this fails.
-    /// PMS-746: the shared detail trail is `<List> > <record>`, the first crumb
+    /// The shared detail trail is `<List> > <record>`, the first crumb
     /// navigates back to the list, and the record's own crumb is inert.
     #[test]
     fn detail_trail_leads_back_to_its_list() {
@@ -2369,7 +2368,7 @@ mod tests {
     /// [`every_sidebar_row_has_its_own_icon`].
     const LAYOUT_SRC: &str = include_str!("layout.rs");
 
-    /// MAPPS-359 AC1 / PMS-752: every sidebar row renders a distinct icon.
+    /// AC1: every sidebar row renders a distinct icon.
     ///
     /// This used to be a hand-written list of ten (label, path) pairs. It
     /// passed while the sidebar shipped Audit Log and Request Forms on the same
@@ -2419,7 +2418,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-359 AC2/AC4: each top-level category is themed with a distinct
+    /// AC2/AC4: each top-level category is themed with a distinct
     /// accent hue, and every hue carries both a light and a dark-mode class
     /// so the rail is legible in either base mode. The (category, color)
     /// pairs mirror the `NavSection { color: ... }` assignments in
@@ -2457,7 +2456,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-729: the global search box is rendered only behind the
+    /// The global search box is rendered only behind the
     /// `STAFF_ONLY` gate. `use_capability` reads session state the test
     /// runtime has none of, so this pins the shape in the source: the
     /// one `GlobalSearch {}` render site sits inside an `if` on a flag
@@ -2491,7 +2490,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-737: the approvals chip and the contact's sidebar entry both
+    /// The approvals chip and the contact's sidebar entry both
     /// gate on `approvals:decide`, and the chip reads on whichever bearer
     /// the session holds. Pinned in the source for the same reason the
     /// search gate is.
@@ -2539,7 +2538,7 @@ mod tests {
 
     #[test]
     fn sidebar_down_then_recovery_transition() {
-        // MAPPS-358 AC: cover the server-down and recovery transitions.
+        // Cover the server-down and recovery transitions.
         // 1. Healthy: the full navigation renders.
         assert!(
             full_nav_visible(true),
@@ -2560,7 +2559,7 @@ mod tests {
     }
 }
 
-/// MAPPS-366: the page-title plumbing that replaced the per-page `AppLayout`
+/// The page-title plumbing that replaced the per-page `AppLayout`
 /// title prop. A page now sets its title with `use_page_title`; the shared
 /// `PageTitle` signal (provided at the App root, read by `TopBar` inside the
 /// persistent `AppShell`) must carry that value to the reader. This renders a
@@ -2619,7 +2618,7 @@ mod page_title_tests {
     }
 }
 
-/// MAPPS-511: the sidebar records its scroll offset on both hosts.
+/// The sidebar records its scroll offset on both hosts.
 ///
 /// A source scan: the offset comes out of a live document (or, on the
 /// desktop, out of a webview), and a host test renders to a string. What is
@@ -2651,7 +2650,7 @@ mod sidebar_scroll_tests {
     }
 }
 
-/// MAPPS-743: the bell's rows go somewhere.
+/// The bell's rows go somewhere.
 #[cfg(test)]
 mod notification_link_tests {
     use super::notification_route;
@@ -2698,7 +2697,7 @@ mod notification_link_tests {
         assert!(row.contains("if let Some(target) = target.clone() {\n                    on_navigate.call(());\n                    navigator.push(target);"));
         assert!(row.contains("r#type: \"button\","), "still a button");
         assert!(
-            // MAPPS-508: the panel is now driven by `use_dropdown_nav`
+            // The panel is now driven by `use_dropdown_nav`
             // in menu mode, so a navigated row closes it via nav.close()
             // instead of a private `open` signal.
             head.contains("on_navigate: move |_| nav.close(),"),
@@ -2707,7 +2706,7 @@ mod notification_link_tests {
     }
 }
 
-/// MAPPS-748: the timesheet entries follow the module flag.
+/// The timesheet entries follow the module flag.
 #[cfg(test)]
 mod module_gated_nav_tests {
     #[test]
@@ -2735,7 +2734,7 @@ mod module_gated_nav_tests {
 /// off the Dioxus runtime (rendering `VersionFooter` requires one).
 #[cfg(test)]
 mod action_cluster_tests {
-    /// PMS-1339: nothing in the top bar's action cluster renders an empty element.
+    /// Nothing in the top bar's action cluster renders an empty element.
     ///
     /// The cluster is a `space-x-4` flex row, so a child that renders nothing
     /// visible still takes its 1rem gap. `ApprovalsBadge` returned `rsx! { span {}
@@ -2777,7 +2776,7 @@ mod action_cluster_tests {
         );
     }
 
-    /// PMS-1339: the caret beside the profile icon is gone, and it does not come
+    /// The caret beside the profile icon is gone, and it does not come
     /// back as a second hand-drawn path. This app owns `ChevronDownIcon`; the
     /// switcher carried its own inline `svg` with a copied `d` attribute.
     #[test]
@@ -2800,7 +2799,7 @@ mod action_cluster_tests {
 
 #[cfg(test)]
 mod nested_screen_breadcrumb_tests {
-    /// PMS-1339: every nested screen renders breadcrumbs.
+    /// Every nested screen renders breadcrumbs.
     ///
     /// "Nested" means a route that takes a parameter and sits inside the signed-in
     /// app: a screen you arrive at FROM somewhere, where the way back has to be on

@@ -1,4 +1,4 @@
-//! Shared theme picker (MAPPS-259).
+//! Shared theme picker.
 //!
 //! Two layers: Base mode (Light/Dark/System now; named palettes are a
 //! later phase, shown locked) and a curated Accent grid with a live
@@ -18,8 +18,8 @@ use crate::modules::theme::{accents, contrast};
 /// Top-bar trigger: a swatch icon that opens the picker in a centered
 /// modal. Rendered next to the notification bell in the TopBar. The
 /// button uses the nav-chrome palette directly for now (the chrome is
-/// migrated to surface tokens in the same MAPPS-259 sweep).
-/// A swatch's tooltip. MAPPS-1246: a pair whose ratio cannot be computed
+/// migrated to surface tokens in the same sweep).
+/// A swatch's tooltip. A pair whose ratio cannot be computed
 /// says so; it used to read "contrast 0.0:1", a failed computation shown as a
 /// measured value.
 fn accent_tooltip(name: &str, locked: bool, ratio: Option<f64>) -> String {
@@ -40,7 +40,7 @@ pub fn ThemePickerButton() -> Element {
     rsx! {
         button {
             r#type: "button",
-            // MAPPS-359: use the shared surface/content tokens (matching the
+            // Use the shared surface/content tokens (matching the
             // NotificationBell and other top-bar action buttons) instead of
             // the old hardcoded `text-gray-400 hover:text-white
             // hover:bg-gray-700`. That fixed dark-chrome palette did not
@@ -50,7 +50,7 @@ pub fn ThemePickerButton() -> Element {
             // SPEC-5.69.1: dialog-opening trigger with its ARIA state.
             aria_label: "Theme and appearance",
             title: "Appearance",
-            // MAPPS-314: announce the dialog-opener semantics. Without
+            // Announce the dialog-opener semantics. Without
             // these the button presents as a plain toggle and
             // assistive tech can't tell whether the picker is open
             // (`aria-expanded`) or that activating it opens a dialog
@@ -117,7 +117,7 @@ pub fn ThemePicker() -> Element {
                     }
                 }
                 // SPEC-5.69.4: inert placeholders for palettes that do not exist yet.
-                // Phase-2 named palettes, locked. Owning issue: MAPPS-910.
+                // Phase-2 named palettes, locked.
                 div { class: "flex gap-2 pt-1",
                     for name in ["Sepia", "Midnight", "Forest"] {
                         div {
@@ -137,7 +137,7 @@ pub fn ThemePicker() -> Element {
                     h3 { class: "text-xs font-semibold uppercase tracking-wide text-subtle",
                         "Accent"
                     }
-                    // MAPPS-288: hint that dimmed dots are AA-locked. Hover
+                    // Hint that dimmed dots are AA-locked. Hover
                     // any disabled accent for the actual contrast ratio.
                     span { class: "text-xs text-subtle", "Dimmed = below WCAG AA on this base" }
                 }
@@ -148,7 +148,7 @@ pub fn ThemePicker() -> Element {
                             let variant = if is_dark() { a.dark } else { a.light };
                             // SPEC-5.69.6: a failing contrast pair locks the swatch.
                             let locked = !contrast::passes_aa(variant.on_accent, variant.fill);
-                            // MAPPS-288: surface the actual contrast ratio on
+                            // Surface the actual contrast ratio on
                             // hover so a curious user (or an accessibility
                             // reviewer) can see why an accent is locked instead
                             // of just observing it dimmed. The disabled state
@@ -196,7 +196,7 @@ pub fn ThemePicker() -> Element {
                         }
                     }
                 }
-                // MAPPS-740: Danger buttons are a fixed red, not the accent,
+                // Danger buttons are a fixed red, not the accent,
                 // so this is the one accent under which a primary action
                 // and a destructive one look alike. Said here, where it is
                 // chosen, rather than discovered on a Delete button.
@@ -217,7 +217,7 @@ pub fn ThemePicker() -> Element {
                     span { class: "px-3 py-1.5 rounded-md text-sm font-medium border-l-2 border-accent bg-accent-50 text-accent-700 dark:bg-accent-950 dark:text-accent-300",
                         "Tickets"
                     }
-                    // MAPPS-385: demo only, so the label reads as a sample
+                    // Demo only, so the label reads as a sample
                     // action rather than a save operation on the picker.
                     // route through Button variant Primary so the
                     // recipe is not hand-rolled here. `disabled: true`
@@ -246,7 +246,7 @@ pub fn ThemePicker() -> Element {
     }
 }
 
-/// MAPPS-1246: an uncomputable ratio is not shown as 0.0:1.
+/// An uncomputable ratio is not shown as 0.0:1.
 #[cfg(test)]
 mod tooltip_tests {
     use super::accent_tooltip;

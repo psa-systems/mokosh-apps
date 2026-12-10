@@ -1,6 +1,6 @@
 //! Calendar and dispatch pages.
 //!
-//! Both pages are wired to the real mokosh-server calendar API (PMS-58):
+//! Both pages are wired to the real mokosh-server calendar API:
 //!
 //!   * The calendar fetches appointments for the visible range from
 //!     `GET /api/v1/calendar/appointments?from=<rfc3339>&to=<rfc3339>`.
@@ -49,7 +49,7 @@ use crate::Route;
 // ============================================================================
 
 /// The day/week time grid and the dispatch day view span a full 24-hour
-/// day, midnight to midnight (MAPPS-387). Every hour is schedulable: an
+/// day, midnight to midnight. Every hour is schedulable: an
 /// appointment at any time renders at its true offset rather than being
 /// clamped into a fixed daytime window, and the grid scrolls inside its
 /// own box (opening on the working-hours window below) instead of the
@@ -60,7 +60,7 @@ const GRID_START_HOUR: u32 = 0;
 const GRID_END_HOUR: u32 = 24;
 const GRID_TOTAL_HOURS: f64 = (GRID_END_HOUR - GRID_START_HOUR) as f64;
 
-/// Typical working-hours window (MAPPS-387). Drives the grid's initial
+/// Typical working-hours window. Drives the grid's initial
 /// scroll position and the in-hours emphasis; hours outside it stay fully
 /// selectable, just visually de-emphasized (never struck through). This is
 /// the default until working hours become a per-user / per-workspace
@@ -71,14 +71,14 @@ const WORK_END_HOUR: u32 = 19;
 
 // SPEC-14.2.13: the working-hours window is a display hint only (initial
 // scroll position and out-of-hours shading), never a scheduling bound.
-/// True for an hour inside the working-hours window (MAPPS-387).
+/// True for an hour inside the working-hours window.
 fn is_work_hour(hour: u32) -> bool {
     (WORK_START_HOUR..WORK_END_HOUR).contains(&hour)
 }
 
 /// Background class for one hour row/column: plain inside working hours,
 /// muted (`bg-surface-2`) outside so out-of-hours slots recede without a
-/// strike-through, while staying selectable (MAPPS-387).
+/// strike-through, while staying selectable.
 fn hour_shade_class(hour: u32) -> &'static str {
     if is_work_hour(hour) {
         ""
@@ -87,9 +87,9 @@ fn hour_shade_class(hour: u32) -> &'static str {
     }
 }
 
-/// MAPPS-387: on first mount, scroll a vertical grid container so the
+/// On first mount, scroll a vertical grid container so the
 /// working-hours window is in view rather than midnight. Lands half an hour
-/// early so a sticky header cannot cover the first working hour (MAPPS-1015).
+/// early so a sticky header cannot cover the first working hour.
 /// No-op when the element is not (yet) in the DOM.
 #[cfg(feature = "app")]
 fn scroll_grid_to_work_hours(id: &str) {
@@ -121,7 +121,7 @@ struct PaginatedAppointments {
 
 /// One user as returned by `GET /api/v1/users` (subset). Used to label
 /// appointments by technician and to populate the assignee dropdown.
-/// MAPPS-860: the shared roster row, not a page-local fetch shape.
+/// The shared roster row, not a page-local fetch shape.
 type RemoteUser = crate::hooks::UserRow;
 
 /// Add `delta` months to `date`, anchored on day 1 of the result (the
@@ -263,7 +263,7 @@ const DURATION_CUSTOM: &str = "custom";
 /// Preset duration increments offered by the appointment form, plus a
 /// "Custom" entry that switches to an explicit End-time picker. The integer
 /// values are minutes; `DURATION_CUSTOM` is the sentinel for the custom
-/// path (MAPPS-252).
+/// path.
 fn duration_options() -> Vec<SelectOption> {
     vec![
         SelectOption::new("15", "15 min"),
@@ -279,7 +279,7 @@ fn duration_options() -> Vec<SelectOption> {
 /// Add `minutes` to a `datetime-local` Start string and re-render the result
 /// as a `datetime-local` value in the browser's local zone. Parses via the
 /// same local path as Start, so the derived End display stays consistent with
-/// what the user typed. Returns `None` when Start is malformed/empty (MAPPS-252).
+/// what the user typed. Returns `None` when Start is malformed/empty.
 fn add_minutes_to_local(start_value: &str, minutes: i64) -> Option<String> {
     let start = parse_local_datetime_to_utc(start_value)?;
     Some(utc_to_datetime_local_value(
@@ -287,14 +287,14 @@ fn add_minutes_to_local(start_value: &str, minutes: i64) -> Option<String> {
     ))
 }
 
-/// Client `maxlength` caps for the appointment text fields (MAPPS-219). The
+/// Client `maxlength` caps for the appointment text fields. The
 /// server stays the source of truth; these are UX nicety bounds that stop a
 /// field from growing without limit before submit.
 const APPT_TITLE_MAX: i64 = 255;
 const APPT_LOCATION_MAX: i64 = 255;
 const APPT_DESCRIPTION_MAX: i64 = 2000;
 
-/// Validate a recurrence value as an RFC 5545 RRULE (MAPPS-219). The server
+/// Validate a recurrence value as an RFC 5545 RRULE. The server
 /// expands the series from this rule, so a malformed rule would be persisted
 /// and then fail (or silently misbehave) during expansion with no feedback to
 /// the user. We parse it client-side and reject before submit; the server
@@ -310,7 +310,7 @@ const APPT_DESCRIPTION_MAX: i64 = 2000;
 // BYDAY / UNTIL / WKST values are well-formed; each failure returns a
 // specific inline message.
 fn validate_rrule(rule: &str) -> Result<(), String> {
-    // MAPPS-582: an RRULE is a fixed ASCII grammar, and a pasted rule is
+    // An RRULE is a fixed ASCII grammar, and a pasted rule is
     // exactly the kind of value that carries an invisible character.
     let rule = crate::utils::text::clean_strict(rule);
     let rule = rule.as_str();
@@ -506,7 +506,7 @@ fn type_chip_class(appointment_type: &str) -> &'static str {
     }
 }
 
-/// MAPPS-409: human label for an appointment type, surfaced in each event
+/// Human label for an appointment type, surfaced in each event
 /// block's `title` so the type is conveyed non-visually (fill color alone
 /// is not an accessible cue). Labels mirror `appointment_type_options`.
 fn appointment_type_label(appointment_type: &str) -> &'static str {
@@ -519,7 +519,7 @@ fn appointment_type_label(appointment_type: &str) -> &'static str {
     }
 }
 
-/// PMS-599: a Tailwind opacity fragment for appointments whose end time has
+/// A Tailwind opacity fragment for appointments whose end time has
 /// already passed, so elapsed events read as muted across every view. Empty for
 /// current/future appointments. Paired with the blocks' existing `hover:opacity-*`
 /// so hovering a past event un-mutes it. Back-dating is intentional (tracking),
@@ -561,7 +561,7 @@ fn appointment_status_options() -> Vec<SelectOption> {
     ]
 }
 
-/// Scheduling-template `kind` options for the management form (MAPPS-253).
+/// Scheduling-template `kind` options for the management form.
 /// Values match the server CHECK (`dispatch` / `calendar`).
 // SPEC-14.2.15: template kind is one of dispatch, calendar, matching the
 // server's CHECK constraint.
@@ -583,7 +583,7 @@ fn template_kind_label(kind: &str) -> &'static str {
 }
 
 /// Render a duration in minutes as a compact `2h`, `1h 30m`, or `45m` label
-/// for template picker options (MAPPS-253).
+/// for template picker options.
 fn humanize_minutes(minutes: i32) -> String {
     let minutes = minutes.max(0);
     let h = minutes / 60;
@@ -596,7 +596,7 @@ fn humanize_minutes(minutes: i32) -> String {
 }
 
 /// Picker option label for a template, e.g.
-/// `Dispatch: On-site visit (2h)` (MAPPS-253). Lets the dispatcher tell the
+/// `Dispatch: On-site visit (2h)`. Lets the dispatcher tell the
 /// kind and length apart at a glance.
 fn template_option_label(t: &SchedulingTemplateResponse) -> String {
     format!(
@@ -608,8 +608,8 @@ fn template_option_label(t: &SchedulingTemplateResponse) -> String {
 }
 
 /// Advisory helper text describing a dispatch template's travel buffers, or
-/// `None` when both are zero / the template is a calendar template
-/// (MAPPS-253). The buffers are display-only for this issue: the saved
+/// `None` when both are zero / the template is a calendar template.
+/// The buffers are display-only for this issue: the saved
 /// appointment spans only the on-site duration.
 // SPEC-14.2.15: travel buffers are meaningful only for a dispatch
 // template; a calendar template's buffers are always zero and never
@@ -632,8 +632,8 @@ fn travel_buffer_help(t: &SchedulingTemplateResponse) -> Option<String> {
     }
 }
 
-/// Fetch the tenant's scheduling templates for the picker / management page
-/// (MAPPS-253). `kind` filters server-side to one kind (`dispatch` /
+/// Fetch the tenant's scheduling templates for the picker / management page.
+/// `kind` filters server-side to one kind (`dispatch` /
 /// `calendar`); `None` fetches both. Returns an empty vec on failure so the
 /// picker just shows the blank-appointment default. Reads the tenant
 /// generation so it re-runs on an org switch, mirroring
@@ -682,7 +682,7 @@ fn use_users_resource() -> Resource<Vec<RemoteUser>> {
         .user
         .as_ref()
         .is_some_and(|u| u.role.can_manage_users());
-    // MAPPS-860: shared roster cache, not a per-page fetch.
+    // Shared roster cache, not a per-page fetch.
     crate::hooks::use_user_roster(can_manage)
 }
 
@@ -713,7 +713,7 @@ pub fn CalendarPage() -> Element {
 
     let mut appts_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the calendar auto-refetches
+        // Subscribe to reachability so the calendar auto-refetches
         // the instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         #[cfg(feature = "app")]
@@ -752,7 +752,7 @@ pub fn CalendarPage() -> Element {
         _ => Vec::new(),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty calendar - render the honest unavailable state (which keeps
     // the nav + banner) instead of an empty grid. A fetch that fails while the
     // server is still reachable (a 4xx) keeps the inline banner below. Writes
@@ -824,7 +824,7 @@ pub fn CalendarPage() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creating an appointment while the server is down.
+                    // Block creating an appointment while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't create an appointment while the server is unreachable".to_string()),
                     onclick: move |_| form_state.set(Some(None)),
@@ -961,7 +961,7 @@ pub fn CalendarPage() -> Element {
     }
 }
 
-/// MAPPS-443: does this key event mean "activate", for an element that
+/// Does this key event mean "activate", for an element that
 /// announces itself as a button?
 ///
 /// A real `button` gets Enter and Space for free. These three calendar
@@ -1026,7 +1026,7 @@ struct MonthGridProps {
     today: NaiveDate,
     appointments: Vec<AppointmentResponse>,
     onpick: EventHandler<AppointmentResponse>,
-    /// MAPPS-319: open the New Appointment modal pre-filled with the
+    /// Open the New Appointment modal pre-filled with the
     /// clicked day. Fired from `MonthDayCell` on empty-area click;
     /// appointment chips inside the cell stop propagation so their own
     /// onpick handler runs instead.
@@ -1083,7 +1083,7 @@ struct MonthDayCellProps {
 
 #[component]
 fn MonthDayCell(props: MonthDayCellProps) -> Element {
-    // MAPPS-301: the today highlight was a flat `bg-accent-50`, which is
+    // The today highlight was a flat `bg-accent-50`, which is
     // near-white in Light mode (so today blends into the surrounding
     // `bg-surface` cells - the QA "very white" report) and jarringly
     // bright in Dark mode (no dark variant). Use the project's standard
@@ -1107,7 +1107,7 @@ fn MonthDayCell(props: MonthDayCellProps) -> Element {
     let cell_date = props.date;
 
     rsx! {
-            // MAPPS-319: the whole cell is clickable; the click opens the
+            // The whole cell is clickable; the click opens the
             // New Appointment modal pre-filled with this day. Appointment
             // chips below stop propagation so their own onpick fires instead.
             // SPEC-14.2.7: an empty-area click on a month cell opens the
@@ -1120,7 +1120,7 @@ fn MonthDayCell(props: MonthDayCellProps) -> Element {
                 tabindex: "0",
                 aria_label: "Create appointment on this day",
                 onclick: move |_| props.oncreate.call(cell_date),
-                // MAPPS-443: Enter and Space, because `role="button"` +
+                // Enter and Space, because `role="button"` +
                 // `tabindex="0"` already tell a screen reader this is a button.
                 // `prevent_default` stops Space scrolling the page past the cell
                 // the user just activated.
@@ -1148,7 +1148,7 @@ fn MonthDayCell(props: MonthDayCellProps) -> Element {
                                         r#type: "button",
                                         class: "w-full text-left text-xs truncate px-1 py-0.5 rounded {chip} {past} hover:opacity-80",
                                         title: "{type_label} - {label}",
-                                                                            // MAPPS-443: keydown bubbles, and the cell around this chip now
+                                                                            // Keydown bubbles, and the cell around this chip now
                                         // activates on Enter/Space. Without this, Enter on a chip would
                                         // open the appointment AND the New Appointment modal behind it.
                                         // Propagation only; the browser still synthesises this button's
@@ -1190,7 +1190,7 @@ struct WeekGridProps {
     today: NaiveDate,
     appointments: Vec<AppointmentResponse>,
     onpick: EventHandler<AppointmentResponse>,
-    /// MAPPS-319: open the New Appointment modal pre-filled with the
+    /// Open the New Appointment modal pre-filled with the
     /// clicked column's date. Fired from `DayColumn` on empty-area
     /// click; appointment blocks stop propagation.
     oncreate: EventHandler<NaiveDate>,
@@ -1199,13 +1199,13 @@ struct WeekGridProps {
 #[component]
 fn WeekGrid(props: WeekGridProps) -> Element {
     let dates = week_dates(props.active_date);
-    // MAPPS-387: default the scroll to the working-hours window on mount.
+    // Default the scroll to the working-hours window on mount.
     #[cfg(feature = "app")]
     use_effect(|| scroll_grid_to_work_hours("calendar-grid-scroll-week"));
     rsx! {
         div { class: "overflow-x-auto",
             div { class: "min-w-[700px]",
-                // MAPPS-387: the 24-hour grid scrolls inside this box rather
+                // The 24-hour grid scrolls inside this box rather
                 // than the page; the day-of-week header sticks to the top.
                 div {
                     id: "calendar-grid-scroll-week",
@@ -1233,7 +1233,7 @@ fn WeekGrid(props: WeekGridProps) -> Element {
                     }
                 }
                 // Body: hour-labeled gutter + 7 positioned day columns.
-                // MAPPS-387: `pt-2` leaves room for the 12 AM label, which sits
+                // `pt-2` leaves room for the 12 AM label, which sits
                 // half above its line, so the sticky header does not cover it.
                 div { class: "grid grid-cols-[60px_repeat(7,1fr)] pt-2",
                     // Hour gutter.
@@ -1242,7 +1242,7 @@ fn WeekGrid(props: WeekGridProps) -> Element {
                             {
                                 let label = hour_label(hour);
                                 rsx! {
-                                    // MAPPS-1015: each label is pinned to its own hour line;
+                                    // Each label is pinned to its own hour line;
                                     // a stacked `-mt-2` drifted 0.5rem further every hour.
                                     div { class: "relative h-12",
                                         span { class: "absolute -top-2 right-2 text-xs leading-4 text-subtle whitespace-nowrap",
@@ -1305,7 +1305,7 @@ fn DayColumn(props: DayColumnProps) -> Element {
     let rows = (GRID_END_HOUR - GRID_START_HOUR) as usize;
     let day = props.day;
     rsx! {
-            // MAPPS-319: column-level onclick opens New Appointment pre-
+            // Column-level onclick opens New Appointment pre-
             // filled with this day. Appointment blocks below stop
             // propagation so their own onpick (edit) fires instead.
             div {
@@ -1315,7 +1315,7 @@ fn DayColumn(props: DayColumnProps) -> Element {
                 tabindex: "0",
                 aria_label: "Create appointment on this day",
                 onclick: move |_| props.oncreate.call(day),
-                // MAPPS-443: Enter and Space, because `role="button"` +
+                // Enter and Space, because `role="button"` +
                 // `tabindex="0"` already tell a screen reader this is a button.
                 // `prevent_default` stops Space scrolling the page past the cell
                 // the user just activated.
@@ -1326,11 +1326,11 @@ fn DayColumn(props: DayColumnProps) -> Element {
                     }
                 },
                 // Hour grid lines; out-of-hours rows are muted, not struck
-                // through, and remain selectable (MAPPS-387).
+                // through, and remain selectable.
                 for hour in GRID_START_HOUR..GRID_END_HOUR {
                     div { class: "h-12 border-b border-line {hour_shade_class(hour)}" }
                 }
-                // Appointment blocks. PMS-598: lane layout so concurrent events sit
+                // Appointment blocks. Lane layout so concurrent events sit
                 // side by side instead of stacking; `key` keeps Dioxus from collapsing
                 // sibling blocks.
                 {
@@ -1357,7 +1357,7 @@ fn DayColumn(props: DayColumnProps) -> Element {
                                         class: "absolute rounded px-1 py-0.5 text-[10px] leading-tight text-white text-left overflow-hidden shadow-sm hover:opacity-90 {color} {past}",
                                         style: "top: {top_pct:.4}%; height: {height_pct:.4}%; left: {left_pct:.4}%; width: {width_pct:.4}%;",
                                         title: "{type_label} - {time}: {label}",
-                                                                            // MAPPS-443: keydown bubbles, and the cell around this chip now
+                                                                            // Keydown bubbles, and the cell around this chip now
                                         // activates on Enter/Space. Without this, Enter on a chip would
                                         // open the appointment AND the New Appointment modal behind it.
                                         // Propagation only; the browser still synthesises this button's
@@ -1387,7 +1387,7 @@ fn DayColumn(props: DayColumnProps) -> Element {
         }
 }
 
-/// MAPPS-387: offset% + size% of a `[start_h, end_h)` hour span within the
+/// Offset% + size% of a `[start_h, end_h)` hour span within the
 /// full midnight-to-midnight grid. Shared by the day/week and dispatch
 /// blocks and the dispatch availability bands: all map hour-of-day linearly onto
 /// 0..100% with NO clamp into a working-hours sub-window, so a 2 AM or
@@ -1406,7 +1406,7 @@ fn span_geometry(start_h: f64, end_h: f64, min_size: f64) -> (f64, f64) {
 /// Start/end hour-of-day (profile tz) for an appointment on its start date.
 /// An event whose end falls on a later local date (crosses midnight) is
 /// extended to end-of-grid so it fills to the bottom of the day rather than
-/// inverting once its end hour wraps below the start (MAPPS-387).
+/// inverting once its end hour wraps below the start.
 fn local_hour_span(appt: &AppointmentResponse) -> (f64, f64) {
     let start = local_hour_f(appt.start_time);
     let end = if local_date(appt.end_time) > local_date(appt.start_time) {
@@ -1424,7 +1424,7 @@ fn block_geometry(appt: &AppointmentResponse) -> (f64, f64) {
     span_geometry(start, end, 3.0)
 }
 
-/// PMS-598: split overlapping appointments into side-by-side lanes so concurrent
+/// Split overlapping appointments into side-by-side lanes so concurrent
 /// events are all visible instead of stacking on one slot. Pure over the time
 /// intervals; [`overlap_lanes`] adapts `AppointmentResponse`s to it.
 ///
@@ -1492,14 +1492,14 @@ fn lanes_from_intervals(intervals: &[(DateTime<Utc>, DateTime<Utc>)]) -> Vec<(us
     result
 }
 
-/// PMS-598: lane layout for a day's appointments (see [`lanes_from_intervals`]).
+/// Lane layout for a day's appointments (see [`lanes_from_intervals`]).
 fn overlap_lanes(appts: &[AppointmentResponse]) -> Vec<(usize, usize)> {
     let intervals: Vec<(DateTime<Utc>, DateTime<Utc>)> =
         appts.iter().map(|a| (a.start_time, a.end_time)).collect();
     lanes_from_intervals(&intervals)
 }
 
-/// PMS-598: turn a `(lane, lane_count)` assignment into `(left%, width%)` across
+/// Turn a `(lane, lane_count)` assignment into `(left%, width%)` across
 /// the column, leaving a small seam between split blocks (and a hair of right
 /// margin when an event is alone, matching the previous inset look).
 fn lane_h_geometry((lane, cols): (usize, usize)) -> (f64, f64) {
@@ -1520,7 +1520,7 @@ struct DayGridProps {
     active_date: NaiveDate,
     appointments: Vec<AppointmentResponse>,
     onpick: EventHandler<AppointmentResponse>,
-    /// MAPPS-319: open the New Appointment modal pre-filled with
+    /// Open the New Appointment modal pre-filled with
     /// `active_date` on empty-area click. Appointment blocks stop
     /// propagation so the edit path fires for them instead.
     oncreate: EventHandler<NaiveDate>,
@@ -1536,7 +1536,7 @@ fn DayGrid(props: DayGridProps) -> Element {
         .cloned()
         .collect();
     let rows = (GRID_END_HOUR - GRID_START_HOUR) as usize;
-    // MAPPS-387: default the scroll to the working-hours window on mount.
+    // Default the scroll to the working-hours window on mount.
     #[cfg(feature = "app")]
     use_effect(|| scroll_grid_to_work_hours("calendar-grid-scroll-day"));
 
@@ -1544,12 +1544,12 @@ fn DayGrid(props: DayGridProps) -> Element {
             if day_appts.is_empty() {
                 div { class: "mb-3 text-sm text-muted", "No appointments scheduled for this day." }
             }
-            // MAPPS-387: the 24-hour grid scrolls inside its own box, opening on
+            // The 24-hour grid scrolls inside its own box, opening on
             // the working-hours window, rather than the whole page scrolling.
             div {
                 id: "calendar-grid-scroll-day",
                 class: "overflow-y-auto max-h-[70vh]",
-                // MAPPS-387: `pt-2` leaves room for the 12 AM label, which sits half
+                // `pt-2` leaves room for the 12 AM label, which sits half
                 // above its line, so it is not clipped at the scroll-box top edge.
                 div { class: "grid grid-cols-[80px_1fr] pt-2",
                 // Hour gutter.
@@ -1558,7 +1558,7 @@ fn DayGrid(props: DayGridProps) -> Element {
                         {
                             let label = hour_label(hour);
                             rsx! {
-                                // MAPPS-1015: pinned to its hour line, not stacked with `-mt-2`.
+                                // Pinned to its hour line, not stacked with `-mt-2`.
                                 div { class: "relative h-16",
                                     span { class: "absolute -top-2 right-3 text-xs leading-4 text-subtle whitespace-nowrap",
                                         "{label}"
@@ -1569,7 +1569,7 @@ fn DayGrid(props: DayGridProps) -> Element {
                     }
                 }
                 // Single positioned column (taller rows than the week view).
-                // MAPPS-319: column-level onclick opens New Appointment.
+                // Column-level onclick opens New Appointment.
                 div {
                     class: "relative border-l border-line cursor-pointer",
                     style: "height: {rows as f64 * 4.0}rem;",
@@ -1577,7 +1577,7 @@ fn DayGrid(props: DayGridProps) -> Element {
                     tabindex: "0",
                     aria_label: "Create appointment on this day",
                     onclick: move |_| props.oncreate.call(day),
-                    // MAPPS-443: Enter and Space, because `role="button"` +
+                    // Enter and Space, because `role="button"` +
                     // `tabindex="0"` already tell a screen reader this is a button.
                     // `prevent_default` stops Space scrolling the page past the cell
                     // the user just activated.
@@ -1590,7 +1590,7 @@ fn DayGrid(props: DayGridProps) -> Element {
                     for hour in GRID_START_HOUR..GRID_END_HOUR {
                         div { class: "h-16 border-b border-line {hour_shade_class(hour)}" }
                     }
-                    // PMS-598: lane layout so concurrent events sit side by side;
+                    // Lane layout so concurrent events sit side by side;
                     // `key` keeps Dioxus from collapsing sibling blocks.
                     {
                         let lanes = overlap_lanes(&day_appts);
@@ -1617,7 +1617,7 @@ fn DayGrid(props: DayGridProps) -> Element {
                                             class: "absolute rounded-md px-2 py-1 text-xs text-white text-left overflow-hidden shadow-sm hover:opacity-90 {color} {past}",
                                             style: "top: {top_pct:.4}%; height: {height_pct:.4}%; left: {left_pct:.4}%; width: {width_pct:.4}%;",
                                             title: "{type_label} - {time}: {label}",
-                                                                                    // MAPPS-443: keydown bubbles, and the cell around this chip now
+                                                                                    // Keydown bubbles, and the cell around this chip now
                                             // activates on Enter/Space. Without this, Enter on a chip would
                                             // open the appointment AND the New Appointment modal behind it.
                                             // Propagation only; the browser still synthesises this button's
@@ -1692,7 +1692,7 @@ fn AgendaCard(props: AgendaCardProps) -> Element {
                             let time = time_label(appt.start_time);
                             let time_iso = appt.start_time.to_rfc3339();
                             let title = appt.title.clone();
-                            // MAPPS-1044: prefer the server-sent
+                            // Prefer the server-sent
                             // `assigned_to_name`; fall back to the
                             // roster for an older server or a row
                             // whose LEFT JOIN missed.
@@ -1746,7 +1746,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
     // default the assignee on a new appointment.
     let auth = crate::hooks::use_auth();
     let signed_in_user_id = auth.read().user.as_ref().map(|u| u.id);
-    // MAPPS-357: gate the write actions (Save / Delete) on server reachability.
+    // Gate the write actions (Save / Delete) on server reachability.
     // The modal is reachable from an appointment click even during an outage,
     // so the actual mutating buttons carry the guard, mirroring approvals.rs.
     let can_mutate = crate::hooks::use_can_mutate();
@@ -1814,7 +1814,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
         .map(|id| id.to_string())
         .unwrap_or_default();
     // The RRULE lives only on the series master; expanded occurrences carry
-    // `None`, so editing one shows an empty field (MAPPS-236).
+    // `None`, so editing one shows an empty field.
     let init_recurrence = existing
         .as_ref()
         .and_then(|a| a.recurrence_rule.clone())
@@ -1825,7 +1825,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
     let mut appointment_type = use_signal(|| init_type);
     let mut status = use_signal(|| init_status);
     let mut location = use_signal(|| init_location);
-    // Start + duration editing model (MAPPS-252). End is derived from
+    // Start + duration editing model. End is derived from
     // Start + `duration_minutes`, never stored independently, so editing
     // Start shifts End by the same delta with the duration intact. The
     // "Custom" path falls back to an explicit End signal and back-computes
@@ -1839,7 +1839,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
     // increments, otherwise drop into the Custom path with an explicit End.
     const PRESETS: [i64; 6] = [15, 30, 45, 60, 90, 120];
     let seed_is_preset = PRESETS.contains(&seed_duration);
-    // MAPPS-299: compute the timezone-dependent seed strings BEFORE the
+    // Compute the timezone-dependent seed strings BEFORE the
     // `use_signal` calls. The conversion routines reach into
     // `user_timezone()` which calls `try_use_context::<Signal<AuthContext>>()`
     // - itself a hook. Running them inside a `use_signal` initialiser
@@ -1877,7 +1877,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
     let assignee = use_signal(|| init_assignee);
     let mut recurrence = use_signal(|| init_recurrence);
     let mut recurrence_error = use_signal(String::new);
-    // PMS-578: per-field inline errors (the standard pattern). `error` is now
+    // Per-field inline errors (the standard pattern). `error` is now
     // reserved for non-field failures (e.g. the save request failing).
     let mut title_err = use_signal(String::new);
     let mut assignee_err = use_signal(String::new);
@@ -1887,7 +1887,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
 
-    // Template picker (create mode only; MAPPS-253). Fetched unconditionally
+    // Template picker (create mode only). Fetched unconditionally
     // to satisfy the rules of hooks, but only rendered when creating. The
     // selected template's id drives the picker `Select` value; applying it
     // pre-fills the existing field signals and stashes the template's linked
@@ -1913,7 +1913,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
     let assignee_options: Vec<SelectOption> = {
         let mut opts = vec![SelectOption::new("", "Select technician…")];
         for u in props.users.iter() {
-            // MAPPS-1063: a roster user whose server-side name is blank
+            // A roster user whose server-side name is blank
             // still gets a listable row, but log the substitution through
             // the shared helper so the "Unknown" option is findable. A
             // `<select>` option label cannot carry a `title`, so log only.
@@ -1933,7 +1933,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
     };
 
     // Picker options: a blank-appointment default plus one entry per
-    // template, labeled by kind and length (MAPPS-253).
+    // template, labeled by kind and length.
     let template_options: Vec<SelectOption> = {
         let mut opts = vec![SelectOption::new("", "None (blank appointment)")];
         for t in templates.iter() {
@@ -1957,7 +1957,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
         if saving() || deleting() {
             return;
         }
-        // PMS-578: clear prior field errors, then flag the required fields
+        // Clear prior field errors, then flag the required fields
         // inline (both at once) instead of a single top-of-form banner.
         title_err.set(String::new());
         assignee_err.set(String::new());
@@ -2042,11 +2042,11 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
         let status_val = status.read().clone();
         let rrule = optional(&recurrence.read());
         // Linked ticket from a selected template (create mode only;
-        // MAPPS-253). `None` for a blank appointment or in edit mode.
+        // `None` for a blank appointment or in edit mode.
         let ticket_id = *template_ticket_id.read();
 
         // Reject a malformed RRULE at the field before submit so an invalid
-        // rule is never persisted (MAPPS-219). Empty -> one-off, no rule.
+        // rule is never persisted. Empty -> one-off, no rule.
         // SPEC-14.2.22: a malformed RRULE blocks submit with the field's
         // own validation message.
         if let Some(rule) = rrule.as_deref() {
@@ -2145,7 +2145,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
     };
 
     // ---- Delete (edit mode only, non-recurring) ----
-    // MAPPS-189: the Delete button opens the styled ConfirmDialog instead
+    // The Delete button opens the styled ConfirmDialog instead
     // of the native window.confirm(); the DELETE fires from
     // `on_confirm_delete` once the user confirms.
     // SPEC-14.2.24: Delete opens a confirmation dialog; the DELETE request
@@ -2193,7 +2193,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
             Button {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
-                // MAPPS-357: block delete while the server is unreachable.
+                // Block delete while the server is unreachable.
                 disabled: !can_mutate,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: handle_delete,
@@ -2210,7 +2210,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
             Button {
                 variant: ButtonVariant::Primary,
                 loading: *saving.read(),
-                // MAPPS-357: block save (create/update) while the server is unreachable.
+                // Block save (create/update) while the server is unreachable.
                 disabled: !can_mutate,
                 title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                 onclick: handle_save,
@@ -2237,7 +2237,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
                     ErrorBanner { "{error.read()}" }
                 }
                 // Template picker + scheduling-vs-template explainer
-                // (create mode only; MAPPS-253). Hidden when editing an
+                // (create mode only). Hidden when editing an
                 // existing appointment, where a template does not apply.
                 if !is_edit {
                     StatusBanner {
@@ -2281,7 +2281,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
                                 location.set(dl.clone());
                             }
                             template_ticket_id.set(t.default_ticket_id);
-                            // Duration model (MAPPS-252): land on the matching
+                            // Duration model: land on the matching
                             // preset, or fall into the Custom path with an
                             // explicit End computed from the current Start.
                             let mins = i64::from(t.duration_minutes.max(0));
@@ -2433,7 +2433,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
                         }
                     }
                     // Advisory travel-buffer note for a selected dispatch
-                    // template (MAPPS-253). Display-only: the saved
+                    // template. Display-only: the saved
                     // appointment still spans just the on-site duration.
                     if let Some(buffer_help) = selected_buffer_help.clone() {
                         p { class: "text-sm leading-5 text-muted", "{buffer_help}" }
@@ -2531,7 +2531,7 @@ fn optional(value: &str) -> Option<String> {
 
 /// Dispatch board: aggregated technician view over `GET /api/v1/dispatch`.
 /// Day-by-day navigation; the Day view gives each assignee a column on a
-/// shared vertical 24-hour axis (MAPPS-1015), with availability, time-off,
+/// shared vertical 24-hour axis, with availability, time-off,
 /// and on-call context surfaced alongside.
 #[component]
 pub fn DispatchBoardPage() -> Element {
@@ -2539,7 +2539,7 @@ pub fn DispatchBoardPage() -> Element {
     let today_real = user_today();
     let mut active_day = use_signal(|| today_real);
     let mut form_state = use_signal(|| None::<Option<AppointmentResponse>>);
-    // MAPPS-280: Day / Week / Month view-mode toggle. Day is the
+    // Day / Week / Month view-mode toggle. Day is the
     // per-technician column view (the rich existing render); Week and
     // Month re-use the calendar's WeekGrid / MonthGrid against the
     // dispatch appointments so a dispatcher can plan a week without
@@ -2554,14 +2554,14 @@ pub fn DispatchBoardPage() -> Element {
 
     let mut dispatch_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the board auto-refetches the
+        // Subscribe to reachability so the board auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // Read the `active_day` + `view` signals INSIDE the resource closure
         // so the resource subscribes to them and refetches when the
         // next/previous/Today/view controls change the range. Computing
         // outside the closure (from a value-captured `DateTime`) advanced
-        // the header but never re-ran the fetch (MAPPS-153 fix).
+        // the header but never re-ran the fetch.
         let day = active_day();
         let view = *view.read();
         let (from_date, to_date) = match view {
@@ -2621,7 +2621,7 @@ pub fn DispatchBoardPage() -> Element {
         _ => None,
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty board - render the honest unavailable state instead of an
     // empty timeline. A fetch that fails while still reachable (a 4xx) keeps
     // the inline banner below. Writes are blocked while down; `can_mutate`
@@ -2637,7 +2637,7 @@ pub fn DispatchBoardPage() -> Element {
         };
     }
 
-    // MAPPS-280: title reflects the active view's range.
+    // Title reflects the active view's range.
     let title = match *view.read() {
         CalendarView::Day => day.format("%A, %B %-d, %Y").to_string(),
         CalendarView::Week => {
@@ -2659,7 +2659,7 @@ pub fn DispatchBoardPage() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block scheduling while the server is down.
+                    // Block scheduling while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't schedule an appointment while the server is unreachable".to_string()),
                     onclick: move |_| form_state.set(Some(None)),
@@ -2715,7 +2715,7 @@ pub fn DispatchBoardPage() -> Element {
                         onclick: move |_| active_day.set(today_real),
                         "Today"
                     }
-                    // MAPPS-280: Day / Week / Month view toggle.
+                    // Day / Week / Month view toggle.
                     // Day = per-technician columns (existing rich
                     // render). Week / Month re-use the calendar
                     // grids over the dispatch appointments so a
@@ -2868,7 +2868,7 @@ struct DispatchTimelineProps {
 }
 
 /// Width of the hour gutter and the minimum width of one technician column
-/// on the vertical dispatch day view (MAPPS-1015).
+/// on the vertical dispatch day view.
 const DISPATCH_GUTTER_PX: usize = 52;
 const DISPATCH_COLUMN_MIN_PX: usize = 112;
 
@@ -2877,7 +2877,7 @@ fn DispatchTimeline(props: DispatchTimelineProps) -> Element {
     // 0=Sunday .. 6=Saturday for matching availability windows.
     let dow = props.day.weekday().num_days_from_sunday() as i32;
 
-    // MAPPS-1028: group appointments and availability by technician in one
+    // Group appointments and availability by technician in one
     // pass each, instead of re-scanning the whole day's collections once per
     // column. `user_ids` is deduped via the HashMap/HashSet keys rather than
     // three O(n) `Vec::contains` checks per id.
@@ -2908,7 +2908,7 @@ fn DispatchTimeline(props: DispatchTimelineProps) -> Element {
     seen_ids.extend(props.dispatch.availability.iter().map(|av| av.user_id));
     seen_ids.extend(props.dispatch.time_off.iter().map(|t| t.user_id));
     let mut user_ids: Vec<uuid::Uuid> = seen_ids.into_iter().collect();
-    // MAPPS-1063: tuple carries the display label plus the unresolved-ref
+    // Tuple carries the display label plus the unresolved-ref
     // tooltip when the id did not match a roster row. `None` means the id
     // resolved cleanly and no tooltip is needed.
     let name_for = |id: uuid::Uuid| -> (String, Option<String>) {
@@ -2929,7 +2929,7 @@ fn DispatchTimeline(props: DispatchTimelineProps) -> Element {
     };
     user_ids.sort_by_key(|id| name_for(*id).0);
 
-    // MAPPS-1015: time runs down the page like Google Calendar's day view, so
+    // Time runs down the page like Google Calendar's day view, so
     // the 24-hour day scrolls vertically and opens on working hours.
     #[cfg(feature = "app")]
     use_effect(|| scroll_grid_to_work_hours("calendar-dispatch-scroll"));
@@ -3037,7 +3037,7 @@ struct DispatchColumnProps {
     onpick: EventHandler<AppointmentResponse>,
 }
 
-/// One technician's column on the dispatch day view (MAPPS-1015): hour rows,
+/// One technician's column on the dispatch day view: hour rows,
 /// availability bands, and appointment blocks laid out in overlap lanes.
 #[component]
 fn DispatchColumn(props: DispatchColumnProps) -> Element {
@@ -3045,7 +3045,7 @@ fn DispatchColumn(props: DispatchColumnProps) -> Element {
     rsx! {
         div { class: "relative border-l border-line",
             style: "height: {props.rows as f64 * 3.0}rem;",
-            // Hour rows; out-of-hours rows are muted, not struck through (MAPPS-387).
+            // Hour rows; out-of-hours rows are muted, not struck through.
             for hour in GRID_START_HOUR..GRID_END_HOUR {
                 div { class: "h-12 border-b border-line {hour_shade_class(hour)}" }
             }
@@ -3061,7 +3061,7 @@ fn DispatchColumn(props: DispatchColumnProps) -> Element {
                     }
                 }
             }
-            // MAPPS-1002: concurrent appointments sit side by side in lanes.
+            // Concurrent appointments sit side by side in lanes.
             for (i, appt) in props.appointments.iter().enumerate() {
                 {
                     let (top, height) = block_geometry(appt);
@@ -3109,12 +3109,12 @@ fn availability_geometry(w: &UserAvailabilityResponse) -> (f64, f64) {
 // Scheduling templates management page
 // ============================================================================
 
-/// Client `maxlength` caps for the template text fields (MAPPS-253), matching
+/// Client `maxlength` caps for the template text fields, matching
 /// the server's `validator` length bounds.
 const TEMPLATE_NAME_MAX: i64 = 100;
 const TEMPLATE_TITLE_MAX: i64 = 255;
 
-/// Scheduling templates management page (MAPPS-253). Lists the tenant's
+/// Scheduling templates management page. Lists the tenant's
 /// dispatch and calendar templates and lets a user create, edit, and delete
 /// as many as they want via `GET|POST|PUT|DELETE /api/v1/scheduling-templates`.
 /// Reachable from the sidebar and from the appointment form's picker.
@@ -3125,7 +3125,7 @@ pub fn SchedulingTemplatesPage() -> Element {
     // editing that template (mirrors the appointment form's `form_state`).
     let mut form_state = use_signal(|| None::<Option<SchedulingTemplateResponse>>);
 
-    // MAPPS-357: primary resource. This is a hand-rolled `use_resource` (not the
+    // Primary resource. This is a hand-rolled `use_resource` (not the
     // shared `use_templates_resource`, which degrades a failed load to an empty
     // vec) because the list must tell "no templates" apart from "server down" to
     // render ContentUnavailable, and because the create/edit/delete flows call
@@ -3159,7 +3159,7 @@ pub fn SchedulingTemplatesPage() -> Element {
         _ => Vec::new(),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty template list - render the honest unavailable state instead.
     // A fetch that fails while still reachable (a 4xx) keeps the empty state
     // below. Writes are blocked while down; `can_mutate` disables the New
@@ -3181,7 +3181,7 @@ pub fn SchedulingTemplatesPage() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creating a template while the server is down.
+                    // Block creating a template while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't create a template while the server is unreachable".to_string()),
                     onclick: move |_| form_state.set(Some(None)),
@@ -3203,7 +3203,7 @@ pub fn SchedulingTemplatesPage() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: block creating a template while the server is down.
+                                // Block creating a template while the server is down.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't create a template while the server is unreachable".to_string()),
                                 onclick: move |_| form_state.set(Some(None)),
@@ -3280,7 +3280,7 @@ struct TemplateFormModalProps {
 
 #[component]
 fn TemplateFormModal(props: TemplateFormModalProps) -> Element {
-    // MAPPS-357: gate the write actions (Save / Delete) on server reachability,
+    // Gate the write actions (Save / Delete) on server reachability,
     // mirroring the appointment form. The modal opens from the Edit button even
     // during an outage, so the mutating buttons carry the guard.
     let can_mutate = crate::hooks::use_can_mutate();
@@ -3498,7 +3498,7 @@ fn TemplateFormModal(props: TemplateFormModalProps) -> Element {
             Button {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
-                // MAPPS-357: block delete while the server is unreachable.
+                // Block delete while the server is unreachable.
                 disabled: !can_mutate,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: handle_delete,
@@ -3514,7 +3514,7 @@ fn TemplateFormModal(props: TemplateFormModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // MAPPS-357: block save (create/update) while the server is unreachable.
+            // Block save (create/update) while the server is unreachable.
             disabled: !can_mutate,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             onclick: handle_save,
@@ -3636,7 +3636,7 @@ fn TemplateFormModal(props: TemplateFormModalProps) -> Element {
 
 /// Parse a positive whole-number minutes string from a `type="number"` input.
 /// `None` for empty / non-numeric / non-positive values so the form surfaces
-/// a validation error (MAPPS-253).
+/// a validation error.
 fn parse_positive_i32(s: &str) -> Option<i32> {
     let n: i32 = s.trim().parse().ok()?;
     (n > 0).then_some(n)
@@ -3921,7 +3921,7 @@ mod grid_geometry_tests {
 
     #[test]
     fn grid_spans_full_midnight_to_midnight_day() {
-        // MAPPS-387: the axis is a full 24-hour day, not a 7-19 window.
+        // The axis is a full 24-hour day, not a 7-19 window.
         assert_eq!(GRID_START_HOUR, 0);
         assert_eq!(GRID_END_HOUR, 24);
         let (off, size) = span_geometry(0.0, 24.0, 0.0);
@@ -3991,7 +3991,7 @@ mod grid_geometry_tests {
         assert_eq!(hour_shade_class(22), "bg-surface-2");
     }
 
-    /// MAPPS-443 recurrence guard: nothing may announce itself as a button
+    /// Recurrence guard: nothing may announce itself as a button
     /// without being operable from the keyboard.
     ///
     /// A source scan, because these are Dioxus components that need a browser to
@@ -4027,7 +4027,7 @@ mod grid_geometry_tests {
         );
     }
 
-    /// MAPPS-443: the chips inside each cell must stop keydown, not only click.
+    /// The chips inside each cell must stop keydown, not only click.
     ///
     /// The cell is the chip's ancestor and now activates on Enter/Space, so a
     /// chip that stopped only `onclick` propagation would open the appointment
@@ -4049,7 +4049,7 @@ mod grid_geometry_tests {
         );
     }
 
-    /// MAPPS-443: why these are not simply `button` elements.
+    /// Why these are not simply `button` elements.
     ///
     /// The issue's acceptance criterion asked for exactly that, and it cannot be
     /// met: every create-target contains the appointment chips, which are
@@ -4095,7 +4095,7 @@ mod dispatch_geometry_tests {
 
     #[test]
     fn working_day_window_maps_to_true_vertical_fraction() {
-        // MAPPS-1015: 9:00-17:00 starts 9/24 down the column and fills 8/24 of it.
+        // 9:00-17:00 starts 9/24 down the column and fills 8/24 of it.
         let (top, height) = availability_geometry(&window((9, 0), (17, 0)));
         assert!(close(top, 9.0 / 24.0 * 100.0));
         assert!(close(height, 8.0 / 24.0 * 100.0));

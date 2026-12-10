@@ -1,8 +1,7 @@
 //! mokosh-contact-login prompt 006: contact-portal capability gating.
 //!
 //! `use_capability("cap")` answers three questions in one call, in this
-//! order (MAPPS-625; MAPPS-1238 corrected this list, which had the staff
-//! bypass first):
+//! order:
 //!   1. Is a contact session active? Then the answer is whether its `caps`
 //!      snapshot includes the requested cap, and nothing below is asked: a
 //!      stale staff bearer in the same tab never paints staff-only UI over
@@ -31,7 +30,7 @@
 #[cfg(feature = "web")]
 use std::cell::RefCell;
 
-/// MAPPS-518: sessionStorage key the `/platform/login` page writes the
+/// The sessionStorage key the `/platform/login` page writes the
 /// platform-admin bearer under. Kept in sync with the definition in
 /// `pages::platform_login` and `hooks::fetch::api`.
 #[cfg(target_arch = "wasm32")]
@@ -55,7 +54,7 @@ thread_local! {
 ///    can NEVER paint staff-only UI while the visible session is
 ///    the contact plane. Fixes the report of a Read-Only contact
 ///    still seeing the CRM Companies/Contacts nav items because
-///    the browser also happened to hold a staff bearer (MAPPS-625).
+///    the browser also happened to hold a staff bearer.
 /// 2. Otherwise, an active staff or platform-admin bearer bypasses
 ///    the cap check unconditionally (the SPA does not know a
 ///    staff user's per-role caps; the server is authoritative).
@@ -190,7 +189,7 @@ fn platform_bearer_present() -> bool {
 // SPEC-4.8.6: true for staff and platform sessions, false for every contact.
 pub const STAFF_ONLY: &str = "__staff_only__";
 
-/// MAPPS-707: true only when a contact session is active. Distinct
+/// True only when a contact session is active. Distinct
 /// from `use_capability` because the staff bypass in that helper
 /// widens read caps for admins - correct for surfaces admins should
 /// see, wrong for contact-plane ACTIONS (Pay Now mints a hosted-
@@ -208,7 +207,7 @@ pub fn use_is_contact_session() -> bool {
     }
 }
 
-/// MAPPS-705: true when a contact session is active AND the caps
+/// True when a contact session is active AND the caps
 /// snapshot is empty. Used by the dashboard to render an empty-state
 /// landing ("signed in, but no access yet") instead of a shell that
 /// links to endpoints that all 403. Staff sessions return false here
@@ -232,7 +231,7 @@ pub fn contact_has_no_capabilities() -> bool {
     }
 }
 
-/// MAPPS-1238: the module header lists the precedence `use_capability`
+/// The module header lists the precedence `use_capability`
 /// actually applies (contact session first).
 #[cfg(test)]
 mod header_tests {
@@ -340,7 +339,7 @@ mod tests {
         clear_contact_capabilities();
     }
 
-    /// MAPPS-707: `use_is_contact_session` is the plane predicate the
+    /// `use_is_contact_session` is the plane predicate the
     /// Pay Now gate composes with the cap. It must return true only
     /// when a contact bearer is loaded, false for staff (whose
     /// `use_capability` bypass is right for read affordances and
@@ -370,7 +369,7 @@ mod tests {
         assert!(!use_is_contact_session());
     }
 
-    /// MAPPS-625: a stale staff bearer left in memory while the
+    /// A stale staff bearer left in memory while the
     /// visitor is signed in on the contact plane must NOT paint
     /// staff-only UI. The precedence rule in `use_capability` treats
     /// the contact session as authoritative when it is present, so

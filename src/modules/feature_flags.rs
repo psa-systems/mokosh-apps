@@ -1,5 +1,4 @@
-//! Operator-flipped switches for work that is in the tree but not finished
-//! (PMS-1337).
+//! Operator-flipped switches for work that is in the tree but not finished.
 //!
 //! The first one is organizations. The feature is not built out, its charging
 //! model is unresolved, and the control for it rendered inconsistently: the
@@ -10,7 +9,7 @@
 //! was a control for a feature that does not work, behaving differently between
 //! refreshes.
 //!
-//! HIDDEN rather than greyed out, which is the opposite of what PMS-1334 did to
+//! HIDDEN rather than greyed out, which is the opposite of what was done to
 //! the invoice actions, and the difference is the point. A greyed control with a
 //! reason is right for an action that exists and is refused in this state: the
 //! operator learns what would make it work. Organizations is not refused, it is
@@ -58,7 +57,7 @@ fn is_truthy(raw: &str) -> bool {
 mod tests {
     use super::is_truthy;
 
-    /// PMS-1337: every way into the organizations surface is behind the flag.
+    /// Every way into the organizations surface is behind the flag.
     ///
     /// Two entry points exist and the bug was that they were gated differently
     /// from each other: the switcher on `memberships >= 2`, the create action on
@@ -93,8 +92,8 @@ mod tests {
         }
     }
 
-    /// The retired `team_enabled` flag is not coming back by accident. PMS-791
-    /// made Teams core and the SPA stopped reading the key, but the container
+    /// The retired `team_enabled` flag is not coming back by accident. Teams
+    /// became core and the SPA stopped reading the key, but the container
     /// entrypoint kept writing it and the self-hosting table kept documenting
     /// it, so an operator could set it and get nothing.
     #[test]
@@ -112,7 +111,7 @@ mod tests {
         );
     }
 
-    /// PMS-1337: the three spellings an operator is likely to write, in any
+    /// The three spellings an operator is likely to write, in any
     /// case, with whitespace they did not mean to leave.
     #[test]
     fn the_spellings_that_mean_yes() {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-695 guard: an awaited fetch that fails says why before it is dropped.
+# Guard: an awaited fetch that fails says why before it is dropped.
 #
 # Every page loads through `use_resource` closures that awaited a fetch and
 # ended in `.ok()`. A 401, a 500, a decode mismatch and a genuinely empty tenant
@@ -322,7 +322,7 @@ if [ -n "$report" ]; then
   echo "  .await.inspect_err(|e| tracing::error!(\"<what> load failed: {e}\")).ok()"
   echo "\`warn\` for a best-effort read, \`error\` where the \`None\` decides what the"
   echo "page renders. If dropping the reason is genuinely right, say why on the"
-  echo "statement: // fetch-error-logging-allow: <reason>. MAPPS-695."
+  echo "statement: // fetch-error-logging-allow: <reason>."
   exit 1
 fi
 

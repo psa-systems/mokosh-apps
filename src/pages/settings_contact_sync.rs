@@ -1,4 +1,4 @@
-//! Settings > Integrations > Google Contacts (MAPPS-808, PSA-70 phase 6).
+//! Settings > Integrations > Google Contacts.
 //!
 //! The fourth Integrations surface beside the three RMM editors: whether the
 //! integration is allowed for this organization, whether a Google account is
@@ -7,9 +7,9 @@
 //!
 //! # One read, one decision
 //!
-//! `GET /integrations/contact-sync` (PMS-1241) answers `{ enabled, configured,
+//! `GET /integrations/contact-sync` answers `{ enabled, configured,
 //! connection }`, and [`card_state`] turns that into exactly one [`CardState`].
-//! Every state PSA-70 J names has a rendering and a next step, and the order
+//! Every lifecycle state has a rendering and a next step, and the order
 //! they are checked in is the order an admin needs to hear about them: an
 //! import in flight first, then the one state only a human can fix (a revoked
 //! grant), then waiting, then failing, then partial. Keeping the decision in a
@@ -50,14 +50,14 @@ use crate::Route;
 const STATUS_PATH: &str = "/integrations/contact-sync";
 
 /// SPEC-8.3.1: category "integrations", key "google_contacts_enabled".
-/// The tenant setting the organization switch writes (PMS-1241).
+/// The tenant setting the organization switch writes.
 const SETTING_CATEGORY: &str = "integrations";
 const SETTING_KEY: &str = "google_contacts_enabled";
 
 /// The not-configured next step for somebody who can fix it themselves.
 ///
-/// MAPPS-972: this used to describe the client as belonging to the deployment and
-/// as shared by every organisation on it, which was PMS-1264's model. PMS-1340
+/// This used to describe the client as belonging to the deployment and
+/// as shared by every organisation on it, which was the first model. A later change
 /// made the client the ORGANISATION's, so an admin reading the old line was told
 /// their entry affected everyone when it affects only their own organisation.
 /// Failed runs in a row before the card calls it failing repeatedly. The
@@ -76,7 +76,7 @@ fn enabled_by_default() -> bool {
 
 /// SPEC-8.2.3: enabled/icloud_enabled/microsoft_enabled default true;
 /// configured/microsoft_configured default false, on absence.
-/// `GET /integrations/contact-sync` (PMS-1241).
+/// `GET /integrations/contact-sync`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Overview {
     /// Absent reads as enabled, the server's own default for the setting.
@@ -86,34 +86,33 @@ pub struct Overview {
     pub configured: bool,
     #[serde(default)]
     pub connection: Option<Connection>,
-    /// `integrations/icloud_contacts_enabled` (server PMS-1341), the iCloud half
+    /// `integrations/icloud_contacts_enabled`, the iCloud half
     /// of `enabled`. Absent reads as enabled, the server's own default.
     #[serde(default = "enabled_by_default")]
     pub icloud_enabled: bool,
-    /// The tenant's iCloud connection (server PMS-1409). Beside `connection`
+    /// The tenant's iCloud connection. Beside `connection`
     /// rather than replacing it with a list, because a tenant may hold both: two
     /// cards, two credentials, two selections, one read.
     #[serde(default)]
     pub icloud_connection: Option<Connection>,
-    /// `integrations/microsoft_contacts_enabled` (server PMS-1512), the
+    /// `integrations/microsoft_contacts_enabled`, the
     /// Microsoft 365 half of `enabled`. Absent reads as enabled, the server's
     /// own default.
     #[serde(default = "enabled_by_default")]
     pub microsoft_enabled: bool,
-    /// Whether this deployment's host holds an Entra ID client (MAPPS-1101),
+    /// Whether this deployment's host holds an Entra ID client,
     /// the Microsoft half of `configured`. Absent reads as NOT configured: a
     /// server too old to send it is a server with no Microsoft flow at all, and
     /// offering Connect there produces an error an admin cannot act on.
     #[serde(default)]
     pub microsoft_configured: bool,
-    /// The tenant's Microsoft 365 connection (MAPPS-1124).
+    /// The tenant's Microsoft 365 connection.
     #[serde(default)]
     pub microsoft_connection: Option<Connection>,
 }
 
 impl Overview {
-    /// This provider's connection, by the discriminator the shared routes use
-    /// (MAPPS-1124).
+    /// This provider's connection, by the discriminator the shared routes use.
     ///
     /// One match rather than three call sites reaching for three fields: the
     /// group picker serves two providers now, and a page that reached for the
@@ -132,7 +131,7 @@ impl Overview {
 
 /// SPEC-8.2.3: sync_interval_minutes defaults to 60; consecutive_failures,
 /// open_reviews and deleted_in_source default to 0, on absence.
-/// The connection half of the status read (PMS-1212, PMS-1215).
+/// The connection half of the status read.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Connection {
     pub id: Uuid,
@@ -144,8 +143,8 @@ pub struct Connection {
     pub last_error: Option<String>,
     #[serde(default)]
     pub selected_groups: Vec<String>,
-    /// How often the worker polls this connection, in minutes (server
-    /// PMS-1315). A server that predates the field polls at its own default
+    /// How often the worker polls this connection, in minutes.
+    /// A server that predates the field polls at its own default
     /// of an hour, which is what this one shows.
     #[serde(default = "default_interval_minutes")]
     pub sync_interval_minutes: i32,
@@ -164,7 +163,7 @@ fn default_interval_minutes() -> i32 {
     60
 }
 
-/// The cadences the card offers, in minutes (MAPPS-1174).
+/// The cadences the card offers, in minutes.
 ///
 /// A fixed list rather than a number field: the server takes 5 to 1440 and
 /// refuses the rest, and a list cannot produce a refusal. These are the
@@ -178,7 +177,7 @@ pub fn cadence_minutes() -> &'static [i32] {
 
 /// SPEC-8.3.3: 1440 reads "Once a day", 60 "Every hour", a multiple of 60
 /// "Every {n} hours", anything else "Every {m} minutes".
-/// How one cadence reads to an admin (MAPPS-1174).
+/// How one cadence reads to an admin.
 pub fn cadence_label(minutes: i32) -> String {
     match minutes {
         1440 => "Once a day".to_string(),
@@ -188,7 +187,7 @@ pub fn cadence_label(minutes: i32) -> String {
     }
 }
 
-/// How often this connection is polled, as a control (MAPPS-1174).
+/// How often this connection is polled, as a control.
 ///
 /// One component for all three providers, because the route takes the
 /// provider as a query parameter and three copies of this would be three
@@ -277,7 +276,7 @@ struct ScheduleWrite {
 
 /// SPEC-8.2.3: every count field defaults to 0 and `failures` to empty
 /// (capped at 50 by the server) on absence.
-/// One import run (`contact_sync_runs`, PMS-1215).
+/// One import run (`contact_sync_runs`).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Run {
     pub id: Uuid,
@@ -333,8 +332,8 @@ pub fn failure_reasons(run: &Run) -> Vec<(String, usize)> {
     counted
 }
 
-/// What the admin is agreeing to, shown before Google's consent screen
-/// (PSA-70 K): what is read, that nothing is written back, where it goes and
+/// What the admin is agreeing to, shown before Google's consent screen:
+/// what is read, that nothing is written back, where it goes and
 /// who sees it.
 pub const CONSENT_POINTS: &[&str] = &[
     "Read: names, email addresses, phone numbers, company, job title and department, and which labels each contact carries. Photos, addresses, birthdays and notes are not read.",
@@ -356,7 +355,7 @@ impl Run {
     }
 }
 
-/// Every state PSA-70 J names, plus the two a tenant can be in before any of
+/// Every lifecycle state, plus the two a tenant can be in before any of
 /// them apply.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CardState {
@@ -365,7 +364,7 @@ pub enum CardState {
         connected_account: Option<String>,
     },
     /// This organization has no Google OAuth client, and no deployment-wide one
-    /// is answering for it either (MAPPS-972, the PMS-1340 ladder).
+    /// is answering for it either.
     NotConfigured,
     NeverConnected,
     /// A run is queued (possibly waiting out a rate limit) or running.
@@ -413,14 +412,13 @@ pub fn card_state(overview: &Overview) -> CardState {
     )
 }
 
-/// The same decision for any provider's connection (MAPPS iCloud card, server
-/// PMS-1409).
+/// The same decision for any provider's connection.
 ///
 /// One derivation and not two, because the STATES are the same - an import in
 /// flight, a credential a human has to fix, a wait, a failure streak, a partial
 /// import, nothing chosen yet - and only the words differ. `configured` is what
 /// the Google path uses for "an OAuth client answers for this organisation",
-/// which since PMS-1340 is its own registration, else the deployment-wide
+/// which means its own registration, else the deployment-wide
 /// fallback, else the environment; a provider that needs no client at all passes
 /// `true`.
 ///
@@ -522,9 +520,9 @@ pub fn copy_for(state: &CardState) -> StateCopy {
             badge: "Not available",
             tone: BadgeVariant::Gray,
             headline: "Google Contacts is not available on this deployment.".to_string(),
-            // MAPPS-977: one line for everybody, because nobody here can fix
-            // it. PMS-1264 put a Google Cloud console walkthrough on this card
-            // and PMS-1340 put it in front of every customer; server PMS-1430
+            // One line for everybody, because nobody here can fix
+            // it. This card once carried a Google Cloud console walkthrough,
+            // later shown to every customer; the server has since
             // made the client a property of the deployment, so there is no
             // admin of this organization to ask and no form to point at. Naming
             // who CAN do it is the whole of what the card owes the reader.
@@ -542,7 +540,7 @@ pub fn copy_for(state: &CardState) -> StateCopy {
             headline: if *waiting {
                 "Google asked this import to wait, and it resumes by itself.".to_string()
             } else if run.status == "queued" {
-                // PMS-1429: "within a minute" was the truth when a queued run
+                // "within a minute" was the truth when a queued run
                 // waited for the import worker's next 60s tick. The server wakes
                 // that worker the moment the run is committed now, so a queued
                 // run starts in about a second and this card polls every three;
@@ -644,7 +642,7 @@ pub struct Actions {
     pub reconnect: bool,
     pub sync_now: bool,
     pub disconnect: bool,
-    /// Open the label picker (MAPPS-809): the primary action when nothing is
+    /// Open the label picker: the primary action when nothing is
     /// chosen, a secondary one once imports run.
     pub choose_labels: bool,
 }
@@ -684,7 +682,7 @@ pub fn actions_for(state: &CardState) -> Actions {
     }
 }
 
-/// Request bodies. Typed rather than `json!` literals, the MAPPS-685 rule.
+/// Request bodies. Typed rather than `json!` literals.
 #[derive(Serialize)]
 struct NoBody {}
 
@@ -729,7 +727,7 @@ fn GoogleContactsSettingsBody() -> Element {
     let mut confirm_disconnect = use_signal(|| false);
     let mut confirm_off = use_signal(|| false);
     let mut confirm_connect = use_signal(|| false);
-    // MAPPS-1212: what the user's last click asked for, until the server's
+    // What the user's last click asked for, until the server's
     // answer catches up. `None` renders what the server says.
     //
     // A checkbox is not a controlled input: the click toggles the DOM node
@@ -737,8 +735,8 @@ fn GoogleContactsSettingsBody() -> Element {
     // shows off while the server still says on. Putting it back takes a
     // RENDERED value that differs from the last rendered one, because dioxus
     // does not mark `checked` volatile and so writes nothing when a re-render
-    // computes the same value (`components::form::mapps1212_checkbox_resync_tests`
-    // measures both halves). Rendering the intent is what gives the cancel
+    // computes the same value (the checkbox resync tests in `components::form`
+    // measure both halves). Rendering the intent is what gives the cancel
     // path that difference to carry.
     // SPEC-8.6.6: the checkbox renders this intent, cleared on cancel and on a failed save.
     let mut wanted = use_signal(|| None::<bool>);
@@ -914,7 +912,7 @@ fn GoogleContactsSettingsBody() -> Element {
                                 p { class: "text-sm font-medium text-content", "{copy.headline}" }
                             }
                             p { class: "text-sm text-muted", "{copy.next_step}" }
-                            // MAPPS-977: the one state whose reader may be the
+                            // The one state whose reader may be the
                             // person who can act. On a hosted deployment this is
                             // gone the moment the operator sets the pair, and no
                             // tenant sees it again; on a self-hosted one the
@@ -923,7 +921,7 @@ fn GoogleContactsSettingsBody() -> Element {
                             // command depends on which secret provider the
                             // deployment declared and this card cannot know that.
                             // Renders nothing where no documentation subdomain is
-                            // configured (MAPPS-453), so it cannot become a dead
+                            // configured, so it cannot become a dead
                             // link on a deploy without docs.
                             if state == CardState::NotConfigured {
                                 div { class: "flex items-center gap-2 text-sm text-muted",
@@ -945,7 +943,7 @@ fn GoogleContactsSettingsBody() -> Element {
                             }
                             if let Some(connection) = connection.as_ref() {
                                 ConnectionFacts { connection: connection.clone() }
-                                // MAPPS-1174: the cadence sits with the facts
+                                // The cadence sits with the facts
                                 // rather than among the buttons, because it is
                                 // a setting the card shows and not an action
                                 // the admin takes once.
@@ -1112,12 +1110,12 @@ fn GoogleContactsSettingsBody() -> Element {
     }
 }
 
-/// What a disconnect does, stated before it happens (PSA-70 J).
+/// What a disconnect does, stated before it happens.
 pub fn disconnect_message(account: Option<&str>) -> String {
     disconnect_message_from("Google", account)
 }
 
-/// The same sentence for any source (PMS-1409). The vendor's name appears twice
+/// The same sentence for any source. The vendor's name appears twice
 /// and both matter: what is REMOVED is the credential this MSP gave us, and what
 /// is NOT touched is the address book itself, which is the reassurance somebody
 /// hovering over a Disconnect button is looking for.
@@ -1178,7 +1176,7 @@ pub fn percent(run: &Run) -> Option<i32> {
 pub fn RunProgress(
     run: Run,
     /// Whose address book is being read, for the label a run without a total
-    /// yet shows (PMS-1409). Defaults to Google, so the call site that predates
+    /// yet shows. Defaults to Google, so the call site that predates
     /// the iCloud card is unchanged.
     #[props(default = "Google".to_string())]
     source: String,
@@ -1210,7 +1208,7 @@ pub fn RunProgress(
     }
 }
 
-/// What did not land in the last import (MAPPS-809): each reason once, with
+/// What did not land in the last import: each reason once, with
 /// how many records it stopped. Beside what DID land, which the facts below
 /// already count.
 #[component]
@@ -1317,7 +1315,7 @@ fn ConnectionFacts(connection: Connection) -> Element {
     }
 }
 
-/// MAPPS-1212: the enable checkbox renders the user's intent, not only the
+/// The enable checkbox renders the user's intent, not only the
 /// server's answer.
 ///
 /// A scan rather than a render, because what has to hold is that four places
@@ -1326,17 +1324,15 @@ fn ConnectionFacts(connection: Connection) -> Element {
 /// them reverted leaves a box that shows off while the server says on, and the
 /// page looks correct in every other condition.
 ///
-/// `components::form::mapps1212_checkbox_resync_tests` is the behaviour half:
-/// it measures that an unchanged `checked` reaches no DOM node, which is why
+/// The checkbox resync tests in `components::form` are the behaviour half:
+/// they measure that an unchanged `checked` reaches no DOM node, which is why
 /// re-reading the server cannot stand in for this.
 #[cfg(test)]
-mod mapps1212_enable_intent_tests {
+mod enable_intent_tests {
     #[test]
     fn the_enable_checkbox_renders_the_intent_and_every_path_clears_it() {
         let src = include_str!("settings_contact_sync.rs");
-        let head = &src[..src
-            .find("mod mapps1212_enable_intent_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod enable_intent_tests").expect("this module")];
 
         assert!(
             head.contains("let mut wanted = use_signal(|| None::<bool>);"),
@@ -1366,12 +1362,10 @@ mod mapps1212_enable_intent_tests {
     #[test]
     fn cancelling_does_not_re_read_the_server() {
         let src = include_str!("settings_contact_sync.rs");
-        let head = &src[..src
-            .find("mod mapps1212_enable_intent_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod enable_intent_tests").expect("this module")];
         // Delimited by the handler's own braces rather than a character
         // window: the explanation inside it is longer than any window worth
-        // guessing, and a window is what MAPPS-1209's first guard got wrong.
+        // guessing, and a window is what an earlier guard got wrong.
         let at = head
             .find("oncancel: move |_| {")
             .expect("a cancel handler with a body");
@@ -1426,7 +1420,7 @@ mod tests {
         base
     }
 
-    /// Every state in PSA-70 J is reachable from a real server answer.
+    /// Every lifecycle state is reachable from a real server answer.
     #[test]
     fn every_lifecycle_state_is_reachable() {
         let never: Overview =
@@ -1577,7 +1571,7 @@ mod tests {
     }
 
     /// Consent names what is read, that nothing is written back, where it
-    /// goes and who sees it (PSA-70 K), and it is shown before Google's
+    /// goes and who sees it, and it is shown before Google's
     /// screen, not after.
     #[test]
     fn consent_covers_what_where_who_and_one_way() {
@@ -1693,7 +1687,7 @@ mod tests {
     }
 
     /// The disconnect confirmation says the contacts are kept before anyone
-    /// presses it (PSA-70 J).
+    /// presses it.
     #[test]
     fn the_disconnect_confirmation_says_contacts_are_kept() {
         let message = disconnect_message(Some("ops@msp.example"));
@@ -1734,9 +1728,9 @@ mod tests {
         );
     }
 
-    /// MAPPS-1174: every cadence the card offers is one the server takes.
+    /// Every cadence the card offers is one the server takes.
     ///
-    /// The server refuses anything outside 5 to 1440 minutes (PMS-1315), and
+    /// The server refuses anything outside 5 to 1440 minutes, and
     /// a list that could produce a refusal would be a control that reports an
     /// error for a value it put in front of the admin itself.
     #[test]
@@ -1833,18 +1827,15 @@ mod tests {
             "an unconditional spin ignores prefers-reduced-motion"
         );
         assert!(head.contains("motion-safe:animate-spin"));
-        assert!(
-            !head.contains("json!("),
-            "request bodies are typed (MAPPS-685)"
-        );
+        assert!(!head.contains("json!("), "request bodies are typed");
     }
-    /// MAPPS-977: the card asks for nothing about the Google client, and the
+    /// The card asks for nothing about the Google client, and the
     /// rule it used to enforce is now reversed.
     ///
     /// `settings_contact_sync_client.rs` carried a scan called
-    /// `no_copy_calls_the_client_the_deployments`, because under PMS-1340 the
+    /// `no_copy_calls_the_client_the_deployments`, because at the time the
     /// client belonged to the organisation and calling it the deployment's was
-    /// the error. Server PMS-1430 moved it to the deployment, so that guard is
+    /// the error. The server has since moved it to the deployment, so that guard is
     /// inverted here rather than deleted: the words it banned are now the
     /// truth, and the words it protected are the ones that must not come back.
     ///
@@ -1867,10 +1858,10 @@ mod tests {
         let head = head.as_str();
 
         // The retired routes. A call to either is a 404 or a 405 on any server
-        // that has PMS-1430, so it cannot be a stale-but-harmless leftover.
+        // that has that change, so it cannot be a stale-but-harmless leftover.
         assert!(
             !head.contains("google/client"),
-            "the client routes are gone from the server (PMS-1430)"
+            "the client routes are gone from the server"
         );
 
         // The credential itself, in any shape a form would need it.
@@ -1887,7 +1878,7 @@ mod tests {
             );
         }
 
-        // The ownership wording PMS-1340 required and PMS-1430 reversed.
+        // The ownership wording once required and since reversed.
         for stale in [
             "your organization's Google sign-in client",
             "This organization has no Google sign-in client",

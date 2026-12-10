@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# MAPPS-963 serving-uid check, end to end and without a browser.
+# Serving-uid check, end to end and without a browser.
 #
 # The claim is that the mokosh-www image boots and serves its runtime
 # config shim as any non-root uid - specifically the image's own
-# `appuser` (uid 1001) AND an operator override like DEV-271's
+# `appuser` (uid 1001) AND an operator override such as
 # `10000:10000`. The old image chowned /usr/share/caddy to 1001 and
-# only worked at that uid; MAPPS-963 moved the runtime write out to
+# only worked at that uid; the runtime write has since moved out to
 # $MOKOSH_RUNTIME_DIR (default /tmp/mokosh-runtime), which is
 # world-writable, so this check now exercises both uids on the live
 # serving stack rather than reading the Dockerfile.
@@ -22,7 +22,7 @@
 #                     /_mokosh_config.js and the patched /index.html.
 #   2. uid-override - the same stack with --user 10000:10000 serves
 #                     both files unchanged, which is what unblocks
-#                     reapplying DEV-271 to mokosh-apps.
+#                     reapplying that uid override to mokosh-apps.
 #   3. unwritable   - MOKOSH_RUNTIME_DIR pointed at a read-only path
 #                     exits non-zero at start with a message naming
 #                     the path.
@@ -43,7 +43,7 @@ WORKDIR=""
 failures=0
 
 # The suffixes must match the ones actually passed to check_uid /
-# check_unwritable / the self-test block below. The pre-MAPPS-1148
+# check_unwritable / the self-test block below. The earlier
 # list ("default override unwritable") did not, so the trap only
 # cleaned up names nothing had created, leaving the real
 # -default-uid / -uid-override containers behind on exit. A later
@@ -84,7 +84,7 @@ pass() {
 
 prepare_workdir() {
     WORKDIR="$(mktemp -d)" || return 1
-    # MAPPS-1126: stage the two image files with modes a container user can
+    # Stage the two image files with modes a container user can
     # read. `docker cp` preserves the source mode, and a developer whose umask
     # leaves the checkout 0600 ships files the mapped uid cannot open, which
     # reads as "server failed to start" rather than as a permissions problem.
@@ -193,7 +193,7 @@ check_uid() {
     assert_contains "$scenario" "/_mokosh_config.js" "$cfg_js" '"api_base": "https://api.test.example"'
     assert_contains "$scenario" "/_mokosh_config.js" "$cfg_js" '"build_sha": "abcdef123456"'
     assert_contains "$scenario" "/index.html" "$index" '<script src="/_mokosh_config.js"></script>'
-    assert_contains "$scenario" "/index.html" "$index" 'MAPPS-477 link-preview metadata'
+    assert_contains "$scenario" "/index.html" "$index" '<!-- link-preview metadata -->'
 
     # SPEC-2.4.6: must fail on a case-insensitive "permission denied" in the
     # startup log under either the default uid or an explicit --user override.
@@ -220,14 +220,14 @@ check_unwritable() {
     # path hits. The old entrypoint logged a warning and served the
     # compile-time fallback; the new one must exit non-zero and name
     # the path.
-    # MAPPS-1126: `docker create` + `docker cp` + `docker start --attach`, the
+    # `docker create` + `docker cp` + `docker start --attach`, the
     # way every other scenario in this file gets its files in. This one used
     # `-v "$(pwd)/oci-build/..."`, which works on a laptop and cannot work in
     # CI: the job runs in a container driving the HOST's docker daemon, so a
     # bind-mount source is resolved on the host, where the job's checkout does
     # not exist. The container then failed to start with a mount error, exit
     # 125 satisfied "exited non-zero", and the two assertions below failed
-    # against docker's error text instead of the entrypoint's. MAPPS-911 fixed
+    # against docker's error text instead of the entrypoint's. The same fix was made for
     # the identical thing in check-link-preview.sh; this file's own header
     # already says "no bind mounts".
     docker create \
@@ -244,10 +244,10 @@ check_unwritable() {
     # `start --attach` reports the container's own exit code and streams its
     # output, so the assertions read the entrypoint rather than the daemon.
     docker start --attach "$name" \
-        >/tmp/mapps963-stdout.log 2>/tmp/mapps963-stderr.log
+        >/tmp/oci-runtime-stdout.log 2>/tmp/oci-runtime-stderr.log
     code=$?
-    stderr="$(cat /tmp/mapps963-stderr.log 2>/dev/null || true)"
-    rm -f /tmp/mapps963-stdout.log /tmp/mapps963-stderr.log
+    stderr="$(cat /tmp/oci-runtime-stderr.log 2>/dev/null || true)"
+    rm -f /tmp/oci-runtime-stdout.log /tmp/oci-runtime-stderr.log
     docker rm "$name" >/dev/null 2>&1 || true
 
     # SPEC-2.4.6: must not start successfully when the writable runtime
@@ -334,7 +334,7 @@ main() {
         echo "${failures} check(s) failed" >&2
         exit 1
     fi
-    echo "all MAPPS-963 runtime scenarios pass"
+    echo "all serving-uid runtime scenarios pass"
 }
 
 main "$@"

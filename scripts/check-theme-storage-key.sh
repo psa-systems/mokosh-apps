@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-659 guard: the first-paint theme applier and the app must name the same
+# Guard: the first-paint theme applier and the app must name the same
 # localStorage key.
 #
 # `assets/theme-init.js` read `localStorage.theme` while `src/hooks/theme.rs`
@@ -94,7 +94,7 @@ compare() {
     echo "theme-storage-key guard: FAIL ($js reads localStorage outside THEME_KEY)"
     printf '%s\n' "$strays" | sed 's/^/  /'
     echo "  Read the preference as localStorage.getItem(THEME_KEY); a literal key"
-    echo "  here is the exact shape of the MAPPS-659 bug."
+    echo "  here is the exact shape of the bug where every load painted the wrong first frame."
     fail=1
   fi
 

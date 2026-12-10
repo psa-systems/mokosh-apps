@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# MAPPS-789 guard: a busy surface renders the shared `TableLoading` or
+# Guard: a busy surface renders the shared `TableLoading` or
 # `DetailSkeleton` skeleton, never a hand-rolled "Loading…" string.
 #
-# This is the fourth report of the class (PMS-353, the prior audit window,
-# MAPPS-789 itself), and scoping the fix to a named sibling group let it keep
+# This class was reported four times, and scoping the fix to a named sibling group let it keep
 # regrowing: two new settings pages copied `settings_modules.rs`'s
 # `p { ..., "Loading…" }` shape verbatim before this guard existed. So rather
 # than only fixing the sites this run found, every `"Loading` string literal

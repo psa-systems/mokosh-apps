@@ -1,4 +1,4 @@
-//! Shared field validation (PMS-516).
+//! Shared field validation.
 //!
 //! One place to express "this field is required / must be an email / must be a
 //! non-negative number with at most 2 decimals", so the ~30 forms across
@@ -20,7 +20,7 @@
 //! This module ships the broadly-applicable rules (required, length, email,
 //! uuid, number). Domain-specific validators that today live in a single page
 //! (phone E.164, postal, ISO country, H:MM duration) are migrated onto a shared
-//! rule as each form adopts the system (PMS-518); until then use [`Rule::Custom`].
+//! rule as each form adopts the system; until then use [`Rule::Custom`].
 
 /// A validation rule evaluated against a field's raw (untrimmed) string value.
 ///
@@ -49,7 +49,7 @@ pub enum Rule {
         max_decimals: Option<u32>,
     },
     /// Escape hatch: a predicate returning `Some(message)` when invalid, `None`
-    /// when valid. Receives the trimmed, invisible-stripped value (MAPPS-582).
+    /// when valid. Receives the trimmed, invisible-stripped value.
     /// Use for rules not yet promoted to a first-class variant.
     Custom(fn(&str) -> Option<String>),
 }
@@ -107,7 +107,7 @@ fn decimal_places(value: &str) -> u32 {
 /// Validate `value` against `rules`, returning the first failing rule's message.
 /// `label` is the field's human-readable name, woven into the message.
 pub fn validate(value: &str, label: &str, rules: &[Rule]) -> Option<String> {
-    // MAPPS-582: `trim` alone leaves the characters that render as nothing, so
+    // `trim` alone leaves the characters that render as nothing, so
     // the structured rules (Email, Uuid, Number) reject a value the user has no
     // way of seeing anything wrong with, and Required is satisfied by a field
     // that looks empty. `clean_strict` trims AND removes those characters.
@@ -130,7 +130,7 @@ pub fn is_valid(value: &str, rules: &[Rule]) -> bool {
 }
 
 /// Every rule is evaluated against `strict`: the value trimmed and stripped of
-/// invisible characters (MAPPS-582), so a character that renders as nothing can
+/// invisible characters, so a character that renders as nothing can
 /// neither satisfy a rule nor fail one. `raw` stays available for [`Rule::MaxLen`],
 /// which counts what was actually typed.
 fn check(rule: &Rule, raw: &str, strict: &str, name: &str) -> Option<String> {

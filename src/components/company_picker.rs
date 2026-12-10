@@ -1,7 +1,7 @@
 //! Reusable Company picker.
 //!
 //! Hits `GET /contacts/companies?q=...&status=active&per_page=20` once the
-//! query has been still for 300 ms (MAPPS-855, `use_debounced_signal`) and
+//! query has been still for 300 ms (`use_debounced_signal`) and
 //! renders the matches in a click-to-select dropdown.
 //! The selected
 //! company's UUID is reported back via the `onselect` callback; the
@@ -48,7 +48,7 @@ pub struct CompanyPickerProps {
     /// Mark the underlying input required.
     #[props(default)]
     pub required: bool,
-    /// MAPPS-322: inline validation message rendered under the picker (same
+    /// Inline validation message rendered under the picker (same
     /// slot the wrapped [`Input`] uses for its own errors). The parent form's
     /// submit guard sets this when no company is picked, so "Company is
     /// required." surfaces next to the picker instead of in the form-level
@@ -59,7 +59,7 @@ pub struct CompanyPickerProps {
     pub onselect: EventHandler<(String, String)>,
     /// Fires when the user clears the selection (Change / X button).
     pub onclear: EventHandler<()>,
-    /// PMS-352: when true, the dropdown renders a "Create new company"
+    /// When true, the dropdown renders a "Create new company"
     /// action that opens an inline modal with a minimal name-only New
     /// Company form. On successful POST /contacts/companies the new
     /// row is auto-selected via `onselect`, so the user lands back on
@@ -82,12 +82,12 @@ struct CreatedCompany {
 #[component]
 pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
     let mut query = use_signal(String::new);
-    // MAPPS-503: open / highlight state and the shared keyboard contract.
-    // MAPPS-653: the field has to end up holding a company, so Enter takes the
+    // Open / highlight state and the shared keyboard contract.
+    // The field has to end up holding a company, so Enter takes the
     // first match when the user has not arrowed onto one.
     // SPEC-5.15.5
     let mut nav = use_dropdown_nav("company-picker").enter_takes_first_match();
-    // PMS-352: inline create-company modal state. `new_name` carries
+    // Inline create-company modal state. `new_name` carries
     // whatever was typed into the picker input when the modal opened so
     // the user doesn't have to re-type the company name they were
     // already searching for.
@@ -97,21 +97,21 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
     let mut creating = use_signal(|| false);
     let mut create_error = use_signal(String::new);
 
-    // PMS-371: read the query signal INSIDE the use_resource closure so
+    // Read the query signal INSIDE the use_resource closure so
     // Dioxus subscribes the resource to it. The prior pattern (read
     // outside, capture the String) only subscribed the parent component,
     // not the resource, so keystrokes never re-fetched and the dropdown
     // showed the unfiltered initial result list regardless of what the
     // user had typed.
     let query_text = query.read().trim().to_string();
-    // MAPPS-855: debounce the resource's dependency so a burst of keystrokes
+    // Debounce the resource's dependency so a burst of keystrokes
     // fires one request per pause in typing rather than one per keystroke.
     // SPEC-5.15.2
     let query_debounced = crate::hooks::use_debounced_signal(query, 300);
     let results = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let q = query_debounced.read().trim().to_string();
-        // MAPPS-575: active companies only. Archiving is meant to take a
+        // Active companies only. Archiving is meant to take a
         // company out of day-to-day use, and this picker IS day-to-day use: an
         // archived company still offered here would keep being attached to new
         // contacts, tickets and time entries, which is the state the operator
@@ -129,7 +129,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                 urlencoding_minimal(&q)
             )
         };
-        // MAPPS-503: keep the failure. `.ok()` here made a failed search
+        // Keep the failure. `.ok()` here made a failed search
         // indistinguishable from "still loading", so the panel sat on
         // "Searching…" forever with nothing logged.
         crate::hooks::fetch::api::get_authed::<PickerPage>(&path)
@@ -143,7 +143,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
     if let Some(_id) = &props.selected_id {
         let name = props.value.clone();
         let onclear = props.onclear;
-        // MAPPS-273: render only the human-readable name in the
+        // Render only the human-readable name in the
         // selected-chip state. The previous "secondary line" leaked the
         // raw company UUID into the UI, which surprised users on the
         // Contact form ("what is this hex string under Acme Corp?") and
@@ -177,7 +177,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
 
     let snap = results.read_unchecked();
     let onselect = props.onselect;
-    // MAPPS-503: the navigable rows. The inline create action is the last
+    // The navigable rows. The inline create action is the last
     // one, so Down reaches it, and it only counts while a result list is
     // actually rendered (not under "Searching…" or the failure banner).
     let rows: Vec<PickerCompany> = match &*snap {
@@ -185,7 +185,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
         _ => Vec::new(),
     };
     let loaded = matches!(&*snap, Some(Ok(_)));
-    // MAPPS-653: with nothing matching the typed text, the create action is
+    // With nothing matching the typed text, the create action is
     // row 0, which is what makes Enter on a no-match query start a new company.
     // SPEC-5.15.8
     let list = NavRows::new(rows.len(), allow_inline_create && loaded);
@@ -194,8 +194,8 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
     rsx! {
         div { class: "relative space-y-1",
             div { class: "flex items-start gap-2",
-                // MAPPS-503: combobox seam. The handlers live on this wrapper
-                // rather than on the shared `Input` (MAPPS-347), and on the
+                // Combobox seam. The handlers live on this wrapper
+                // rather than on the shared `Input`, and on the
                 // input's own wrapper rather than the row above it, so a click
                 // on the "+ New company" button does not bubble back in here
                 // and re-open the list it just closed.
@@ -234,7 +234,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                         label: props.label,
                         placeholder: "Search companies…",
                         required: props.required,
-                        // MAPPS-322: forward the parent's validation message so a
+                        // Forward the parent's validation message so a
                         // blank-company submit paints the red border + inline error
                         // on the picker, matching every other required field.
                         error: props.error.clone(),
@@ -245,10 +245,10 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                         },
                     }
                 }
-                // PMS-1332: the "+ New company" button beside the input is
-                // gone, and with it the prop that turned it on. MAPPS-484 added
-                // it for the contact form, MAPPS-757 took that form down to one
-                // control and turned it off, and it then rendered on none of the
+                // The "+ New company" button beside the input is
+                // gone, and with it the prop that turned it on. It was added
+                // for the contact form, that form was later cut down to one
+                // control with it turned off, and it then rendered on none of the
                 // fifteen pickers in the app: a control nothing shows is what
                 // makes putting it back look supported. The create path it
                 // opened is unchanged and is the dropdown's own create row,
@@ -271,9 +271,9 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                         None => rsx! {
                             div { class: "px-3 py-2 text-sm text-muted", "Searching…" }
                         },
-                        // MAPPS-503: a failed search is its own state, distinct
+                        // A failed search is its own state, distinct
                         // from "Searching…" and "No matches."
-                        // MAPPS-444: it takes the shared banner (paired hues,
+                        // It takes the shared banner (paired hues,
                         // role="alert"); `m-1` keeps its border off the
                         // dropdown's own edge.
                         // SPEC-5.15.3
@@ -290,7 +290,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                                     }
                                 }
                             } else {
-                                // MAPPS-503: `role="none"` so the rows stay the
+                                // `role="none"` so the rows stay the
                                 // listbox panel's own options.
                                 ul { class: "py-1", role: "none",
                                     for (index , row) in rows.iter().enumerate() {
@@ -308,7 +308,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                                                     aria_selected: nav.row_selected(index),
                                                     button {
                                                         r#type: "button",
-                                                        // MAPPS-503: out of the tab order, so Tab
+                                                        // Out of the tab order, so Tab
                                                         // commits and moves to the next field
                                                         // instead of walking into the list.
                                                         tabindex: "-1",
@@ -326,20 +326,20 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                                     }
                                 }
                             }
-                            // PMS-352: inline create affordance. Renders only
+                            // Inline create affordance. Renders only
                             // when the parent opted in via `allow_inline_create`,
                             // so contact / time-entry pickers stay unchanged. It
                             // sits below the matches so a user searching for a
                             // similar-name company that is not actually in the
                             // list can still create one without leaving the form.
-                            // PMS-371: echo the typed text in the label when
+                            // Echo the typed text in the label when
                             // non-empty (`+ Create "Wile E. Coyote Demolition"`),
                             // so the user sees what name will be submitted.
-                            // MAPPS-320: visually distinct Create band (gap + top
+                            // Visually distinct Create band (gap + top
                             // border + muted background + leading icon) so a
                             // fat-finger click on the bottom match can't bleed
                             // into Create.
-                            // MAPPS-503: it is the last navigable row, reachable
+                            // It is the last navigable row, reachable
                             // by Down and committed by Enter / Tab.
                             // SPEC-5.15.8
                             if let Some(index) = list.create_index {
@@ -379,7 +379,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                     }
                 }
             }
-            // PMS-352: inline New Company modal. Renders unconditionally
+            // Inline New Company modal. Renders unconditionally
             // when `allow_inline_create` is true so the parent component
             // does not need to plumb its own modal; Modal's `open=false`
             // means it returns rsx!{} anyway.
@@ -390,7 +390,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                     // row's id + name so the calling form (e.g. New Ticket)
                     // lands with the new company already picked.
                     let mut results_resource = results;
-                    // MAPPS-694: takes `()` rather than the click event, so the
+                    // Takes `()` rather than the click event, so the
                     // Create button and the modal's Enter key run the same
                     // action. Every capture is Copy, so both handlers get one.
                     let mut on_create = move |_: ()| {
@@ -430,7 +430,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                                     }
                                     // SPEC-5.15.13
                                     Err(err) => {
-                                        // MAPPS-1243: logged as well as shown,
+                                        // Logged as well as shown,
                                         // like the search failures.
                                         tracing::warn!("company picker could not create {name_v:?}: {err}");
                                         create_error.set(format!(
@@ -472,7 +472,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                             },
                             div {
                                 class: "space-y-3",
-                                // MAPPS-694: Enter from any field in the modal
+                                // Enter from any field in the modal
                                 // creates, so the name typed into the picker is
                                 // committed without tabbing to the button.
                                 // SPEC-5.15.14
@@ -487,7 +487,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                                     label: "Company name",
                                     placeholder: "Acme Corp",
                                     required: true,
-                                    // MAPPS-694: the modal opens with this
+                                    // The modal opens with this
                                     // already prefilled, so it is where the
                                     // caret belongs.
                                     autofocus: true,
@@ -516,7 +516,7 @@ mod tests {
             .unwrap()
     }
 
-    /// MAPPS-694: Enter in the create modal runs the SAME action as the Create
+    /// Enter in the create modal runs the SAME action as the Create
     /// button, so the name typed into the picker is committed without tab
     /// counting. What the handler does with the key is covered by
     /// `submit_on_enter` in `form.rs`; what is decided here is that both
@@ -582,10 +582,10 @@ mod tests {
     }
 }
 
-/// MAPPS-1243: a failed inline create is logged, and the doc says the
+/// A failed inline create is logged, and the doc says the
 /// search is debounced.
 #[cfg(test)]
-mod mapps_1243_tests {
+mod create_failure_tests {
     #[test]
     fn a_failed_create_is_logged_and_the_doc_is_current() {
         for (file, src) in [

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-814 CSP host-derived origin check, end to end and without a browser.
+# CSP host-derived origin check, end to end and without a browser.
 #
 # `src/hooks/fetch.rs::api_base()` and `src/modules/oidc/config.rs::resolve()`
 # derive an API/OIDC origin from the browser's `msp.<tld>` host when no

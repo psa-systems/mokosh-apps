@@ -1,6 +1,6 @@
 //! Form DTOs.
 //!
-//! MAPPS-535: the wire types come from `mokosh_types::forms` (PMS-898) rather
+//! The wire types come from `mokosh_types::forms` rather
 //! than being declared here. This module carried a hand copy under its own
 //! names, and `src/pages/request_form.rs` carried a second one for the public
 //! subset; forms was the last module in either repo doing that.
@@ -37,7 +37,7 @@ pub trait FieldTypeExt {
     ///
     /// `FieldType::Unknown` is absent on purpose: it is the catch-all a newer
     /// server's type deserialises into, not a type an operator can pick. The
-    /// server refuses it on write (PMS-898), so offering it would build a
+    /// server refuses it on write, so offering it would build a
     /// definition that cannot be saved.
     // SPEC-3.14.2: picker order, with Unknown excluded.
     const ALL: [FieldType; 6] = [
@@ -103,7 +103,7 @@ pub trait RequestLinkExt {
     /// though the client never replied.
     fn status(&self, now: DateTime<Utc>) -> RequestLinkStatus;
 
-    /// MAPPS-934: how far a multi-person link has got, for the row beside its
+    /// How far a multi-person link has got, for the row beside its
     /// status. `None` for the ordinary one-person link, which has nothing to
     /// count.
     fn progress(&self) -> Option<String>;
@@ -117,7 +117,7 @@ impl RequestLinkExt for RequestLink {
         } else if self.expires_at <= now {
             RequestLinkStatus::Expired
         } else if self.submissions_remaining < self.people {
-            // MAPPS-934: some of the people are in and the rest are not. Not
+            // Some of the people are in and the rest are not. Not
             // Submitted, because the request is not complete, and not plain
             // Awaiting, because the client has started.
             RequestLinkStatus::PartlySubmitted
@@ -141,7 +141,7 @@ impl RequestLinkExt for RequestLink {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RequestLinkStatus {
     Awaiting,
-    /// MAPPS-934: a multi-person link with some people in and some to come.
+    /// A multi-person link with some people in and some to come.
     PartlySubmitted,
     Submitted,
     Expired,

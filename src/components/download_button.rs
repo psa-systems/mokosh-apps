@@ -1,17 +1,17 @@
 //! A button that fetches a document with the bearer and either saves it or
-//! previews it (MAPPS-641, MAPPS-1005).
+//! previews it.
 //!
 //! The SPA holds its token in memory, so a plain link to `/invoices/{id}/pdf`
 //! navigates without an `Authorization` header and gets a 401. The pieces
 //! that solve that already exist: `get_authed_bytes_typed` fetches with the
 //! bearer and reads the filename the server sets in `Content-Disposition`,
 //! and `save_bytes_as_file` hands the bytes to the browser's download shelf
-//! or, on the desktop build, writes them somewhere and reports where
-//! (MAPPS-504). Four pages need exactly that sequence with the same three
+//! or, on the desktop build, writes them somewhere and reports where.
+//! Four pages need exactly that sequence with the same three
 //! states (fetching, failed, saved-to-a-path), so it lives here once rather
 //! than as four subtly different copies.
 //!
-//! `preview: true` (MAPPS-1005) skips saving: the browser build opens a
+//! `preview: true` skips saving: the browser build opens a
 //! tab before the fetch starts and shows the bytes there once they arrive,
 //! so nothing lands in the user's downloads; the desktop build has no tab
 //! and opens the bytes in the system's PDF viewer instead.
@@ -94,7 +94,7 @@ fn capitalize(s: &str) -> String {
 enum Outcome {
     Failed(String),
     /// The desktop build chose the destination itself; a file that lands
-    /// somewhere the user cannot find has not been delivered (MAPPS-504).
+    /// somewhere the user cannot find has not been delivered.
     SavedTo(String),
 }
 
@@ -119,7 +119,7 @@ pub struct DownloadButtonProps {
     pub title: Option<String>,
     #[props(default)]
     pub disabled: bool,
-    /// Open the PDF in a new tab instead of saving it (MAPPS-1005): for a
+    /// Open the PDF in a new tab instead of saving it: for a
     /// draft that can still change, "Preview PDF" shows what it would look
     /// like without a file landing in the user's downloads. `false` keeps
     /// the original save-to-disk behavior for "Download PDF" on a document
@@ -151,11 +151,11 @@ pub fn DownloadButton(props: DownloadButtonProps) -> Element {
         // Opened here, synchronously, rather than after the fetch below:
         // a tab opened from an async callback is what Chrome and Firefox's
         // pop-up blockers catch, so this has to happen inside the click
-        // itself (MAPPS-1005). `None` (not a preview, or the tab could not
+        // itself. `None` (not a preview, or the tab could not
         // be opened) falls back to the save-to-disk path below.
         // SPEC-5.21.1, SPEC-5.21.5, SPEC-5.21.6: tab opened only in preview mode.
         let preview_tab = if preview {
-            // MAPPS-1244: the fallback to a download is logged with why the
+            // The fallback to a download is logged with why the
             // tab did not open (usually the pop-up blocker).
             crate::utils::download::open_preview_tab()
                 .inspect_err(|e| {
@@ -210,7 +210,7 @@ pub fn DownloadButton(props: DownloadButtonProps) -> Element {
                     // SPEC-5.20.8, SPEC-5.20.12: classify and report the failure.
                     Err(err) => {
                         // SPEC-5.21.4: no blank tab left behind.
-                        // MAPPS-1244: shown on the page, and now logged with
+                        // Shown on the page, and now logged with
                         // the path and the cause.
                         tracing::warn!("download of {path} failed: {err}");
                         if let Some(tab) = preview_tab {
@@ -266,7 +266,7 @@ pub fn DownloadButton(props: DownloadButtonProps) -> Element {
     }
 }
 
-/// MAPPS-1244: the download's failure paths are logged, and a preview tab
+/// The download's failure paths are logged, and a preview tab
 /// that cannot show the document is closed.
 #[cfg(test)]
 mod failure_logging_tests {
@@ -304,7 +304,7 @@ mod failure_logging_tests {
 mod tests {
     use super::DownloadFailure;
 
-    /// MAPPS-1020: a tab opened for a preview that never arrives must be
+    /// A tab opened for a preview that never arrives must be
     /// closed, not left blank. Asserted on the source rather than by
     /// driving a real `web_sys::Window`, which this test target cannot
     /// create.

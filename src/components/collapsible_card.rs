@@ -1,4 +1,4 @@
-//! Collapsible card section (MAPPS-247)
+//! Collapsible card section
 //!
 //! A `Card` variant whose body collapses behind a chevron toggle in the
 //! header. The company-detail page uses it to keep growable child sections
@@ -29,9 +29,9 @@ pub struct CollapsibleCardProps {
     /// Optional item count shown beside the title (typically `meta.total`).
     #[props(default)]
     count: Option<u64>,
-    /// MAPPS-597: optional line under the title, inside the header.
+    /// Optional line under the title, inside the header.
     ///
-    /// The same slot `Card` has carried since PMS-765, and for the same reason:
+    /// The same slot `Card` carries, and for the same reason:
     /// a card that needs a sentence of explanation otherwise puts one at the top
     /// of its body, where it lands under the header rule with whatever padding
     /// that card happens to have, which is none at all on a `padding: false`
@@ -51,7 +51,7 @@ pub struct CollapsibleCardProps {
     default_open: bool,
 }
 
-/// A body-region id no other mounted card has (MAPPS-1243).
+/// A body-region id no other mounted card has.
 fn body_region_id(title: &str) -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -86,11 +86,11 @@ pub fn CollapsibleCard(props: CollapsibleCardProps) -> Element {
     let body_class = if props.padding { "px-6 pb-6 pt-4" } else { "" };
 
     // SPEC-5.13.6
-    // MAPPS-286: an id for the body region, so the toggle button's
+    // An id for the body region, so the toggle button's
     // `aria-controls` can point at it and assistive tech ties "this toggle
     // controls that region" without a separate heading association.
     //
-    // MAPPS-1243: unique per mounted card, from a counter (as `ChangeDetails`
+    // Unique per mounted card, from a counter (as `ChangeDetails`
     // does). It used to come from the title alone, so two cards titled alike
     // (or "A B" and "A-B", which slug the same) shared one id and the second
     // toggle controlled the first card's body. The slug stays as a readable
@@ -156,7 +156,7 @@ pub fn CollapsibleCard(props: CollapsibleCardProps) -> Element {
     }
 }
 
-/// MAPPS-1243: two cards with the same (or same-slugging) title get
+/// Two cards with the same (or same-slugging) title get
 /// distinct body ids.
 #[cfg(test)]
 mod body_id_tests {
@@ -176,22 +176,22 @@ mod body_id_tests {
 }
 
 #[cfg(test)]
-mod mapps597_subtitle_tests {
+mod subtitle_tests {
     const SRC: &str = include_str!("collapsible_card.rs");
 
     fn code_only() -> String {
         let end = SRC
-            .find("mod mapps597_subtitle_tests")
+            .find("mod subtitle_tests")
             .expect("this module is part of this file");
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// MAPPS-597: the subtitle is part of the HEADER, above the rule.
+    /// The subtitle is part of the HEADER, above the rule.
     ///
     /// A card that needs a sentence of explanation otherwise puts one at the
     /// top of its body, which on a `padding: false` card is directly against a
-    /// table header row with no padding at all. PMS-765 settled that for
-    /// `Card`; this is the same slot in the same place, so the two headers stay
+    /// table header row with no padding at all. `Card` settled that with its
+    /// subtitle; this is the same slot in the same place, so the two headers stay
     /// consistent rather than one card explaining itself differently.
     #[test]
     fn the_subtitle_lives_in_the_header() {

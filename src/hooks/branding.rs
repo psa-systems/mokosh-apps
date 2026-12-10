@@ -125,8 +125,8 @@ pub fn set_effective_branding(next: EffectiveBranding) {
 /// pins it to `/api/v1/public/tenants/`) and the API is on a different host
 /// from the SPA on every deployed environment. A page rendering the path
 /// directly resolves it against its OWN origin and gets a 404, which is what
-/// the portal sign-in page did: `https://msp.a8n.systems/api/v1/public/...`
-/// where the logo lives on `api.msp.a8n.systems`.
+/// the portal sign-in page did: `https://msp.example.com/api/v1/public/...`
+/// where the logo lives on `api.msp.example.com`.
 ///
 /// `api_origin` is the helper for that rule (it strips the `/api/v1` suffix,
 /// because the stored value carries its own). This wraps the two steps
@@ -522,7 +522,7 @@ pub fn apply_favicon(_brand: &EffectiveBranding) {}
 /// the version check, the stale-override decision and the style
 /// writes that used to be discarded.
 #[cfg(test)]
-mod mapps_1238_tests {
+mod brand_asset_and_css_tests {
     use super::*;
 
     fn brand(primary: Option<&str>, bg: Option<&str>) -> EffectiveBranding {
@@ -585,7 +585,7 @@ mod mapps_1238_tests {
             .find("pub fn absolute_versioned_asset_url(")
             .expect("absolute");
         let doc = &src[src[..abs].rfind("\n\n").expect("blank line before the doc")..abs];
-        assert!(!doc.contains("MAPPS-635 A"), "{doc}");
+        assert!(!doc.contains("Append a version query param"), "{doc}");
         let ver = src.find("pub fn versioned_asset_url(").expect("versioned");
         assert!(src[..ver]
             .trim_end()
@@ -595,7 +595,9 @@ mod mapps_1238_tests {
     #[test]
     fn brand_css_writes_are_never_discarded() {
         let src = include_str!("branding.rs");
-        let code = &src[..src.find("mod mapps_1238_tests").expect("this module")];
+        let code = &src[..src
+            .find("mod brand_asset_and_css_tests")
+            .expect("this module")];
         let start = code.find("pub fn apply_brand_css_vars(").expect("apply");
         let end = code
             .find("/// Root-mounted hook that repaints")
@@ -618,8 +620,8 @@ mod asset_url_tests {
 
     /// The stored value is a PATH from the API origin, and every deployed
     /// environment serves the SPA from a different host. Rendering the path
-    /// directly asked `msp.a8n.systems` for a logo that lives on
-    /// `api.msp.a8n.systems`, which is the reported 404.
+    /// directly asked `msp.example.com` for a logo that lives on
+    /// `api.msp.example.com`, which is the reported 404.
     ///
     /// Off-web there is no origin to join, so the path is returned as-is and
     /// this asserts the version tag survives rather than the host, which is

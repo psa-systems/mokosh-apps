@@ -1,4 +1,4 @@
-//! MAPPS-775: what a portal contact sees where they lack access, and how they
+//! What a portal contact sees where they lack access, and how they
 //! ask for it.
 //!
 //! A contact who lacks a capability met an empty screen that said nothing, and
@@ -6,8 +6,8 @@
 //! them what is there. Worse, the state they landed on was written for staff:
 //! "restricted to administrator and finance roles. Ask an administrator" is
 //! true of a technician and false of a customer, who has no administrator and
-//! no role in the MSP's staff sense at all - the MAPPS-763 class of defect,
-//! copy that asserts something untrue of the person reading it.
+//! no role in the MSP's staff sense at all - the class of defect where
+//! copy asserts something untrue of the person reading it.
 //!
 //! So this is the customer's half, and it names the MSP rather than "your
 //! administrator", says what is not shared rather than what is restricted, and
@@ -19,7 +19,7 @@ use crate::components::{
     Button, ButtonVariant, Card, ErrorBanner, IconSize, InformationIcon, PageHeader,
 };
 
-/// MAPPS-775 / PMS-1187: the portal areas a contact can ask for, keyed the way
+/// The portal areas a contact can ask for, keyed the way
 /// the server's `ACCESS_AREAS` keys them.
 ///
 /// The client sends the AREA and never a capability: a customer asking to see
@@ -35,7 +35,7 @@ pub struct AccessArea {
     pub label: &'static str,
 }
 
-/// MAPPS-780: the Payment Methods page's area. The label is what the sentence
+/// The Payment Methods page's area. The label is what the sentence
 /// needs mid-flow ("does not share saved payment methods with your account"),
 /// and the key is the server's `ACCESS_AREAS` entry for it.
 pub const PAYMENT_METHODS: AccessArea = AccessArea {
@@ -105,9 +105,9 @@ pub(crate) fn access_required_title(area: &str) -> String {
     }
 }
 
-/// MAPPS-775 / PMS-1187: `POST /api/v1/contact/access-requests`.
+/// `POST /api/v1/contact/access-requests`.
 ///
-/// Typed rather than a `json!` literal for the MAPPS-685 reason the contacts
+/// Typed rather than a `json!` literal for the reason the contacts
 /// page has a guard about: a literal compiles clean against any DTO, so the
 /// field names and the server's agree only by luck.
 // SPEC-5.1.10: `note` is omitted entirely when empty.
@@ -130,7 +130,7 @@ pub struct PortalAccessRequiredProps {
     pub area: AccessArea,
 }
 
-/// MAPPS-775: the contact-plane empty state, with the ask.
+/// The contact-plane empty state, with the ask.
 #[component]
 pub fn PortalAccessRequired(props: PortalAccessRequiredProps) -> Element {
     let area = props.area;

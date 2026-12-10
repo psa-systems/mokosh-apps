@@ -1,4 +1,4 @@
-//! MAPPS-302: "Big View" presentation mode for ops-center wall screens.
+//! "Big View" presentation mode for ops-center wall screens.
 //!
 //! Three routes (`/big/tickets`, `/big/dispatch`, `/big/calendar`) that
 //! render the underlying data without `AppLayout`'s sidebar / top bar /
@@ -13,7 +13,7 @@
 //!     (case-insensitive match against the server's status / priority
 //!     name field).
 //!
-//! Companion ticket: MAPPS-280 (Dispatch week / month views) will share
+//! The Dispatch week / month views are expected to share
 //! the auto-refresh + filter-from-URL plumbing this module exposes.
 
 use dioxus::prelude::*;
@@ -50,7 +50,7 @@ fn use_periodic_tick(seconds: u32) -> Signal<u64> {
     use_effect(move || {
         #[cfg(feature = "app")]
         {
-            // MAPPS-504: a spawned sleep loop rather than `setInterval`
+            // A spawned sleep loop rather than `setInterval`
             // plus a leaked wasm closure. Same cadence, no browser
             // binding, and the Big View routes are kiosk-mounted so the
             // loop runs for the lifetime of the session either way.
@@ -103,7 +103,7 @@ pub fn BigLayout(props: BigLayoutProps) -> Element {
     }
 }
 
-/// MAPPS-504: was `Date.prototype.toLocaleTimeString("en-US")`. The
+/// Was `Date.prototype.toLocaleTimeString("en-US")`. The
 /// locale was pinned to `en-US` anyway, so the same rendering comes out
 /// of `chrono` on both targets ("3:45:12 PM"), in the machine's local
 /// zone.
@@ -147,7 +147,7 @@ pub fn BigTicketsPage() -> Element {
     let status_filter = crate::utils::url::current_query_param("status").unwrap_or_default();
     let priority_filter = crate::utils::url::current_query_param("priority").unwrap_or_default();
 
-    // MAPPS-357: the ticket list is this kiosk's PRIMARY resource - if it
+    // The ticket list is this kiosk's PRIMARY resource - if it
     // fails the board has no content. Route it through `use_remote_resource`
     // so a failed fetch during an outage is preserved instead of swallowed to
     // an empty `Vec` that reads as "no open tickets" (dangerously reassuring
@@ -167,7 +167,7 @@ pub fn BigTicketsPage() -> Element {
         .map(|p| p.data)
     });
 
-    // MAPPS-357: on outage, swap the ticket grid for an honest "server down"
+    // On outage, swap the ticket grid for an honest "server down"
     // panel. This is a chrome-less kiosk (BigLayout, not AppLayout), so the
     // shared `ContentUnavailable` - which mounts AppLayout's sidebar / top bar
     // - would be wrong here; render the notice inside the same BigLayout so the
@@ -187,7 +187,7 @@ pub fn BigTicketsPage() -> Element {
             }
         };
     }
-    // MAPPS-404: capture the loading state before value_or_default() consumes
+    // Capture the loading state before value_or_default() consumes
     // the resource, so the board below shows a loading state on the first fetch
     // instead of the "No tickets match" empty board.
     let is_loading = tickets_data.is_loading();
@@ -213,7 +213,7 @@ pub fn BigTicketsPage() -> Element {
     rsx! {
         BigLayout { title: "Tickets - Live Queue".to_string(),
             if is_loading {
-                // MAPPS-404: shimmer card grid while the first fetch is in
+                // Shimmer card grid while the first fetch is in
                 // flight, instead of the "No tickets match" empty board that
                 // then pops to real cards once the queue resolves.
                 crate::components::CardGridSkeleton { grid_class: "grid-cols-1 lg:grid-cols-2 gap-4".to_string() }
@@ -247,7 +247,7 @@ fn BigTicketCard(props: BigTicketCardProps) -> Element {
         "low" => BadgeVariant::Green,
         _ => BadgeVariant::Gray,
     };
-    // MAPPS-1063: a ticket with an `assigned_to_id` but no server-sent name is
+    // A ticket with an `assigned_to_id` but no server-sent name is
     // an unresolved reference, not a legitimately unassigned ticket. Log it
     // through the shared helper so the "Unassigned" substitution is findable.
     let (assignee, assignee_title) = match t.assigned_to_name.clone() {
@@ -297,7 +297,7 @@ fn BigTicketCard(props: BigTicketCardProps) -> Element {
 pub fn BigDispatchPage() -> Element {
     let refresh_secs = read_refresh_seconds();
     let _tick = use_periodic_tick(refresh_secs);
-    // MAPPS-357: N/A here. This page fetches nothing of its own; it embeds
+    // N/A here. This page fetches nothing of its own; it embeds
     // `crate::pages::calendar::DispatchBoardPage`, which owns the data fetch
     // and therefore the outage state. The unavailable retrofit belongs in
     // calendar.rs, not in this wrapper (out of scope for this one-file task).
@@ -305,8 +305,8 @@ pub fn BigDispatchPage() -> Element {
     // column render; embed it inside the BigLayout chrome with a
     // larger title strip. The board itself reads the day from the
     // signed-in user's timezone and renders per-tech columns, so the kiosk
-    // gets the same data without a code-path divergence. MAPPS-280
-    // (week / month views) will add a view-mode toggle the operator
+    // gets the same data without a code-path divergence. The week / month
+    // views will add a view-mode toggle the operator
     // can drive via `?view=<day|week|month>`.
     rsx! {
         BigLayout { title: "Dispatch Board - Today".to_string(),
@@ -326,7 +326,7 @@ pub fn BigDispatchPage() -> Element {
 pub fn BigCalendarPage() -> Element {
     let refresh_secs = read_refresh_seconds();
     let _tick = use_periodic_tick(refresh_secs);
-    // MAPPS-357: N/A here. Like BigDispatchPage, this fetches nothing of its
+    // N/A here. Like BigDispatchPage, this fetches nothing of its
     // own; it embeds `crate::pages::calendar::CalendarPage`, which owns the
     // data fetch and its own outage state. The unavailable retrofit belongs in
     // calendar.rs, not in this wrapper (out of scope for this one-file task).

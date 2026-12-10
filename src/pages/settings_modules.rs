@@ -1,16 +1,16 @@
-//! Settings > Organization & Data > Modules (MAPPS-747).
+//! Settings > Organization & Data > Modules.
 //!
 //! The ten route groups the server gates per tenant, each with a switch.
 //! Until this the flags were reachable only through
 //! `PUT /api/v1/settings/modules/{module}` with an admin bearer, which is
-//! how MAPPS-746 happened: the tenant's `timesheets` module was off (a
-//! `personal` tenant starts with it off, PMS-943), the clock-in strip hid
+//! how the clock once vanished: the tenant's `timesheets` module was off (a
+//! `personal` tenant starts with it off), the clock-in strip hid
 //! itself, and an admin who worked that out had nowhere in this app to act.
 //!
 //! Admin only, like the write it drives. A row says what turning the module
 //! off does before the switch is flipped, and a module with no row reads
 //! as off, the server's own rule. A successful toggle re-reads the list
-//! and refreshes the shared flags the nav follows (MAPPS-748), so the
+//! and refreshes the shared flags the nav follows, so the
 //! Timesheets entries and the clock-in strip react without a reload.
 
 use dioxus::prelude::*;
@@ -54,7 +54,7 @@ fn ModulesSettingsBody() -> Element {
                 SettingsBreadcrumb { current: Route::SettingsModules {} }
             },
         }
-        // MAPPS-966: the error banner and the card are gapped, not stacked.
+        // The error banner and the card are gapped, not stacked.
         div { class: "space-y-6",
             if !error().is_empty() {
                 ErrorBanner { "{error}" }
@@ -140,7 +140,7 @@ mod tests {
         assert!(head.contains("if !crate::pages::settings::use_is_admin() {"));
         assert!(head.contains("for module in GATED_MODULES.iter() {"));
         assert!(head.contains("let path = format!(\"/settings/modules/{name}\");"));
-        // Indentation-free, so re-nesting the markup (MAPPS-966) cannot break it.
+        // Indentation-free, so re-nesting the markup cannot break it.
         let restart = head.find("rows.restart();").expect("the list refreshes");
         assert!(head[restart + "rows.restart();".len()..]
             .trim_start()

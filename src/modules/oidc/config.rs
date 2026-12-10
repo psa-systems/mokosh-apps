@@ -24,11 +24,11 @@ pub struct OidcConfig {
     /// stubs so existing bookmarks land on the hub instead of a 404. No
     /// trailing slash.
     pub hub_base_url: &'static str,
-    /// MAPPS-453: base URL of the documentation subdomain (e.g.
-    /// `https://docs.a8n.systems`), runtime-injected via
+    /// Base URL of the documentation subdomain (e.g.
+    /// `https://docs.example.com`), runtime-injected via
     /// `window.__MOKOSH_CONFIG__.docs_base_url` (`MOKOSH_DOCS_BASE_URL` on
-    /// both the container and desktop; MAPPS-831 renamed the container and
-    /// compile-time vars from `MOKOSH_DOCS_URL` to match), or (MAPPS-999)
+    /// both the container and desktop; the container and
+    /// compile-time vars were renamed from `MOKOSH_DOCS_URL` to match), or
     /// derived as the `docs.` subdomain of the `msp.<tld>` host's apex,
     /// matching the `hub_base_url` derivation. Empty when neither resolves,
     /// which hides the Documentation menu entry and the help links. No
@@ -42,7 +42,7 @@ impl OidcConfig {
         Self {
             issuer: match option_env!("MOKOSH_OIDC_ISSUER") {
                 Some(s) => s,
-                // MAPPS-368: empty by default. A deploy with no OIDC issuer
+                // Empty by default. A deploy with no OIDC issuer
                 // (no runtime injection, non-`msp.` host) then resolves to an
                 // empty issuer, which flips the SPA to standalone
                 // username/password login instead of a dead `/oauth2/authorize`.
@@ -61,9 +61,9 @@ impl OidcConfig {
                 Some(s) => s,
                 None => "http://localhost:4400",
             },
-            // MAPPS-453: empty by default. Set via MOKOSH_DOCS_BASE_URL /
+            // Empty by default. Set via MOKOSH_DOCS_BASE_URL /
             // window.__MOKOSH_CONFIG__.docs_base_url, or derived at runtime
-            // from the `msp.<tld>` host (MAPPS-999, see `resolve`); unset
+            // from the `msp.<tld>` host (see `resolve`); unset
             // and unresolved means no docs subdomain, so the menu entry and
             // help links stay hidden rather than pointing somewhere wrong.
             docs_base_url: match option_env!("MOKOSH_DOCS_BASE_URL") {
@@ -81,12 +81,12 @@ impl OidcConfig {
     ///   2. Host-prefix derivation for the canonical `msp.<tld>`
     ///      deploys: issuer `msp.<tld>` → `https://api.msp.<tld>`,
     ///      hub `msp.<tld>` → `https://<tld>` (Bunyip apex), docs
-    ///      `msp.<tld>` → `https://docs.<tld>` (MAPPS-999).
+    ///      `msp.<tld>` -> `https://docs.<tld>`.
     ///   3. Compile-time `option_env!` defaults baked into the binary
     ///      (the `Self::from_env()` baseline).
     ///
-    /// One image works for both staging (`msp.a8n.systems`),
-    /// production (`msp.psa.systems`), and arbitrary self-hosted
+    /// One image works for both staging (`msp.example.com`),
+    /// production (`msp.example.org`), and arbitrary self-hosted
     /// hostnames.
     ///
     /// The result is memoized in a thread-local cache so the up-to-three
@@ -119,9 +119,9 @@ impl OidcConfig {
     /// issuer `https://api.<tld>` (bunyip-api) and hub `https://<tld>`
     /// (bunyip-web), so one SPA image targets staging and prod identically.
     ///
-    /// Consequence (confirmed MAPPS-138): when an OIDC issuer IS configured,
+    /// Consequence: when an OIDC issuer IS configured,
     /// mokosh-server's own `/api/v1/auth/*` surface is not consumed by this
-    /// SPA; the client authenticates via bunyip. MAPPS-368 adds the exception:
+    /// SPA; the client authenticates via bunyip. The one exception:
     /// when no issuer resolves (`has_issuer()` is false), the SPA falls back to
     /// mokosh-server's `/api/v1/auth/login` for standalone username/password
     /// sign-in.
@@ -132,13 +132,13 @@ impl OidcConfig {
         let injected_issuer = crate::modules::runtime_config::get("oidc_issuer");
         let injected_client_id = crate::modules::runtime_config::get("oidc_client_id");
         let injected_hub = crate::modules::runtime_config::get("hub_base_url");
-        // BUNYIP-142: per-deployment scope override. Lets c-01 / nc-01
+        // Per-deployment scope override. Lets one deployment
         // opt in to bunyip's `profile` scope (so the JIT path receives
         // given_name + family_name claims) without rebuilding the SPA
         // image. Absent the override the compile-time default applies.
         let injected_scopes = crate::modules::runtime_config::get("oidc_scopes");
 
-        // MAPPS-504: `None` on the desktop, which has no host to derive
+        // `None` on the desktop, which has no host to derive
         // from. A desktop install configures `oidc_issuer` / `hub_base_url`
         // explicitly (see `crate::platform::config`) or runs standalone.
         // SPEC-3.6.4: only an `msp.`-prefixed host derives issuer, hub and docs.
@@ -157,7 +157,7 @@ impl OidcConfig {
             cfg.client_id = Some(Box::leak(client_id.into_boxed_str()));
         }
 
-        // MAPPS-831: runtime lever for redirect_uri, matching every other
+        // Runtime lever for redirect_uri, matching every other
         // OIDC field. Without this a path-prefixed or otherwise non-default
         // deployment had no way to override redirect_uri short of rebuilding
         // the image with MOKOSH_OIDC_REDIRECT_URI baked in at compile time.
@@ -171,7 +171,7 @@ impl OidcConfig {
             cfg.hub_base_url = Box::leak(format!("https://{rest}").into_boxed_str());
         }
 
-        // MAPPS-999: docs subdomain, in the same priority order as hub_base_url
+        // Docs subdomain, in the same priority order as hub_base_url
         // above: injected value first, then derived as `docs.<tld>` from the
         // `msp.<tld>` host's apex, so the link follows the deployment's base
         // domain instead of a hardcoded host.
@@ -185,7 +185,7 @@ impl OidcConfig {
         // "Documentation is not reachable in the SPA" instead of having to
         // trace the empty compile-time env, the empty runtime injection and
         // the two conditional-render sites (sidebar `DocsNavItem` and the
-        // footer link added in MAPPS-570) to work out which knob is missing.
+        // footer link) to work out which knob is missing.
         // Fires once per session (this whole function is memoized by
         // `for_current_origin`), so it is not a per-render toast.
         // SPEC-3.6.5: one warning per session when no docs URL resolved.
@@ -214,7 +214,7 @@ impl OidcConfig {
         format!("{}{}", self.hub_base_url.trim_end_matches('/'), path)
     }
 
-    /// MAPPS-368: whether a real OIDC issuer is configured (runtime-injected
+    /// Whether a real OIDC issuer is configured (runtime-injected
     /// via `window.__MOKOSH_CONFIG__.oidc_issuer`, or `msp.<tld>`-host-derived).
     /// When this is false the deployment has no bunyip OP, and the SPA falls
     /// back to standalone username/password login against mokosh-server's
@@ -224,7 +224,7 @@ impl OidcConfig {
         !self.issuer.trim().is_empty()
     }
 
-    /// MAPPS-822: whether a real OIDC client id is configured. `None`
+    /// Whether a real OIDC client id is configured. `None`
     /// (unset `MOKOSH_OIDC_CLIENT_ID`, no `oidc_client_id` injection) and an
     /// all-whitespace value both count as unconfigured, so a deployment
     /// that copies `compose.example.yml` without filling this in falls
@@ -246,7 +246,7 @@ impl OidcConfig {
             .ok_or("no OIDC client id is configured")
     }
 
-    /// MAPPS-453: absolute URL to a documentation article on the docs
+    /// Absolute URL to a documentation article on the docs
     /// subdomain. `path` is joined to the configured base with one slash
     /// boundary, mirroring [`hub_url`](Self::hub_url).
     // SPEC-3.6.8: same joining rule as hub_url.
@@ -254,7 +254,7 @@ impl OidcConfig {
         format!("{}{}", self.docs_base_url.trim_end_matches('/'), path)
     }
 
-    /// MAPPS-453: whether a documentation subdomain is configured. When false
+    /// Whether a documentation subdomain is configured. When false
     /// the Documentation menu entry and every `ContextualHelpLink` render
     /// nothing, so an unconfigured deploy shows no link to a missing docs site.
     // SPEC-3.6.6: a blank docs base URL hides the Documentation entry and help links.
@@ -266,7 +266,7 @@ impl OidcConfig {
     ///
     /// Browser: `<origin>/auth/callback`.
     ///
-    /// Desktop (MAPPS-505): the RFC 8252 loopback URI of the listener the
+    /// Desktop: the RFC 8252 loopback URI of the listener the
     /// current flow bound, `http://127.0.0.1:<port>/auth/callback`. The
     /// port is ephemeral and chosen per flow, so this answers only from
     /// `start_login` binding it onwards; before that there is nothing to
@@ -291,9 +291,9 @@ impl OidcConfig {
     }
 }
 
-/// MAPPS-999: the `docs.<tld>` URL for a deployment's base domain `tld`
+/// The `docs.<tld>` URL for a deployment's base domain `tld`
 /// (the apex left after stripping the `msp.` prefix from the deployment's
-/// host, e.g. `a8n.systems`). Split out of [`OidcConfig::resolve`] so the
+/// host, e.g. `example.com`). Split out of [`OidcConfig::resolve`] so the
 /// formula is unit-testable without a browser `window` to read
 /// `platform::location::host()` from.
 // SPEC-3.6.4: the docs host is `docs.` plus the apex.
@@ -305,22 +305,22 @@ fn derive_docs_base_url(tld: &str) -> String {
 mod tests {
     use super::{derive_docs_base_url, OidcConfig};
 
-    /// Acceptance: with the base domain `a8n.systems`, the documentation
-    /// link renders as `https://docs.a8n.systems`, and a different base
+    /// Acceptance: with the base domain `example.com`, the documentation
+    /// link renders as `https://docs.example.com`, and a different base
     /// domain carries through unchanged.
     #[test]
     fn derive_docs_base_url_follows_the_deployments_base_domain() {
         assert_eq!(
-            derive_docs_base_url("a8n.systems"),
-            "https://docs.a8n.systems"
+            derive_docs_base_url("example.com"),
+            "https://docs.example.com"
         );
         assert_eq!(
-            derive_docs_base_url("psa.systems"),
-            "https://docs.psa.systems"
+            derive_docs_base_url("example.org"),
+            "https://docs.example.org"
         );
     }
 
-    /// MAPPS-822: the compile-time default (no `MOKOSH_OIDC_CLIENT_ID`
+    /// The compile-time default (no `MOKOSH_OIDC_CLIENT_ID`
     /// baked in) is unconfigured, not the old nil-UUID placeholder, so a
     /// deploy that never sets it falls back to standalone sign-in instead
     /// of a client id the OP has never registered.
@@ -383,7 +383,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-505: unpinned, the desktop answers with the loopback URI of
+    /// Unpinned, the desktop answers with the loopback URI of
     /// the listener the flow bound, port included. The wasm branch is the
     /// unchanged `<origin>/auth/callback` and is covered by the browser
     /// build; there is no origin to read here.
@@ -405,13 +405,13 @@ mod tests {
     }
 }
 
-/// MAPPS-1235: the docs warning and the module doc name what the code reads.
+/// The docs warning and the module doc name what the code reads.
 #[cfg(test)]
-mod mapps1235_config_tests {
+mod config_doc_tests {
     #[test]
     fn the_docs_warning_names_the_variable_that_is_read() {
         let src = include_str!("config.rs");
-        let head = &src[..src.find("mod mapps1235_config_tests").expect("this module")];
+        let head = &src[..src.find("mod config_doc_tests").expect("this module")];
         assert!(head.contains("or `MOKOSH_DOCS_BASE_URL` at build"));
         assert!(!head.contains("or `MOKOSH_DOCS_URL` at build"));
     }
@@ -419,7 +419,7 @@ mod mapps1235_config_tests {
     #[test]
     fn the_module_doc_matches_the_defaults() {
         let src = include_str!("config.rs");
-        let head = &src[..src.find("mod mapps1235_config_tests").expect("this module")];
+        let head = &src[..src.find("mod config_doc_tests").expect("this module")];
         assert!(!head.contains("pointing at a local mokosh-server"));
         assert!(head.contains("(e.g. `https://hub.example.com`)"));
         assert!(!head.contains("a contributor-bunyip"));
