@@ -1,4 +1,4 @@
-//! MAPPS-955: `/admin/features`, the feature-toggle admin page.
+//! `/admin/features`, the feature-toggle admin page.
 //!
 //! The server owns the registry; the SPA renders one row per registry
 //! entry and lets a super admin flip each toggle in place. The row list
@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn an_unloaded_map_hides_every_gated_feature() {
-        // MAPPS-955 negative-case AC: an unreachable server leaves every
+        // Negative-case: an unreachable server leaves every
         // gated feature hidden. The shared signal is `None` when the first
         // read has not landed or has failed; `feature_enabled` resolves
         // that to false.

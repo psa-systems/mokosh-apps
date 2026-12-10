@@ -200,7 +200,7 @@ pub fn AssetBulkCreateModal(props: AssetBulkCreateModalProps) -> Element {
     let mut err = use_signal(String::new);
     let mut submitting = use_signal(|| false);
     // Debounce the pasted serials so the pre-flight collision lookup
-    // (PMS-1490 / MAPPS-1065) fires once per pause in typing rather than
+    // fires once per pause in typing rather than
     // once per keystroke. 400ms matches the shape used elsewhere in the
     // SPA (asset list search is 300; bulk-create is one weightier POST,
     // so err slightly longer).
@@ -262,7 +262,7 @@ pub fn AssetBulkCreateModal(props: AssetBulkCreateModalProps) -> Element {
     // Pre-flight collision lookup. Fires once per debounced pause after
     // the operator pastes serials AND picks a company. 404 from the
     // endpoint (feature off / older server) returns an empty vec so the
-    // modal behaves exactly as pre-MAPPS-1065. Any other error logs at
+    // modal behaves exactly as before the debounce. Any other error logs at
     // warn and also drops to empty - the server unique constraint stays
     // the authoritative guard; this is the UX layer.
     let existing_resource = use_resource(move || {
@@ -384,7 +384,7 @@ pub fn AssetBulkCreateModal(props: AssetBulkCreateModalProps) -> Element {
         // unique constraint; this is the UX layer.
         let (unique, _dupes) = dedup_preserving_order(&raw_lines);
         // Trim serials that already belong to an asset at the selected
-        // company (per the debounced /assets/exists lookup, PMS-1490). If
+        // company (per the debounced /assets/exists lookup). If
         // the lookup is stale (operator pasted a new serial a millisecond
         // ago), the server's unique constraint still catches it; this is
         // the UX layer, not the final guard.

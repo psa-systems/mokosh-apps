@@ -1,4 +1,4 @@
-//! MAPPS-367: row-level up / down reorder buttons in one place.
+//! Row-level up / down reorder buttons in one place.
 //!
 //! Before this, each caller wired its own pair of `IconButton`s carrying
 //! `ArrowUpIcon` / `ArrowDownIcon`. That has two consequences the ticket
@@ -10,15 +10,15 @@
 //!
 //! [`ReorderButtons`] is the one component every reorder pair renders
 //! through, using the filled [`TriangleUpIcon`] /
-//! [`TriangleDownIcon`] shapes (MAPPS-367) instead of the line arrows.
+//! [`TriangleDownIcon`] shapes instead of the line arrows.
 //! Both edges of the list are computed here from `index` + `total`, so a
 //! caller cannot forget one.
 //!
-//! Ticket scope note: MAPPS-367 was filed against an applications-list
-//! reorder that has never landed in mokosh-apps; the SPA has no
-//! /applications page. The reusable component and the shape it introduces
-//! are the transferable half of that ticket - the applications-list, if
-//! it ever lands, renders these instead of a hand-rolled pair.
+//! Scope note: the originating reorder target (applications list) has
+//! never landed in mokosh-apps; the SPA has no /applications page. The
+//! reusable component and the shape it introduces are the transferable
+//! half - the applications list, if it ever lands, renders these
+//! instead of a hand-rolled pair.
 
 use dioxus::prelude::*;
 

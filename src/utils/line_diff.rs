@@ -1,4 +1,4 @@
-//! Line-level diff of two versions of an article body (MAPPS-739).
+//! Line-level diff of two versions of an article body.
 //!
 //! The KB keeps every version of an article and lets a manager restore any
 //! of them, and until this the only way to know what a restore would do was

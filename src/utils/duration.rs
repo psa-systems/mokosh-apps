@@ -1,4 +1,4 @@
-//! Logged-duration display formatting (PMS-265).
+//! Logged-duration display formatting.
 //!
 //! Time entries are stored on the server as whole `duration_minutes`.
 //! The SPA offers two display shapes, selectable per-device in the
@@ -23,7 +23,7 @@ use crate::utils::prefs;
 pub const PREF_DURATION_FORMAT: &str = "mokosh_duration_format";
 
 /// Preference value when the user has chosen nothing. Decimal preserves
-/// the long-standing behaviour (PMS-265 adds H:MM as the opt-in).
+/// the long-standing behaviour (H:MM is the opt-in).
 // SPEC-4.51.1: decimal is the default when nothing is stored.
 pub const DEFAULT_DURATION_FORMAT: &str = "decimal";
 
@@ -38,8 +38,8 @@ pub fn fmt_hm(minutes: i64) -> String {
 /// One-decimal hours with an `h` suffix (e.g. 90 -> "1.5h"). The legacy
 /// shape, kept for users who read time in fractions. Negative inputs are
 /// clamped to zero, as [`fmt_hm`] and the pre-fill already do, so the two
-/// display shapes agree (MAPPS-1240: -30 rendered "-0.5h" here and "0:00"
-/// in clock style).
+/// display shapes agree. A prior bug rendered -30 as "-0.5h" here and
+/// "0:00" in clock style; clamping to zero fixes both ends.
 pub fn fmt_decimal(minutes: i64) -> String {
     // SPEC-4.51.3: one decimal place and an "h" suffix.
     format!("{:.1}h", minutes.max(0) as f64 / 60.0)
@@ -55,7 +55,7 @@ pub fn fmt_duration(minutes: i64) -> String {
     }
 }
 
-/// Parse a user-typed duration into whole minutes (PMS-314). Accepts two
+/// Parse a user-typed duration into whole minutes. Accepts two
 /// shapes and is the single source of truth for the Log Time / Edit Time
 /// Entry "Hours" field:
 ///
@@ -100,7 +100,7 @@ pub fn parse_input_to_minutes(input: &str) -> Option<i64> {
     Some((hours * 60.0).round() as i64)
 }
 
-/// A parseable, preference-aware pre-fill for the "Hours" input (PMS-314):
+/// A parseable, preference-aware pre-fill for the "Hours" input:
 /// `H:MM` when the duration-format pref is `hm`, otherwise a trimmed decimal
 /// with no `h` suffix. Both round-trip back through
 /// [`parse_input_to_minutes`] to the same minute (2-dp decimal is exact to
@@ -123,7 +123,7 @@ fn fmt_input_decimal(minutes: i64) -> String {
 }
 
 /// Like [`parse_input_to_minutes`] but returns decimal **hours**, for fields
-/// stored as fractional hours rather than whole minutes (PMS-319: task
+/// stored as fractional hours rather than whole minutes (task
 /// estimated_hours). `"1:30"` -> `1.5`, `"2.5"` -> `2.5`, `"0"` -> `0.0`.
 /// `None` on the same malformed/negative input the minute parser rejects.
 pub fn parse_input_to_hours(input: &str) -> Option<f64> {
@@ -131,7 +131,7 @@ pub fn parse_input_to_hours(input: &str) -> Option<f64> {
     parse_input_to_minutes(input).map(|m| m as f64 / 60.0)
 }
 
-/// Preference-aware pre-fill for an hours-valued field (PMS-319), mirroring
+/// Preference-aware pre-fill for an hours-valued field, mirroring
 /// [`fmt_input`]. The stored hours are quantized to the nearest minute first
 /// so the `H:MM` shape is exact.
 pub fn fmt_input_hours(hours: f64) -> String {

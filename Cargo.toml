@@ -19,7 +19,7 @@ default = [
     "web",
     "multi-tenant",
 ]
-# MAPPS-507: `app` is the APP-RUNTIME gate, not a platform gate. It turns on
+# The `app` feature is the APP-RUNTIME gate, not a platform gate. It turns on
 # the `api` module, the app-wide GlobalSignals, and page logic, none of which
 # is browser-specific, and it is on for every build that produces the actual
 # application. Browser-only code lives behind `src/platform/`, split on
@@ -33,13 +33,13 @@ app = []
 web = ["app", "dioxus/web"]
 desktop = ["app", "dioxus/desktop"]
 multi-tenant = []
-# MAPPS-884: the `server` feature gates one thing, `src/utils/error.rs`'s
+# The `server` feature gates one thing, `src/utils/error.rs`'s
 # `server_impl` module, kept as a mirror of mokosh-server's error conversions.
 # The gate never compiles in this crate (the server deps are not pulled in);
-# the real consolidation lives in MAPPS-141. See the parity-record comment on
-# that module. (The billing copy it once also gated was deleted by MAPPS-935.)
+# the real consolidation lives in a follow-up ticket. See the parity-record
+# comment on that module. (The billing copy it once also gated has been deleted.)
 server = []
-# MAPPS-338: opt-in dev shortcut that auto-signs the WASM in as Admin
+# Opt-in dev shortcut that auto-signs the WASM in as Admin
 # from `ADMIN_EMAIL` + `ADMIN_PASSWORD` compile-time env. Off by default
 # even in debug builds so a debug WASM that ships to staging by accident
 # does not auto-grant Admin. Flip on locally via
@@ -61,20 +61,20 @@ base64 = "0.23.1"
 rand = "0.10.3"
 pulldown-cmark = "0.13.6"
 ammonia = "4.2.5"
-# MAPPS-383: shared wire-format DTOs, the single source of truth for types
+# Shared wire-format DTOs, the single source of truth for types
 # crossing the mokosh-server / mokosh-apps boundary. The URL is HTTPS, not
 # ssh://, because the pre-commit container and the Forgejo check runner have
 # no SSH credentials; anonymous HTTPS read needs none. There is deliberately
-# no `rev`/`tag`/`branch`: MAPPS-525 keeps the resolved commit in Cargo.lock at
+# no `rev`/`tag`/`branch`: the resolved commit is kept in Cargo.lock at
 # the server's head instead, enforced by scripts/check-types-pin.sh, so a DTO
 # change over there turns this build red rather than drifting unnoticed.
 # SPEC-1.7.1: pinned only through Cargo.lock, no rev/tag/branch here.
 [dependencies.mokosh-types]
 git = "https://dev.a8n.run/psa-systems/mokosh-server.git"
-# MAPPS-726: MAPPS-617 had pinned a `rev` on the server's
-# `mokosh-contact-login` branch while the contact-portal and branding
-# types lived only there; that track merged to server `main`
-# (PMS-1025), so the pin follows `main` again as the comment above says.
+# A prior pin held a `rev` on the server's `mokosh-contact-login` branch
+# while the contact-portal and branding types lived only there; that track
+# has since merged to server `main`, so the pin follows `main` again as the
+# comment above says.
 
 [dependencies.dioxus]
 version = "0.8.0-alpha.3"
@@ -113,7 +113,7 @@ features = ["serde"]
 version = "0.21.0"
 features = ["derive"]
 
-# MAPPS-504: the browser bindings. Reachable ONLY from the wasm half of
+# The browser bindings. Reachable ONLY from the wasm half of
 # `src/platform/`; a `web_sys` / `js_sys` / `gloo_*` path anywhere else now
 # fails to resolve on the native build instead of compiling to a binding that
 # panics at run time.
@@ -121,18 +121,18 @@ features = ["derive"]
 gloo-net = "0.7.0"
 wasm-bindgen = "0.2.130"
 js-sys = "0.3.107"
-# MAPPS-299: forward Rust panics in the wasm runtime to console.error with
+# Forward Rust panics in the wasm runtime to console.error with
 # a readable message + stack trace. Without this a panic surfaces as an
 # opaque `RuntimeError: unreachable` at a hex offset (e.g. wasm:0x352c4f)
 # the user has no way to act on. The hook is install-once at startup. The
 # desktop build has no console to forward to and keeps the default Rust
 # panic handler, which already writes a backtrace to stderr.
 console_error_panic_hook = "0.1.7"
-# MAPPS-588: awaiting a JS promise from the platform layer. A pasted image
+# Awaiting a JS promise from the platform layer. A pasted image
 # arrives as a `File`, and turning one into bytes is `Blob::array_buffer()`,
 # which returns a promise. The alternative is `FileReader` plus a second
 # forgotten `Closure` for its `load` event, and forgotten closures around
-# dioxus state are what MAPPS-586 was.
+# dioxus state are what a prior bug was about.
 wasm-bindgen-futures = "0.4.80"
 
 # Not called anywhere in `src/`: this entry exists to turn the wasm backend
@@ -142,7 +142,7 @@ wasm-bindgen-futures = "0.4.80"
 # 0.10` pulls without a backend, and `wasm32-unknown-unknown` builds fail
 # with "the wasm32-unknown-unknown targets are not supported by default".
 #
-# MAPPS-1162 bumped `rand` from 0.9 to 0.10, which replaces `rand_core 0.9`
+# A prior bump moved `rand` from 0.9 to 0.10, which replaces `rand_core 0.9`
 # (getrandom 0.3) with `rand_core 0.10` (getrandom 0.4) and drops 0.3 from
 # the tree. The version here moves to 0.4 to follow it; `renovate.json`'s
 # upper bound follows.
@@ -165,7 +165,7 @@ features = [
     "DomTokenList",
     "Storage",
     "Navigator",
-    # MAPPS-635 B: navigator.clipboard for the Portal Access "Copy
+    # navigator.clipboard for the Portal Access "Copy
     # link" button on the Company detail page.
     "Clipboard",
     "Location",
@@ -175,7 +175,7 @@ features = [
     "Event",
     "MediaQueryList",
     "Performance",
-    # MAPPS-741: the article table of contents follows the reader. One
+    # The article table of contents follows the reader. One
     # IntersectionObserver over the headings inside the article body says
     # which one is in the top band of the viewport; NodeList is what
     # querySelectorAll answers with.
@@ -183,7 +183,7 @@ features = [
     "IntersectionObserverEntry",
     "IntersectionObserverInit",
     "NodeList",
-    # MAPPS-744: inline comments wrap ranges of the rendered article in
+    # Inline comments wrap ranges of the rendered article in
     # <mark> elements after sanitizing. Text nodes are walked (TreeWalker,
     # NodeFilter, Text, CharacterData), the reader's selection is read
     # (Selection, Range) and the marks' positions feed the margin markers
@@ -196,30 +196,30 @@ features = [
     "NodeFilter",
     "DomRect",
     "KeyboardEvent",
-    # MAPPS-292: unsaved-changes guard listens on window's `beforeunload`.
+    # Unsaved-changes guard listens on window's `beforeunload`.
     "BeforeUnloadEvent",
-    # MAPPS-355: auth heartbeat skips its request when the tab is hidden.
+    # Auth heartbeat skips its request when the tab is hidden.
     "VisibilityState",
-    # MAPPS-364: client-side file download for the data export. A bearer-authed
+    # Client-side file download for the data export. A bearer-authed
     # GET returns bytes that are wrapped in a Blob and saved via a synthesized
     # anchor (Url::create_object_url_with_blob + HtmlAnchorElement::click).
     "Blob",
     "Url",
     "HtmlAnchorElement",
-    # MAPPS-364: attach the download anchor to the DOM before clicking it
+    # Attach the download anchor to the DOM before clicking it
     # (append_child / remove_child) so the download fires reliably across
     # browsers, not only where a detached-anchor click is honored.
     "Node",
-    # MAPPS-429: the tenant logo is PUT as multipart/form-data, which the
+    # The tenant logo is PUT as multipart/form-data, which the
     # browser assembles (and boundary-delimits) from a FormData carrying a Blob.
     # Building that body by hand would mean generating a boundary and hoping it
     # never appears in the image bytes.
     "BlobPropertyBag",
     "FormData",
-    # MAPPS-432: /auth/callback logs one console.error line before it silently
+    # /auth/callback logs one console.error line before it silently
     # restarts the login flow, so the suppressed error leaves a record.
     "console",
-    # MAPPS-588: paste an image into the KB body. dioxus-html 0.7's
+    # Paste an image into the KB body. dioxus-html 0.7's
     # `ClipboardData` carries no files, only the event, so the paste is read
     # from a real listener over `clipboardData.items`.
     "ClipboardEvent",
@@ -229,7 +229,7 @@ features = [
     "File",
 ]
 
-# MAPPS-504: the native half of `src/platform/`. `reqwest` replaces browser
+# The native half of `src/platform/`. `reqwest` replaces browser
 # `fetch`, `tokio` replaces `gloo_timers`, `iana-time-zone` replaces
 # `Intl.DateTimeFormat().resolvedOptions().timeZone`, and `dirs` locates the
 # per-user config and download directories.
@@ -265,11 +265,11 @@ version = "0.23.46"
 default-features = false
 features = ["ring", "logging", "std", "tls12"]
 
-# MAPPS-505 adds `net` + `io-util` on top of `time`: the RFC 8252 loopback
+# `net` + `io-util` are on top of `time`: the RFC 8252 loopback
 # redirect listener accepts one connection on 127.0.0.1 and reads the
 # request line off it. The runtime itself comes from dioxus-desktop, which
 # builds a multi-threaded one with every driver enabled. `rt` adds
-# `spawn_blocking`, used to keep blocking filesystem writes (MAPPS-1070)
+# `spawn_blocking`, used to keep blocking filesystem writes
 # off the async worker pool.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies.tokio]
 version = "1.54.1"
@@ -281,17 +281,17 @@ features = [
 ]
 
 [dev-dependencies]
-# MAPPS-388: render components to an HTML string in unit tests so layout
+# Render components to an HTML string in unit tests so layout
 # regressions (e.g. an empty-state row losing its colspan / center) are caught
-# on the host `cargo test`. MAPPS-682: `just check-web` passes `--all-targets`,
+# on the host `cargo test`. `just check-web` passes `--all-targets`,
 # so this is built for `wasm32-unknown-unknown` too and has to compile there.
 dioxus-ssr = "0.8.0-alpha.3"
 
-# MAPPS-505: the loopback listener tests drive `serve_one` to completion, so
+# The loopback listener tests drive `serve_one` to completion, so
 # they need a runtime to drive it ON. The app never builds one - dioxus-desktop
 # owns that - which is why this is a dev-dependency and not a feature of the
 # runtime dependency above.
-# MAPPS-847: `macros` and `time` added for the resource-reactivity test's
+# `macros` and `time` were added for the resource-reactivity test's
 # `#[tokio::test]` and `tokio::time::sleep` timeout guard.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.tokio]
 version = "1.54.1"
@@ -321,7 +321,7 @@ codegen-units = 16
 
 [profile.dev]
 opt-level = 0
-# MAPPS-396 dev-box unblock: rustc peak RSS on this crate's lib compile
+# Dev-box unblock: rustc peak RSS on this crate's lib compile
 # (huge Dioxus router + all pages) sits around 2.5 GB with debug=2 and
 # still trips earlyoom at debug=1 (~1.5 GB free floor on this box). `debug = 0`
 # drops the DWARF section entirely; panic messages in the browser lose
@@ -332,7 +332,7 @@ debug = 0
 [profile.dev.package."*"]
 opt-level = 3
 
-# MAPPS-396: dx (`dx serve`) writes wasm builds under `target/wasm32-.../wasm-dev`,
+# dx (`dx serve`) writes wasm builds under `target/wasm32-.../wasm-dev`,
 # a custom cargo profile it derives from `dev`. Declaring it here lets us set
 # per-profile knobs without touching host `dev`.
 #

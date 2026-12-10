@@ -1,4 +1,4 @@
-//! Getting a line in front of an operator (MAPPS-504).
+//! Getting a line in front of an operator.
 //!
 //! The WASM build wires no `tracing` subscriber, so `tracing::error!`
 //! goes nowhere there and the browser console is the only place a

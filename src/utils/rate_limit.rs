@@ -1,4 +1,4 @@
-//! Reading a `429` from mokosh-server (PMS-832).
+//! Reading a `429` from mokosh-server.
 //!
 //! The server builds every 429 through `rate_limited_response`
 //! (`src/utils/error.rs`), whose body is
@@ -42,7 +42,7 @@ pub fn retry_after_phrase(body: &str) -> Option<String> {
     let seconds = retry_after_seconds(body)?;
     // SPEC-4.79.6
     Some(if seconds == 1 {
-        // MAPPS-1242: not "in 1 seconds".
+        // Not "in 1 seconds".
         "in 1 second".to_string()
     } else if seconds < 60 {
         format!("in {seconds} seconds")
@@ -61,7 +61,6 @@ pub fn retry_after_phrase(body: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    /// MAPPS-1242.
     #[test]
     fn one_second_is_singular() {
         assert_eq!(

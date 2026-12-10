@@ -1,5 +1,4 @@
-//! The origin `dioxus-desktop` 0.7.7 gives the app's webview document, per OS
-//! (MAPPS-817).
+//! The origin `dioxus-desktop` 0.7.7 gives the app's webview document, per OS.
 //!
 //! `mokosh-server`'s CORS allowlist is exact-match and credentialed, so
 //! `CORS_ORIGIN` needs this origin verbatim. `dioxus-desktop` fixes it per OS

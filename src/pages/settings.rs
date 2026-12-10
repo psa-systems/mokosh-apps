@@ -1,4 +1,4 @@
-//! Centralized Settings hub (MAPPS-169).
+//! Centralized Settings hub.
 //!
 //! Type-2 "configuration" surfaces - the things you edit to shape how
 //! the rest of the app behaves, as opposed to individual business
@@ -9,16 +9,16 @@
 //!
 //!   - Re-homed surfaces (SLA, rate cards, tax rates, payment gateways)
 //!     render the SAME page components as their original routes, which
-//!     stay in place (MAPPS-169 chose "keep old links + add Settings").
+//!     stay in place (we chose "keep old links + add Settings").
 //!   - Net-new "standard type" editors (work types, task statuses, asset
 //!     types) live here. They wire to the existing server CRUD endpoints
 //!     (`/work-types`, `/task-statuses`, `/asset-types`) - no server
 //!     change was needed.
 //!
 //! The ticket lookup editors (statuses, priorities, types, queues,
-//! categories) live here too (MAPPS-172), wired to the management CRUD
-//! that shipped in PMS-321. The project-type editor (MAPPS-173) wires to
-//! the PMS-322 lookup table that replaced the old hardcoded enum; its
+//! categories) live here too, wired to the management CRUD
+//! that shipped alongside them. The project-type editor wires to
+//! the lookup table that replaced the old hardcoded enum; its
 //! seeded `is_system` rows are name-locked and undeletable in the UI.
 //!
 //! CRUD conventions mirror `src/pages/billing.rs` (`TaxRateListPage`):
@@ -80,16 +80,16 @@ pub(crate) fn AdminOnlyNotice(title: String) -> Element {
 // ============================================================================
 
 /// `/settings` - grouped index of every configuration surface.
-/// Per-user appearance settings (MAPPS-259): base mode + accent color.
+/// Per-user appearance settings: base mode + accent color.
 /// Not admin-gated; every user personalizes their own theme. Embeds the
 /// same `ThemePicker` the top-bar swatch modal uses.
 ///
-/// MAPPS-740: also the reading density for knowledge base articles. It used
+/// Also the reading density for knowledge base articles. It used
 /// to be a toggle inside the article's Actions card, between Delete and
 /// Open ticket; a display preference is not an action on an article, and
 /// this is where the user's other display preferences live. Same `kb_density`
 /// key in `prefs`, so nobody's choice moves.
-/// PMS-1280: how a deployment-wide setting (the SMTP relay, the app name)
+/// How a deployment-wide setting (the SMTP relay, the app name)
 /// loaded. Those belong to the deployment's operator, and the server answers
 /// any other organisation's admin with 403: that is not a failure to show,
 /// it is a section this admin does not own.
@@ -120,7 +120,7 @@ pub(crate) async fn load_operator_setting<T: serde::de::DeserializeOwned>(
 
 #[component]
 pub fn AppearanceSettingsPage() -> Element {
-    // MAPPS-357: N/A - per-user appearance (theme + accent) has no server-backed
+    // N/A: per-user appearance (theme + accent) has no server-backed
     // resource; the ThemePicker persists to the account with no page fetch that
     // an outage could blank, so there is no unavailable state to render.
     // SPEC-11.3.3: not admin-gated.
@@ -135,7 +135,7 @@ pub fn AppearanceSettingsPage() -> Element {
                 SettingsBreadcrumb { current: Route::SettingsAppearance {} }
             },
         }
-        // MAPPS-966: two cards, gapped; `Card` already pads each body.
+        // Two cards, gapped; `Card` already pads each body.
         div { class: "space-y-6",
             Card {
                 ThemePicker {}
@@ -164,13 +164,13 @@ pub fn AppearanceSettingsPage() -> Element {
     }
 }
 
-/// `/settings/tv-view` - per-user wall-monitor TV-view toggle (MAPPS-256).
+/// `/settings/tv-view` - per-user wall-monitor TV-view toggle.
 /// Not admin-gated; every user personalizes their own view. Writes the
 /// `mokosh_tv_view` boolean and the optional `mokosh_tv_team` team id via
 /// `prefs.rs` (through the `tv_view` hook), mirroring the theme precedent.
 #[component]
 pub fn TvViewSettingsPage() -> Element {
-    // MAPPS-357: N/A - TV-view prefs are browser-local (prefs.rs), not fetched
+    // N/A: TV-view prefs are browser-local (prefs.rs), not fetched
     // from the server, so this page has no remote resource an outage can blank.
     // SPEC-11.3.7: seeded from and written back to the browser-local TV view prefs.
     let mut enabled = use_signal(crate::hooks::tv_view::is_enabled);
@@ -231,7 +231,7 @@ pub fn TvViewSettingsPage() -> Element {
 }
 
 // ============================================================================
-// Settings taxonomy (MAPPS-258)
+// Settings taxonomy
 //
 // One const table is the single source of truth for the settings
 // information architecture: it drives the grouped index, the per-group
@@ -255,10 +255,10 @@ enum SettingsGroupKey {
 }
 
 impl SettingsGroupKey {
-    /// The stable slug in this group's disclosure preference key (MAPPS-979).
+    /// The stable slug in this group's disclosure preference key.
     ///
     /// Deliberately not derived from [`Self::title`]: that is display copy and has
-    /// already changed once (MAPPS-426 widened "Data" to "Organization & Data"),
+    /// already changed once (widened "Data" to "Organization & Data"),
     /// and a key derived from it would have silently collapsed every user's
     /// expanded group on that rename. The route slug is the same reasoning the
     /// `/settings/group/data` path follows.
@@ -288,7 +288,7 @@ impl SettingsGroupKey {
             SettingsGroupKey::Billing => "Billing & SLA",
             SettingsGroupKey::Tickets => "Tickets",
             SettingsGroupKey::Integrations => "Integrations",
-            // MAPPS-426 widened this from "Data": it now also holds the
+            // Widened from "Data": it now also holds the
             // tenant's own identity. The route (`/settings/group/data`) is
             // unchanged, so existing deep links keep resolving.
             SettingsGroupKey::Data => "Organization & Data",
@@ -332,7 +332,7 @@ impl SettingsGroupKey {
         }
     }
 
-    /// Color identity tying the group to its left-nav area (MAPPS-257).
+    /// Color identity tying the group to its left-nav area.
     /// Drives the group heading tint and each card's left-accent border.
     // SPEC-11.1.3: group colours.
     fn color(self) -> SectionColor {
@@ -347,7 +347,7 @@ impl SettingsGroupKey {
     }
 
     /// Content-heavy groups render prominent: fewer, wider columns with
-    /// larger padding so each card claims more of the row (MAPPS-257). The
+    /// larger padding so each card claims more of the row. The
     /// Service & Asset Types and Billing & SLA landings carry the most
     /// surfaces, so they read as the larger sections.
     // SPEC-11.1.4: only these two groups render prominent.
@@ -370,7 +370,7 @@ const SETTINGS_GROUP_ORDER: &[SettingsGroupKey] = &[
     SettingsGroupKey::Data,
 ];
 
-/// MAPPS-620/622: per-surface visibility. A surface listed here
+/// Per-surface visibility. A surface listed here
 /// still appears in the hub only when the current signed-in user
 /// clears the check. Defaults to `Always` for the vast majority of
 /// tiles.
@@ -391,7 +391,7 @@ enum SurfaceVisibility {
     RequiresCap(&'static str),
 }
 
-/// A labelled cluster of surfaces inside one group's landing (MAPPS-1120).
+/// A labelled cluster of surfaces inside one group's landing.
 ///
 /// The Integrations group was nine tiles in one unlabelled grid covering three
 /// different things: the delegation registry and the contact-import surfaces it
@@ -468,16 +468,16 @@ struct SettingsSurface {
     /// Hidden in basic mode; shown only when "Show advanced settings" is on.
     advanced: bool,
     /// Labelled cluster within the group's landing, or `None` to render
-    /// ungrouped above the sections (MAPPS-1120).
+    /// ungrouped above the sections.
     section: Option<SettingsSection>,
     /// Who sees this surface in the hub. Defaults to `Always` for
-    /// every legacy tile that predates MAPPS-620.
+    /// every legacy tile that predates per-surface visibility.
     visibility: SurfaceVisibility,
 }
 
-/// localStorage key for the basic/advanced toggle (MAPPS-258). Defaults to
+/// localStorage key for the basic/advanced toggle. Defaults to
 /// basic (false) so casual users are not shown the advanced surfaces.
-/// Per-group disclosure state (MAPPS-979), keyed `settings_advanced_<group>`.
+/// Per-group disclosure state, keyed `settings_advanced_<group>`.
 ///
 /// Replaces the single `settings_show_advanced`, whose whole problem was that its
 /// effect was on another page: David could not find Payment Gateways under
@@ -494,7 +494,7 @@ const PREF_ADVANCED_PREFIX: &str = "settings_advanced_";
 
 /// Single source of truth for every settings surface. Order within a group
 /// is the display order on the index, group landing, and search results.
-/// The advanced set (per MAPPS-258) is Tax Rates, Payment Gateways, Ticket
+/// The advanced set is Tax Rates, Payment Gateways, Ticket
 /// Categories, and the three RMM surfaces.
 // SPEC-11.1.1: the registry. SPEC-11.1.12 order, SPEC-11.1.13 advanced flags,
 // SPEC-11.1.14 sections, SPEC-11.1.15 visibility.
@@ -506,7 +506,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         group: SettingsGroupKey::Personalization,
         advanced: false,
         section: None,
-        // PMS-1350: a per-user setting. Visible to every signed-in staff user,
+        // A per-user setting. Visible to every signed-in staff user,
         // regardless of role.
         visibility: SurfaceVisibility::Always,
     },
@@ -518,7 +518,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         group: SettingsGroupKey::Personalization,
         advanced: false,
         section: None,
-        // PMS-1350: a per-user view mode saved to the browser; not tenant-wide.
+        // A per-user view mode saved to the browser; not tenant-wide.
         visibility: SurfaceVisibility::Always,
     },
     SettingsSurface {
@@ -598,7 +598,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: None,
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-728: the PMS-1037 reminder schedule.
+    // The overdue-invoice reminder schedule.
     SettingsSurface {
         route: Route::SettingsPaymentReminders {},
         title: "Payment Reminders",
@@ -640,7 +640,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         title: "Payment Gateways",
         description: "Connect and configure payment providers.",
         group: SettingsGroupKey::Billing,
-        // MAPPS-979: basic. Taking payment is a billing setup step, not an
+        // Basic. Taking payment is a billing setup step, not an
         // expert one, and this entry being advanced is the specific thing that
         // made David unable to find it on staging: he was on the Billing page,
         // where it belongs, and it was not there.
@@ -657,7 +657,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: Some(SettingsSection::ProductsAndInvoicing),
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-640: the price list. Finance-gated on its page like Tax Rates.
+    // The price list. Finance-gated on its page like Tax Rates.
     SettingsSurface {
         route: Route::SettingsProducts {},
         title: "Products",
@@ -667,7 +667,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: Some(SettingsSection::ProductsAndInvoicing),
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-1157: who the MSP buys from. Finance-gated on its page like
+    // Who the MSP buys from. Finance-gated on its page like
     // Products, and in the Billing group because a vendor is what a bill
     // names.
     SettingsSurface {
@@ -733,7 +733,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: None,
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-887: the deployment-wide SMTP settings (PMS-638/788/1013),
+    // The deployment-wide SMTP settings,
     // previously reachable only through the API with an admin bearer.
     SettingsSurface {
         route: Route::SettingsEmail {},
@@ -744,11 +744,11 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: Some(SettingsSection::Deployment),
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-971: the delegation registry (server PMS-1310). Listed first in the
+    // The delegation registry. Listed first in the
     // group and not advanced: it is the overview the per-provider pages below
     // are reached from.
     //
-    // MAPPS-1120 renamed it from "Integrations", which was also this group's
+    // Renamed from "Integrations", which was also this group's
     // name, so `SettingsBreadcrumb` rendered `Settings > Integrations >
     // Integrations`. The route is deliberately unchanged: it is the server path
     // and every existing deep link.
@@ -762,7 +762,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: Some(SettingsSection::ConnectedServices),
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-980: the deployment's Google OAuth client (server PMS-1444).
+    // The deployment's Google OAuth client.
     // Advanced, and listed after the import pages it enables: an operator sets
     // it once per deployment, while the pages below are where the work happens.
     SettingsSurface {
@@ -774,7 +774,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: Some(SettingsSection::Deployment),
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-808: listed first in the group and not advanced: it is the one an
+    // Listed first in the group and not advanced: it is the one an
     // MSP without an RMM still has a use for.
     SettingsSurface {
         route: Route::SettingsGoogleContacts {},
@@ -785,7 +785,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: Some(SettingsSection::ConnectedServices),
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // PMS-1409: beside Google Contacts and not advanced, for the same reason.
+    // Beside Google Contacts and not advanced, for the same reason.
     SettingsSurface {
         route: Route::SettingsICloudContacts {},
         title: "iCloud Contacts",
@@ -795,7 +795,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: Some(SettingsSection::ConnectedServices),
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-1144: the two invoice issuers, beside the contact sources under
+    // The two invoice issuers, beside the contact sources under
     // Connected Services. Delegating invoicing is a bigger decision than
     // importing contacts, which is why each card spells out that the
     // provider becomes the system of record for the document.
@@ -817,7 +817,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: Some(SettingsSection::ConnectedServices),
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-1124: the Microsoft 365 half. Beside the other two sources and not
+    // The Microsoft 365 half. Beside the other two sources and not
     // advanced, for the same reason they are: an MSP whose customers are on
     // Microsoft 365 is the common case, not the expert one.
     SettingsSurface {
@@ -829,7 +829,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: Some(SettingsSection::ConnectedServices),
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-915: a .vcf file through the same import (server PMS-1290).
+    // A .vcf file through the same import.
     // Beside Google Contacts and not advanced, for the same reason.
     SettingsSurface {
         route: Route::SettingsVcardImport {},
@@ -877,14 +877,14 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: None,
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-622: staff-side tenant branding editor. Sets the MSP
+    // Staff-side tenant branding editor. Sets the MSP
     // defaults every Company portal inherits; per-Company overrides
     // live on the Company detail page.
     //
-    // PMS-1338: filed under the organisation group rather than
+    // Filed under the organisation group rather than
     // Personalization. Branding is what a client sees of the
     // organisation, and it sits beside Organization here because the
-    // support contact it used to edit IS that record - the two were one
+    // support contact it used to edit IS that record: the two were one
     // group apart while writing the same three keys.
     SettingsSurface {
         route: Route::SettingsBranding {},
@@ -895,7 +895,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: None,
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-620: contact-plane portal branding editor. Rendered to
+    // Contact-plane portal branding editor. Rendered to
     // staff too (the SettingsHome hub does not filter by
     // capability), but the page's own gate degrades to
     // `ContentUnavailable` unless the caller holds
@@ -909,15 +909,15 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: None,
         visibility: SurfaceVisibility::RequiresCap("settings:manage_company_branding"),
     },
-    // MAPPS-426. Filed under the tenant-wide group rather than given a group
+    // Filed under the tenant-wide group rather than given a group
     // of its own: a group card leading to a landing with one card is a click
     // that buys nothing. Listed first there because it is the one clients see.
     SettingsSurface {
         route: Route::SettingsOrganization {},
         title: "Organization",
-        // PMS-1338: the description named only the name, though this page has
+        // The description named only the name, though this page has
         // written the support phone, email and contact name into
-        // `tenants.branding` since PMS-896. Now that it is the ONLY editor of
+        // `tenants.branding` for a while. Now that it is the ONLY editor of
         // them, saying so is how an operator finds them.
         description: "Your organization's name and contact details, as clients see them in your portal, your invoices and the email you send them.",
         group: SettingsGroupKey::Data,
@@ -925,8 +925,8 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: None,
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-938: what a new invoice's number looks like
-    // (`billing_prefs/invoice_numbering`, PMS-979). In Billing & SLA because
+    // What a new invoice's number looks like
+    // (`billing_prefs/invoice_numbering`). In Billing & SLA because
     // it is what a customer reads off the document they are asked to pay.
     SettingsSurface {
         route: Route::SettingsInvoiceNumbering {},
@@ -937,8 +937,8 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: Some(SettingsSection::ProductsAndInvoicing),
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-749: who may correct a ticket note after it was posted
-    // (`tickets/note_editing`, PMS-974), which until then was reachable
+    // Who may correct a ticket note after it was posted
+    // (`tickets/note_editing`), which until then was reachable
     // only through the API with an admin bearer.
     SettingsSurface {
         route: Route::SettingsNoteEditing {},
@@ -949,12 +949,12 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: None,
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-754: who may correct a clock-in or clock-out after it was
-    // recorded (`timesheets/segment_editing`, PMS-1145). Filed under Billing
+    // Who may correct a clock-in or clock-out after it was
+    // recorded (`timesheets/segment_editing`). Filed under Billing
     // & SLA because that group's own description already claims time
     // tracking, and beside Time Tracking rather than in a Timesheets group of
     // its own: a group card leading to a landing with one card is a click
-    // that buys nothing (MAPPS-426).
+    // that buys nothing.
     SettingsSurface {
         route: Route::SettingsSegmentEditing {},
         title: "Segment Editing",
@@ -964,7 +964,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
         section: None,
         visibility: SurfaceVisibility::StaffAdmin,
     },
-    // MAPPS-747: the per-tenant module flags, which until then were
+    // The per-tenant module flags, which until then were
     // reachable only through the API with an admin bearer.
     SettingsSurface {
         route: Route::SettingsModules {},
@@ -977,7 +977,7 @@ const SETTINGS_SURFACES: &[SettingsSurface] = &[
     },
 ];
 
-/// MAPPS-620/622: snapshot of the reactive hook state each surface's
+/// Snapshot of the reactive hook state each surface's
 /// `visibility` field checks against. Built once per render at the
 /// top of every component that reads surfaces, then handed to
 /// [`surfaces_in_group`] + the flat SEARCH filter so both paths
@@ -1032,7 +1032,7 @@ impl SurfaceContext {
 /// Drives the "Advanced (N)" label and, at zero, the absence of the whole
 /// disclosure row. Counted with the same visibility filter as the list, so a
 /// group whose only advanced surface is hidden from this caller shows no chevron
-/// rather than one that expands to nothing (MAPPS-979).
+/// rather than one that expands to nothing.
 // SPEC-11.2.4: counted with the same visibility filter as the list.
 fn advanced_count_in_group(group: SettingsGroupKey, ctx: SurfaceContext) -> usize {
     SETTINGS_SURFACES
@@ -1044,7 +1044,7 @@ fn advanced_count_in_group(group: SettingsGroupKey, ctx: SurfaceContext) -> usiz
 /// This group's surfaces, with the advanced ones included only when the group's
 /// own disclosure is open.
 ///
-/// `show_advanced` used to mean the global mode. Since MAPPS-979 it means THIS
+/// `show_advanced` used to mean the global mode. It now means THIS
 /// group is expanded, which is why the index passes `false` for every group and
 /// the landing page passes its own state: the two callers now ask different
 /// questions of the same function.
@@ -1060,7 +1060,7 @@ fn surfaces_in_group(
 }
 
 /// The surfaces of one group, split into the ungrouped ones and the labelled
-/// sections, in render order (MAPPS-1120).
+/// sections, in render order.
 ///
 /// Takes an already-filtered list rather than filtering again, because the
 /// caller has two of them (basic, and advanced when the disclosure is open) and
@@ -1096,10 +1096,10 @@ fn split_into_sections<'a>(
 
 /// `/settings` - the hub index. With no search query it shows the
 /// Personalization leaf plus the nested group cards; typing a query
-/// flattens to matching leaf cards across every group (MAPPS-258).
+/// flattens to matching leaf cards across every group.
 #[component]
 pub fn SettingsHomePage() -> Element {
-    // MAPPS-357: N/A - the hub index is driven by the static SETTINGS_SURFACES
+    // N/A: the hub index is driven by the static SETTINGS_SURFACES
     // taxonomy plus a local search/advanced toggle, with no server fetch that an
     // outage could blank, so there is no unavailable state to render.
     let mut query = use_signal(String::new);
@@ -1109,7 +1109,7 @@ pub fn SettingsHomePage() -> Element {
     let ctx = SurfaceContext::snapshot();
 
     // Personalization renders as a direct leaf (it is not nested).
-    // MAPPS-979: the index lists BASIC surfaces only. Advanced ones are revealed
+    // The index lists BASIC surfaces only. Advanced ones are revealed
     // on their own group's page, where the person looking for one is standing.
     // SPEC-11.1.7: basic surfaces only on the index.
     let personalization: Vec<&SettingsSurface> =
@@ -1118,7 +1118,7 @@ pub fn SettingsHomePage() -> Element {
     // A group card is shown when the group has at least one visible surface,
     // advanced or not. It used to require a BASIC one, so that an all-advanced
     // group dropped off the index rather than leading to a landing page that
-    // said "go back and turn on the toggle". MAPPS-979 removes that reason: the
+    // said "go back and turn on the toggle". That reason is gone: the
     // landing can now disclose its own advanced surfaces, so hiding the card
     // would make them reachable only by search. No group is all-advanced today;
     // this is so the next one that is does not vanish.
@@ -1141,7 +1141,7 @@ pub fn SettingsHomePage() -> Element {
     } else {
         SETTINGS_SURFACES
             .iter()
-            // MAPPS-979: search reaches advanced surfaces unconditionally. It
+            // Search reaches advanced surfaces unconditionally. It
             // used to need the global toggle, which made the search box lie
             // about what existed; somebody typing a setting's name has already
             // told you which one they want.
@@ -1162,7 +1162,7 @@ pub fn SettingsHomePage() -> Element {
 
         // Constrain the index to roughly 80% of the max-w-7xl content
         // box (max-w-5xl is 64rem vs 80rem) so it reads as a focused
-        // settings surface rather than spanning full-bleed (MAPPS-257).
+        // settings surface rather than spanning full-bleed.
         div { class: "mx-auto w-full max-w-5xl",
 
         div { class: "mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
@@ -1224,8 +1224,8 @@ pub fn SettingsHomePage() -> Element {
     }
 }
 
-// MAPPS-359: `SectionColor` (the per-nav-area accent palette, originally
-// MAPPS-257) moved to `crate::modules::theme::sections` so the sidebar
+// `SectionColor` (the per-nav-area accent palette) moved to
+// `crate::modules::theme::sections` so the sidebar
 // categories and these Settings landings share one source of truth. The
 // Settings groups still map to the same five hues they always used
 // (Emerald/Amber/Blue/Violet/Rose via `SettingsGroupKey::color`); the four
@@ -1234,7 +1234,7 @@ use crate::modules::theme::SectionColor;
 
 /// Card grid columns. Prominent (content-heavy) groups get fewer, wider
 /// columns so each card claims more of the row; `items-stretch` keeps every
-/// card the same height regardless of description length (MAPPS-257).
+/// card the same height regardless of description length.
 // SPEC-11.1.4: column counts.
 fn group_grid_class(prominent: bool) -> &'static str {
     if prominent {
@@ -1275,13 +1275,13 @@ pub(crate) fn SettingsBreadcrumb(current: Route) -> Element {
 /// honored from the persisted pref).
 #[component]
 fn SettingsGroupLanding(group: SettingsGroupKey) -> Element {
-    // Color and size the landing's cards by the group's nav-area identity
-    // (MAPPS-257), shared down to each `SettingsCard` via context.
+    // Color and size the landing's cards by the group's nav-area identity,
+    // shared down to each `SettingsCard` via context.
     use_context_provider(|| GroupStyle {
         color: group.color(),
         prominent: group.prominent(),
     });
-    // MAPPS-979: this group's own disclosure, remembered per group. A signal so
+    // This group's own disclosure, remembered per group. A signal so
     // the chevron expands in place, seeded from the preference so a reload keeps
     // it, and written back on every toggle.
     // SPEC-11.2.6: seeded from the per-group preference.
@@ -1325,7 +1325,7 @@ fn SettingsGroupLanding(group: SettingsGroupKey) -> Element {
                 }
             },
         }
-        // MAPPS-979: no "go back and turn on the toggle" notice any more. A group
+        // No "go back and turn on the toggle" notice any more. A group
         // with only advanced surfaces shows an empty basic grid and its chevron,
         // which is a page that works rather than a page that sends you away.
         SettingsSurfaceGrid { surfaces: basic, prominent: group.prominent() }
@@ -1374,7 +1374,7 @@ fn SettingsGroupLanding(group: SettingsGroupKey) -> Element {
 }
 
 /// One pass of a group landing's cards: the ungrouped ones, then each
-/// non-empty section under its heading (MAPPS-1120).
+/// non-empty section under its heading.
 ///
 /// Rendered twice per landing, once for the basic surfaces and once for the
 /// advanced ones the disclosure reveals, so a section can appear in either or
@@ -1429,7 +1429,7 @@ struct GroupStyle {
 /// `/settings/group/service-types` - Service & Asset Types landing.
 #[component]
 pub fn ServiceTypesGroupPage() -> Element {
-    // MAPPS-357: N/A - static group landing (card list from the taxonomy), no
+    // N/A: static group landing (card list from the taxonomy), no
     // server resource to fail.
     rsx! {
         // SPEC-11.2.1: landing for /settings/group/service-types.
@@ -1440,7 +1440,7 @@ pub fn ServiceTypesGroupPage() -> Element {
 /// `/settings/group/billing` - Billing & SLA landing.
 #[component]
 pub fn BillingGroupPage() -> Element {
-    // MAPPS-357: N/A - static group landing (card list from the taxonomy), no
+    // N/A: static group landing (card list from the taxonomy), no
     // server resource to fail.
     rsx! {
         // SPEC-11.2.1: landing for /settings/group/billing.
@@ -1451,7 +1451,7 @@ pub fn BillingGroupPage() -> Element {
 /// `/settings/group/tickets` - Tickets landing.
 #[component]
 pub fn TicketsGroupPage() -> Element {
-    // MAPPS-357: N/A - static group landing (card list from the taxonomy), no
+    // N/A: static group landing (card list from the taxonomy), no
     // server resource to fail.
     rsx! {
         // SPEC-11.2.1: landing for /settings/group/tickets.
@@ -1462,7 +1462,7 @@ pub fn TicketsGroupPage() -> Element {
 /// `/settings/group/integrations` - Integrations landing.
 #[component]
 pub fn IntegrationsGroupPage() -> Element {
-    // MAPPS-357: N/A - static group landing (card list from the taxonomy), no
+    // N/A: static group landing (card list from the taxonomy), no
     // server resource to fail.
     rsx! {
         // SPEC-11.2.1: landing for /settings/group/integrations.
@@ -1470,10 +1470,10 @@ pub fn IntegrationsGroupPage() -> Element {
     }
 }
 
-/// `/settings/group/data` - Data (import/export) landing (MAPPS-364).
+/// `/settings/group/data` - Data (import/export) landing.
 #[component]
 pub fn DataGroupPage() -> Element {
-    // MAPPS-357: N/A - static group landing (card list from the taxonomy), no
+    // N/A: static group landing (card list from the taxonomy), no
     // server resource to fail.
     rsx! {
         // SPEC-11.2.1: landing for /settings/group/data.
@@ -1484,7 +1484,7 @@ pub fn DataGroupPage() -> Element {
 /// The tenant as mokosh-server knows it. Only the fields this page reads;
 /// `#[serde(default)]` on the name so a response shape change cannot break
 /// decoding into a blank screen.
-/// PMS-751: the caller's own tenant, addressed without an id.
+/// The caller's own tenant, addressed without an id.
 ///
 /// The pages here edit and confirm against the tenant the user is signed in to,
 /// and the SPA does not reliably know its id: it reads one from the
@@ -1495,8 +1495,8 @@ pub fn DataGroupPage() -> Element {
 // SPEC-11.4.2: addressed without a tenant id.
 const TENANT_PATH: &str = "/tenants/current";
 
-/// MAPPS-886: the organisation record, submitted whole. PMS-896 split this
-/// off `TENANT_PATH` as the one surface that states which fields an account
+/// The organisation record, submitted whole. Split off `TENANT_PATH`
+/// as the one surface that states which fields an account
 /// must supply (phone and email are required here; `TENANT_PATH`'s branding
 /// merge does not enforce that). This page owns both writers: the contact
 /// fields below go through here, the invoice identity below that still goes
@@ -1504,14 +1504,14 @@ const TENANT_PATH: &str = "/tenants/current";
 // SPEC-11.4.10: whole-record organization write.
 const ORGANIZATION_PATH: &str = "/tenants/current/organization";
 
-/// MAPPS-429: the tenant logo endpoint. Its own path because a file is PUT as
+/// The tenant logo endpoint. Its own path because a file is PUT as
 /// multipart and lands immediately, rather than riding the JSON body above.
 // SPEC-11.5.2: logo upload and delete endpoint.
 const TENANT_LOGO_PATH: &str = "/tenants/current/logo";
 
-/// MAPPS-885 (PMS-789): the deployment-wide product name, a system value
-/// shared by every tenant on the box rather than a per-tenant field, so it is
-/// its own endpoint and its own save cycle on this page rather than riding
+/// The deployment-wide product name, a system value shared by every tenant on
+/// the box rather than a per-tenant field, so it is its own endpoint and its
+/// own save cycle on this page rather than riding
 /// [`TENANT_PATH`] or [`ORGANIZATION_PATH`].
 // SPEC-11.6.2: deployment-wide app name endpoint.
 const APP_NAME_PATH: &str = "/settings/app-name";
@@ -1532,28 +1532,28 @@ fn optional_text(raw: &str) -> Option<String> {
 struct TenantView {
     #[serde(default)]
     name: String,
-    /// MAPPS-429: organisation metadata a client sees. Distinct from the user's
+    /// Organisation metadata a client sees. Distinct from the user's
     /// own name and phone, which bunyip owns.
     #[serde(default)]
     branding: BrandingView,
 }
 
 /// The subset of `TenantBranding` these pages read. Everything else it
-/// declares (favicon, portal domain, the MAPPS-619 paint keys) is unread by
+/// declares (favicon, portal domain, the per-surface paint keys) is unread by
 /// this surface and deliberately not deserialised here; `primary_color` is
-/// the exception, because PMS-1006's Modern invoice template paints its
+/// the exception, because the Modern invoice template paints its
 /// header band with it, so it is edited here alongside the rest of the
 /// invoice identity.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 struct BrandingView {
     #[serde(default)]
     support_contact_name: Option<String>,
-    /// PMS-755: the channel most clients reach for first.
+    /// The channel most clients reach for first.
     #[serde(default)]
     support_email: Option<String>,
     #[serde(default)]
     support_phone: Option<String>,
-    /// PMS-911: the invoice identity. The registered entity, where it differs
+    /// The invoice identity. The registered entity, where it differs
     /// from the trading name; the identifier the MSP's jurisdiction wants on an
     /// invoice; and the address the invoice is issued from.
     #[serde(default)]
@@ -1562,29 +1562,29 @@ struct BrandingView {
     tax_id: Option<String>,
     #[serde(default)]
     postal_address: Option<String>,
-    /// PMS-896: the organisation's own web address, printed on the invoice
+    /// The organisation's own web address, printed on the invoice
     /// alongside the rest of the issuer identity.
     #[serde(default)]
     website: Option<String>,
-    /// PMS-1006: the Modern template's header band colour. A hex string like
+    /// The Modern template's header band colour. A hex string like
     /// `#0066cc`; unset renders the band in the template's own default.
     #[serde(default)]
     primary_color: Option<String>,
-    /// PMS-1006: which of the three document templates this tenant's
+    /// Which of the three document templates this tenant's
     /// invoices, credit notes and statements render with. Always sent as one
     /// of `classic`, `modern` or `compact`, never cleared to null: the picker
     /// always has a selection.
     #[serde(default)]
     invoice_template: Option<String>,
     /// Read to render the current logo. Never sent: the upload and the delete
-    /// own this key, and PMS-758 is what happens when one writer overwrites
-    /// another's half of the document.
+    /// own this key, and letting a third writer touch it is how one writer
+    /// overwrites another's half of the document.
     // SPEC-11.4.16: read-only here; never written back.
     #[serde(default, skip_serializing)]
     logo_url: Option<String>,
 }
 
-/// PMS-911 / PMS-896 / PMS-1006 bounds, mirrored from
+/// Branding field bounds, mirrored from
 /// `validate_branding_value_as` on mokosh-server so an over-long value is
 /// refused in the field rather than by a 422.
 // SPEC-11.4.6: input length limits.
@@ -1628,7 +1628,7 @@ fn address_lines_error(raw: &str) -> Option<String> {
 }
 
 // ============================================================================
-// Request bodies (MAPPS-688)
+// Request bodies
 //
 // Every write on this page whose producing DTO lives in `mokosh-types` builds
 // one of these instead of a `serde_json::json!` literal. The shared requests
@@ -1637,8 +1637,8 @@ fn address_lines_error(raw: &str) -> Option<String> {
 // type for type, and the `*_fields_are_all_considered` functions in the tests
 // module at the end of this file are what tie each one to its DTO. A field
 // added, removed, renamed or retyped on mokosh-server is then a compile error
-// here instead of a 422 in front of a user. Same pattern as `src/pages/time.rs`
-// (MAPPS-627); the audit is in `docs/client-server-integration.md`.
+// here instead of a 422 in front of a user. Same pattern as `src/pages/time.rs`;
+// the audit is in `docs/client-server-integration.md`.
 //
 // The wire bytes are unchanged from the literals these replaced, which is why
 // an omitted key stays omitted (`skip_serializing_if`) and a key the literal
@@ -1650,8 +1650,8 @@ fn address_lines_error(raw: &str) -> Option<String> {
 // `/asset-types`, `/task-statuses`, `/project-types` and `/payment-terms`
 // lookups. mokosh-types declares no request type for any of them, so there is
 // nothing for a body struct here to be checked against. They still parse what
-// they send, though: MAPPS-700 put the three lookups carrying a Sort order on
-// `parse_sort_order` below and the RMM sync interval on `parse_sync_interval`,
+// they send, though: the three lookups carrying a Sort order route through
+// `parse_sort_order` below and the RMM sync interval through `parse_sync_interval`,
 // so an unparseable value is reported on the field instead of quietly becoming
 // a default.
 // ============================================================================
@@ -1659,7 +1659,7 @@ fn address_lines_error(raw: &str) -> Option<String> {
 /// `PUT /api/v1/tenants/current`, for
 /// `mokosh_types::tenants::UpdateTenantRequest`.
 ///
-/// MAPPS-886: no longer carries the organisation contact fields
+/// No longer carries the organisation contact fields
 /// (`support_contact_name` / `support_phone` / `support_email` / `website`);
 /// those move to [`OrganizationProfileBody`] on `ORGANIZATION_PATH`. This
 /// struct sends only the invoice identity, so the merge document does not
@@ -1668,7 +1668,7 @@ fn address_lines_error(raw: &str) -> Option<String> {
 struct UpdateTenantBody {
     name: Option<String>,
     /// The shared DTO types this as a raw `serde_json::Value` on purpose
-    /// (PMS-758: a merge document with three writers). This page owns exactly
+    /// (a merge document with three writers). This page owns exactly
     /// the [`InvoiceIdentityBranding`] keys, so it sends those; the
     /// destructuring function is where the DTO's own type for the field is
     /// pinned.
@@ -1676,7 +1676,7 @@ struct UpdateTenantBody {
 }
 
 /// The invoice-identity subset of [`BrandingView`] this page still writes
-/// through `TENANT_PATH`'s merge document (MAPPS-886). A key omitted here
+/// through `TENANT_PATH`'s merge document. A key omitted here
 /// simply is not part of the patch, unlike [`BrandingView`]'s full set, which
 /// would send the organisation contact keys back as null and clobber what
 /// [`OrganizationProfileBody`] just wrote.
@@ -1690,7 +1690,7 @@ struct InvoiceIdentityBranding {
 }
 
 /// `PUT /api/v1/tenants/current/organization`, for
-/// `mokosh_types::tenants::OrganizationProfileRequest` (MAPPS-886). The
+/// `mokosh_types::tenants::OrganizationProfileRequest`. The
 /// organisation record submitted whole: `phone` and `email` are required
 /// server-side, `contact_name` and `website` are optional and cleared when
 /// omitted.
@@ -1703,8 +1703,8 @@ struct OrganizationProfileBody {
     website: Option<String>,
 }
 
-/// `GET`/`PUT /settings/app-name`, for mokosh-server's `AppNameView`
-/// (MAPPS-885 / PMS-789). `app_name` is `None` when no operator has set an
+/// `GET`/`PUT /settings/app-name`, for mokosh-server's `AppNameView`.
+/// `app_name` is `None` when no operator has set an
 /// override; `effective` is what the deployment currently renders (the
 /// override, or the built-in default).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -1814,14 +1814,14 @@ struct UpsertTicketCategoryBody {
 /// Blank is `0`, which is the server's own `#[serde(default)]` and what an
 /// untouched field has always meant here. Anything else that is not an `i32` is
 /// reported on the field and logged: it used to become `0` silently, so a typo
-/// reordered the list and said nothing (MAPPS-688).
+/// reordered the list and said nothing.
 // SPEC-11.7.3: blank is 0; unparseable is warned and reported.
 fn parse_sort_order(raw: &str) -> Result<i32, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Ok(0);
     }
-    // MAPPS-1233: the field is `min: 0` and the message says so, so a
+    // The field is `min: 0` and the message says so, so a
     // negative is refused like any other value outside the range.
     match trimmed.parse::<i32>() {
         Ok(n) if n >= 0 => Ok(n),
@@ -1838,7 +1838,7 @@ fn parse_sort_order(raw: &str) -> Result<i32, String> {
 
 /// Parse a rate field into the `Decimal` `UpsertWorkTypeRequest` declares.
 /// Blank clears the rate; anything unparseable is reported on the field rather
-/// than sent for the server to refuse (MAPPS-688).
+/// than sent for the server to refuse.
 // SPEC-11.7.4: blank clears; unparseable is warned and reported.
 fn parse_rate(raw: &str) -> Result<Option<rust_decimal::Decimal>, String> {
     use std::str::FromStr;
@@ -1857,7 +1857,7 @@ fn parse_rate(raw: &str) -> Result<Option<rust_decimal::Decimal>, String> {
 
 /// Parse the parent picker's value into the `Uuid` the category request
 /// declares. Blank is "top level"; a value that is not a UUID is reported on
-/// the picker rather than sent (MAPPS-688).
+/// the picker rather than sent.
 // SPEC-11.7.5: blank is top level; non-UUID is warned and reported.
 fn parse_parent_id(raw: &str) -> Result<Option<Uuid>, String> {
     let trimmed = raw.trim();
@@ -1873,7 +1873,7 @@ fn parse_parent_id(raw: &str) -> Result<Option<Uuid>, String> {
     }
 }
 
-/// `/settings/organization` (MAPPS-426). Admin-only rename of this tenant.
+/// `/settings/organization`. Admin-only rename of this tenant.
 ///
 /// The name is customer-facing: it renders in the client request-form email
 /// subject and in invitation emails, and a fresh tenant is seeded
@@ -1884,22 +1884,22 @@ fn parse_parent_id(raw: &str) -> Result<Option<Uuid>, String> {
 /// Fetches the tenant from mokosh-server rather than reading `active_org_name()`
 /// out of auth context.
 ///
-/// MAPPS-541: not because they disagree. They did once, and this comment used to
-/// say so, but since MAPPS-427 `use_active_org_loader` reads the same
+/// Not because they disagree. They did once, and this comment used to
+/// say so, but `use_active_org_loader` now reads the same
 /// `GET /tenants/current` this page does, so `active_org_name()` is the very
 /// `tenants.name` edited here. (That hook carries the history of where it used to
-/// read from and why the call could never have worked.) MAPPS-524's non-admin
+/// read from and why the call could never have worked.) The non-admin
 /// onboarding screen shows `active_org_name()` on the strength of it being
 /// mokosh's value.
 ///
 /// Two reasons for the fetch survive that correction:
 ///
 /// - The page edits the branding document as well as the name (support contact,
-///   email, phone, logo, and the PMS-911 invoice identity), and `MembershipView`
+///   email, phone, logo, and the invoice identity), and `MembershipView`
 ///   carries only `tenant_id` and `tenant_name`. Auth context could supply at
 ///   most one of this form's fields, so the round-trip happens either way.
-/// - `active_org_name()` is `None` when the org load failed, deliberately:
-///   MAPPS-427 leaves the list empty rather than inventing a row. Seeding the
+/// - `active_org_name()` is `None` when the org load failed, deliberately: the
+///   loader leaves the list empty rather than inventing a row. Seeding the
 ///   form from it would leave an admin unable to see or fix the name on exactly
 ///   the load that went wrong, where this page's own fetch renders `LoadError`
 ///   and says what happened.
@@ -1922,23 +1922,23 @@ pub fn OrganizationSettingsPage() -> Element {
 
 #[component]
 fn OrganizationSettingsBody() -> Element {
-    // MAPPS-571: written on a successful save, so the cached organisation name
+    // Written on a successful save, so the cached organisation name
     // every `active_org_name()` reader shows follows the rename.
     let mut auth = crate::hooks::use_auth();
     let mut name = use_signal(String::new);
-    // MAPPS-429: the organisation's own contact, shown to clients on the forms
+    // The organisation's own contact, shown to clients on the forms
     // and email this tenant sends.
     let mut contact_name = use_signal(String::new);
     let mut contact_phone = use_signal(String::new);
     let mut contact_email = use_signal(String::new);
-    // PMS-911: the invoice identity, as opposed to the support contact above.
+    // The invoice identity, as opposed to the support contact above.
     let mut legal_name = use_signal(String::new);
     let mut tax_id = use_signal(String::new);
     let mut postal_address = use_signal(String::new);
     let mut postal_address_error = use_signal(String::new);
     let mut website = use_signal(String::new);
     let mut website_error = use_signal(String::new);
-    // PMS-1006: the Modern template's header band colour, and which of the
+    // The Modern template's header band colour, and which of the
     // three templates this tenant's documents render with. `invoice_template`
     // always holds one of the three keys once seeded, so the picker always
     // shows a selection.
@@ -1947,7 +1947,7 @@ fn OrganizationSettingsBody() -> Element {
     let mut invoice_template = use_signal(|| "classic".to_string());
     let mut logo_url = use_signal(|| None::<String>);
     let mut logo_busy = use_signal(|| false);
-    // PMS-758: reported next to the file input rather than in the form banner
+    // Reported next to the file input rather than in the form banner
     // at the top of the page, which is a long way from the control that caused
     // it.
     let mut logo_error = use_signal(String::new);
@@ -1955,12 +1955,12 @@ fn OrganizationSettingsBody() -> Element {
     // rather than left as the browser's broken-image box, which is how this
     // page looked while the URL was wrong.
     let mut logo_broken = use_signal(|| false);
-    // MAPPS-436: Remove opens the dialog; the DELETE fires from `onconfirm`.
+    // Remove opens the dialog; the DELETE fires from `onconfirm`.
     let mut confirming_logo_remove = use_signal(|| false);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
     let mut name_error = use_signal(String::new);
-    // MAPPS-886: ORGANIZATION_PATH requires both, unlike TENANT_PATH's
+    // ORGANIZATION_PATH requires both, unlike TENANT_PATH's
     // branding merge.
     let mut phone_error = use_signal(String::new);
     let mut email_error = use_signal(String::new);
@@ -1968,7 +1968,7 @@ fn OrganizationSettingsBody() -> Element {
     // resource refresh after saving) cannot overwrite what is being typed.
     let mut seeded = use_signal(|| false);
 
-    // MAPPS-885: the deployment-wide app name lives on its own resource and
+    // The deployment-wide app name lives on its own resource and
     // save cycle, since APP_NAME_PATH is a distinct endpoint from TENANT_PATH
     // and ORGANIZATION_PATH and changes are effective for every tenant.
     let mut app_name_value = use_signal(String::new);
@@ -1983,11 +1983,11 @@ fn OrganizationSettingsBody() -> Element {
         load_operator_setting::<AppNameView>(APP_NAME_PATH, "app name").await
     });
     let app_name_snap = app_name_resource.read_unchecked();
-    // PMS-1280: only the deployment's operator owns the app name; any other
+    // Only the deployment's operator owns the app name; any other
     // organisation's admin does not see the card at all.
     let app_name_owned = !matches!(*app_name_snap, Some(OperatorLoad::NotOperator));
     // SPEC-11.6.3: seed once from the first Loaded response.
-    // MAPPS-1232: the form only once the value has loaded. A failed load (or
+    // Render the form only once the value has loaded. A failed load (or
     // one still in flight) used to render an editable empty input, and Save
     // would then send a blank that clears the stored override.
     let app_name_failed = matches!(*app_name_snap, Some(OperatorLoad::Failed));
@@ -2119,7 +2119,7 @@ fn OrganizationSettingsBody() -> Element {
             name_error.set("Use 255 characters or fewer.".to_string());
             return;
         }
-        // MAPPS-886: ORGANIZATION_PATH requires both; checking here keeps a
+        // ORGANIZATION_PATH requires both; checking here keeps a
         // blank submit from costing a round-trip.
         if contact_phone.read().trim().is_empty() {
             phone_error.set("Enter a phone number clients can reach you on.".to_string());
@@ -2142,7 +2142,7 @@ fn OrganizationSettingsBody() -> Element {
                 // immediately, because a file input that only takes effect on a
                 // later Save is a file input people forget to save.
                 //
-                // MAPPS-886: the organisation record (name and contact) is its
+                // The organisation record (name and contact) is its
                 // own whole-record submission on ORGANIZATION_PATH; the
                 // invoice identity is a separate merge patch on TENANT_PATH
                 // below, so neither call re-nulls the other's keys.
@@ -2160,7 +2160,7 @@ fn OrganizationSettingsBody() -> Element {
                 .await
                 {
                     Ok(saved) => {
-                        // MAPPS-571: the org loader runs once per session, so
+                        // The org loader runs once per session, so
                         // without this the top bar keeps the pre-save name until
                         // the next full page load and the toast below reads as
                         // though the rename only half took. The server's own
@@ -2174,7 +2174,7 @@ fn OrganizationSettingsBody() -> Element {
                                 // The organisation record just wrote the name;
                                 // this call touches only the invoice identity.
                                 name: None,
-                                // PMS-758: the server MERGES this into the
+                                // The server MERGES this into the
                                 // branding document, so an emptied field has to
                                 // be sent as an explicit null to clear, and a
                                 // key this page does not own (the logo, and now
@@ -2219,7 +2219,7 @@ fn OrganizationSettingsBody() -> Element {
                     Err(err) => {
                         crate::hooks::push_api_error(&err);
                         // ORGANIZATION_PATH names a rejected field by its own
-                        // name, not `branding.{key}` (MAPPS-886).
+                        // name, not `branding.{key}`.
                         // SPEC-11.4.13: first matching field wins; no second call.
                         if let Some(m) = err.field_message("name") {
                             name_error.set(m);
@@ -2242,10 +2242,10 @@ fn OrganizationSettingsBody() -> Element {
     rsx! {
         PageHeader {
             title: "Organization",
-            // PMS-755: the page held one field when this said "the name". It now
+            // The page held one field when this said "the name". It now
             // carries the contact and logo a client sees too, so it describes
-            // the set rather than its first member. PMS-911 added the invoice
-            // identity, which a client sees on a document rather than a form.
+            // the set rather than its first member. The invoice
+            // identity was added later, which a client sees on a document rather than a form.
             subtitle: "What clients see on the request forms and invoices you send them: your name, who to ask, your logo, and the entity that bills them",
             breadcrumbs: rsx! {
                 SettingsBreadcrumb { current: Route::SettingsOrganization {} }
@@ -2257,9 +2257,9 @@ fn OrganizationSettingsBody() -> Element {
             LoadError { what: "your organization" }
         }
 
-        // MAPPS-966: the app-name and organization cards are gapped, not stacked.
+        // The app-name and organization cards are gapped, not stacked.
         div { class: "space-y-6",
-            // MAPPS-885: a deployment-wide value (PMS-789), not a per-tenant one,
+            // A deployment-wide value, not a per-tenant one,
             // so it gets its own Card and its own Save rather than joining the
             // organisation form below.
             if app_name_owned {
@@ -2365,7 +2365,7 @@ fn OrganizationSettingsBody() -> Element {
                         },
                     }
 
-                    // PMS-911: what an invoice has to carry beyond a trading name.
+                    // What an invoice has to carry beyond a trading name.
                     // Written through the same branding merge as the fields above,
                     // so an emptied one clears rather than storing "".
                     Input {
@@ -2432,7 +2432,7 @@ fn OrganizationSettingsBody() -> Element {
                         },
                     }
 
-                    // PMS-1006: which of the three document templates this
+                    // Which of the three document templates this
                     // tenant's invoices, credit notes and statements render
                     // with. No live preview here: there is no invoice in scope
                     // on this page, and a made-up sample would misrepresent the
@@ -2463,7 +2463,7 @@ fn OrganizationSettingsBody() -> Element {
                         }
                     }
 
-                    // MAPPS-429: the logo uploads on selection rather than on Save.
+                    // The logo uploads on selection rather than on Save.
                     // It is a separate request either way (multipart, not JSON), and
                     // a file input whose effect waits for a Save button is one people
                     // forget to press.
@@ -2473,7 +2473,7 @@ fn OrganizationSettingsBody() -> Element {
                         label: "Logo",
                         accept: "image/png,image/jpeg,image/webp,image/gif",
                         disabled: logo_busy() || !can_mutate,
-                        // PMS-758: an upload starts on selection and takes as long as
+                        // An upload starts on selection and takes as long as
                         // it takes; without this the page said nothing at all.
                         status: if logo_busy() { "Uploading…" } else { "" },
                         error: logo_error(),
@@ -2495,7 +2495,7 @@ fn OrganizationSettingsBody() -> Element {
                                         }
                                     }
                                     Button {
-                                        // MAPPS-436: Remove is destructive, so it takes the
+                                        // Remove is destructive, so it takes the
                                         // Danger variant per docs/button-variants.md.
                                         variant: ButtonVariant::Danger,
                                         disabled: logo_busy() || !can_mutate,
@@ -2529,7 +2529,7 @@ fn OrganizationSettingsBody() -> Element {
                                                 }
                                                 // SPEC-11.5.6: failure text under the logo field.
                                                 Err(e) => {
-                                                    // MAPPS-1232: shown, and now logged.
+                                                    // Shown, and now logged.
                                                     tracing::error!("logo removal failed: {e}");
                                                     logo_error.set(format!("Could not remove the logo: {e}"));
                                                 }
@@ -2580,7 +2580,7 @@ fn OrganizationSettingsBody() -> Element {
                                                     }
                                                 }
                                             }
-                                            // MAPPS-1232: the cause and the file, logged.
+                                            // The cause and the file, logged.
                                             Err(e) => {
                                                 tracing::error!("logo file {file_name} could not be read: {e}");
                                                 logo_error.set("Could not read the selected file.".to_string());
@@ -2610,7 +2610,7 @@ fn OrganizationSettingsBody() -> Element {
 }
 
 /// Per-table row-count summary returned by `POST /api/v1/data/import`
-/// (MAPPS-364). `imported` maps each restored table to the number of rows
+/// `imported` maps each restored table to the number of rows
 /// written; a `BTreeMap` so the summary renders in a stable, sorted order.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct ImportSummary {
@@ -2618,7 +2618,7 @@ struct ImportSummary {
     imported: std::collections::BTreeMap<String, i64>,
 }
 
-/// `/settings/import-export` (MAPPS-364, server PMS-646). Admin-only. Export
+/// `/settings/import-export`. Admin-only. Export
 /// downloads a JSON snapshot of the tenant's data; import wipes and replaces
 /// the tenant's data from a previously-exported file, gated behind a typed
 /// tenant-name confirmation that matches the backend `confirm` guard.
@@ -2626,13 +2626,13 @@ struct ImportSummary {
 pub fn ImportExportSettingsPage() -> Element {
     // SPEC-11.8.1: title, gate and panel order.
     use_page_title("Import & Export");
-    // MAPPS-377: read auth before the admin gate so the hook set stays stable
+    // Read auth before the admin gate so the hook set stays stable
     // across renders; it only reads context and feeds the tenant-name
     // confirmation used past the gate.
     // SPEC-11.8.2: hooks stay above the admin gate.
     let auth = crate::hooks::use_auth();
-    // MAPPS-602: and the tenant read has to be above the gate for the same
-    // reason MAPPS-377 moved `use_auth` there. It was left below, so a render
+    // The tenant read has to be above the gate for the same
+    // reason `use_auth` was moved there. It was left below, so a render
     // that took the early exit ran one hook fewer than a render that did not,
     // and `use_is_admin` flips from false to true the moment `/me` resolves.
     // The next render then panics in dioxus-core on the hook index, and because
@@ -2653,19 +2653,19 @@ pub fn ImportExportSettingsPage() -> Element {
     // compares `confirm` to mokosh's `tenants.name`
     // (`src/modules/data_transfer/mod.rs:332`).
     //
-    // MAPPS-426: ask mokosh for its own name, and fall back to
+    // Ask mokosh for its own name, and fall back to
     // `active_org_name()` only when that read is unavailable (server down, or a
     // build without the multi-tenant feature), so the page is never worse off
     // than before.
     //
-    // MAPPS-541: what that fallback means has changed, in the page's favour.
+    // What that fallback means has changed, in the page's favour.
     // This comment used to warn that the switcher name was a DIFFERENT value
     // (bunyip's org record) which could disagree with `tenants.name`, so falling
     // back risked instructing the user to type a phrase the server would always
-    // reject. Since MAPPS-427 `active_org_name()` is a cached copy of this same
+    // reject. `active_org_name()` is a cached copy of this same
     // column, so the fallback now yields the previous read of the right value
     // rather than a different one.
-    // PMS-751: `current`, not `/tenants/{id}`. The id this used to interpolate
+    // Uses `current`, not `/tenants/{id}`. The id this used to interpolate
     // comes from an id_token claim that is nil whenever bunyip's client is not
     // configured to mint it, and the failure hid behind the switcher-name
     // fallback below: the page then asked for a confirmation phrase the server
@@ -2702,7 +2702,7 @@ pub fn ImportExportSettingsPage() -> Element {
 fn ExportPanel() -> Element {
     let mut downloading = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-504: where the export was written, on a host that picks the
+    // Where the export was written, on a host that picks the
     // destination itself. Empty on the web, where the browser says so.
     let mut saved_to = use_signal(String::new);
 
@@ -2721,7 +2721,7 @@ fn ExportPanel() -> Element {
                     Ok((bytes, filename)) => {
                         let name = filename.unwrap_or_else(|| "mokosh-export.json".to_string());
                         match crate::utils::download::save_bytes_as_file(&bytes, &name).await {
-                            // MAPPS-504: a browser shows its own download
+                            // A browser shows its own download
                             // shelf, so `None` needs no message from us. The
                             // desktop build chose the destination itself, and
                             // a file that lands somewhere the user cannot
@@ -2778,7 +2778,7 @@ fn ImportPanel(tenant_name: String) -> Element {
     let mut importing = use_signal(|| false);
     let mut error = use_signal(String::new);
     let mut summary = use_signal(|| None::<ImportSummary>);
-    // MAPPS-357: block the destructive write while the server is unreachable.
+    // Block the destructive write while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
     // SPEC-11.8.11: every condition must hold before import is enabled.
@@ -2853,7 +2853,7 @@ fn ImportPanel(tenant_name: String) -> Element {
                         };
                         let name = file.name();
                         file_name.set(name.clone());
-                        // MAPPS-1232: the previous file's text must not stay
+                        // The previous file's text must not stay
                         // behind the new name; import is disabled until this
                         // file is read.
                         file_text.set(None);
@@ -2903,7 +2903,7 @@ fn ImportPanel(tenant_name: String) -> Element {
                         Button {
                             variant: ButtonVariant::Secondary,
                             onclick: move |_| {
-                                // MAPPS-504: a browser reloads the document. A
+                                // A browser reloads the document. A
                                 // desktop window has none, so it re-drives every
                                 // resource subscribed to the tenant generation
                                 // instead - the same mechanism an org switch
@@ -2931,7 +2931,7 @@ fn ImportPanel(tenant_name: String) -> Element {
     }
 }
 
-/// Response from `POST /api/v1/data/seed-demo` (PMS-679). `seeded` is `false`
+/// Response from `POST /api/v1/data/seed-demo`. `seeded` is `false`
 /// (not an error) when the tenant already had data and nothing was loaded.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct SeedDemoResult {
@@ -2941,7 +2941,7 @@ struct SeedDemoResult {
     message: String,
 }
 
-/// Additive "Load demo data" panel (PMS-679, server `/data/seed-demo`). Loads
+/// Additive "Load demo data" panel (server `/data/seed-demo`). Loads
 /// the built-in sample dataset into an empty tenant so a fresh account can be
 /// explored; refuses (without wiping) when the tenant already has data.
 #[component]
@@ -2949,7 +2949,7 @@ fn SeedDemoPanel() -> Element {
     let mut loading = use_signal(|| false);
     let mut error = use_signal(String::new);
     let mut result = use_signal(|| None::<SeedDemoResult>);
-    // MAPPS-357: block the write while the server is unreachable.
+    // Block the write while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
     // SPEC-11.9.2: guarded, empty-object POST.
@@ -2984,7 +2984,7 @@ fn SeedDemoPanel() -> Element {
             // SPEC-11.9.1: demo data card text.
             title: "Load demo data".to_string(),
             // Dynamic, so a `format!` rather than a literal, which is the shape
-            // MAPPS-966 used for the profile page's headings.
+            // Used for the profile page's headings.
             subtitle: format!("Populate this tenant with a small sample dataset (a company, two contacts, and a few tickets) so you can explore {brand}. This only loads into an empty tenant. It never overwrites existing data."),
             div { class: "space-y-3",
                 if !error.read().is_empty() {
@@ -3013,7 +3013,7 @@ fn SeedDemoPanel() -> Element {
 #[component]
 fn SettingsGroup(
     heading: String,
-    // A color ties the group to its nav area (MAPPS-257); `None` leaves
+    // A color ties the group to its nav area; `None` leaves
     // the heading neutral, used by the synthetic "Configuration" umbrella
     // whose cards are each colored by their own target domain instead.
     #[props(default)] color: Option<SectionColor>,
@@ -3068,7 +3068,7 @@ fn SettingsCard(
 }
 
 // ============================================================================
-// Scheduling: standard due date (MAPPS-345 / PMS-345)
+// Scheduling: standard due date
 // GET `/settings/scheduling` (the category), PUT `/settings/scheduling/default_due_business_days`
 // ============================================================================
 
@@ -3085,7 +3085,7 @@ struct SettingValueRow {
 /// An unset key is the unconfigured state and each caller handles it
 /// separately. A row that exists holding something that is not a whole number
 /// is a stored-data fault nobody can see from the form, so it is logged before
-/// `default` stands in rather than substituted in silence (MAPPS-700).
+/// `default` stands in rather than substituted in silence.
 // SPEC-11.10.3: warn and substitute the default. SPEC-11.12.2, SPEC-11.11.2: same rule.
 fn setting_u64(value: &serde_json::Value, path: &str, default: u64) -> u64 {
     value.as_u64().unwrap_or_else(|| {
@@ -3094,7 +3094,7 @@ fn setting_u64(value: &serde_json::Value, path: &str, default: u64) -> u64 {
     })
 }
 
-/// MAPPS-1232: a stored setting outside the range the form accepts, clamped
+/// A stored setting outside the range the form accepts, clamped
 /// into it for the form and logged, because saving the form overwrites the
 /// stored value with the clamped one unseen.
 fn setting_in_range(value: u64, path: &str, min: u64, max: u64) -> u64 {
@@ -3115,7 +3115,7 @@ const MAX_DUE_BUSINESS_DAYS: u32 = 365;
 /// server applies to new tasks (and tickets with no SLA-derived due date)
 /// when no explicit due date is given. `0` disables the default. Mirrors the
 /// `scheduling/default_due_business_days` tenant setting and the
-/// `validate_setting_value` range (0..=365) on the server (PMS-345).
+/// `validate_setting_value` range (0..=365) on the server.
 #[component]
 pub fn SchedulingSettingsPage() -> Element {
     // SPEC-11.10.1: admin-only.
@@ -3131,7 +3131,7 @@ pub fn SchedulingSettingsPage() -> Element {
 fn SchedulingSettingsBody() -> Element {
     let resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the setting auto-refetches the
+        // Subscribe to reachability so the setting auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         #[cfg(feature = "app")]
@@ -3165,7 +3165,7 @@ fn SchedulingSettingsBody() -> Element {
 
     let snap = resource.read_unchecked();
 
-    // MAPPS-357: a load failure while the server is flagged down is an outage,
+    // A load failure while the server is flagged down is an outage,
     // not a real error - render the honest unavailable state instead of the
     // generic "could not load" card. A failure while still reachable keeps the
     // error card below. The write control lives in the child form, disabled via
@@ -3187,7 +3187,7 @@ fn SchedulingSettingsBody() -> Element {
             },
         }
         match &*snap {
-            // PMS-353: shared detail skeleton instead of a bare text line.
+            // Shared detail skeleton instead of a bare text line.
             None => rsx! {
                 crate::components::DetailSkeleton {}
             },
@@ -3211,7 +3211,7 @@ fn StandardDueDateForm(initial: u32) -> Element {
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
     let mut saved = use_signal(|| false);
-    // MAPPS-357: gate the Save control on server reachability.
+    // Gate the Save control on server reachability.
     let can_mutate = crate::hooks::use_can_mutate();
 
     let handle_save = move |_| {
@@ -3303,7 +3303,7 @@ fn StandardDueDateForm(initial: u32) -> Element {
 }
 
 // ============================================================================
-// Payment reminders (MAPPS-728 / PMS-1037)
+// Payment reminders
 // GET `/settings/billing_reminders`, PUT `/settings/billing_reminders/{key}`
 // ============================================================================
 
@@ -3323,7 +3323,7 @@ struct SettingRow {
 }
 
 /// The three `billing_reminders` settings as the form holds them, with the
-/// server's defaults for a row that does not exist yet (PMS-1037: off,
+/// server's defaults for a row that does not exist yet (off,
 /// no steps, 08:00).
 #[derive(Clone, Debug, PartialEq)]
 struct ReminderSettings {
@@ -3342,7 +3342,7 @@ impl ReminderSettings {
         };
         for row in rows {
             match row.key.as_str() {
-                // MAPPS-1232: a malformed row is logged, as `setting_u64`
+                // A malformed row is logged, as `setting_u64`
                 // does for `send_hour`, rather than read as off or dropped.
                 "enabled" => {
                     s.enabled = row.value.as_bool().unwrap_or_else(|| {
@@ -3379,8 +3379,8 @@ impl ReminderSettings {
     }
 }
 
-/// MAPPS-728: parse the schedule the way the server validates it
-/// (`billing_reminders/schedule`, PMS-1037): 1 to 10 whole days, each in
+/// Parse the schedule the way the server validates it
+/// (`billing_reminders/schedule`): 1 to 10 whole days, each in
 /// 1..=365, strictly ascending. Mirrored here so a slip reads as an inline
 /// message rather than a 422 round trip; the server's rule still wins.
 // SPEC-11.11.4: client-side mirror of the server schedule rule.
@@ -3425,7 +3425,7 @@ fn schedule_text(days: &[u64]) -> String {
         .join(", ")
 }
 
-/// `/settings/payment-reminders` - the PMS-1037 overdue reminder schedule:
+/// `/settings/payment-reminders` - the overdue reminder schedule:
 /// on or off, the day offsets a reminder goes out on, and the tenant's
 /// local sending hour.
 #[component]
@@ -3642,7 +3642,7 @@ fn PaymentRemindersForm(initial: ReminderSettings) -> Element {
 }
 
 // ============================================================================
-// Time tracking: max hours per day (MAPPS-244 / PMS-396)
+// Time tracking: max hours per day
 // GET `/settings/time_tracking` (the category), PUT `/settings/time_tracking/max_hours_per_day`
 // ============================================================================
 
@@ -3654,7 +3654,7 @@ const DEFAULT_MAX_HOURS_PER_DAY: u32 = 24;
 
 /// `/settings/time-tracking` - edit the tenant-wide cap on how many hours of
 /// time entries a single user may log against one day. The server enforces
-/// the cap and `validate_setting_value` mirrors the `1..=24` range (PMS-396);
+/// the cap and `validate_setting_value` mirrors the `1..=24` range;
 /// this page mirrors that range client-side for an inline error instead of a
 /// 422 round-trip.
 #[component]
@@ -3672,7 +3672,7 @@ pub fn MaxHoursPerDaySettingsPage() -> Element {
 fn MaxHoursPerDaySettingsBody() -> Element {
     let resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the setting auto-refetches the
+        // Subscribe to reachability so the setting auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         #[cfg(feature = "app")]
@@ -3708,7 +3708,7 @@ fn MaxHoursPerDaySettingsBody() -> Element {
 
     let snap = resource.read_unchecked();
 
-    // MAPPS-357: a load failure while the server is flagged down is an outage,
+    // A load failure while the server is flagged down is an outage,
     // not a real error - render the honest unavailable state instead of the
     // generic "could not load" card. A failure while still reachable keeps the
     // error card below. The write control lives in the child form, disabled via
@@ -3752,7 +3752,7 @@ fn MaxHoursPerDayForm(initial: u32) -> Element {
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
     let mut saved = use_signal(|| false);
-    // MAPPS-357: gate the Save control on server reachability.
+    // Gate the Save control on server reachability.
     let can_mutate = crate::hooks::use_can_mutate();
 
     let handle_save = move |_| {
@@ -3884,7 +3884,7 @@ fn WorkTypesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.13.2: paged list, refetched on tenant or reachability change.
@@ -3905,7 +3905,7 @@ fn WorkTypesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -3928,7 +3928,7 @@ fn WorkTypesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     // SPEC-11.13.6: blank form, blocked while unreachable.
@@ -3970,7 +3970,7 @@ fn WorkTypesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(WorkTypeFormState::new())),
@@ -3994,7 +3994,7 @@ fn WorkTypesSettingsBody() -> Element {
                                 let rate_display = if rate.trim().is_empty() {
                                     "-".to_string()
                                 } else {
-                                    // PMS-365: shared formatter for consistent $1,234.00.
+                                    // Shared formatter for consistent $1,234.00.
                                     format_money_str(&rate)
                                 };
                                 rsx! {
@@ -4004,7 +4004,7 @@ fn WorkTypesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -4099,7 +4099,7 @@ fn WorkTypeFormModal(props: WorkTypeFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-688: the two fields this page now parses, each reported in its own
+    // The two fields this page now parses, each reported in its own
     // inline slot rather than in the modal's banner.
     let mut rate_error = use_signal(String::new);
     let mut sort_order_error = use_signal(String::new);
@@ -4293,7 +4293,7 @@ fn TaskStatusesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.13.2: paged list, refetched on tenant or reachability change.
@@ -4313,7 +4313,7 @@ fn TaskStatusesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -4336,7 +4336,7 @@ fn TaskStatusesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     // SPEC-11.13.6: blank form, blocked while unreachable.
@@ -4377,7 +4377,7 @@ fn TaskStatusesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(TaskStatusFormState::new())),
@@ -4403,7 +4403,7 @@ fn TaskStatusesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -4494,7 +4494,7 @@ fn TaskStatusFormModal(props: TaskStatusFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-700: the sort order is reported in its own inline slot, as on the
+    // The sort order is reported in its own inline slot, as on the
     // shared-DTO editors, rather than becoming a silent `0`.
     let mut sort_order_error = use_signal(String::new);
 
@@ -4636,12 +4636,12 @@ struct AssetTypeRow {
     icon: Option<String>,
     #[serde(default)]
     is_active: bool,
-    /// PMS-476: ITIL CI class tag (hardware / software / service /
+    /// ITIL CI class tag (hardware / software / service /
     /// network / document / location, or a tenant-coined value).
-    /// Optional so types created before PMS-456 still deserialise.
+    /// Optional so legacy types still deserialise.
     #[serde(default)]
     itil_category: Option<String>,
-    /// MAPPS-1232: read so an edit can send it back. This editor does not
+    /// Read so an edit can send it back. This editor does not
     /// manage nesting, and the server's update writes the column as sent.
     #[serde(default)]
     parent_type_id: Option<Uuid>,
@@ -4666,7 +4666,7 @@ fn AssetTypesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.13.2: paged list, refetched on tenant or reachability change.
@@ -4686,7 +4686,7 @@ fn AssetTypesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -4709,7 +4709,7 @@ fn AssetTypesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     // SPEC-11.13.6: blank form, blocked while unreachable.
@@ -4750,7 +4750,7 @@ fn AssetTypesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(AssetTypeFormState::new())),
@@ -4776,7 +4776,7 @@ fn AssetTypesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -4818,9 +4818,9 @@ struct AssetTypeFormState {
     name: String,
     icon: String,
     is_active: bool,
-    /// PMS-476: free-text ITIL category. Empty = unset on the wire.
+    /// Free-text ITIL category. Empty = unset on the wire.
     itil_category: String,
-    /// MAPPS-1232: carried, never edited here, and sent back unchanged.
+    /// Carried, never edited here, and sent back unchanged.
     parent_type_id: Option<Uuid>,
 }
 
@@ -4885,10 +4885,10 @@ fn AssetTypeFormModal(props: AssetTypeFormModalProps) -> Element {
         error.set(String::new());
         let icon_val = icon.read().trim().to_string();
         let itil_val = itil_category.read().trim().to_string();
-        // MAPPS-1232: `parent_type_id` is sent back as loaded. This editor
+        // `parent_type_id` is sent back as loaded. This editor
         // does not manage nesting, but the server's update writes the column
         // as sent, so a hardcoded null cleared the parent of a nested type.
-        // PMS-476: `itil_category` is free-text so the tenant can coin
+        // `itil_category` is free-text so the tenant can coin
         // a new value; the help text on the input surfaces the
         // standard ITIL classes as suggestions.
         // SPEC-11.16.4: flat types only; parent is always null. SPEC-11.13.9: name required.
@@ -4962,7 +4962,7 @@ fn AssetTypeFormModal(props: AssetTypeFormModalProps) -> Element {
                 value: icon.read().clone(),
                 oninput: move |e: FormEvent| icon.set(e.value()),
             }
-            // PMS-476: ITIL CI class. Free-text so a tenant can
+            // ITIL CI class. Free-text so a tenant can
             // coin a new value; the help text shows the standard
             // classes from the v3 service-asset-and-configuration
             // mgmt taxonomy as suggestions.
@@ -4992,7 +4992,7 @@ fn AssetTypeFormModal(props: AssetTypeFormModalProps) -> Element {
 // Company industries (GET/POST `/contacts/company-industries`,
 // PUT/DELETE `/contacts/company-industries/{id}`)
 //
-// PMS-601 lookup that feeds the company Industry combobox's suggestions.
+// Lookup that feeds the company Industry combobox's suggestions.
 // Name + Active only; admin-managed.
 // ============================================================================
 
@@ -5024,7 +5024,7 @@ fn CompanyIndustriesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.13.2: paged list, refetched on tenant or reachability change.
@@ -5044,7 +5044,7 @@ fn CompanyIndustriesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -5067,7 +5067,7 @@ fn CompanyIndustriesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     // SPEC-11.13.6: blank form, blocked while unreachable.
@@ -5107,7 +5107,7 @@ fn CompanyIndustriesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(CompanyIndustryFormState::new())),
@@ -5132,7 +5132,7 @@ fn CompanyIndustriesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -5297,7 +5297,7 @@ fn CompanyIndustryFormModal(props: CompanyIndustryFormModalProps) -> Element {
 // ============================================================================
 // Project types  (GET/POST `/project-types`, PUT/DELETE `/project-types/{id}`)
 //
-// PMS-322 lookup table replacing the old hardcoded `client`/`internal` enum.
+// Lookup table replacing the old hardcoded `client`/`internal` enum.
 // `is_system` rows (the seeded `client`/`internal`) are read-only: the server
 // refuses to delete them, so the editor hides Delete and disables the name
 // field for them (the other fields stay editable).
@@ -5337,7 +5337,7 @@ fn ProjectTypesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.13.2: paged list, refetched on tenant or reachability change.
@@ -5357,7 +5357,7 @@ fn ProjectTypesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -5380,7 +5380,7 @@ fn ProjectTypesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     // SPEC-11.13.6: blank form, blocked while unreachable.
@@ -5421,7 +5421,7 @@ fn ProjectTypesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(ProjectTypeFormState::new())),
@@ -5448,7 +5448,7 @@ fn ProjectTypesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             div { class: "flex items-center gap-2",
@@ -5541,7 +5541,7 @@ fn ProjectTypeFormModal(props: ProjectTypeFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-700: the sort order is reported in its own inline slot, as on the
+    // The sort order is reported in its own inline slot, as on the
     // shared-DTO editors, rather than becoming a silent `0`.
     let mut sort_order_error = use_signal(String::new);
 
@@ -5682,7 +5682,7 @@ fn ProjectTypeFormModal(props: ProjectTypeFormModalProps) -> Element {
 // ============================================================================
 // Payment terms  (GET/POST `/payment-terms`, PUT/DELETE `/payment-terms/{id}`)
 //
-// PMS-333 lookup backing the invoice payment-terms dropdown (MAPPS-170).
+// Lookup backing the invoice payment-terms dropdown.
 // ============================================================================
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -5692,7 +5692,7 @@ struct PaymentTermRow {
     is_default: bool,
     is_active: bool,
     sort_order: i64,
-    /// MAPPS-662: what the term means in days (PMS-990). `None` for a term
+    /// What the term means in days. `None` for a term
     /// that names no count.
     #[serde(default)]
     net_days: Option<i64>,
@@ -5717,7 +5717,7 @@ fn PaymentTermsSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.19.2: page clamped to 1; SPEC-11.19.3: tenant and reachability refetch above.
@@ -5737,7 +5737,7 @@ fn PaymentTermsSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -5762,7 +5762,7 @@ fn PaymentTermsSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(PaymentTermFormState::new())),
@@ -5805,7 +5805,7 @@ fn PaymentTermsSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(PaymentTermFormState::new())),
@@ -5832,7 +5832,7 @@ fn PaymentTermsSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -5881,7 +5881,7 @@ struct PaymentTermFormState {
     is_default: bool,
     is_active: bool,
     sort_order: String,
-    /// MAPPS-662: blank means the term names no count.
+    /// Blank means the term names no count.
     net_days: String,
 }
 
@@ -5910,7 +5910,7 @@ impl PaymentTermFormState {
     }
 }
 
-/// MAPPS-662: the `net_days` value a term form sends. Blank is `null`, which
+/// The `net_days` value a term form sends. Blank is `null`, which
 /// the server keeps as "no fixed count"; anything else must be a whole
 /// number of days from 0 to 3650, the server's own cap.
 // SPEC-11.21.5: blank is null; 0..=3650 whole days; anything else is refused.
@@ -5946,7 +5946,7 @@ fn PaymentTermFormModal(props: PaymentTermFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-700: the sort order is reported in its own inline slot, as on the
+    // The sort order is reported in its own inline slot, as on the
     // shared-DTO editors, rather than becoming a silent `0`.
     let mut sort_order_error = use_signal(String::new);
 
@@ -6133,7 +6133,7 @@ fn TicketStatusesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.19.2: page clamped to 1; SPEC-11.19.3: tenant and reachability refetch above.
@@ -6153,7 +6153,7 @@ fn TicketStatusesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -6178,7 +6178,7 @@ fn TicketStatusesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(TicketStatusFormState::new())),
@@ -6221,7 +6221,7 @@ fn TicketStatusesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(TicketStatusFormState::new())),
@@ -6248,7 +6248,7 @@ fn TicketStatusesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -6346,7 +6346,7 @@ fn TicketStatusFormModal(props: TicketStatusFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-688: the parsed field reports in its own inline slot.
+    // The parsed field reports in its own inline slot.
     let mut sort_order_error = use_signal(String::new);
 
     let onclose = props.onclose;
@@ -6516,7 +6516,7 @@ fn TicketPrioritiesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.19.2: page clamped to 1; SPEC-11.19.3: tenant and reachability refetch above.
@@ -6536,7 +6536,7 @@ fn TicketPrioritiesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -6561,7 +6561,7 @@ fn TicketPrioritiesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(TicketPriorityFormState::new())),
@@ -6604,7 +6604,7 @@ fn TicketPrioritiesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(TicketPriorityFormState::new())),
@@ -6632,7 +6632,7 @@ fn TicketPrioritiesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -6726,7 +6726,7 @@ fn TicketPriorityFormModal(props: TicketPriorityFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-688: the parsed field reports in its own inline slot.
+    // The parsed field reports in its own inline slot.
     let mut sort_order_error = use_signal(String::new);
 
     let onclose = props.onclose;
@@ -6915,7 +6915,7 @@ fn TicketTypesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.19.2: page clamped to 1; SPEC-11.19.3: tenant and reachability refetch above.
@@ -6935,7 +6935,7 @@ fn TicketTypesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -6960,7 +6960,7 @@ fn TicketTypesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(TicketTypeFormState::new())),
@@ -7002,7 +7002,7 @@ fn TicketTypesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(TicketTypeFormState::new())),
@@ -7028,7 +7028,7 @@ fn TicketTypesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -7115,7 +7115,7 @@ fn TicketTypeFormModal(props: TicketTypeFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-688: the parsed field reports in its own inline slot.
+    // The parsed field reports in its own inline slot.
     let mut sort_order_error = use_signal(String::new);
 
     let onclose = props.onclose;
@@ -7282,7 +7282,7 @@ fn TicketQueuesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.19.2: page clamped to 1; SPEC-11.19.3: tenant and reachability refetch above.
@@ -7302,7 +7302,7 @@ fn TicketQueuesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -7327,7 +7327,7 @@ fn TicketQueuesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(TicketQueueFormState::new())),
@@ -7369,7 +7369,7 @@ fn TicketQueuesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(TicketQueueFormState::new())),
@@ -7395,7 +7395,7 @@ fn TicketQueuesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -7496,7 +7496,7 @@ fn TicketQueueFormModal(props: TicketQueueFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-688: the parsed field reports in its own inline slot.
+    // The parsed field reports in its own inline slot.
     let mut sort_order_error = use_signal(String::new);
 
     let onclose = props.onclose;
@@ -7644,9 +7644,8 @@ struct TicketCategoryRow {
     id: Uuid,
     #[serde(default)]
     parent_id: Option<Uuid>,
-    // PMS-1479: server-resolved parent name, `None` for a root category
-    // (absence by contract) or when `parent_id` points at a gone row
-    // (MAPPS-1039).
+    // Server-resolved parent name, `None` for a root category
+    // (absence by contract) or when `parent_id` points at a gone row.
     #[serde(default)]
     parent_name: Option<String>,
     name: String,
@@ -7656,12 +7655,12 @@ struct TicketCategoryRow {
     sort_order: i64,
 }
 
-/// Label + tooltip for a category's Parent column. MAPPS-1039: reads the
-/// server-resolved `parent_name` (PMS-1479) instead of a second full-list
+/// Label + tooltip for a category's Parent column. Reads the
+/// server-resolved `parent_name` instead of a second full-list
 /// fetch joined by hand. `None` `parent_id` is a root category (absence by
 /// contract: "Not set"); a `Some` `parent_id` with no `parent_name` is an
 /// unresolved reference ("Unknown" with a tooltip and an INFO log through
-/// the MAPPS-1036 helper), never the empty cell the old join produced on a
+/// the shared unresolved helper), never the empty cell the old join produced on a
 /// miss.
 // SPEC-11.26.3: not set, named, or unresolved with a tooltip and an info log.
 fn ticket_category_parent_label(
@@ -7704,7 +7703,7 @@ fn TicketCategoriesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.19.2: page clamped to 1; SPEC-11.19.3: tenant and reachability refetch above.
@@ -7718,17 +7717,17 @@ fn TicketCategoriesSettingsBody() -> Element {
 
     // The full category set, independent of the table's current page, so
     // the Parent column and the parent picker can resolve a parent that
-    // lives on another page. MAPPS-528: paged to the end, because the
+    // lives on another page. Paged to the end, because the
     // server caps per_page at 100 and a tenant past that lost parents.
     let mut all_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: secondary lookup (parent-name resolution + parent picker);
+        // Secondary lookup (parent-name resolution + parent picker);
         // subscribe so it also repopulates on reconnect. It still degrades to
         // an empty set on failure - the primary resource drives the outage view.
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.26.4: every page of the collection, not just the visible one.
         // SPEC-11.26.5: logged at warn; the picker then lists only the top-level option.
-        // MAPPS-1233: the failure is kept, so the editor can say its parent
+        // The failure is kept, so the editor can say its parent
         // list is incomplete instead of offering only "None (top level)".
         crate::hooks::fetch::api::get_all_authed::<TicketCategoryRow>("/tickets/categories")
             .await
@@ -7744,7 +7743,7 @@ fn TicketCategoriesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -7777,7 +7776,7 @@ fn TicketCategoriesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(TicketCategoryFormState::new())),
@@ -7819,7 +7818,7 @@ fn TicketCategoriesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(TicketCategoryFormState::new())),
@@ -7848,7 +7847,7 @@ fn TicketCategoriesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -7926,7 +7925,7 @@ impl TicketCategoryFormState {
 struct TicketCategoryFormModalProps {
     state: TicketCategoryFormState,
     all: Vec<TicketCategoryRow>,
-    /// MAPPS-1233: the full category list did not load.
+    /// The full category list did not load.
     #[props(default)]
     parents_failed: bool,
     onclose: EventHandler<()>,
@@ -7946,7 +7945,7 @@ fn TicketCategoryFormModal(props: TicketCategoryFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-688: the two parsed fields report in their own inline slots.
+    // The two parsed fields report in their own inline slots.
     let mut parent_error = use_signal(String::new);
     let mut sort_order_error = use_signal(String::new);
 
@@ -8116,10 +8115,10 @@ fn TicketCategoryFormModal(props: TicketCategoryFormModalProps) -> Element {
 }
 
 // ============================================================================
-// RMM integration (MAPPS-199)
+// RMM integration
 //
-// Admin-facing UI for the RMM subsystem whose backend shipped under
-// PMS-102/103/104/105 but had no frontend. Three surfaces, all admin-gated
+// Admin-facing UI for the RMM subsystem whose backend already shipped but had
+// no frontend. Three surfaces, all admin-gated
 // to match the server's `RequireAdmin` on these routes:
 //
 //   - Connections   GET/POST `/rmm/connections`, GET/PUT/DELETE
@@ -8132,7 +8131,7 @@ fn TicketCategoryFormModal(props: TicketCategoryFormModalProps) -> Element {
 // `RmmConnectionResponse` never echoes them back, so they are only ever sent
 // (never displayed). On edit, leaving the credential fields blank keeps the
 // stored values (server `UpdateRmmConnectionRequest` only re-encrypts when a
-// field is supplied). Mirrors the credential-vault reveal pattern (PMS-342).
+// field is supplied). Mirrors the credential-vault reveal pattern.
 // ============================================================================
 
 /// Supported `RmmProvider` variants, mirrored from the server allowlist in
@@ -8159,12 +8158,12 @@ fn rmm_provider_label(value: &str) -> String {
 }
 
 /// Label + tooltip for a device mapping's or alert rule's connection column.
-/// MAPPS-1039: the server (PMS-1479) now resolves `rmm_connection_name` in the
+/// The server now resolves `rmm_connection_name` in the
 /// same query, so this reads the response field instead of joining against
 /// the separately-fetched connections list (kept only to feed the create/edit
 /// picker). `None` id is the explicit not-set state; a `Some` id with no name
 /// is an unresolved reference: "Unknown" with a tooltip and an INFO log,
-/// through the MAPPS-1036 helper.
+/// through the shared unresolved helper.
 // SPEC-11.27.4: not set, named, or unresolved with a tooltip and an info log.
 fn rmm_connection_label(id: Option<Uuid>, name: Option<&str>) -> (String, Option<String>) {
     match id {
@@ -8242,7 +8241,7 @@ fn RmmConnectionsSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.19.2: page clamped to 1; SPEC-11.19.3: tenant and reachability refetch above.
@@ -8262,7 +8261,7 @@ fn RmmConnectionsSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -8287,7 +8286,7 @@ fn RmmConnectionsSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(RmmConnectionFormState::new())),
@@ -8331,7 +8330,7 @@ fn RmmConnectionsSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same unreachable guard as the header button.
+                                // Same unreachable guard as the header button.
                                 disabled: !can_mutate,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(RmmConnectionFormState::new())),
@@ -8359,7 +8358,7 @@ fn RmmConnectionsSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -8440,9 +8439,9 @@ const DEFAULT_RMM_SYNC_INTERVAL_MINUTES: i32 = 60;
 /// Blank is [`DEFAULT_RMM_SYNC_INTERVAL_MINUTES`], which is what the field is
 /// seeded with and what an untouched form has always sent. Anything else that
 /// is not an `i32` is reported on the field and logged: it used to become 60
-/// silently, so a typo changed the sync cadence and said nothing (MAPPS-700).
+/// silently, so a typo changed the sync cadence and said nothing.
 // SPEC-11.29.4: blank is 60; non-i32 is refused on the field and logged.
-/// MAPPS-1233: what the delete dialog calls a device mapping: its name, or
+/// What the delete dialog calls a device mapping: its name, or
 /// its device id when the name is blank.
 fn mapping_delete_label(device_name: Option<&str>, device_id: &str) -> String {
     match device_name.map(str::trim).filter(|n| !n.is_empty()) {
@@ -8451,7 +8450,7 @@ fn mapping_delete_label(device_name: Option<&str>, device_id: &str) -> String {
     }
 }
 
-/// MAPPS-1233: the connection test's answer as `(reachable, message)`, or the
+/// The connection test's answer as `(reachable, message)`, or the
 /// name of the field it lacked. A missing field used to read as an ordinary
 /// "Not reachable: not reachable" or "Reachable (HTTP 0).".
 fn describe_test_result(v: &serde_json::Value) -> Result<(bool, String), &'static str> {
@@ -8473,7 +8472,7 @@ fn parse_sync_interval(raw: &str) -> Result<i32, String> {
     if trimmed.is_empty() {
         return Ok(DEFAULT_RMM_SYNC_INTERVAL_MINUTES);
     }
-    // MAPPS-1233: the input is `min: "1"`; 0 and negatives are refused too.
+    // The input is `min: "1"`; 0 and negatives are refused too.
     match trimmed.parse::<i32>() {
         Ok(n) if n >= 1 => Ok(n),
         Ok(n) => {
@@ -8510,13 +8509,13 @@ fn RmmConnectionFormModal(props: RmmConnectionFormModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // MAPPS-700: a sync interval that will not parse is reported here, on the
+    // A sync interval that will not parse is reported here, on the
     // field itself, rather than becoming the default cadence unannounced.
     let mut sync_interval_error = use_signal(String::new);
     let mut testing = use_signal(|| false);
     // (reachable, message) of the most recent test, or None when untested.
     let mut test_result = use_signal(|| None::<(bool, String)>);
-    // MAPPS-357: the reachability test POSTs to the server, so gate it (and the
+    // The reachability test POSTs to the server, so gate it (and the
     // save/delete buttons the shared SettingFormModal owns) on can_mutate.
     let can_mutate = crate::hooks::use_can_mutate();
 
@@ -8820,8 +8819,8 @@ struct RmmDeviceMappingRow {
     id: Uuid,
     #[serde(default)]
     rmm_connection_id: Option<Uuid>,
-    // PMS-1479: server-resolved connection name, so the row doesn't need the
-    // connections list to label itself (MAPPS-1039).
+    // Server-resolved connection name, so the row doesn't need the
+    // connections list to label itself.
     #[serde(default)]
     rmm_connection_name: Option<String>,
     rmm_device_id: String,
@@ -8846,7 +8845,7 @@ fn RmmDeviceMappingsSettingsBody() -> Element {
     let mut page = use_signal(|| 1usize);
     let mut creating = use_signal(|| false);
     let mut deleting_id = use_signal(|| None::<Uuid>);
-    // MAPPS-436: the row Delete only opens the dialog; it holds the id plus the
+    // The row Delete only opens the dialog; it holds the id plus the
     // device label so the message can name the row being destroyed.
     let mut pending_delete = use_signal(|| None::<(Uuid, String)>);
     let mut row_error = use_signal(String::new);
@@ -8856,7 +8855,7 @@ fn RmmDeviceMappingsSettingsBody() -> Element {
     // column label.
     let conns_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: secondary lookup for connection labels + the create
+        // Secondary lookup for connection labels + the create
         // dropdown; subscribe so it repopulates on reconnect. It degrades to an
         // empty set on failure - the primary resource drives the outage view.
         let _reachable = crate::hooks::use_server_reachable();
@@ -8878,7 +8877,7 @@ fn RmmDeviceMappingsSettingsBody() -> Element {
             }
         }
     });
-    // MAPPS-1233: a failed load is not "no connections"; it is said, and the
+    // A failed load is not "no connections"; it is said, and the
     // "add a connection first" prompt is only for a real empty set.
     let conns_failed = matches!(*conns_resource.read_unchecked(), Some(None));
     let connections: Vec<RmmConnectionRow> = conns_resource
@@ -8889,7 +8888,7 @@ fn RmmDeviceMappingsSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.31.1: same paging and refetch rules as the lookup lists.
@@ -8909,7 +8908,7 @@ fn RmmDeviceMappingsSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -8936,7 +8935,7 @@ fn RmmDeviceMappingsSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: also block creates while the server is unreachable.
+                    // Also block creates while the server is unreachable.
                     disabled: no_connections || conns_failed || !can_mutate,
                     title: if !can_mutate {
                         Some("Can't do this while the server is unreachable".to_string())
@@ -8998,7 +8997,7 @@ fn RmmDeviceMappingsSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same guards as the header button.
+                                // Same guards as the header button.
                                 disabled: no_connections || conns_failed || !can_mutate,
                                 title: if !can_mutate {
                                     Some("Can't do this while the server is unreachable".to_string())
@@ -9025,7 +9024,7 @@ fn RmmDeviceMappingsSettingsBody() -> Element {
                                     device
                                 };
                                 let device_id = row.rmm_device_id.clone();
-                                // MAPPS-1233: the dialog names the device id when
+                                // The dialog names the device id when
                                 // there is no name, not "-".
                                 let delete_label = mapping_delete_label(row.device_name.as_deref(), &device_id);
                                 let (connection, connection_title) = rmm_connection_label(
@@ -9051,7 +9050,7 @@ fn RmmDeviceMappingsSettingsBody() -> Element {
                                                 variant: ButtonVariant::Danger,
                                                 size: crate::components::ButtonSize::Small,
                                                 loading: is_deleting,
-                                                // MAPPS-357: block deletes while the server is unreachable.
+                                                // Block deletes while the server is unreachable.
                                                 disabled: !can_mutate,
                                                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                                                 onclick: {
@@ -9089,7 +9088,7 @@ fn RmmDeviceMappingsSettingsBody() -> Element {
             }
         }
 
-        // MAPPS-436: the DELETE fires from `onconfirm` only.
+        // The DELETE fires from `onconfirm` only.
         if let Some((pid, label)) = pending {
             crate::components::ConfirmDialog {
                 open: true,
@@ -9312,7 +9311,7 @@ struct RmmAlertRuleRow {
     id: Uuid,
     #[serde(default)]
     rmm_connection_id: Option<Uuid>,
-    // PMS-1479: server-resolved connection name (MAPPS-1039).
+    // Server-resolved connection name.
     #[serde(default)]
     rmm_connection_name: Option<String>,
     name: String,
@@ -9338,7 +9337,7 @@ fn RmmAlertRulesSettingsBody() -> Element {
     let mut page = use_signal(|| 1usize);
     let mut creating = use_signal(|| false);
     let mut deleting_id = use_signal(|| None::<Uuid>);
-    // MAPPS-436: the row Delete only opens the dialog; it holds the id plus the
+    // The row Delete only opens the dialog; it holds the id plus the
     // rule name so the message can name the row being destroyed.
     let mut pending_delete = use_signal(|| None::<(Uuid, String)>);
     let mut row_error = use_signal(String::new);
@@ -9346,7 +9345,7 @@ fn RmmAlertRulesSettingsBody() -> Element {
 
     let conns_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: secondary lookup for connection labels + the create
+        // Secondary lookup for connection labels + the create
         // dropdown; subscribe so it repopulates on reconnect. It degrades to an
         // empty set on failure - the primary resource drives the outage view.
         let _reachable = crate::hooks::use_server_reachable();
@@ -9370,7 +9369,7 @@ fn RmmAlertRulesSettingsBody() -> Element {
             }
         }
     });
-    // MAPPS-1233: a failed load is not "no connections"; it is said, and the
+    // A failed load is not "no connections"; it is said, and the
     // "add a connection first" prompt is only for a real empty set.
     let conns_failed = matches!(*conns_resource.read_unchecked(), Some(None));
     let connections: Vec<RmmConnectionRow> = conns_resource
@@ -9381,7 +9380,7 @@ fn RmmAlertRulesSettingsBody() -> Element {
 
     let mut resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         // SPEC-11.33.1: same paging and refetch rules as the lookup lists.
@@ -9401,7 +9400,7 @@ fn RmmAlertRulesSettingsBody() -> Element {
         _ => (Vec::new(), 0),
     };
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (keeps the nav +
     // banner) instead of an empty table. A 4xx while still reachable keeps the
     // LoadError line below. Writes are blocked while down via `can_mutate`.
@@ -9428,7 +9427,7 @@ fn RmmAlertRulesSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: also block creates while the server is unreachable.
+                    // Also block creates while the server is unreachable.
                     disabled: no_connections || conns_failed || !can_mutate,
                     title: if !can_mutate {
                         Some("Can't do this while the server is unreachable".to_string())
@@ -9490,7 +9489,7 @@ fn RmmAlertRulesSettingsBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: same guards as the header button.
+                                // Same guards as the header button.
                                 disabled: no_connections || conns_failed || !can_mutate,
                                 title: if !can_mutate {
                                     Some("Can't do this while the server is unreachable".to_string())
@@ -9545,7 +9544,7 @@ fn RmmAlertRulesSettingsBody() -> Element {
                                                 variant: ButtonVariant::Danger,
                                                 size: crate::components::ButtonSize::Small,
                                                 loading: is_deleting,
-                                                // MAPPS-357: block deletes while the server is unreachable.
+                                                // Block deletes while the server is unreachable.
                                                 disabled: !can_mutate,
                                                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                                                 onclick: {
@@ -9583,7 +9582,7 @@ fn RmmAlertRulesSettingsBody() -> Element {
             }
         }
 
-        // MAPPS-436: the DELETE fires from `onconfirm` only.
+        // The DELETE fires from `onconfirm` only.
         if let Some((pid, label)) = pending {
             crate::components::ConfirmDialog {
                 open: true,
@@ -9835,7 +9834,7 @@ fn non_empty_color(c: &str) -> String {
 /// POST (create) or PUT (update) a lookup row. `base` is the collection
 /// path (e.g. `/tickets/statuses`); update targets `{base}/{id}`.
 ///
-/// MAPPS-688: generic over the body so the lookups with a shared request DTO
+/// Generic over the body so the lookups with a shared request DTO
 /// can pass their `Serialize` body struct; the ones without keep passing a
 /// `serde_json::Value`.
 #[cfg(feature = "app")]
@@ -9860,7 +9859,7 @@ async fn save_lookup<B: serde::Serialize>(
 
 /// DELETE a lookup row at `{base}/{id}`. Returns `Ok(true)` when deleted,
 /// `Err` on failure. Confirmation is handled up-front by the styled
-/// `SettingFormModal` ConfirmDialog (MAPPS-189), so this no longer prompts.
+/// `SettingFormModal` ConfirmDialog, so this no longer prompts.
 #[cfg(feature = "app")]
 // SPEC-11.35.5: Ok(true) only when the DELETE succeeded.
 async fn delete_lookup(id: &str, base: &str) -> Result<bool, String> {
@@ -9871,13 +9870,13 @@ async fn delete_lookup(id: &str, base: &str) -> Result<bool, String> {
 
 // `SettingFormModal` (the shared create/edit modal chrome) now lives in
 // `crate::components` so both these editors and the rate-card editor can
-// reuse it (MAPPS-160).
+// reuse it.
 
 #[cfg(test)]
 mod branding_placement_tests {
     use super::{Route, SettingsGroupKey, SETTINGS_SURFACES};
 
-    /// PMS-1338: Portal Branding sits in the organisation group, beside
+    /// Portal Branding sits in the organisation group, beside
     /// Organization itself.
     ///
     /// It was under Personalization while writing the same three contact keys
@@ -9932,7 +9931,7 @@ mod branding_placement_tests {
         );
     }
 
-    /// PMS-1338: the page has a way out. Every other settings leaf renders
+    /// The page has a way out. Every other settings leaf renders
     /// `SettingsBreadcrumb`; this one did not, so the only exit was browser back.
     #[test]
     fn both_branding_pages_offer_a_way_back() {
@@ -9959,7 +9958,7 @@ mod branding_placement_tests {
 mod reminder_schedule_tests {
     use super::{parse_reminder_schedule, ReminderSettings, SettingRow};
 
-    /// The server's rule (PMS-1037): 1 to 10 steps, each 1..=365, ascending.
+    /// The server's rule: 1 to 10 steps, each 1..=365, ascending.
     #[test]
     fn the_schedule_parses_the_way_the_server_validates_it() {
         assert_eq!(
@@ -10031,7 +10030,7 @@ mod net_days_tests {
 mod postal_address_tests {
     use super::{address_lines_error, optional_text};
 
-    /// PMS-911: the server holds a postal address to six lines, which
+    /// The server holds a postal address to six lines, which
     /// `maxlength` cannot express, so the field checks it rather than spending
     /// a save to learn it. `\r` is folded away there, so `\r\n` is one break.
     #[test]
@@ -10061,7 +10060,7 @@ mod tests {
     use super::*;
 
     /// A blank sort order still means 0, and a value that is not an `i32` is a
-    /// refusal rather than a silent 0 (MAPPS-688).
+    /// refusal rather than a silent 0.
     #[test]
     fn a_bad_sort_order_is_refused_rather_than_defaulted() {
         assert_eq!(parse_sort_order(""), Ok(0));
@@ -10077,7 +10076,7 @@ mod tests {
     }
 
     /// A blank rate clears it; anything unparseable is refused on the field
-    /// rather than sent for the server to reject (MAPPS-688).
+    /// rather than sent for the server to reject.
     #[test]
     fn a_bad_rate_is_refused_rather_than_sent() {
         assert_eq!(parse_rate("   "), Ok(None));
@@ -10093,7 +10092,7 @@ mod tests {
 
     /// A blank sync interval still means the 60-minute default the field is
     /// seeded with, and anything that is not an `i32` is a refusal rather than a
-    /// silent 60 (MAPPS-700).
+    /// silent 60.
     #[test]
     fn a_bad_sync_interval_is_refused_rather_than_defaulted() {
         assert_eq!(parse_sync_interval(""), Ok(60));
@@ -10105,7 +10104,7 @@ mod tests {
     }
 
     /// A stored setting that is not a whole number falls back to the default,
-    /// but only after saying so; a real number is read as itself (MAPPS-700).
+    /// but only after saying so; a real number is read as itself.
     #[test]
     fn a_non_numeric_setting_value_falls_back_to_the_default() {
         assert_eq!(setting_u64(&serde_json::json!(7), "/settings/x", 3), 7);
@@ -10115,7 +10114,7 @@ mod tests {
     }
 
     /// The parent picker's value is a UUID or nothing; anything else is refused
-    /// on the picker (MAPPS-688).
+    /// on the picker.
     #[test]
     fn a_bad_parent_is_refused_rather_than_sent() {
         assert_eq!(parse_parent_id(" "), Ok(None));
@@ -10125,7 +10124,7 @@ mod tests {
     }
 
     // SPEC-11.35.6: the compile-only checks below cover the ticket status, priority, type, queue and category structs.
-    // ---- MAPPS-688: the shared-DTO contract ------------------------------
+    // ---- The shared-DTO contract ------------------------------
     //
     // `mokosh-types` derives `Deserialize` on the request DTOs and `Serialize`
     // on the response DTOs, which is the server's half of the wire and the
@@ -10134,7 +10133,7 @@ mod tests {
     // shared DTO exhaustively and feeds the bindings into the struct this page
     // actually sends or decodes, so a field added, removed, renamed or retyped
     // on mokosh-server fails this build instead of drifting silently. They are
-    // never called; compiling them is the whole check. Same shape as MAPPS-627
+    // never called; compiling them is the whole check. Same shape as the time-page check
     // in `src/pages/time.rs`.
 
     #[allow(dead_code)]
@@ -10154,20 +10153,20 @@ mod tests {
             branding: InvoiceIdentityBranding::default(),
         };
         // `branding` IS sent, as the typed `InvoiceIdentityBranding` above
-        // rather than as the shared DTO's raw merge document (PMS-758), so the
+        // rather than as the shared DTO's raw merge document, so the
         // annotation is what pins the DTO's own type for the field.
         let _branding: Option<serde_json::Value> = branding;
         // Deliberately not sent from here: the billing contact and address
         // belong to the billing surfaces, `settings` is written per key by the
         // settings rows rather than as a whole document from this form, and
-        // the MAPPS-449 slug rename is the super-admin's, in `admin.rs`'s
-        // EditTenantModal. `name` above is `None` on this call (MAPPS-886):
+        // the slug rename is the super-admin's, in `admin.rs`'s
+        // EditTenantModal. `name` above is `None` on this call:
         // `OrganizationProfileRequest` below is what actually renames it.
         let _ = (billing_email, billing_contact_name, settings, slug);
     }
 
     /// `mokosh_types::tenants::OrganizationProfileRequest`, for
-    /// `ORGANIZATION_PATH` (MAPPS-886).
+    /// `ORGANIZATION_PATH`.
     #[allow(dead_code)]
     fn organization_profile_request_fields_are_all_considered(
         req: mokosh_types::tenants::OrganizationProfileRequest,
@@ -10246,7 +10245,7 @@ mod tests {
         // and lifecycle belong to the super-admin list (`admin.rs`), the
         // billing contact to the billing surfaces, and the paint keys below
         // (`secondary_color` and the rest) are unread by this form; their
-        // editor is the branding page (MAPPS-619). `logo_mime` is the
+        // editor is the branding page. `logo_mime` is the
         // upload's half of the document, never this form's.
         let _ = (
             id,
@@ -10263,7 +10262,7 @@ mod tests {
             secondary_color,
             company_name,
             portal_domain,
-            // MAPPS-619 paint keys. Their editor is the branding page, not
+            // Per-surface paint keys. Their editor is the branding page, not
             // this form, and `favicon_mime` / `background_mime` are the
             // upload's half of the document for the same reason `logo_mime`
             // above is.
@@ -10273,7 +10272,7 @@ mod tests {
             background_mime,
             display_name,
             // The deprecated alias of `secondary_color` the settings endpoint
-            // still writes (PMS-703 F18); nothing here reads or sends it.
+            // still writes; nothing here reads or sends it.
             accent_color,
         );
     }
@@ -10574,8 +10573,8 @@ mod tests {
         };
     }
 
-    /// MAPPS-1039: named, unresolved and not-set for the RMM connection
-    /// column, fed by the server-sent `rmm_connection_name` (PMS-1479).
+    /// Named, unresolved and not-set for the RMM connection
+    /// column, fed by the server-sent `rmm_connection_name`.
     #[test]
     fn rmm_connection_label_covers_named_unresolved_and_not_set() {
         let id = Uuid::new_v4();
@@ -10596,8 +10595,8 @@ mod tests {
         );
     }
 
-    /// MAPPS-1039: named, unresolved and not-set for the category Parent
-    /// column, fed by the server-sent `parent_name` (PMS-1479); a `Some`
+    /// Named, unresolved and not-set for the category Parent
+    /// column, fed by the server-sent `parent_name`; a `Some`
     /// `parent_id` with no name is "Unknown" with a tooltip, never the empty
     /// cell the old by-hand join produced on a miss.
     #[test]
@@ -10803,9 +10802,9 @@ mod mapps979_per_group_advanced_tests {
     }
 }
 
-/// MAPPS-1120: the Integrations group reads as labelled sections, and no tile
+/// The Integrations group reads as labelled sections, and no tile
 /// carries its own group's name.
-/// MAPPS-1233: the lookup-editor and RMM findings from the specification pass.
+/// The lookup-editor and RMM findings from the specification pass.
 #[cfg(test)]
 mod mapps1233_tests {
     use super::{
@@ -11088,7 +11087,7 @@ mod mapps1120_settings_section_tests {
     ///
     /// "Email" and "Google sign-in client" read as this organization's
     /// settings; both are the deployment operator's and effective for every
-    /// tenant (PMS-1280, PMS-1430). That is the one thing a heading alone
+    /// tenant. That is the one thing a heading alone
     /// cannot carry.
     #[test]
     fn the_deployment_section_carries_its_scope_note() {
@@ -11101,7 +11100,7 @@ mod mapps1120_settings_section_tests {
     }
 }
 
-/// PMS-1350: a non-admin reaches settings, sees their personal settings, and
+/// A non-admin reaches settings, sees their personal settings, and
 /// does not see tenant-wide administrative ones. Visibility is declared
 /// per-surface, so a new personal setting ships by marking its own tile and
 /// nothing in routing changes.
@@ -11216,7 +11215,7 @@ mod pms1350_personal_vs_administrative_tests {
     }
 }
 
-/// MAPPS-1232: the hub, organization, import and scheduling findings from
+/// The hub, organization, import and scheduling findings from
 /// the specification pass.
 #[cfg(test)]
 mod mapps1232_tests {

@@ -8,7 +8,7 @@ use crate::Route;
 
 /// One organisation the signed-in user acts under.
 ///
-/// MAPPS-427: this used to mirror bunyip's `/v1/auth/memberships` response
+/// This used to mirror bunyip's `/v1/auth/memberships` response
 /// field for field. It no longer comes from there, and of the six fields only
 /// these two were ever read: `tenant_id` to match the active org, `tenant_name`
 /// to display it. `tenant_kind`, `role`, `status` and `is_active` existed to
@@ -19,12 +19,12 @@ use crate::Route;
 pub struct MembershipView {
     pub tenant_id: String,
     pub tenant_name: String,
-    /// MAPPS-948: the grant this seat came from, when it came from one.
+    /// The grant this seat came from, when it came from one.
     ///
     /// A third field on a struct whose doc above explains why it carries only
     /// two, so the reason has to be better than "the server sends it": this id
-    /// is the ONLY thing that makes `DELETE /api/v1/my-grants/{id}` callable
-    /// (server PMS-1393 put it on the wire for exactly that), and its presence
+    /// is the ONLY thing that makes `DELETE /api/v1/my-grants/{id}` callable,
+    /// and its presence
     /// is also the answer to whether this seat CAN be left. `None` covers both
     /// a seat the identity holds in its own right and a grant that is already
     /// revoked, which is why the switcher can decide whether to offer Leave
@@ -37,7 +37,7 @@ pub struct MembershipView {
     pub mokosh_bunyip_grant_id: Option<String>,
 }
 
-/// MAPPS-661: whether the identity provider has confirmed, during THIS page
+/// Whether the identity provider has confirmed, during THIS page
 /// lifetime, that the session in the context still exists.
 ///
 /// The persisted bundle is a cache, never an assertion of identity. A tab the
@@ -75,17 +75,17 @@ pub struct AuthContext {
     /// tenant at sign-in and updated on switch. None before sign-in.
     pub active_tenant_id: Option<uuid::Uuid>,
     /// Every organisation the user acts under. One row today: mokosh is
-    /// single-tenant-per-user (PMS-447) and the switcher itself lives in
+    /// single-tenant-per-user and the switcher itself lives in
     /// bunyip's hub. Empty before sign-in, and empty when the load failed.
     pub memberships: Vec<MembershipView>,
-    /// MAPPS-427: whether the org load has been attempted, successful or not.
+    /// Whether the org load has been attempted, successful or not.
     ///
     /// The effect used to re-fire on an empty list, which meant a failure had
     /// to be papered over with a fabricated row or it would retry on every
     /// render. This lets a failure stay a failure: no org name is shown, and
     /// nothing invents one.
     pub memberships_loaded: bool,
-    /// MAPPS-317: false until `/api/v1/auth/me` has reconciled the
+    /// False until `/api/v1/auth/me` has reconciled the
     /// optimistic rehydrate at least once. The AuthGuard's forced-
     /// onboarding redirect reads this so it never fires on the
     /// optimistic window. Without the gate, the chain
@@ -93,7 +93,7 @@ pub struct AuthContext {
     /// effect sees profile_completed=true -> /dashboard bounces a
     /// user clicking Calendar to Dashboard on the first click.
     pub server_loaded: bool,
-    /// MAPPS-661: has the OP confirmed this session in this page lifetime?
+    /// Has the OP confirmed this session in this page lifetime?
     ///
     /// [`Self::is_authenticated`] answers "we hold a token bundle", which a
     /// restored tab answers yes to for a session that ended while it was
@@ -109,7 +109,7 @@ impl AuthContext {
         self.user.is_some()
     }
 
-    /// MAPPS-661: may the signed-in shell render right now?
+    /// May the signed-in shell render right now?
     ///
     /// Holding a bundle is not the same as having a session, so a restored tab
     /// whose access token is spent waits (`is_loading`) for the confirmation
@@ -129,7 +129,7 @@ impl AuthContext {
         self.user.as_ref().is_some_and(|u| u.role == role)
     }
 
-    /// PMS-791 / MAPPS-462: shorthand for "current user has admin
+    /// Shorthand for "current user has admin
     /// privileges" (admin OR super_admin). Mirrors the pattern used by
     /// every existing admin-gated page (audit_log.rs, sla.rs, settings.rs)
     /// that manually walks `.user.as_ref().map(|u| u.role.is_admin())`.
@@ -138,7 +138,7 @@ impl AuthContext {
         self.user.as_ref().is_some_and(|u| u.role.is_admin())
     }
 
-    /// MAPPS-989: shorthand for "current user meets the server's
+    /// Shorthand for "current user meets the server's
     /// `RequireManager` floor" (super_admin, admin, or manager). Use this,
     /// not [`Self::is_admin`], to gate a control whose server route is
     /// `RequireManager` rather than `RequireAdmin`: `is_admin` wrongly
@@ -150,7 +150,7 @@ impl AuthContext {
             .is_some_and(|u| u.role.can_manage_users())
     }
 
-    /// PMS-791 / MAPPS-462: true when the caller's tenant is a
+    /// True when the caller's tenant is a
     /// multi-user org tenant. Empty tenant_kind (older server) reads as
     /// org (fail-open UI; server still gates the actual endpoints).
     // SPEC-4.1.7: an empty kind (or no user) reads as org.
@@ -163,7 +163,7 @@ impl AuthContext {
         matches!(kind, "org" | "")
     }
 
-    /// PMS-791 / MAPPS-462: strict "personal tenant" check; only true
+    /// Strict "personal tenant" check; only true
     /// when tenant_kind is explicitly "personal".
     // SPEC-4.1.8: strict match on "personal".
     pub fn is_personal_tenant(&self) -> bool {
@@ -193,9 +193,9 @@ impl AuthContext {
 
     /// Point the cached organisation name at what the server just stored.
     ///
-    /// MAPPS-571: [`use_active_org_loader`] runs once per session. It sets
+    /// [`use_active_org_loader`] runs once per session. It sets
     /// `memberships_loaded` on its first attempt, deliberately, so a failed load
-    /// stays a failure instead of re-firing forever (MAPPS-427) - but that also
+    /// stays a failure instead of re-firing forever - but that also
     /// means nothing re-reads `tenants.name` after a rename. Both writers of
     /// that column call this so the top bar, the dispatch board heading and the
     /// onboarding screen show the new name without a page reload.
@@ -205,7 +205,7 @@ impl AuthContext {
     /// stored and the form value is only what was typed.
     ///
     /// Updates an existing row and otherwise does nothing, returning whether it
-    /// found one. A rename is not a reason to break MAPPS-427's rule that a
+    /// found one. A rename is not a reason to break the rule that a
     /// failed org load leaves the list empty rather than inventing a row: with no
     /// membership the right thing to display is still no name, not one
     /// reconstructed from a form field. An empty or whitespace name is ignored
@@ -257,7 +257,7 @@ pub fn use_require_auth() -> Signal<AuthContext> {
 
 /// Provide authentication context to the application.
 ///
-/// MAPPS-661: also runs the mount-time session confirmation, because the
+/// Also runs the mount-time session confirmation, because the
 /// context this provides may have been rebuilt from a persisted bundle that
 /// outlived the session it describes. Confirming here rather than from a
 /// polling loop is the point: a tab the browser discarded and re-created must
@@ -278,7 +278,7 @@ pub fn use_auth_provider() -> Signal<AuthContext> {
 /// AND non-empty, the app starts pre-authenticated as that admin user and the
 /// login screen is bypassed. Mirrors the bootstrap pattern from vervain-server.
 ///
-/// MAPPS-338: the gate is now `cfg(all(debug_assertions, feature =
+/// The gate is now `cfg(all(debug_assertions, feature =
 /// "dev_admin_bypass"))` instead of `cfg(debug_assertions)` alone. A
 /// debug WASM that ships to staging or production by accident (CI
 /// mishap, operator-side build) no longer auto-signs the user in as
@@ -304,7 +304,7 @@ fn initial_auth_context() -> AuthContext {
                 theme_base_mode: None,
                 theme_accent_id: None,
                 own_company_id: None,
-                // MAPPS-1238: the field the other literals here set; without
+                // The field the other literals here set; without
                 // it this variant did not compile under the feature.
                 tenant_kind: String::new(),
             }),
@@ -317,7 +317,7 @@ fn initial_auth_context() -> AuthContext {
             // Dev-only ADMIN_EMAIL bypass; the AuthGuard's onboarding
             // gate trusts this synthesized user without a /me round-trip.
             server_loaded: true,
-            // MAPPS-661: this session came from compile-time env, not from a
+            // This session came from compile-time env, not from a
             // persisted bundle, so there is no OP answer to wait for.
             confirmation: SessionConfirmation::Confirmed,
         },
@@ -335,7 +335,7 @@ fn initial_auth_context() -> AuthContext {
         .unwrap_or_default()
 }
 
-/// The user and home-tenant ids an id_token names (MAPPS-1238).
+/// The user and home-tenant ids an id_token names.
 ///
 /// An unparseable `sub`, or a `tenant_id` claim that is present but not a
 /// UUID, is an error carrying the value, as the OIDC callback already treats
@@ -366,7 +366,7 @@ fn identity_from_claims(
 /// stored bundle, the bundle's id_token is malformed, or
 /// sessionStorage is disabled.
 ///
-/// MAPPS-661: the context this builds is [`SessionConfirmation::Unconfirmed`].
+/// The context this builds is [`SessionConfirmation::Unconfirmed`].
 /// The bundle is a cache; nothing here has asked the OP whether the session it
 /// describes still exists, and a tab restored after the session ended would
 /// otherwise render a dashboard that is about to evict the user.
@@ -397,7 +397,7 @@ fn rehydrate_from_storage() -> Option<AuthContext> {
     // there, but the active tenant is left for the memberships load to set
     // rather than seeded as `Some(nil)`.
     let tenant_id = home_tenant.unwrap_or_else(uuid::Uuid::nil);
-    // Role comes from `/api/v1/auth/me` (PMS-158); the id_token carries no
+    // Role comes from `/api/v1/auth/me`; the id_token carries no
     // usable role claim post-cutover, so seed the Technician default and let
     // the post-rehydrate /me fetch reconcile it within a tick.
     let role = crate::modules::auth::UserRole::default();
@@ -405,7 +405,7 @@ fn rehydrate_from_storage() -> Option<AuthContext> {
     // The id_token has no active-tenant claim; seed the active tenant from the
     // home tenant. A tenant switch (or the memberships load) updates it.
     let active_tenant_id = home_tenant;
-    // MAPPS-661: a bundle whose access token is spent (or nearly) is the
+    // A bundle whose access token is spent (or nearly) is the
     // discarded-tab case, and nothing signed-in renders until the confirmation
     // answers.
     // SPEC-4.2.8: spent or near-spent token holds the render.
@@ -433,12 +433,12 @@ fn rehydrate_from_storage() -> Option<AuthContext> {
             // The id_token has no own-company claim; the post-rehydrate
             // /me fetch (use_current_user_loader) fills it in within a tick.
             own_company_id: None,
-            // PMS-791 / MAPPS-462: no tenant_kind claim in the id_token
+            // No tenant_kind claim in the id_token
             // either; the post-rehydrate /me fetch fills it. Default
             // empty; is_org_tenant() treats "" as org (fail-open).
             tenant_kind: String::new(),
         }),
-        // MAPPS-661: the app's existing loading state IS the render gate.
+        // The app's existing loading state IS the render gate.
         // `AuthGuard` shows it before it reads `is_authenticated`, so a
         // restored tab with a spent token waits for the answer instead of
         // presenting a shell it has not confirmed.
@@ -452,16 +452,16 @@ fn rehydrate_from_storage() -> Option<AuthContext> {
         // membership list (it can drift independently of the token).
         memberships: Vec::new(),
         memberships_loaded: false,
-        // MAPPS-317: false until the post-rehydrate /me fetch lands.
+        // False until the post-rehydrate /me fetch lands.
         // AuthGuard's onboarding gate trusts this flag; see lib.rs.
         server_loaded: false,
-        // MAPPS-661: a bundle, not a session. `confirm_restored_session`
+        // A bundle, not a session. `confirm_restored_session`
         // resolves it at mount.
         confirmation: SessionConfirmation::Unconfirmed,
     })
 }
 
-/// MAPPS-368: rehydrate a standalone (non-OIDC) session persisted by the login
+/// Rehydrate a standalone (non-OIDC) session persisted by the login
 /// form. Unlike [`rehydrate_from_storage`] there is no id_token to rebuild the
 /// user from, so the stored `CurrentUser` is used directly; the post-boot `/me`
 /// loader reconciles it within a tick. Returns `None` when no standalone
@@ -472,7 +472,7 @@ fn rehydrate_standalone() -> Option<AuthContext> {
     // SPEC-4.2.7: the stored user is used unchanged; no OIDC tokens.
     let stored = load_standalone()?;
     let active_tenant_id = Some(stored.user.tenant_id);
-    // MAPPS-661: same gate as the OIDC path above, for the same reason.
+    // Same gate as the OIDC path above, for the same reason.
     // SPEC-4.2.8: same render gate as the OIDC path.
     let awaiting_confirmation = confirmation_gates_render(stored.expires_at, chrono::Utc::now());
     // SPEC-4.2.6: the fetch layer gets the stored bearer.
@@ -488,12 +488,12 @@ fn rehydrate_standalone() -> Option<AuthContext> {
         memberships_loaded: false,
         // /me reconciles the authoritative user on the next tick.
         server_loaded: false,
-        // MAPPS-661: a persisted session is a cache here too.
+        // A persisted session is a cache here too.
         confirmation: SessionConfirmation::Unconfirmed,
     })
 }
 
-/// MAPPS-661: seconds of remaining access-token life below which a restored
+/// Seconds of remaining access-token life below which a restored
 /// session has to be confirmed before anything signed-in renders.
 ///
 /// Mirrors the fetch layer's renewal window deliberately: inside it the very
@@ -515,7 +515,7 @@ fn confirmation_gates_render(
     expires_at - now <= chrono::Duration::seconds(CONFIRMATION_WINDOW_SECS)
 }
 
-/// MAPPS-661: ask the identity provider, once and at mount, whether the
+/// Ask the identity provider, once and at mount, whether the
 /// session rebuilt from the persisted bundle still exists.
 ///
 /// Runs from [`use_auth_provider`], so it starts with the app rather than on a
@@ -529,11 +529,11 @@ fn confirmation_gates_render(
 ///   question, and the OP refusing it (`invalid_grant`) is the authoritative
 ///   "this session is over". It goes through
 ///   [`crate::hooks::fetch::api::renew_access_token`], the same single flight
-///   the request path uses (MAPPS-435), so a confirmation that coincides with
+///   the request path uses, so a confirmation that coincides with
 ///   a page fetch shares one flight instead of racing it into the OP's
 ///   refresh-token reuse detection. [`refresh_user_from_me`] runs right after
 ///   that renewal resolves, tied to the renewal this call just performed or
-///   joined (MAPPS-841): [`use_current_user_loader`]'s own `/me` fetch fires
+///   joined: [`use_current_user_loader`]'s own `/me` fetch fires
 ///   at mount off `is_authenticated`, not off this renewal, so it can land
 ///   before the rotation does and reconcile the cache against the session as
 ///   it stood before the renewal that was actually confirmed here - which is
@@ -576,7 +576,7 @@ async fn confirm_restored_session(auth: &mut Signal<AuthContext>) {
                 mirror_rotated_bundle(auth);
             }
             mark_session_confirmed(auth);
-            // MAPPS-841: reconcile the cache against the renewal that just
+            // Reconcile the cache against the renewal that just
             // ran, rather than leaving it to whichever `/me` fetch happens to
             // land next.
             refresh_user_from_me(auth).await;
@@ -589,7 +589,7 @@ async fn confirm_restored_session(auth: &mut Signal<AuthContext>) {
                 end_oidc_session(auth, &e);
             }
         }
-        // Same policy as the loops (MAPPS-645): a network-shaped failure is not
+        // Same policy as the loops: a network-shaped failure is not
         // evidence the session ended, and signing the user out over a blip is
         // worse than the one 401 that follows.
         // SPEC-4.3.8: any other failure keeps the session and logs.
@@ -623,7 +623,7 @@ fn release_render_gate(auth: &mut Signal<AuthContext>, cause: &str) {
 /// Copy the freshly rotated bundle out of the session store and into the
 /// context, so the context's copy does not age out behind the store.
 ///
-/// The store is the source of truth: the renewal wrote there first (MAPPS-435),
+/// The store is the source of truth: the renewal wrote there first,
 /// and replaying the superseded copy the context still holds is what the OP's
 /// reuse detection answers by killing the grant.
 ///
@@ -658,9 +658,9 @@ fn mirror_rotated_bundle(auth: &mut Signal<AuthContext>) {
 /// or a page reload that rehydrates from sessionStorage). Cheap GET,
 /// runs at most a few times per session. Mount once at the app root.
 ///
-/// MAPPS-497 item 3: this hook used to hit bunyip's endpoint and fall
+/// This hook used to hit bunyip's endpoint and fall
 /// back to a synthetic single-tenant row when bunyip was unreachable.
-/// Phase 2 (MAPPS-491) landed a mokosh-side `/api/v1/auth/memberships`
+/// Phase 2 landed a mokosh-side `/api/v1/auth/memberships`
 /// that returns the real multi-tenant list from `tenant_memberships`,
 /// which is now the canonical source. The bunyip call + the synthetic
 /// fallback are gone; a failed fetch leaves `memberships` empty, which
@@ -684,7 +684,7 @@ pub fn use_memberships_loader() {
         spawn(async move {
             #[cfg(feature = "web")]
             {
-                // MAPPS-491: primary source is mokosh's own multi-tenant list.
+                // Primary source is mokosh's own multi-tenant list.
                 // A populated response wins outright.
                 match crate::hooks::fetch::api::get_authed_typed::<Vec<MembershipView>>(
                     "/auth/memberships",
@@ -712,14 +712,14 @@ pub fn use_memberships_loader() {
                         );
                     }
                 }
-                // MAPPS-427 recurrence guard: the org name must come from
+                // Recurrence guard: the org name must come from
                 // mokosh's own tenant row, not the OIDC issuer's
                 // `/v1/auth/memberships` (which 401s for this SPA's token by
-                // design, BUNYIP-252) and not from a fabricated fallback (the
+                // design) and not from a fabricated fallback (the
                 // synthesised row this hook used to seed was displaying the
                 // user's email address as an organisation name). Reading
                 // `/tenants/current` here uses the exact column client-facing
-                // emails compose from (MAPPS-541), so the top bar, the board
+                // emails compose from, so the top bar, the board
                 // view and the message a client receives cannot disagree.
                 #[derive(serde::Deserialize)]
                 struct TenantView {
@@ -732,7 +732,7 @@ pub fn use_memberships_loader() {
                 match crate::hooks::fetch::api::get_authed::<TenantView>("/tenants/current").await {
                     // SPEC-4.6.11: a named tenant becomes the single membership row.
                     Ok(t) if !t.name.trim().is_empty() => {
-                        // MAPPS-1238: a row with an id that is not a UUID used
+                        // A row with an id that is not a UUID used
                         // to be stored while the active tenant silently kept
                         // its old value. Refuse it, with the id, like the
                         // other failures below.
@@ -798,13 +798,13 @@ pub fn use_active_org_loader() {
 /// transient failure keeps the session and retries; see
 /// [`renewal_is_unrecoverable`].
 ///
-/// MAPPS-435: this loop is no longer the only thing standing between a
+/// This loop is no longer the only thing standing between a
 /// spent token and a request. The renewal it drives lives in
 /// [`crate::hooks::fetch::api::renew_access_token`], which the request
 /// path also calls, because a tab the browser discarded and re-created
 /// mounts its pages before any loop has ticked.
 ///
-/// MAPPS-645: nor is the 30-second cadence the only thing that drives it. A
+/// Nor is the 30-second cadence the only thing that drives it. A
 /// tab coming back to the foreground evaluates immediately, because that is
 /// the moment its pages re-fetch and the moment the token is most likely to
 /// have expired while nobody was looking.
@@ -821,7 +821,7 @@ pub fn use_token_refresh() {
         crate::platform::dom::watch_visibility();
         loop {
             oidc_refresh_tick(&mut auth).await;
-            // MAPPS-435: the sleep is LAST. Sleeping first meant a tab the
+            // The sleep is LAST. Sleeping first meant a tab the
             // browser had discarded and re-created ran on whatever
             // sessionStorage held for the first 30 seconds, however dead, and
             // every page that mounted in that window 401'd.
@@ -837,7 +837,7 @@ pub fn use_token_refresh() {
 const POLL_INTERVAL_MS: u32 = 30_000;
 
 /// Wait for the next scheduled tick, or for the app to come back to the
-/// foreground, whichever happens first (MAPPS-645).
+/// foreground, whichever happens first.
 ///
 /// A suspended tab used to wake, fire the requests its pages mount with
 /// against a token that had expired while it slept, and sit on whatever error
@@ -856,8 +856,8 @@ async fn sleep_or_wake(ms: u32) {
 ///
 /// [`crate::hooks::fetch::api::renew_access_token`] answers
 /// `Result<(), String>`, so the classification reads the message that layer
-/// produced. Anything unrecognised counts as transient on purpose: since
-/// MAPPS-645 a tick fires the instant a tab is foregrounded, which is exactly
+/// produced. Anything unrecognised counts as transient on purpose: a tick
+/// fires the instant a tab is foregrounded, which is exactly
 /// when the network is least likely to be back, and signing a user out over a
 /// blip is worse than the one 401 that follows. Nothing is stranded by being
 /// wrong in that direction - a request that then 401s runs
@@ -900,7 +900,7 @@ fn end_oidc_session(auth: &mut Signal<AuthContext>, cause: &str) {
         let mut a = auth.write();
         a.user = None;
         a.tokens = None;
-        // MAPPS-661: the answer came back, and it was no. Release the render
+        // The answer came back, and it was no. Release the render
         // gate with it so the mount path lands on the signed-out state rather
         // than on a loading screen nothing will ever clear.
         a.confirmation = SessionConfirmation::Ended;
@@ -919,7 +919,7 @@ fn end_standalone_session(auth: &mut Signal<AuthContext>, cause: &str) {
         let mut a = auth.write();
         a.user = None;
         a.tokens = None;
-        // MAPPS-661: see the note on [`end_oidc_session`].
+        // See the note on [`end_oidc_session`].
         a.confirmation = SessionConfirmation::Ended;
         a.is_loading = false;
     }
@@ -931,10 +931,10 @@ fn end_standalone_session(auth: &mut Signal<AuthContext>, cause: &str) {
 /// One evaluation of the OIDC refresh window. Returns without renewing when
 /// there is no persisted OIDC session or the access token is still comfortably
 /// valid. A session already past expiry with no refresh token left to spend is
-/// ended here rather than renewed (MAPPS-645).
+/// ended here rather than renewed.
 async fn oidc_refresh_tick(auth: &mut Signal<AuthContext>) {
     // The persisted bundle is the source of truth, not the context's copy: a
-    // renewal on the request path (MAPPS-435) rotates the refresh token in
+    // renewal on the request path rotates the refresh token in
     // sessionStorage, and replaying the superseded copy the context still
     // holds is what the OP's reuse detection answers by killing the grant.
     let stored = match crate::modules::oidc::storage::load_auth() {
@@ -949,7 +949,7 @@ async fn oidc_refresh_tick(auth: &mut Signal<AuthContext>) {
         return;
     }
 
-    // MAPPS-645: nothing to renew with. While the access token is still good
+    // Nothing to renew with. While the access token is still good
     // there is nothing to do; once it is spent the session cannot come back,
     // so end it here rather than leave the user on a page whose every request
     // 401s until something else notices.
@@ -962,14 +962,14 @@ async fn oidc_refresh_tick(auth: &mut Signal<AuthContext>) {
     }
 
     // Renewal itself lives in the fetch layer so a tick and a request-time
-    // renewal that coincide share one flight (MAPPS-435).
+    // renewal that coincide share one flight.
     // SPEC-4.4.6: success mirrors, confirms and reconciles /me.
     match crate::hooks::fetch::api::renew_access_token().await {
         Ok(()) => {
             // Mirror the rotated bundle into the context so its copy does not
             // age out behind sessionStorage.
             mirror_rotated_bundle(auth);
-            // MAPPS-661: the OP honoured the grant, so the session it belongs
+            // The OP honoured the grant, so the session it belongs
             // to exists. That is the confirmation, independently of whether
             // the /me below lands.
             mark_session_confirmed(auth);
@@ -986,7 +986,7 @@ async fn oidc_refresh_tick(auth: &mut Signal<AuthContext>) {
         }
         // SPEC-4.4.7: dead grant signs out; anything else is logged and retried next tick.
         Err(e) if renewal_is_unrecoverable(&e) => end_oidc_session(auth, &e),
-        // MAPPS-645: a wake-triggered tick runs the moment the tab is
+        // A wake-triggered tick runs the moment the tab is
         // foregrounded, which is where a network-shaped failure is most
         // likely and least meaningful. Keep the session; the next tick (or
         // the 401 handler, which ends the session itself) decides.
@@ -996,21 +996,21 @@ async fn oidc_refresh_tick(auth: &mut Signal<AuthContext>) {
     }
 }
 
-/// MAPPS-374: silent refresh for STANDALONE (non-OIDC) sessions - the mirror of
+/// Silent refresh for STANDALONE (non-OIDC) sessions - the mirror of
 /// [`use_token_refresh`] for the legacy mokosh-server email+password path.
 /// Standalone sessions live in sessionStorage under `STANDALONE_KEY` with
 /// `AuthContext.tokens = None`, so the OIDC loop above skips them (its snapshot
 /// short-circuits on `tokens = None`). Without this loop the ~1h standalone
 /// access token simply expired and the next 401 dropped the user to /login
-/// (MAPPS-368). Mounted once at the app root alongside [`use_token_refresh`].
+/// Mounted once at the app root alongside [`use_token_refresh`].
 ///
 /// Each tick reloads the persisted session (so a login or logout in this tab is
 /// picked up) and, once the access token is within 60s of expiry, rotates it via
 /// `POST /api/v1/auth/refresh`, persisting the new tokens back to sessionStorage
 /// and the fetch access-token holder. A refusal that says the grant is dead
 /// clears the session and sends the browser to /login, matching the OIDC error
-/// branch and the MAPPS-368 standalone-401 clear; a transient failure keeps the
-/// session and retries (MAPPS-645).
+/// branch and the standalone-401 clear; a transient failure keeps the
+/// session and retries.
 pub fn use_standalone_token_refresh() {
     let mut auth = use_auth();
     // SPEC-4.4.1: evaluate first, wait last.
@@ -1019,7 +1019,7 @@ pub fn use_standalone_token_refresh() {
         crate::platform::dom::watch_visibility();
         loop {
             standalone_refresh_tick(&mut auth).await;
-            // MAPPS-435: sleep LAST, for the reason given on the OIDC loop.
+            // Sleep LAST, for the reason given on the OIDC loop.
             #[cfg(feature = "app")]
             sleep_or_wake(POLL_INTERVAL_MS).await;
         }
@@ -1046,7 +1046,7 @@ async fn standalone_refresh_tick(auth: &mut Signal<AuthContext>) {
         return;
     }
 
-    // MAPPS-645: a standalone session with no refresh token cannot be renewed.
+    // A standalone session with no refresh token cannot be renewed.
     // Same policy as the OIDC tick above: nothing to do while the access token
     // is still good, sign out once it is spent.
     // SPEC-4.4.8: same no-refresh-token rule as the OIDC tick.
@@ -1060,22 +1060,22 @@ async fn standalone_refresh_tick(auth: &mut Signal<AuthContext>) {
         return;
     }
 
-    // Shared single-flight renewal (MAPPS-435); it persists the rotated
+    // Shared single-flight renewal; it persists the rotated
     // session and swaps the fetch layer's bearer.
     match crate::hooks::fetch::api::renew_access_token().await {
-        // MAPPS-661: the server honoured the refresh token, so the session
+        // The server honoured the refresh token, so the session
         // behind it exists.
         // SPEC-4.4.8: confirm on success, sign out on a dead grant, else log and retry.
         Ok(()) => mark_session_confirmed(auth),
         Err(e) if renewal_is_unrecoverable(&e) => end_standalone_session(auth, &e),
-        // MAPPS-645: transient, for the reason given on the OIDC tick.
+        // Transient, for the reason given on the OIDC tick.
         Err(e) => {
             tracing::warn!("standalone token refresh failed transiently; keeping the session: {e}");
         }
     }
 }
 
-/// MAPPS-355: proactive auth heartbeat. Mount once at the app root
+/// Proactive auth heartbeat. Mount once at the app root
 /// (alongside [`use_token_refresh`]). Every 30 seconds while the user is
 /// signed in AND the tab is visible AND the account is not already flagged
 /// deleted, fires an authed `GET /api/v1/auth/me`. On a 410 response the
@@ -1098,7 +1098,7 @@ async fn standalone_refresh_tick(auth: &mut Signal<AuthContext>) {
 /// - `document.visibilityState == 'hidden'` (backgrounded tab),
 /// - `ACCOUNT_DELETED` is already set (overlay is up, no point poking).
 ///
-/// MAPPS-645: a tab returning to the foreground fires the beat immediately
+/// A tab returning to the foreground fires the beat immediately
 /// rather than waiting out the sleep it was in the middle of. That request
 /// goes through `get_authed_typed`, so it renews a spent bearer on the way
 /// out and the generation bump re-drives every mounted resource with it.
@@ -1108,7 +1108,7 @@ pub fn use_auth_heartbeat() {
         crate::platform::dom::watch_visibility();
         loop {
             heartbeat_tick().await;
-            // MAPPS-435: sleep LAST, for the reason given on the OIDC loop.
+            // Sleep LAST, for the reason given on the OIDC loop.
             #[cfg(feature = "app")]
             sleep_or_wake(POLL_INTERVAL_MS).await;
         }
@@ -1131,9 +1131,9 @@ async fn heartbeat_tick() {
             return;
         }
         // SPEC-4.7.2: the response body is unused; the fetch layer owns 401 and 410.
-        // The fetch layer handles the 410 case (flips ACCOUNT_DELETED) and,
-        // since MAPPS-435, the 401 case (renew, else clear the session and
-        // redirect). MAPPS-1238: anything else used to vanish; it is logged
+        // The fetch layer handles the 410 case (flips ACCOUNT_DELETED) and
+        // the 401 case (renew, else clear the session and
+        // redirect). Anything else used to vanish; it is logged
         // here, a network error at debug because an offline tab hits it every
         // tick and the reachability monitor already says so.
         if let Err(e) =
@@ -1144,7 +1144,7 @@ async fn heartbeat_tick() {
     }
 }
 
-/// How a failed heartbeat reaches the log (MAPPS-1238). A 401 or 410 is
+/// How a failed heartbeat reaches the log. A 401 or 410 is
 /// already acted on by the fetch layer, so it is not repeated here.
 #[cfg(feature = "app")]
 fn log_heartbeat_failure(e: &crate::hooks::fetch::api::ApiError) {
@@ -1182,16 +1182,15 @@ fn tab_is_hidden() -> bool {
 /// session, so the route guard would land them there on the next render
 /// regardless. In a browser the hard navigation is still worth doing: it
 /// reloads the document and drops every other piece of in-memory state
-/// with it. MAPPS-504: a desktop window has no document to replace, and
+/// with it. A desktop window has no document to replace, and
 /// the cleared context is what moves it.
 fn redirect_to_login() {
     // SPEC-4.5.3: browser builds hard-navigate; other builds rely on the cleared context.
-    // `/client/login` is the MAPPS-518 tenant URL. Since MAPPS-520 the
+    // `/client/login` is the tenant URL. The
     // router's `/login` is the unified page for both personas and
     // `/client/login` is a legacy stub (`ClientLoginLegacy`) that forwards
     // there; it is kept here so this matches the fetch layer's own sign-out
-    // redirect (MAPPS-1238 corrected this comment, which called `/login` the
-    // platform-admin page).
+    // redirect.
     #[cfg(target_arch = "wasm32")]
     if let Err(e) = crate::platform::location::set_href("/client/login") {
         tracing::warn!("redirect to /client/login after sign-out failed: {e}");
@@ -1219,11 +1218,11 @@ struct MeBody {
     profile_completed: bool,
     #[serde(default)]
     date_format_string: Option<String>,
-    // PMS-413: the tenant's own-company id, used to attribute a
+    // The tenant's own-company id, used to attribute a
     // General / overhead time entry. `None` on a pre-backfill tenant.
     #[serde(default)]
     own_company_id: Option<uuid::Uuid>,
-    // PMS-791 / MAPPS-462: owning tenant's `kind` column
+    // Owning tenant's `kind` column
     // ("org" | "personal"). Empty string on older server responses
     // that predate the field; AuthState::is_org_tenant() treats
     // empty as org (fail-open UI).
@@ -1235,18 +1234,18 @@ fn default_true_me() -> bool {
     true
 }
 
-/// Reconcile `user` against a `/api/v1/auth/me` response: MAPPS-841's fix
-/// point. Pulled out of [`refresh_user_from_me`] as a pure function so the
+/// Reconcile `user` against a `/api/v1/auth/me` response. Pulled out of
+/// [`refresh_user_from_me`] as a pure function so the
 /// reconcile itself - the part that must match the renewal that actually
 /// produced `me`, not some other one - is testable without a network layer.
 ///
 /// The role is sourced from the API on purpose. The OIDC id_token cannot be
 /// trusted for the *mokosh* role: bunyip mints its own `bunyip_role`
 /// (`subscriber` / `admin`), and the mapping to a mokosh role (`admin` ->
-/// `super_admin`, etc.) is applied server-side (PMS-172). `/api/v1/auth/me`
+/// `super_admin`, etc.) is applied server-side. `/api/v1/auth/me`
 /// returns the already-translated role, so it is the single source of truth
 /// here. An unrecognized value is handled explicitly (warn + keep the current
-/// role) rather than silently coerced to the Technician default (PMS-158).
+/// role) rather than silently coerced to the Technician default.
 fn apply_me_response(user: &mut CurrentUser, me: MeBody) {
     // SPEC-4.6.3: id changes only when it parses.
     if let Ok(id) = me.id.parse::<uuid::Uuid>() {
@@ -1269,7 +1268,7 @@ fn apply_me_response(user: &mut CurrentUser, me: MeBody) {
     user.profile_completed = me.profile_completed;
     user.date_format_string = me.date_format_string;
     user.own_company_id = me.own_company_id;
-    // PMS-791 / MAPPS-462: reconcile tenant_kind from /me so Teams nav
+    // Reconcile tenant_kind from /me so Teams nav
     // visibility flips off within a tick on personal tenants.
     user.tenant_kind = me.tenant_kind;
 }
@@ -1280,9 +1279,9 @@ fn apply_me_response(user: &mut CurrentUser, me: MeBody) {
 /// The role is sourced from the API on purpose. The OIDC id_token cannot
 /// be trusted for the *mokosh* role: bunyip mints its own `bunyip_role`
 /// (`subscriber` / `admin`), and the mapping to a mokosh role
-/// (`admin` -> `super_admin`, etc.) is applied server-side (PMS-172). So
+/// (`admin` -> `super_admin`, etc.) is applied server-side. So
 /// the id_token claim the SPA used to parse is absent and the user falls
-/// back to the Technician default (PMS-158). `/api/v1/auth/me` returns the
+/// back to the Technician default. `/api/v1/auth/me` returns the
 /// already-translated role, so it is the single source of truth here.
 ///
 /// Best-effort: on error we leave the cached user as-is.
@@ -1290,7 +1289,7 @@ async fn refresh_user_from_me(auth: &mut Signal<AuthContext>) {
     // SPEC-4.6.5: a standalone 401 ends the session here; an OIDC 401 is the fetch layer's.
     let me = match crate::hooks::fetch::api::get_authed_typed::<MeBody>("/auth/me").await {
         Ok(m) => m,
-        // MAPPS-368: a 401 with no refreshable token is an expired standalone
+        // A 401 with no refreshable token is an expired standalone
         // session. The OIDC path renews via its refresh hook and keeps
         // `tokens = Some`, so its 401s are handled there, not here. Standalone
         // has no refresh, so clear the session and drop to unauthenticated;
@@ -1301,7 +1300,7 @@ async fn refresh_user_from_me(auth: &mut Signal<AuthContext>) {
             if standalone_session {
                 crate::modules::oidc::storage::clear_auth();
                 crate::hooks::fetch::api::set_access_token(None);
-                // MAPPS-661: the session is over, and this ran at mount as
+                // The session is over, and this ran at mount as
                 // readily as from a loop tick. `default()` is the signed-out
                 // context, so `is_loading` goes false with it and AuthGuard
                 // routes to the login screen rather than holding the loading
@@ -1315,7 +1314,7 @@ async fn refresh_user_from_me(auth: &mut Signal<AuthContext>) {
             return;
         }
         Err(e) => {
-            // MAPPS-661: not an answer, so the confirmation state is left
+            // Not an answer, so the confirmation state is left
             // alone; a restored context stays Unconfirmed and the loops (or
             // the next 401) decide. The render gate is released here because
             // one failed /me must not strand a live session on a spinner.
@@ -1330,19 +1329,19 @@ async fn refresh_user_from_me(auth: &mut Signal<AuthContext>) {
     if let Some(u) = a.user.as_mut() {
         apply_me_response(u, me);
     }
-    // MAPPS-317: flip the gate so AuthGuard's onboarding-redirect
+    // Flip the gate so AuthGuard's onboarding-redirect
     // check now trusts profile_completed. Must run AFTER the user
     // mutate above so any AuthGuard re-render that observes
     // server_loaded=true also sees the reconciled profile flag.
     a.server_loaded = true;
-    // MAPPS-661: a 200 from /me is the OP-backed answer that this session
+    // A 200 from /me is the OP-backed answer that this session
     // exists (mokosh-server verifies the `at+jwt` before it replies), so it is
     // what confirms a context rebuilt from the persisted bundle. This is the
     // confirmation for a mount whose access token was still comfortably
     // valid; the spent-token case is renewed by `confirm_restored_session`.
     a.confirmation = SessionConfirmation::Confirmed;
     a.is_loading = false;
-    // MAPPS-427: force the org loader to run again now that /me has confirmed
+    // Force the org loader to run again now that /me has confirmed
     // the session. Clearing the flag rather than the list, because the effect
     // keys off the flag: an empty list is a legitimate outcome (the load
     // failed), not a signal to retry on every render.
@@ -1355,9 +1354,9 @@ async fn refresh_user_from_me(auth: &mut Signal<AuthContext>) {
 /// mokosh-server `/api/v1/auth/me` so the displayed role (and name /
 /// avatar) is correct immediately, not only after the first token
 /// refresh. Sources the role from the API for the reasons in
-/// [`refresh_user_from_me`] (PMS-158). Mount once near the app root.
+/// [`refresh_user_from_me`]. Mount once near the app root.
 ///
-/// MAPPS-661: this is also the confirmation for a restored tab whose access
+/// This is also the confirmation for a restored tab whose access
 /// token is still comfortably inside its lifetime. It fires at mount, its
 /// bearer is renewed on the way out by the fetch layer's single flight if it
 /// turns out to be spent, and [`refresh_user_from_me`] records the answer.
@@ -1386,7 +1385,7 @@ pub fn use_current_user_loader() {
 /// reload, which reruns `initial_auth_context()` and drops the user
 /// onto `/login` if they have no live session.
 ///
-/// MAPPS-504: browser-only by nature. There is no back-forward cache on
+/// Browser-only by nature. There is no back-forward cache on
 /// the desktop because there is no navigation away from the document to
 /// be restored from.
 #[cfg(all(feature = "app", target_arch = "wasm32"))]
@@ -1413,7 +1412,7 @@ pub fn use_bfcache_invalidator() {
             }
         })
             as Box<dyn FnMut(web_sys::Event)>);
-        // MAPPS-1238: without the listener a restored page shows the session
+        // Without the listener a restored page shows the session
         // it was frozen with, so a failed install is logged.
         if let Err(e) =
             win.add_event_listener_with_callback("pageshow", handler.as_ref().unchecked_ref())
@@ -1429,7 +1428,7 @@ pub fn use_bfcache_invalidator() {
 #[cfg(any(not(feature = "app"), not(target_arch = "wasm32")))]
 pub fn use_bfcache_invalidator() {}
 
-/// MAPPS-504: watch [`crate::hooks::fetch::SESSION_ENDED`] and clear the
+/// Watch [`crate::hooks::fetch::SESSION_ENDED`] and clear the
 /// auth context when the fetch layer ends a session from outside the
 /// component tree.
 ///
@@ -1453,7 +1452,7 @@ pub fn use_session_end_watch() {
             let mut a = auth.write();
             a.user = None;
             a.tokens = None;
-            // MAPPS-661: the fetch layer ended the session, which is an
+            // The fetch layer ended the session, which is an
             // answer. Release the render gate with it so a restored window
             // cannot sit on the loading state instead of the login screen.
             a.confirmation = SessionConfirmation::Ended;
@@ -1469,7 +1468,7 @@ pub fn use_session_end_watch() {
 #[cfg(any(not(feature = "app"), target_arch = "wasm32"))]
 pub fn use_session_end_watch() {}
 
-/// MAPPS-1238: identity parsing, the silent failure paths and the comments
+/// Identity parsing, the silent failure paths and the comments
 /// that disagreed with the router.
 #[cfg(test)]
 mod mapps_1238_tests {
@@ -1589,11 +1588,11 @@ mod tests {
             .expect("this file has a test module")
     }
 
-    /// MAPPS-427 recurrence guard.
+    /// Recurrence guard.
     ///
     /// The org name must come from mokosh's own tenant row. It used to come
     /// from bunyip's `/v1/auth/memberships`, which answers 401 for this SPA's
-    /// token by design (BUNYIP-252 enforces `aud == OIDC_RS_AUDIENCE`), and the
+    /// token by design, and the
     /// failure path then displayed the user's email address as an organisation
     /// name. A source scan rather than a behavioural test because the loader is
     /// an effect that needs a browser; what is being pinned is which endpoint it
@@ -1612,7 +1611,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-571: a context holding one membership, the shape the loader
+    /// A context holding one membership, the shape the loader
     /// produces on a successful read.
     fn with_org(name: &str) -> (super::AuthContext, uuid::Uuid) {
         let id = uuid::Uuid::from_u128(0x0dd1);
@@ -1638,7 +1637,7 @@ mod tests {
 
     #[test]
     fn a_rename_with_no_membership_does_not_invent_one() {
-        // MAPPS-427 leaves the list empty when the org load failed, on purpose:
+        // Leaves the list empty when the org load failed, on purpose:
         // no name beats a wrong one. A rename must not be the back door that
         // reintroduces a fabricated row, because the name it would carry comes
         // from a form field rather than from the row the server holds.
@@ -1691,8 +1690,8 @@ mod tests {
         assert_eq!(ctx.active_org_name(), Some("Niceguy IT"));
     }
 
-    /// MAPPS-571 recurrence guard, in the same shape as the MAPPS-427 one
-    /// above: both writers of `tenants.name` live in pages that need a browser,
+    /// Recurrence guard, in the same shape as the one above: both writers
+    /// of `tenants.name` live in pages that need a browser,
     /// so what is pinned here is the thing this file owns.
     #[test]
     // SPEC-4.6.14: the loaded flag is cleared in exactly one place.
@@ -1707,7 +1706,7 @@ mod tests {
         // A second site would almost certainly be a rename trying to refresh
         // itself by making the effect fire again, which spends a round-trip on
         // a value the PUT response already carried and re-opens the
-        // retry-on-failure behaviour MAPPS-427 closed.
+        // retry-on-failure behaviour the earlier fix closed.
         assert_eq!(
             src.matches("memberships_loaded = false").count(),
             1,
@@ -1715,7 +1714,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-435 recurrence guard.
+    /// Recurrence guard.
     ///
     /// A polling loop that sleeps before it evaluates is useless to the case
     /// that motivated it: a tab the browser discarded and re-created starts
@@ -1742,7 +1741,7 @@ mod tests {
         assert_eq!(loops, 3, "this file runs three polling loops");
     }
 
-    /// MAPPS-645 recurrence guard, the wake half of the one above.
+    /// Recurrence guard, the wake half of the one above.
     ///
     /// Evaluating before the sleep only helps a tab that started over. A tab
     /// the browser suspended and resumed keeps its loops, so it is mid-sleep
@@ -1772,11 +1771,11 @@ mod tests {
         );
     }
 
-    /// MAPPS-645: the wake has to actually cut the sleep short. Racing a
+    /// The wake has to actually cut the sleep short. Racing a
     /// 30-second timer and returning immediately is the whole behaviour; if
     /// the wake future never resolves this test takes 30 seconds instead of
     /// no time at all.
-    // MAPPS-682: tokio is a non-wasm dependency, so this test cannot build for
+    // tokio is a non-wasm dependency, so this test cannot build for
     // the browser target that `just check-web` now lints.
     #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     #[test]
@@ -1803,7 +1802,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-645: a wake fires a tick the instant the tab is foregrounded,
+    /// A wake fires a tick the instant the tab is foregrounded,
     /// which is exactly when the network is least likely to be back. Only a
     /// refusal that says the grant is dead may sign the user out.
     #[test]
@@ -1844,7 +1843,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-661: a context rebuilt from the persisted bundle, as the two
+    /// A context rebuilt from the persisted bundle, as the two
     /// rehydrate paths produce it. `expires_in` is the access token's
     /// remaining life at the moment of the rebuild.
     fn restored(expires_in: chrono::Duration) -> super::AuthContext {
@@ -1878,7 +1877,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-841: build the `/api/v1/auth/me` body a renewal cycle's follow-up
+    /// Build the `/api/v1/auth/me` body a renewal cycle's follow-up
     /// fetch actually returns, so the reconcile step can be exercised against
     /// it directly rather than against whatever the cached user happened to
     /// hold before.
@@ -1898,7 +1897,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-841: the reconcile a renewal cycle drives must land the data
+    /// The reconcile a renewal cycle drives must land the data
     /// from the renewal's own `/me` response onto the cached user, not leave
     /// it holding whatever an unrelated renewal (or none at all) left behind.
     #[test]
@@ -1923,8 +1922,8 @@ mod tests {
         assert_eq!(user.tenant_kind, response.tenant_kind);
     }
 
-    /// MAPPS-841 recurrence guard. An unrecognized role in the response means
-    /// the response was not what it claimed (PMS-158's contract on
+    /// Recurrence guard. An unrecognized role in the response means
+    /// the response was not what it claimed (the API contract on
     /// `/api/v1/auth/me`), so the fix for reconciling against the actual
     /// renewal must not regress into trusting it anyway.
     #[test]
@@ -1937,7 +1936,7 @@ mod tests {
         assert_eq!(user.role, crate::modules::auth::UserRole::Admin);
     }
 
-    /// MAPPS-841 recurrence guard. [`confirm_restored_session`] is the
+    /// Recurrence guard. [`confirm_restored_session`] is the
     /// renewal that runs for a restored tab with a spent token, so the cache
     /// reconcile has to be tied to ITS renewal call directly rather than left
     /// to `use_current_user_loader`'s independently-triggered `/me` fetch,
@@ -1969,8 +1968,8 @@ mod tests {
         );
     }
 
-    /// MAPPS-661 recurrence guard, in the shape of the MAPPS-435 and MAPPS-522
-    /// ones: the persisted bundle is a cache, and a tab the browser unloaded
+    /// Recurrence guard, in the shape of the earlier ones: the persisted
+    /// bundle is a cache, and a tab the browser unloaded
     /// and restored may not present a signed-in shell on the strength of it.
     /// The reported symptom was exactly that - a restored tab showing the
     /// dashboard for a session that had already ended, then evicting the user
@@ -2020,7 +2019,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-661: both rehydrate paths produce the unconfirmed state, and the
+    /// Both rehydrate paths produce the unconfirmed state, and the
     /// state only moves on an OP-backed answer. A source scan because the
     /// rehydrates read the session store and the transitions run inside
     /// futures that need a browser; what is pinned is which sites may decide.
@@ -2046,9 +2045,9 @@ mod tests {
         );
     }
 
-    /// MAPPS-661: the confirmation runs at mount, not on a loop tick, and
-    /// spends the renewal already single-flighted by the fetch layer
-    /// (MAPPS-435) rather than opening a second one against the same refresh
+    /// The confirmation runs at mount, not on a loop tick, and
+    /// spends the renewal already single-flighted by the fetch layer,
+    /// rather than opening a second one against the same refresh
     /// token - which is what the OP's reuse detection answers by killing the
     /// grant.
     #[test]
@@ -2076,7 +2075,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-661: `AuthGuard` is the render site, and its loading branch is
+    /// `AuthGuard` is the render site, and its loading branch is
     /// what holds an unconfirmed restore back. It sits in `src/lib.rs`, so
     /// this pins the two properties that make `is_loading` the gate: the
     /// branch exists, and it is reached BEFORE the authenticated one.

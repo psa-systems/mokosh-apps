@@ -1,5 +1,5 @@
 //! Quote DTOs, mirroring `mokosh-server`'s `modules::quotes::models`
-//! (PMS-671 through PMS-674).
+//! for the sales-quote feature.
 //!
 //! Money fields are `Decimal` and arrive as JSON strings (both sides
 //! enable `rust_decimal`'s serde support), matching `contracts` and
@@ -49,9 +49,8 @@ pub struct QuoteResponse {
     pub currency: Option<String>,
     pub requested_by_id: Option<Uuid>,
     pub sent_at: Option<DateTime<Utc>>,
-    /// PMS-1462 (MAPPS-1031): how, by whom and with what note the quote was
-    /// sent. `None` on a draft and on a pre-PMS-1462 sent row with no
-    /// recorded delivery.
+    /// How, by whom and with what note the quote was sent. `None` on a
+    /// draft and on a legacy sent row with no recorded delivery.
     #[serde(default)]
     pub delivery_method: Option<String>,
     #[serde(default)]

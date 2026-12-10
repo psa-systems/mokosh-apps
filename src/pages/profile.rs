@@ -20,10 +20,10 @@
 //! 3. **Preferences.** Time format, first day of week, and duration
 //!    format. Persisted to `localStorage` via `utils::prefs`; no server
 //!    round-trip. Applies immediately. Theme and accent live in
-//!    Settings > Appearance (MAPPS-259), linked from the card header.
+//!    Settings > Appearance, linked from the card header.
 //!
 //! The cards sit in one `max-w-5xl` column gapped with `space-y-6`, and
-//! each takes its heading from `Card`'s `title` / `subtitle` (MAPPS-966).
+//! each takes its heading from `Card`'s `title` / `subtitle`.
 
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -48,17 +48,17 @@ struct MeResponse {
     title: Option<String>,
     #[serde(default)]
     timezone: String,
-    /// PMS-253: per-user date/time format string. None means "use the
+    /// Per-user date/time format string. None means "use the
     /// browser locale" (the legacy rendering behaviour).
     #[serde(default)]
     date_format_string: Option<String>,
-    /// MAPPS-830: whether mokosh-server's own TOTP second factor is
+    /// Whether mokosh-server's own TOTP second factor is
     /// enrolled. Was decoded and discarded; now feeds [`MfaCard`].
     #[serde(default)]
     mfa_enabled: bool,
 }
 
-/// MAPPS-604: subset of mokosh-server's `ContactMe` the contact-facing
+/// Subset of mokosh-server's `ContactMe` the contact-facing
 /// profile screen reads. Mirrors the shape returned by
 /// `GET /api/v1/contact/auth/me`. Fields not rendered here are dropped
 /// at deserialise time.
@@ -105,7 +105,7 @@ struct UpdateContactMeRequest {
 /// change them. Empty optionals are sent as `None` (no-op on the
 /// server) rather than empty strings.
 ///
-/// PMS-512 / MAPPS-431: `first_name`, `last_name` and `phone` are
+/// `first_name`, `last_name` and `phone` are
 /// deliberately absent from the wire even though the form still binds them
 /// to input signals for display. Bunyip is the identity source of truth for
 /// the names + phone; mokosh keeps them as a read-only cache refreshed on
@@ -121,18 +121,18 @@ struct UpdateMeRequest {
     mobile: Option<String>,
     title: Option<String>,
     timezone: Option<String>,
-    /// PMS-253: send the picked preset back as a non-empty string, or
+    /// Send the picked preset back as a non-empty string, or
     /// `None` to clear the pref and fall back to the browser locale.
     date_format_string: Option<String>,
 }
 
-// ── MFA enrolment (MAPPS-830) ───────────────────────────────────────────────
+// ── MFA enrolment ───────────────────────────────────────────────────────────
 //
 // mokosh-server mounts `POST /me/mfa/setup`, `/me/mfa/enable`,
 // `/me/mfa/disable` (`mokosh-server/src/modules/auth/routes.rs:115-117`)
 // against its own identity plane, independent of the Bunyip hub. This is the
 // standalone-mode path: gated on `!has_issuer()` at the call site in
-// `StaffProfilePage`, mirroring the hub-link gate MAPPS-816 adds. Each wire
+// `StaffProfilePage`, mirroring the account-settings hub-link gate. Each wire
 // shape below is a local mirror rather than `mokosh_types::auth`'s type
 // directly: the server's `MfaSetupResponse` / `MfaEnableResponse` derive only
 // `Serialize` and its `MfaEnableRequest` / `MfaDisableRequest` derive only
@@ -265,11 +265,11 @@ fn timezone_options(current: &str) -> Vec<SelectOption> {
 const PREF_TIME_FORMAT: &str = "mokosh_time_format";
 const PREF_FIRST_DAY: &str = "mokosh_first_day_of_week";
 
-/// MAPPS-604: a contact-plane session sees a different profile body
+/// A contact-plane session sees a different profile body
 /// (fetches `/contact/auth/me`, PUTs the same route, email is
 /// read-only). Staff sessions fall through to the workspace body.
 /// The dispatch happens BEFORE any hook fires (this component owns
-/// none) so MAPPS-602 (hooks-before-return guard) stays green: the
+/// none) so the hooks-before-return guard stays green: the
 /// two bodies live in their own components and each runs its own
 /// hooks unconditionally.
 #[component]
@@ -286,14 +286,14 @@ pub fn ProfilePage() -> Element {
 #[component]
 fn StaffProfilePage() -> Element {
     use_page_title("Profile");
-    // MAPPS-331: keep the actual `/auth/me` failure mode on the resource
+    // Keep the actual `/auth/me` failure mode on the resource
     // (status + server message) instead of collapsing every fault into a
     // bare `None`. The banner below surfaces the real reason so the user
     // can hand a concrete fault back without DevTools digging, and so a
     // future regression is observable from the page itself.
     let mut me_resource = use_resource(|| async {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the profile auto-refetches
+        // Subscribe to reachability so the profile auto-refetches
         // the instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         #[cfg(feature = "app")]
@@ -311,12 +311,12 @@ fn StaffProfilePage() -> Element {
 
     let snap = me_resource.read_unchecked();
 
-    // MAPPS-357: /auth/me is this page's PRIMARY resource (the fetched entity
+    // /auth/me is this page's PRIMARY resource (the fetched entity
     // the personal-info form edits). A failed load while the server is flagged
     // down is an outage, not a real profile error - render the honest
     // unavailable state (which keeps the nav + banner) instead of the inline
     // "Could not load your profile" error card below. A fetch that fails while
-    // the server is still reachable (a 4xx) keeps the MAPPS-331 error banner
+    // the server is still reachable (a 4xx) keeps the error banner
     // with its concrete detail. This early return sits AFTER the only hook in
     // this body (`me_resource`) so hook order is preserved.
     let fetch_failed = matches!(&*snap, Some(Err(_)));
@@ -333,7 +333,7 @@ fn StaffProfilePage() -> Element {
             subtitle: "Identity, personal info, and your local preferences.",
         }
 
-        // MAPPS-966: the same focused width as Settings (MAPPS-257), with the
+        // Same focused width as Settings, with the
         // cards gapped instead of stacked edge to edge.
         div { class: "{PROFILE_BODY_CLASS}",
             // Identity strip is rendered unconditionally: it reads
@@ -344,7 +344,7 @@ fn StaffProfilePage() -> Element {
 
             match &*snap {
                 None => rsx! {
-                    crate::components::DetailSkeleton {} // PMS-353
+                    crate::components::DetailSkeleton {}
                 },
                 Some(Err(err)) => {
                     let detail = err.to_string();
@@ -364,10 +364,10 @@ fn StaffProfilePage() -> Element {
                 }
                 Some(Ok(me)) => rsx! {
                     PersonalInfoForm { initial: me.clone() }
-                    // MAPPS-830: mokosh-server's own `/me/mfa/*` routes are the
+                    // mokosh-server's own `/me/mfa/*` routes are the
                     // standalone-mode account-management path; a hub deployment
                     // stays authoritative for MFA (mirrors the profile-hub-link
-                    // gate MAPPS-816 adds for the links above).
+                    // gate for the links above).
                     // SPEC-6.4.20: MFA is gated on no OIDC issuer configured.
                     if !crate::modules::oidc::OidcConfig::for_current_origin().has_issuer() {
                         MfaCard {
@@ -380,7 +380,7 @@ fn StaffProfilePage() -> Element {
 
             PreferencesCard {}
 
-            // MAPPS-889: unconditional, unlike MfaCard above. `/auth/logout-all`
+            // Unconditional, unlike MfaCard above. `/auth/logout-all`
             // revokes this SPA's own session table, which exists in every
             // deployment mode, so there is no hub-delegates-this branch here.
             SignOutEverywhereCard {}
@@ -388,10 +388,10 @@ fn StaffProfilePage() -> Element {
     }
 }
 
-/// MAPPS-966: the profile body below `PageHeader`, for staff and contacts alike.
+/// Profile body below `PageHeader`, for staff and contacts alike.
 const PROFILE_BODY_CLASS: &str = "mx-auto w-full max-w-5xl space-y-6";
 
-/// MAPPS-816: what the account-settings corner of the identity strip shows.
+/// What the account-settings corner of the identity strip shows.
 /// `has_issuer` mirrors `OidcConfig::has_issuer()`: when true this is a
 /// bunyip-fronted deployment and the corner links out to the hub's
 /// `/settings` page, where password, 2FA, sessions, and billing are actually
@@ -427,11 +427,11 @@ fn account_settings_panel(has_issuer: bool, hub_settings_url: &str) -> AccountSe
 /// then refreshed against bunyip's `/v1/auth/me`, so Bunyip stays
 /// authoritative for who the user is. Links over to the Bunyip
 /// Account Settings page where these fields are actually editable,
-/// gated on `has_issuer()` (MAPPS-816): standalone deployments have
+/// gated on `has_issuer()`: standalone deployments have
 /// no Bunyip hub to send anyone to, so they get a linkless note
 /// instead of a dead link.
 ///
-/// Confirmed MAPPS-138: mokosh-server's full settings surface
+/// Confirmed: mokosh-server's full settings surface
 /// (`src/modules/settings/routes.rs`) is intentionally hub-only and is
 /// not consumed by this SPA; profile editing redirects to the Bunyip hub
 /// rather than rendering an in-app settings UI.
@@ -453,7 +453,7 @@ fn IdentityStrip() -> Element {
         None => ("Unknown".to_string(), "?".to_string(), String::new(), ""),
     };
     let brand = crate::branding::product_name();
-    // MAPPS-329: the role is this app's, not the Bunyip hub's; the tooltip
+    // The role is this app's, not the Bunyip hub's; the tooltip
     // says so now that the badge carries no "<brand> Role" label.
     let role_tooltip = role_badge_tooltip(&brand);
 
@@ -502,8 +502,8 @@ fn IdentityStrip() -> Element {
     }
 }
 
-/// MAPPS-966: the role badge's text, e.g. "Owner" rather than the wire's
-/// `admin`. PMS-588: `admin` is relabelled "Owner" everywhere a user sees it;
+/// Role badge's text, e.g. "Owner" rather than the wire's
+/// `admin`. `admin` is relabelled "Owner" everywhere a user sees it;
 /// the server identifier stays `admin` so RBAC and migrations are unchanged.
 /// Exhaustive, so a new role fails the build instead of rendering blank.
 fn role_display_name(role: crate::modules::auth::UserRole) -> &'static str {
@@ -516,14 +516,14 @@ fn role_display_name(role: crate::modules::auth::UserRole) -> &'static str {
         UserRole::Dispatcher => "Dispatcher",
         UserRole::Sales => "Sales",
         UserRole::Finance => "Finance",
-        // MAPPS-877 / MAPPS-1217: the server's view-only tier, new in the
+        // The server's view-only tier, new in the
         // mokosh-types pin. Labelled here so the build stays exhaustive; the
-        // rest of the read-only client work is MAPPS-1217.
+        // rest of the read-only client work is tracked separately.
         UserRole::ReadOnly => "Read only",
     }
 }
 
-/// MAPPS-966: the role badge's tooltip, naming this app by its brand.
+/// Role badge's tooltip, naming this app by its brand.
 fn role_badge_tooltip(brand: &str) -> String {
     format!("Your role in {brand}. Your Bunyip hub role is managed separately.")
 }
@@ -547,7 +547,7 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
     // browser's detected zone so the form arrives pre-populated with
     // a sensible local choice. The user can change it before saving.
     let initial_tz = props.initial.timezone.clone();
-    // MAPPS-969: the form and the renderer agree via one shared resolver.
+    // Form and renderer agree via one shared resolver.
     // `effective_timezone` falls back to the browser zone for a saved
     // placeholder (empty, "UTC", "Etc/UTC") or an unparseable value;
     // `.name()` gives the IANA string the Select wants.
@@ -556,7 +556,7 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
             .name()
             .to_string()
     });
-    // PMS-253: per-user date/time format. Empty string = "Browser
+    // Per-user date/time format. Empty string = "Browser
     // default" sentinel, sent to the server as None on save.
     let date_format = use_signal(|| props.initial.date_format_string.clone().unwrap_or_default());
 
@@ -564,7 +564,7 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
     let mut error = use_signal(String::new);
     let mut saved = use_signal(|| false);
 
-    // MAPPS-357: block the profile PUT while the server is unreachable so a
+    // Block the profile PUT while the server is unreachable so a
     // Save cannot silently fail (edits are discarded, not queued). Reactive:
     // the button re-enables itself on reconnect.
     let can_mutate = crate::hooks::use_can_mutate();
@@ -576,7 +576,7 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
         saving.set(true);
         error.set(String::new());
         saved.set(false);
-        // PMS-512: first_name / last_name / phone stripped from the
+        // first_name / last_name / phone stripped from the
         // wire; bunyip owns those fields (see UpdateMeRequest doc).
         let body = UpdateMeRequest {
             mobile: optional_field(&mobile()),
@@ -617,7 +617,7 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
                     StatusBanner { tone: BannerTone::Success, "Profile saved." }
                 }
 
-                // MAPPS-966: identity fields on the first row, time and date
+                // Identity fields on the first row, time and date
                 // rendering on the second.
                 div { class: "grid gap-4 sm:grid-cols-2",
                     Input {
@@ -661,7 +661,7 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
     }
 }
 
-/// MAPPS-830: standalone-mode second factor, driven against mokosh-server's
+/// Standalone-mode second factor, driven against mokosh-server's
 /// own `/me/mfa/*` routes. Rendered by `StaffProfilePage` only when
 /// `!has_issuer()`. `onchange` fires after a successful enable or disable so
 /// the parent can `me_resource.restart()` and pick up the new `mfa_enabled`.
@@ -1008,10 +1008,10 @@ fn MfaDisableModal(props: MfaDisableModalProps) -> Element {
     }
 }
 
-/// MAPPS-889: end every session this user holds, on every device, including
-/// this one. Calls mokosh-server's `POST /auth/logout-all` (PMS-880's
-/// remediation) through `sign_out::sign_out_everywhere`, the same shared
-/// helper the profile page's other sign-out never bypasses (MAPPS-522).
+/// End every session this user holds, on every device, including
+/// this one. Calls mokosh-server's `POST /auth/logout-all` through
+/// `sign_out::sign_out_everywhere`, the same shared
+/// helper the profile page's other sign-out never bypasses.
 /// Confirmed behind a modal since the click ends this tab's session too:
 /// there is no "everywhere but here" middle ground to soften it with.
 #[component]
@@ -1030,7 +1030,7 @@ fn SignOutEverywhereCard() -> Element {
     };
 
     rsx! {
-        // MAPPS-966: the page's one destructive action, marked as a danger zone.
+        // Page's one destructive action, marked as a danger zone.
         Card {
             title: "Sign out everywhere".to_string(),
             subtitle: "Ends every session on every device, including this one.".to_string(),
@@ -1069,9 +1069,9 @@ fn SignOutEverywhereCard() -> Element {
     }
 }
 
-/// PMS-253: date/time format picker that sits next to the timezone
+/// Date/time format picker that sits next to the timezone
 /// dropdown. Ships the preset list + a "Customize" link that opens
-/// the [`CustomFormatBuilder`] modal (PMS-254). The matching token
+/// the [`CustomFormatBuilder`] modal. The matching token
 /// grammar + renderer live in [`crate::utils::datetime`].
 #[component]
 fn DateFormatField(value: Signal<String>) -> Element {
@@ -1079,11 +1079,11 @@ fn DateFormatField(value: Signal<String>) -> Element {
     let mut show_builder = use_signal(|| false);
     let preview_now = chrono::Utc::now();
     let current = value();
-    // MAPPS-966: a live rendering even for "Browser default" (the locale form).
+    // A live rendering even for "Browser default" (the locale form).
     let preview = format_user_datetime(preview_now, Some(&current));
 
     let mut opts: Vec<SelectOption> = vec![SelectOption::new("", "Browser default (locale)")];
-    // MAPPS-144: prefill each preset with a live example rendered
+    // Prefill each preset with a live example rendered
     // against the current instant so the option reads as
     // `Jun-11-2026 08:40 (MMM-DD-YYYY HH:mm)` instead of the bare
     // token string.
@@ -1110,7 +1110,7 @@ fn DateFormatField(value: Signal<String>) -> Element {
                 help: "Applied everywhere a timestamp is shown. \"Browser default\" follows your system locale.",
                 onchange: move |e: FormEvent| value.set(e.value()),
             }
-            // MAPPS-966: one helper row anchored to the select, not two loose lines.
+            // One helper row anchored to the select, not two loose lines.
             div { class: "flex items-center justify-between gap-3 text-sm",
                 p { class: "min-w-0 truncate text-muted",
                     span { class: "font-medium text-content", "Preview: " }
@@ -1129,7 +1129,7 @@ fn DateFormatField(value: Signal<String>) -> Element {
     }
 }
 
-/// PMS-254: token pill grouped by the component it sets.
+/// Token pill grouped by the component it sets.
 #[derive(PartialEq)]
 struct TokenGroup {
     label: &'static str,
@@ -1192,7 +1192,7 @@ const TOKEN_GROUPS: &[TokenGroup] = &[
     },
 ];
 
-/// PMS-254: free-form custom date/time format builder.
+/// Free-form custom date/time format builder.
 ///
 /// Opens in a modal triggered by the "Customize" link under the
 /// preset dropdown. The user picks tokens via the pill grid or types
@@ -1238,7 +1238,7 @@ fn CustomFormatBuilder(value: Signal<String>, open: Signal<bool>) -> Element {
     };
 
     let mut preset_opts: Vec<SelectOption> = vec![SelectOption::new("", "(none -- custom format)")];
-    // MAPPS-144: same prefilled example labels as the main picker.
+    // Same prefilled example labels as the main picker.
     for (_label, fmt) in PRESET_FORMATS {
         preset_opts.push(SelectOption::new(*fmt, preset_label(preview_now, fmt)));
     }
@@ -1319,7 +1319,7 @@ fn CustomFormatBuilder(value: Signal<String>, open: Signal<bool>) -> Element {
 fn TokenGroupRow(group: &'static TokenGroup, draft: Signal<String>) -> Element {
     let mut draft = draft;
     let preview_now = chrono::Utc::now();
-    // MAPPS-859: resolve once for the whole row of token previews, not
+    // Resolve once for the whole row of token previews, not
     // once per token.
     let tz = crate::utils::datetime::user_timezone();
     rsx! {
@@ -1364,7 +1364,7 @@ fn TokenGroupRow(group: &'static TokenGroup, draft: Signal<String>) -> Element {
 mod identity_strip_tests {
     use super::account_settings_panel;
 
-    /// MAPPS-816: with a Bunyip hub configured, the corner links there.
+    /// With a Bunyip hub configured, the corner links there.
     #[test]
     fn links_to_the_bunyip_hub_when_an_issuer_is_configured() {
         let panel = account_settings_panel(true, "https://hub.example/settings");
@@ -1374,7 +1374,7 @@ mod identity_strip_tests {
         );
     }
 
-    /// MAPPS-816: standalone (no issuer) gets no link at all, since there is
+    /// Standalone (no issuer) gets no link at all, since there is
     /// no Bunyip hub for it to point at, and the note says so instead of
     /// claiming Bunyip owns anything.
     #[test]
@@ -1385,7 +1385,7 @@ mod identity_strip_tests {
     }
 }
 
-/// MAPPS-966: the profile's presentation rules.
+/// The profile's presentation rules.
 #[cfg(test)]
 mod profile_layout_tests {
     use super::{role_badge_tooltip, role_display_name, PROFILE_BODY_CLASS};
@@ -1393,7 +1393,7 @@ mod profile_layout_tests {
 
     #[test]
     fn the_role_badge_reads_as_a_name_not_a_wire_value() {
-        // PMS-588: `admin` renders as "Owner" to users; the server
+        // `admin` renders as "Owner" to users; the server
         // identifier stays `admin`.
         assert_eq!(role_display_name(UserRole::Admin), "Owner");
         assert_eq!(role_display_name(UserRole::SuperAdmin), "Super admin");
@@ -1401,7 +1401,7 @@ mod profile_layout_tests {
         assert_eq!(role_display_name(UserRole::ReadOnly), "Read only");
     }
 
-    /// The badge lost its "<brand> Role" label, so the tooltip carries MAPPS-329.
+    /// The badge lost its "<brand> Role" label, so the tooltip carries the distinction.
     #[test]
     fn the_role_tooltip_separates_the_two_roles() {
         assert_eq!(
@@ -1454,8 +1454,8 @@ fn PreferencesCard() -> Element {
         Card {
             title: "Preferences".to_string(),
             subtitle: "Saved on this device. Applies immediately.".to_string(),
-            // Theme + accent live in Settings > Appearance (MAPPS-259); MAPPS-966
-            // moved the pointer here from a control-less grid column.
+            // Theme + accent live in Settings > Appearance; the pointer sits here
+            // rather than on a control-less grid column.
             actions: rsx! {
                 Link {
                     to: Route::SettingsAppearance {},
@@ -1512,7 +1512,7 @@ fn PreferencesCard() -> Element {
 
                 // Duration format: how logged time is displayed
                 // across timesheets, the time list, and the
-                // dashboard (PMS-265).
+                // dashboard.
                 fieldset { class: "space-y-2",
                     legend { class: "text-sm font-medium text-content",
                         "Duration format"
@@ -1540,7 +1540,7 @@ fn PreferencesCard() -> Element {
 }
 
 // ============================================================================
-// MAPPS-604: contact-plane profile.
+// Contact-plane profile.
 // ============================================================================
 
 /// Contact-plane profile page. Rendered when [`has_contact_session`]
@@ -1549,7 +1549,7 @@ fn PreferencesCard() -> Element {
 /// `/contact/auth/me`. Email is display-only ("Managed by your MSP")
 /// per prompt 013a; contacts cannot change identity through the portal.
 ///
-/// MAPPS-781: `settings:manage_own` gates EDITING, not reading. The
+/// `settings:manage_own` gates EDITING, not reading. The
 /// server requires it on `PUT /contact/auth/me` only; `GET` needs nothing
 /// beyond the contact session. This page used to put the whole profile
 /// behind it and told the refused contact to "Ask your MSP to grant you
@@ -1560,7 +1560,7 @@ fn PreferencesCard() -> Element {
 /// manages them.
 #[component]
 fn ContactProfilePage() -> Element {
-    // MAPPS-602: every hook fires BEFORE the not-permitted early
+    // Every hook fires BEFORE the not-permitted early
     // return so the render that takes the exit does not leave the
     // component a hook short.
     use_page_title("Profile");
@@ -1616,7 +1616,7 @@ fn ContactProfilePage() -> Element {
     }
 }
 
-/// MAPPS-781: the sentence above a profile the contact cannot edit.
+/// The sentence above a profile the contact cannot edit.
 ///
 /// Names the MSP when the brand supplies one, because "ask Niceguy IT" is
 /// something a customer can do and "ask your administrator" is not. Never
@@ -1648,7 +1648,7 @@ struct ContactPersonalInfoReadOnlyProps {
     me: ContactMeResponse,
 }
 
-/// MAPPS-781: the contact's own details, for a role that cannot edit them.
+/// The contact's own details, for a role that cannot edit them.
 #[component]
 fn ContactPersonalInfoReadOnly(props: ContactPersonalInfoReadOnlyProps) -> Element {
     let brand = crate::hooks::branding::EFFECTIVE_BRANDING.read().clone();
@@ -1696,7 +1696,7 @@ fn ContactPersonalInfoForm(props: ContactPersonalInfoFormProps) -> Element {
     let mut last_name = use_signal(|| props.initial.last_name.clone());
     let mut phone = use_signal(|| props.initial.phone.clone().unwrap_or_default());
     let mut mobile = use_signal(|| props.initial.mobile.clone().unwrap_or_default());
-    // MAPPS-969: shared `effective_timezone` resolver, same shape as
+    // Shared `effective_timezone` resolver, same shape as
     // `PersonalInfoForm` above.
     let mut timezone = use_signal(|| {
         crate::utils::datetime::effective_timezone(&props.initial.timezone)
@@ -1850,10 +1850,10 @@ mod tests {
             .expect("this file has a test module")
     }
 
-    /// MAPPS-431 recurrence guard.
+    /// Recurrence guard.
     ///
     /// The page used to send `first_name`, `last_name` and `phone` to
-    /// `PUT /auth/me`, which discards all three: PMS-512 removed them from
+    /// `PUT /auth/me`, which discards all three: they were removed from
     /// `UpdateUserRequest` because bunyip owns identity and mokosh keeps a
     /// read-only cache. The PUT succeeded, the keys reached no column, and the
     /// screen said "Saved".
@@ -1882,10 +1882,10 @@ mod tests {
         assert!(body.contains("mobile"));
     }
 
-    // ---- MAPPS-689: the shared-DTO contract ------------------------------
+    // ---- Shared-DTO contract ---------------------------------------------
     //
     // The guard above pins which keys the body carries; it cannot see the
-    // shared DTO, so a field PMS removes next fails exactly the way
+    // shared DTO, so a field removed next fails exactly the way
     // `first_name` did. These two functions are the gate. `mokosh_types::auth`
     // derives `Deserialize` on `UpdateUserRequest` and `Serialize` on
     // `UserResponse`, which is the server's half of the wire and the opposite
@@ -1894,7 +1894,7 @@ mod tests {
     // struct this page actually sends or decodes, so a field added, removed,
     // renamed or retyped on mokosh-server fails this build instead of drifting
     // silently. They are never called; compiling them is the whole check. Same
-    // shape as the MAPPS-397 gate in `src/pages/login.rs`.
+    // shape as the gate in `src/pages/login.rs`.
 
     #[allow(dead_code)]
     fn update_request_fields_are_all_considered(req: mokosh_types::auth::UpdateUserRequest) {
@@ -1989,14 +1989,14 @@ mod tests {
             created_at,
             profile_completed,
             own_company_id,
-            // PMS-791 / MAPPS-462: the owning tenant's kind. Read off
+            // The owning tenant's kind. Read off
             // `AuthContext` where the sidebar and the switcher branch on it;
             // this screen renders no tenant metadata.
             tenant_kind,
         );
     }
 
-    /// MAPPS-830: `POST /me/mfa/setup` answers with
+    /// `POST /me/mfa/setup` answers with
     /// `mokosh_types::auth::MfaSetupResponse`, narrowed to this page's
     /// `MfaSetupResponse`. Every field is rendered (secret for manual entry,
     /// URI for the QR/copy step), so nothing is dropped.
@@ -2012,7 +2012,7 @@ mod tests {
         };
     }
 
-    /// MAPPS-830: `POST /me/mfa/enable` takes
+    /// `POST /me/mfa/enable` takes
     /// `mokosh_types::auth::MfaEnableRequest`; this page sends every field.
     #[allow(dead_code)]
     fn mfa_enable_request_fields_this_page_sends(req: mokosh_types::auth::MfaEnableRequest) {
@@ -2020,7 +2020,7 @@ mod tests {
         let _ = MfaEnableRequest { code };
     }
 
-    /// MAPPS-830: `POST /me/mfa/enable` answers with
+    /// `POST /me/mfa/enable` answers with
     /// `mokosh_types::auth::MfaEnableResponse`; this page renders every field
     /// (the recovery codes, shown once).
     #[allow(dead_code)]
@@ -2029,7 +2029,7 @@ mod tests {
         let _ = MfaEnableResponse { recovery_codes };
     }
 
-    /// MAPPS-830: `POST /me/mfa/disable` takes
+    /// `POST /me/mfa/disable` takes
     /// `mokosh_types::auth::MfaDisableRequest`; this page sends every field.
     #[allow(dead_code)]
     fn mfa_disable_request_fields_this_page_sends(req: mokosh_types::auth::MfaDisableRequest) {
@@ -2038,7 +2038,7 @@ mod tests {
     }
 }
 
-/// MAPPS-781: what a contact who cannot edit their profile reads.
+/// What a contact who cannot edit their profile reads.
 #[cfg(test)]
 mod read_only_profile_tests {
     use super::{profile_value, read_only_profile_note};

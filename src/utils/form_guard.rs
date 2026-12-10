@@ -1,12 +1,12 @@
-//! Submit-time form validation guard (PMS-517).
+//! Submit-time form validation guard.
 //!
-//! The per-field components (`components/form.rs`) validate on blur (PMS-516),
+//! The per-field components (`components/form.rs`) validate on blur,
 //! but a field the user never focused stays silent, and a handler that bails on
-//! the first failure hides the rest (the PMS-514 bug). [`FormGuard`] is the
+//! the first failure hides the rest (a prior bug). [`FormGuard`] is the
 //! submit-time counterpart: a handler runs every required field through it, then
 //! asks whether to bail. It reports ALL failures at once (each into that field's
 //! own inline error slot) and focuses the first invalid field, generalizing the
-//! per-field PMS-514 fix into one reusable helper.
+//! per-field fix into one reusable helper.
 //!
 //! It is a plain helper, so it works identically for `<form onsubmit>` page
 //! forms and the `onclick`-submit modals (both just call it inside the handler).
@@ -116,7 +116,7 @@ impl FormGuard {
 // SPEC-4.56.3: the id must equal the field's DOM id for focus to land.
 /// Move keyboard focus to the field with the given DOM id.
 ///
-/// MAPPS-504: [`crate::platform::dom`] owns the target split. It reaches
+/// [`crate::platform::dom`] owns the target split. It reaches
 /// the element directly in the browser and evaluates the equivalent
 /// script in the webview on the desktop; on the host build, which
 /// renders nothing, it is a no-op.

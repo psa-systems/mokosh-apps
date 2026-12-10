@@ -514,7 +514,7 @@ which publishes `mokosh-apps:latest`: the OCI image is cut from `main`, not
 `develop`. `develop` gates code quickly; the develop-to-main PR gates heavy
 code; `main` owns the image. Tag pushes `v*` publish `:vX.Y.Z` unchanged.
 
-MAPPS-452 keeps `check.yml` as a private workflow (not calling common's
+The repo-local check keeps `check.yml` as a private workflow (not calling common's
 reusable `check.yml`), so the split stays inline: the composite action's
 `fmt_and_clippy_only` input is not used here.
 
@@ -533,7 +533,7 @@ and the new SPEC-1.12.x citation.
   wasm clippy, the desktop feature-set compile, and unit tests. A PR into
   `develop` must NOT run this job, so merging to develop stays quick; the
   develop-to-main promotion PR is where the full suite blocks the merge
-  pre-emptively. Push events must not run this job at all (MAPPS-1313).
+  pre-emptively. Push events must not run this job at all.
 - **SPEC-1.12.3**: The check workflow's `push:` trigger must list exactly
   `develop` and `main`. The existing `paths-ignore` list (`LICENSE`,
   `.gitignore`, `.editorconfig`, `renovate.json`, `CHANGELOG.md`) is preserved
@@ -541,7 +541,7 @@ and the new SPEC-1.12.x citation.
   workflow runs.
 - **SPEC-1.12.4**: The check workflow's `pull_request:` trigger must list
   exactly `develop` and `main` and must NOT carry a `paths-ignore` list
-  (STD-3.1), so the required-check report reaches the PR for every diff. The
+  (PSTD-1.3.1), so the required-check report reaches the PR for every diff. The
   `classify-diff` step inside the `check` job skips the heavy compile legs
   when the diff is non-code.
 - **SPEC-1.12.5**: The check workflow's `concurrency` must cancel only on
@@ -555,8 +555,8 @@ and the new SPEC-1.12.x citation.
   must block the merge regardless of target branch. A later advisory against
   an unchanged lock is caught by a separate scheduled audit.
 - **SPEC-1.12.7**: `build-oci-image.yml` must trigger on `push` to `main`
-  (not `develop`, MAPPS-1313 inversion), on `tags: v*`, and on
-  `workflow_dispatch`, plus any secondary branch listed in the MAPPS-421
+  (not `develop`; per the develop-main inversion), on `tags: v*`, and on
+  `workflow_dispatch`, plus any secondary branch listed in the branch
   publish allow-list. It must resolve the publish mode as:
   `workflow_dispatch` is `dry-run`, a `tag` push is `release`, a push to
   `main` is `latest`, a push to an allow-listed branch is `branch`.
@@ -618,7 +618,7 @@ those files' own behavior belongs to the sections that own them.
   test of the guard).
 - **SPEC-2.1.4**: `check-types-pin.sh` must additionally accept a `--strict`
   flag before `--self-test` or the real run, selecting the unnarrowed
-  pre-MAPPS-537 rule (every lock move not just a `mokosh-types`-touching
+  original unnarrowed rule (every lock move not just a `mokosh-types`-touching
   one); `check-types-pin.sh` and `check-types-pin.sh --compare OLD NEW
   [STATE]` must accept that explicit two/three-argument form for driving the
   comparison directly off two lock-file snapshots instead of running
@@ -4208,7 +4208,7 @@ DTOs these pages exchange with the API server.
   authoritative list for a contact's phone numbers and company links;
   the mirrored `phone`/`company_id`/`company_name` fields on the same
   struct are read only as a fallback when the list is empty, for a
-  server that predates PMS-806 (`contacts.rs:342-382`).
+  server that predates the structured-phones migration (`contacts.rs:342-382`).
 - **SPEC-7.2.3**: `CompanyFormBody`, `ContactFormBody`, `UpdateCompanyBody`,
   `UpdateContactBody`, `SiteFormBody`, `GrantPortalAccessBody`,
   `ResolveAccessRequestBody`, and `CreateCompanyFromNameBody`
@@ -4217,7 +4217,7 @@ DTOs these pages exchange with the API server.
   in `contacts.rs` must destructure every such DTO against the matching
   body struct so that a server-side field add, remove, rename, or
   retype fails this crate's build rather than silently 422ing at
-  runtime (MAPPS-687, `contacts.rs:11381-12132`).
+  runtime (`contacts.rs:11381-12132`).
 - **SPEC-7.2.4**: `UpdateCompanyBody` and `UpdateContactBody` must omit a
   field the firing control did not set (via `skip_serializing_if`)
   rather than sending it as JSON `null`, except `CompanyFormBody.fax`,
@@ -4267,7 +4267,7 @@ DTOs these pages exchange with the API server.
   listed in `US_STATES` (`contacts.rs:29-82`), keyed by USPS code.
 - **SPEC-7.3.5**: The contact form's phone-type select must offer
   exactly the five values in `PHONE_TYPES` (mobile, work, home, fax,
-  other), matching PMS-806's `contact_phones.phone_type` CHECK
+  other), matching the server's `contact_phones.phone_type` CHECK
   constraint (`contacts.rs:1846-1852`).
 
 ### 7.4 Security
@@ -4336,7 +4336,7 @@ DTOs these pages exchange with the API server.
   backup status) scoped to its own card, never collapsing the whole
   page; a failure while the server is unreachable must instead render
   `ContentUnavailable` for the page's primary resource, consistent with
-  the MAPPS-357 pattern already stated at SPEC-6's error-handling
+  the scoped-failure pattern already stated at SPEC-6's error-handling
   sections.
 - **SPEC-7.5.2**: `CompanyForm` and `ContactForm`'s `handle_submit` must
   collect every field's validation failure via `FormGuard` in one pass

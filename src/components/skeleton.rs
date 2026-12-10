@@ -1,4 +1,4 @@
-//! Shared loading skeletons (PMS-353).
+//! Shared loading skeletons.
 //!
 //! `TableLoading` (in `table.rs`) already covers list pages that render a
 //! `Table`. These two cover the layouts it cannot: the card-grid lists (e.g.

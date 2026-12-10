@@ -42,10 +42,11 @@ em_dash_paths := "src docs"
 em_dash_en_dash := "true"
 
 # check.yml pins the secrets-scan composite action by a 40-character commit
-# SHA, which Nosey Parker's Generic Secret rule flags; the CI job already
-# suppresses this exact finding via noseyparker_findings_exclude, so the
-# local commit-msg hook's staged-content scan does the same.
-secrets_noseyparker_findings_exclude := "5ea6a266e38a359ff88be14c9235d517260ad043"
+# SHA, which Nosey Parker's Generic Secret rule flags. The composite action
+# itself now drops that finding unconditionally, but the local commit-msg
+# hook's staged-content scan does not call the composite action, so it still
+# needs this id updated on every bump of the pin.
+secrets_noseyparker_findings_exclude := "a4f4429ad1c35f49f04e4ba50cf9a189e14d9742"
 
 # SPEC-1.8.13: shared recipes from the common submodule.
 import 'common/common.just'
@@ -586,4 +587,92 @@ check-docker:
 [group: 'build']
 build-docker:
     docker buildx build --tag mokosh-apps:local --file oci-build/Dockerfile .
+
+# Aggregate sweep recipe set. Mirrors the documented
+# aggregate/psa-sweep-YYYYMMDD workflow: branch off the default, merge each
+# bundled PR's head, resolve conflicts by hand, push, open the aggregate PR.
+# `aggregate_gate` is the per-repo final sanity check; the aggregate PR's own
+# CI validates the full combination.
+aggregate_base := "develop"
+aggregate_gate := "check-fmt"
+
+# Idempotent: switches to the branch when it already exists locally. Refuses
+# to run if the working tree is dirty.
+# Create or resume today's aggregate branch off origin/<aggregate_base>.
+[group: 'sweep']
+psa-sweep-start:
+    #!/usr/bin/env nu
+    if (git status --porcelain | str trim) != "" {
+        print --stderr "working tree is dirty; commit or stash before starting an aggregate"
+        exit 1
+    }
+    let base = "{{aggregate_base}}"
+    let today = (date now | format date '%Y%m%d')
+    let branch = $"aggregate/psa-sweep-($today)"
+    git fetch origin --prune
+    let exists = (do { ^git show-ref --verify --quiet $"refs/heads/($branch)" } | complete | get exit_code) == 0
+    if $exists {
+        git switch $branch
+    } else {
+        git switch -c $branch $"origin/($base)"
+    }
+    print $"aggregate branch ready: ($branch) \(off origin/($base)\)"
+
+# On conflict, leaves the merge in progress so the user can resolve by hand;
+# the known conflict patterns are documented in the body of the most recent
+# aggregate PR.
+# Merge a bundled PR's head branch into the current aggregate.
+[group: 'sweep']
+psa-sweep-merge PR:
+    #!/usr/bin/env nu
+    let pr = "{{PR}}"
+    let view = (do { ^fj --host dev.a8n.run pr view $pr --json } | complete)
+    if $view.exit_code != 0 {
+        print --stderr $"fj pr view ($pr) failed: ($view.stderr)"
+        exit 1
+    }
+    let head = ($view.stdout | from json | get head_ref)
+    git fetch origin $"($head):refs/remotes/origin/($head)"
+    let branch = (git branch --show-current)
+    let subject = $"Merge ($head) \(aggregate ($branch | str replace 'aggregate/psa-sweep-' ''))"
+    let m = (do { ^git merge --no-ff --no-edit -m $subject $"origin/($head)" } | complete)
+    if $m.exit_code != 0 {
+        print --stderr $"conflict merging #($pr) \(($head)\). Resolve by hand, then run `git commit` and continue with the next PR or `just psa-sweep-finish`."
+        print --stderr "Known conflict patterns are documented in the body of the most recent aggregate PR."
+        exit 1
+    }
+    print $"merged #($pr) \(($head)\)"
+
+# BUNDLED and SKIPPED are comma-separated PR numbers. The body goes through
+# --body-file so long lines are not re-wrapped.
+# Run the per-repo gate, push the aggregate branch, and open the aggregate PR.
+[group: 'sweep']
+psa-sweep-finish BUNDLED SKIPPED="":
+    #!/usr/bin/env nu
+    let branch = (git branch --show-current)
+    if not ($branch | str starts-with "aggregate/psa-sweep-") {
+        print --stderr $"not on an aggregate branch \(currently ($branch)\)"
+        exit 1
+    }
+    just {{aggregate_gate}}
+    let bundled = ("{{BUNDLED}}" | split row "," | each { |n| $n | str trim } | where { |n| $n != "" })
+    let skipped = ("{{SKIPPED}}" | split row "," | each { |n| $n | str trim } | where { |n| $n != "" })
+    if ($bundled | is-empty) {
+        print --stderr "psa-sweep-finish needs at least one PR number in BUNDLED"
+        exit 1
+    }
+    git push --set-upstream origin $branch
+    let date = ($branch | str replace 'aggregate/psa-sweep-' '')
+    let bundled_lines = ($bundled | each { |n| $"- #($n)" } | str join (char newline))
+    let skipped_section = if ($skipped | is-empty) { "" } else {
+        let lines = ($skipped | each { |n| $"- #($n)" } | str join (char newline))
+        $"\n\n## Skipped PRs\n\n($lines)"
+    }
+    let count = ($bundled | length)
+    let body = $"## Summary\n\nAggregate PR bundling ($count) mokosh-apps PRs so they land into {{aggregate_base}} as one merge.\n\n## Bundled PRs\n\n($bundled_lines)($skipped_section)\n\n## Verification\n\n`just {{aggregate_gate}}` passes on the aggregate. Individual PR CI already proved each piece green on its own; the aggregate's own CI validates the combination.\n\n🤖 Generated with [Claude Code]\(https://claude.com/claude-code\)\n"
+    let body_file = (mktemp --tmpdir --suffix .md | str trim)
+    $body | save --force $body_file
+    let title = $"chore: mokosh-apps aggregate ($date) \(($count) PRs\)"
+    fj --host dev.a8n.run pr create $title --body-file $body_file
+    print $"aggregate PR opened for ($branch)"
 
