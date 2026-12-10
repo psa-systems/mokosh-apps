@@ -1,14 +1,15 @@
-//! Settings > Integrations > Connected Services (MAPPS-971).
+//! Settings > Integrations > Connected Services.
 //!
-//! MAPPS-1120 renamed the surface from "Integrations", which was also the name
+//! The surface was renamed from "Integrations", which was also the name
 //! of the group holding it, so its breadcrumb read `Settings > Integrations >
 //! Integrations`. The route and the server path are unchanged.
 //!
-//! The page PMS-1310's last acceptance criterion asked for and that shipped
-//! without: list every provider, show what each one can be handed, and let an
-//! admin connect, disconnect and change what is delegated. Server routes are
-//! under `/api/v1/integrations` and `src/modules/integrations/routes.rs` carried
-//! a parity record saying nothing called them; this is what retires it.
+//! The page the registry roadmap's last acceptance criterion asked for and
+//! that shipped without: list every provider, show what each one can be handed,
+//! and let an admin connect, disconnect and change what is delegated. Server
+//! routes are under `/api/v1/integrations` and
+//! `src/modules/integrations/routes.rs` carried a parity record saying nothing
+//! called them; this is what retires it.
 //!
 //! ## The server is the authority, and that is not a slogan here
 //!
@@ -17,12 +18,12 @@
 //! descriptions, whether it polls and the floor on that interval, whether its
 //! connection is managed on another surface, and whether its credential is
 //! entered on one. Nothing is hardcoded, because each of those has already
-//! moved once. PMS-1312 moved the payment providers' connection INTO
-//! integrations while leaving their credential on the payments surface, and
-//! PMS-1447 had to add `credential_elsewhere` precisely because a page cannot
+//! moved once. The payment providers' connection moved INTO
+//! integrations while their credential stayed on the payments surface, and
+//! `credential_elsewhere` had to be added precisely because a page cannot
 //! derive that from a provider name.
 //!
-//! ## MAPPS-1122: a panel, not a second place to configure things
+//! ## A panel, not a second place to configure things
 //!
 //! The page answers one question: what is this organization connected to, and
 //! where is each one set up. Every provider the registry names is listed, with
@@ -35,7 +36,7 @@
 //!
 //! `managed_elsewhere` means the CONNECTION is owned by another subsystem, so
 //! there is nothing to connect here and the server answers 409. Google carries
-//! it until PMS-1315. The card names the surface and offers no Connect.
+//! it for now. The card names the surface and offers no Connect.
 //!
 //! `credential_elsewhere` means the connection is ours but the CREDENTIAL is
 //! entered elsewhere, so Connect works and takes no credential. Stripe and
@@ -64,7 +65,7 @@ use crate::Route;
 
 const INTEGRATIONS_PATH: &str = "/integrations";
 
-/// One capability, label and description served with the key (PMS-1310), so the
+/// One capability, label and description served with the key, so the
 /// checkbox list is the server's vocabulary rather than a copy of it.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 struct CapabilityDescriptor {
@@ -85,7 +86,7 @@ struct ManagedElsewhere {
 }
 
 /// The settings surface that owns a provider's setup, and the panel's one
-/// action (MAPPS-1122).
+/// action.
 ///
 /// `kind` is routed on and `label` is rendered. Two fields because the prose
 /// has already changed once: "Settings > Contact sync" named one page for
@@ -100,7 +101,7 @@ struct SetupSurface {
 }
 
 /// Where a provider's CREDENTIAL is entered, when it is not in the connect
-/// request (PMS-1447).
+/// request.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct CredentialElsewhere {
     #[serde(default)]
@@ -131,21 +132,20 @@ struct Integration {
     #[serde(default)]
     enabled_capabilities: Vec<String>,
     status: IntegrationStatus,
-    /// Where this provider is set up, served per provider (MAPPS-1122).
+    /// Where this provider is set up, served per provider.
     #[serde(default)]
     setup: Option<SetupSurface>,
-    /// Whether this build has anything behind the provider (MAPPS-1121).
+    /// Whether this build has anything behind the provider.
     ///
     /// Defaults to TRUE for a server that predates the field, which keeps an
     /// older deployment rendering exactly as it does today rather than
     /// greying out every provider it serves.
     #[serde(default = "default_available")]
     available: bool,
-    /// Whether the per-provider routes will take a change for this provider
-    /// (MAPPS-1129).
+    /// Whether the per-provider routes will take a change for this provider.
     ///
     /// Defaults to TRUE for a server that predates the field, which is the
-    /// state this page was written against: before MAPPS-1122 a provider the
+    /// state this page was written against: earlier, a provider the
     /// routes refuse was not in the list at all, so an older deployment has
     /// nothing to get wrong here.
     #[serde(default = "default_configurable_here")]
@@ -162,15 +162,15 @@ struct Integration {
     last_error: Option<String>,
 }
 
-/// A server that does not send `available` is one that predates MAPPS-1121,
+/// A server that does not send `available` predates the field,
 /// and every provider it serves is one it would have let you connect.
 // SPEC-11.47.6
 fn default_available() -> bool {
     true
 }
 
-/// A server that does not send `configurable_here` predates MAPPS-1129, and
-/// therefore predates MAPPS-1122 listing the providers its routes refuse. Every
+/// A server that does not send `configurable_here` predates the field, and
+/// therefore predates the panel listing the providers its routes refuse. Every
 /// provider such a server lists is one it will take a change for.
 // SPEC-11.47.6
 fn default_configurable_here() -> bool {
@@ -185,18 +185,18 @@ impl Integration {
     ///
     /// `managed_elsewhere` removes it because the connection belongs to
     /// another subsystem. `available == false` removes it for a different
-    /// reason (MAPPS-1121): there is no subsystem. QuickBooks and Xero are
+    /// reason: there is no subsystem. QuickBooks and Xero are
     /// listed so the capabilities they would take can be named, and this build
     /// has no client to hand a credential to, so the card used to offer a
     /// password field whose contents nothing would ever read and a Connect
     /// button that reported success.
     ///
-    /// `configurable_here == false` removes it for a third (MAPPS-1129): the
+    /// `configurable_here == false` removes it for a third: the
     /// subsystem exists, the connection IS ours, and the HTTP surface still
     /// refuses the change because another settings page owns the lifecycle.
     /// This page used to decide that from `managed_elsewhere` alone, which
-    /// Stripe and PayPal do not carry: their connection home has been this
-    /// subsystem since PMS-1312 and only their CREDENTIAL lives elsewhere. So
+    /// Stripe and PayPal do not carry: their connection home is this
+    /// subsystem and only their CREDENTIAL lives elsewhere. So
     /// every control on their cards came back 404, and the capability
     /// checkboxes came back 404 once per tick.
     // SPEC-11.48.3
@@ -237,18 +237,18 @@ impl Integration {
     }
 }
 
-// MAPPS-1213: `takes_credential` was here, `self.connectable() &&
+// `takes_credential` was here, `self.connectable() &&
 // self.credential_elsewhere.is_none()`: whether Connect should collect a
 // credential. There is no Connect button to collect one for.
 //
 // What it encoded is worth keeping and is kept, as assertions on the two
 // fields rather than on a helper nothing calls. `managed_elsewhere` and
 // `credential_elsewhere` answer two different questions, which is why
-// PMS-1447 serves both: a provider can be connected here while its credential
+// the server serves both: a provider can be connected here while its credential
 // is typed on another page, and the reverse. A helper alive only for its own
 // tests would have said the same thing less honestly.
 
-// PMS-1571 / MAPPS-1213: `UpdateBody`, `PollBody`, `ConnectBody` and
+// `UpdateBody`, `PollBody`, `ConnectBody` and
 // `NoBody` lived here, the request types for `PUT /integrations/{provider}`
 // and `POST /integrations/{provider}/connect` and `/disconnect`. The server
 // removed those routes because the only credential home that surface can
@@ -260,15 +260,15 @@ impl Integration {
 /// How a card presents the capability set, which the `connected` sentence has
 /// to agree with.
 ///
-/// The sentence used to say "ticked below" unconditionally, and MAPPS-1129
-/// takes the ticks away from every provider in this build: a card that says
+/// The sentence used to say "ticked below" unconditionally, and the ticks
+/// are now taken away from every provider in this build: a card that says
 /// what is ticked below while nothing below is tickable sends a reader looking
 /// for a control that is not there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CapabilityForm {
     /// A list of what is delegated, on a card with no controls.
     ///
-    /// MAPPS-1213 dropped a third form, `Ticked`, whose copy said "the
+    /// A third form, `Ticked`, was dropped. Its copy said "the
     /// capabilities ticked below". There are no ticks: the routes a tick
     /// would have called are gone, and the card that would have drawn them
     /// never did.
@@ -326,22 +326,22 @@ fn status_copy(
 fn surface_route(kind: &str) -> Option<Route> {
     match kind {
         "payment_gateway" => Some(Route::PaymentGatewayConfig {}),
-        // MAPPS-1122: one kind per contact-sync provider, because they are
+        // One kind per contact-sync provider, because they are
         // three different pages. The old `contact_sync` kind sent every one of
         // them to Google's.
         "contact_sync_google" => Some(Route::SettingsGoogleContacts {}),
         "contact_sync_icloud" => Some(Route::SettingsICloudContacts {}),
-        // MAPPS-1124 built the page the server's flow had been missing, so this
+        // The page the server's flow had been missing was built, so this
         // links like its siblings. It answered `None` until then: naming the
         // page was useful, linking to one that 404s was not.
         "contact_sync_microsoft" => Some(Route::SettingsMicrosoftContacts {}),
-        // MAPPS-1144: the two invoice issuers. The server serves these kinds
+        // The two invoice issuers. The server serves these kinds
         // when its registry flips both providers to `Built`; until then the
         // panel lists them with no setup surface at all, and this is here so
         // the link appears the moment it does rather than one release later.
         "invoice_issuer_xero" => Some(Route::SettingsXero {}),
         "invoice_issuer_quickbooks" => Some(Route::SettingsQuickBooks {}),
-        // The pre-MAPPS-1122 kind, still served by an older server.
+        // The legacy kind, still served by an older server.
         "contact_sync" => Some(Route::SettingsGoogleContacts {}),
         _ => None,
     }
@@ -359,7 +359,7 @@ pub fn IntegrationsPage() -> Element {
 
 #[component]
 fn IntegrationsList() -> Element {
-    // MAPPS-1213: no `error` signal here any more. The only thing that ever
+    // No `error` signal here any more. The only thing that ever
     // set it was a card reporting a failed mutation, and a card cannot
     // mutate: the routes are gone. A failed LOAD has its own banner below,
     // off `fetch_failed`.
@@ -421,7 +421,7 @@ fn IntegrationsList() -> Element {
 
 #[component]
 fn IntegrationCard(integration: Integration) -> Element {
-    // MAPPS-1121: an unbuilt provider is not "Not connected", which reads as an
+    // An unbuilt provider is not "Not connected", which reads as an
     // invitation. The status is true and useless here; what an admin needs to
     // know is that there is nothing to connect it to yet.
     let (summary_heading, summary_items) = integration.capability_summary();
@@ -443,7 +443,7 @@ fn IntegrationCard(integration: Integration) -> Element {
     };
     rsx! {
         Card {
-            // MAPPS-967: the provider IS this card's label, and its status badge is
+            // The provider IS this card's label, and its status badge is
             // the heading-row control, so the pair becomes title + actions.
             title: integration.display_name.clone(),
             actions: rsx! {
@@ -458,7 +458,7 @@ fn IntegrationCard(integration: Integration) -> Element {
                     ErrorBanner { "{last_error}" }
                 }
 
-                // MAPPS-1122: the panel's one action. Where a provider is set
+                // The panel's one action. Where a provider is set
                 // up is served per provider, so this is the same line for a
                 // payment gateway, a contact-sync source and anything added
                 // later; the three used to be a managed-elsewhere sentence, a
@@ -477,10 +477,10 @@ fn IntegrationCard(integration: Integration) -> Element {
                     }
                 }
 
-                // Nothing to tick here: the provider has nothing behind it
-                // (MAPPS-1121), its connection belongs to another subsystem
-                // (MAPPS-1122), or the routes refuse a change for it because
-                // another settings page owns the lifecycle (MAPPS-1129). The
+                // Nothing to tick here: the provider has nothing behind it,
+                // its connection belongs to another subsystem, or the routes
+                // refuse a change for it because another settings page owns
+                // the lifecycle. The
                 // capability vocabulary is still the point of the entry, so it
                 // is shown as text. Hiding the provider entirely was the
                 // alternative, and a provider nobody can see is a provider
@@ -534,14 +534,13 @@ mod tests {
     /// Where a provider is CONNECTED and where its credential is TYPED are
     /// two different questions.
     ///
-    /// This was the table behind Connect and the credential field. MAPPS-1213
-    /// removed both controls along with the routes they called, so it is now a
+    /// This was the table behind Connect and the credential field. Both
+    /// controls were removed along with the routes they called, so it is now a
     /// table about the two server fields, which is where the distinction
     /// actually lives. A page that collapsed them would either hide Connect
     /// from Stripe, whose connection is ours, or offer it for Google, whose is
-    /// not, and both are states this surface exists to get right (PMS-1312,
-    /// PMS-1447). The day the controls come back, they come back off these
-    /// fields.
+    /// not, and both are states this surface exists to get right. The day
+    /// the controls come back, they come back off these fields.
     #[test]
     fn connect_and_the_credential_field_answer_two_different_questions() {
         let ours = integration(serde_json::json!({}));
@@ -551,7 +550,7 @@ mod tests {
             "QuickBooks' credential arrives here, so nothing says it is typed elsewhere"
         );
 
-        // MAPPS-1129: the payment providers' CONNECTION is ours since PMS-1312,
+        // The payment providers' CONNECTION is ours now,
         // which is why they carry no `managed_elsewhere` - and the routes still
         // refuse them, because Settings > Payment Gateways owns the lifecycle.
         // This page read the first fact and concluded the second, and the
@@ -582,7 +581,7 @@ mod tests {
         }));
         assert!(
             !google.connectable(),
-            "connecting Google here is a 409 until PMS-1315"
+            "connecting Google here is a 409 for now"
         );
         assert!(
             google.credential_elsewhere.is_some(),
@@ -590,7 +589,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-1129: no provider in this build renders a capability checkbox, and
+    /// No provider in this build renders a capability checkbox, and
     /// the one that used to was the one whose routes refuse it.
     ///
     /// Walked as the whole registry rather than as the Stripe case, because the
@@ -603,13 +602,13 @@ mod tests {
     #[test]
     fn nothing_in_this_build_offers_a_tick_the_server_would_take() {
         let registry = [
-            // Payment gateways: connection ours, routes refusing (MAPPS-1098).
+            // Payment gateways: connection ours, routes refusing.
             ("stripe", serde_json::json!({ "configurable_here": false })),
             ("paypal", serde_json::json!({ "configurable_here": false })),
-            // Planned: no client behind them (MAPPS-1121).
+            // Planned: no client behind them.
             ("quickbooks", serde_json::json!({ "available": false })),
             ("xero", serde_json::json!({ "available": false })),
-            // Connection owned by contact sync (PMS-1315).
+            // Connection owned by contact sync.
             (
                 "google",
                 serde_json::json!({ "managed_elsewhere": { "configured_at": "Settings > Contact sync", "issue": "PMS-1315" } }),
@@ -641,9 +640,9 @@ mod tests {
     /// A server that predates the field behaves as it does today.
     ///
     /// The default is TRUE and that is deliberate: a server without
-    /// `configurable_here` also predates MAPPS-1122, so it never listed a
-    /// provider its routes refuse, and defaulting to false would grey out every
-    /// provider such a deployment serves.
+    /// `configurable_here` also predates the panel listing providers its
+    /// routes refuse, so it never listed one, and defaulting to false
+    /// would grey out every provider such a deployment serves.
     #[test]
     fn an_older_server_still_offers_what_it_always_did() {
         let old = integration(serde_json::json!({ "provider": "xero" }));
@@ -687,7 +686,7 @@ mod tests {
 
         // Connected and delegating nothing is a real row: `set_payment_connection`
         // leaves an existing capability set alone, so a tenant who emptied it
-        // before MAPPS-1098 closed the route still has one.
+        // before the route was closed still has one.
         let empty = integration(serde_json::json!({
             "provider": "paypal",
             "configurable_here": false,
@@ -701,8 +700,8 @@ mod tests {
             "a connected provider with an empty set cannot point at a list of what it delegates: {line}"
         );
 
-        // MAPPS-1121's wording survives: an unbuilt provider is still
-        // conditional, not a statement about what it is doing.
+        // The unbuilt-provider wording survives: an unbuilt provider is
+        // still conditional, not a statement about what it is doing.
         let planned = integration(serde_json::json!({
             "provider": "xero",
             "available": false,
@@ -778,11 +777,11 @@ mod tests {
         );
     }
 
-    /// MAPPS-1213: no control on this page calls a route the server removed.
+    /// No control on this page calls a route the server removed.
     ///
     /// This replaces `toggle_capability_and_poll_save_toggle_the_same_busy_signal_connect_does`,
-    /// which pinned MAPPS-1019's in-flight guard across the four mutation
-    /// handlers. There are no mutation handlers: PMS-1571 removed
+    /// which pinned the in-flight guard across the four mutation
+    /// handlers. There are no mutation handlers: the server removed
     /// `GET`/`PUT /integrations/{provider}` and
     /// `POST /integrations/{provider}/connect` and `/disconnect`, because the
     /// only credential home that surface can connect is
@@ -825,7 +824,7 @@ mod tests {
         }
         // The page reads the catalog and nothing else. It does that through
         // `load_operator_setting`, the shared helper that distinguishes a 403
-        // from a failure (PMS-1280), so exactly one call to it is also the
+        // from a failure, so exactly one call to it is also the
         // statement that no second request was added beside it.
         assert_eq!(
             head.matches("load_operator_setting").count(),
@@ -842,9 +841,9 @@ mod tests {
     /// vocabulary of its own.
     ///
     /// Scanned as source because that is where the mistake would be made. Each
-    /// of these has already moved once on the server (PMS-1312 moved two
-    /// providers' connection home, PMS-1447 added a credential home), so a copy
-    /// here would be wrong on the next move rather than merely redundant.
+    /// of these has already moved once on the server (two providers' connection
+    /// home moved, and a credential home was added), so a copy here would be
+    /// wrong on the next move rather than merely redundant.
     #[test]
     fn the_page_invents_no_list_the_server_is_authoritative_about() {
         let src = include_str!("settings_integrations.rs");
@@ -878,12 +877,12 @@ mod tests {
         assert!(head.contains("\"payment_gateway\"") && head.contains("\"contact_sync\""));
         assert!(
             !head.contains("json!("),
-            "request bodies are typed (MAPPS-685)"
+            "request bodies are typed"
         );
     }
 }
 
-/// MAPPS-1121: a provider this build has nothing behind offers nothing.
+/// A provider this build has nothing behind offers nothing.
 #[cfg(test)]
 mod mapps1121_availability_tests {
     use super::*;
@@ -929,7 +928,7 @@ mod mapps1121_availability_tests {
     /// says different things for them.
     ///
     /// Microsoft 365 is the case that made this worth separating: its Graph
-    /// client shipped (MAPPS-1101), so it is built, and its connection is the
+    /// client shipped, so it is built, and its connection is the
     /// Entra consent round trip in contact sync, so this is the wrong surface.
     /// Telling an admin it is "not available yet" would send them to wait for
     /// work that is already done.
@@ -978,7 +977,7 @@ mod mapps1121_availability_tests {
     }
 }
 
-/// MAPPS-1122: the panel says where each provider is set up, and sends an
+/// The panel says where each provider is set up, and sends an
 /// operator to the right page.
 #[cfg(test)]
 mod mapps1122_panel_tests {
@@ -1026,8 +1025,8 @@ mod mapps1122_panel_tests {
 
     /// Microsoft 365 names its page and now links to it.
     ///
-    /// The server's flow shipped with MAPPS-1101 and the SPA surface with
-    /// MAPPS-1124; until then this kind deliberately resolved to `None`,
+    /// The server's flow and the SPA surface both shipped; until then this
+    /// kind deliberately resolved to `None`,
     /// because naming where a provider will be set up is useful and linking to
     /// a route the app cannot resolve is a dead end. The pair is asserted
     /// together so the label and the route cannot drift apart.
@@ -1063,7 +1062,7 @@ mod mapps1122_panel_tests {
     ///
     /// Two reasons reach this state and the card reads the same for both: the
     /// connection belongs to another subsystem (Google), or there is nothing
-    /// behind the provider yet (MAPPS-1121). What matters to an operator is
+    /// behind the provider yet. What matters to an operator is
     /// that this is not where it is done.
     #[test]
     fn a_provider_set_up_elsewhere_offers_no_controls_here() {
@@ -1079,7 +1078,7 @@ mod mapps1122_panel_tests {
     }
 }
 
-/// MAPPS-1234: the 403 wording named an administrator to an administrator.
+/// The 403 wording named an administrator to an administrator.
 #[cfg(test)]
 mod mapps1234_integrations_tests {
     #[test]
