@@ -61,18 +61,18 @@ def run-check-yml [body: string]: nothing -> list<string> {
     if not (line-starts-with-head $body "dependency-scan") {
         $failures = ($failures | append "check.yml: PR-only job `dependency-scan:` is missing \(SPEC-1.12.6\)")
     }
-    # SPEC-1.12.2 / MAPPS-1313: check-full gates on a PR whose base is main,
+    # SPEC-1.12.2: check-full gates on a PR whose base is main,
     # so the develop-to-main promotion PR blocks merge on the full suite but
     # a PR into develop stays quick.
     let check_full_guard = "github.event_name == 'pull_request' && github.base_ref == 'main'"
     if not ($body | str contains $check_full_guard) {
-        $failures = ($failures | append $"check.yml: `check-full` must carry `if: ${{ ($check_full_guard) }}` \(SPEC-1.12.2, MAPPS-1313\)")
+        $failures = ($failures | append $"check.yml: `check-full` must carry `if: ${{ ($check_full_guard) }}` \(SPEC-1.12.2\)")
     }
-    # SPEC-1.12.6 / MAPPS-1313: dependency-scan gates on every pull request,
+    # SPEC-1.12.6: dependency-scan gates on every pull request,
     # so a known vulnerability blocks the merge regardless of target branch.
     let dep_scan_guard = "github.event_name == 'pull_request'"
     if not ($body | str contains $"if: ${{ ($dep_scan_guard) }}") {
-        $failures = ($failures | append $"check.yml: `dependency-scan` must carry `if: ${{ ($dep_scan_guard) }}` \(SPEC-1.12.6, MAPPS-1313\)")
+        $failures = ($failures | append $"check.yml: `dependency-scan` must carry `if: ${{ ($dep_scan_guard) }}` \(SPEC-1.12.6\)")
     }
     if not ($body | str contains "cancel-in-progress: ${{ github.event_name == 'pull_request' }}") {
         $failures = ($failures | append "check.yml: concurrency must cancel-in-progress only on pull_request \(SPEC-1.12.5\)")
@@ -83,14 +83,14 @@ def run-check-yml [body: string]: nothing -> list<string> {
 def run-image-build-yml [body: string]: nothing -> list<string> {
     mut failures = []
 
-    # SPEC-1.12.7 (MAPPS-1313 inversion): push.branches must include main and
+    # SPEC-1.12.7: push.branches must include main and
     # must NOT include develop. The OCI image is cut from main; develop gates
     # code only.
     if not (line-is-branch-entry $body "main") {
         $failures = ($failures | append "build-oci-image.yml: push.branches must include main \(SPEC-1.12.7\)")
     }
     if (line-is-branch-entry $body "develop") {
-        $failures = ($failures | append "build-oci-image.yml: push.branches must NOT include develop \(SPEC-1.12.7, MAPPS-1313 inversion\)")
+        $failures = ($failures | append "build-oci-image.yml: push.branches must NOT include develop \(SPEC-1.12.7\)")
     }
     for marker in [
         '$ref_name == "main"'
@@ -102,7 +102,7 @@ def run-image-build-yml [body: string]: nothing -> list<string> {
     }
     # The retired develop-dry-run disjunct in the dry_run derivation must be gone.
     if ($body | str contains '$ref_name == "develop"') {
-        $failures = ($failures | append "build-oci-image.yml: mode resolver still references `$ref_name == \"develop\"`; the inverted develop-model trims this (MAPPS-1313)")
+        $failures = ($failures | append "build-oci-image.yml: mode resolver still references `$ref_name == \"develop\"`; the inverted develop-model trims this")
     }
     $failures
 }

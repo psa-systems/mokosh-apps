@@ -42,7 +42,7 @@ fn to_html(src: &str, people: &[Mention], api_origin: &str) -> String {
 /// [`to_html`], with `interactive` making each task-list checkbox clickable
 /// and tagging it `data-ti="<index>"`.
 ///
-/// MAPPS-1241: the tagging happens on the parser's own `TaskListMarker`
+/// The tagging happens on the parser's own `TaskListMarker`
 /// events, so only real task checkboxes are counted. It used to run over the
 /// finished HTML and index every `<input type="checkbox"`, including one an
 /// author wrote in raw HTML (the sanitizer allows it), which shifted every
@@ -57,17 +57,17 @@ fn to_html_with(src: &str, people: &[Mention], api_origin: &str, interactive: bo
     // Depth of enclosing links, so a bare URL used as a link's own text is not
     // turned into a link inside a link.
     let mut link_depth = 0usize;
-    // MAPPS-741: the id each heading gets, in document order, from the same
-    // pass the table of contents reads, so the two agree by construction.
+    // The id each heading gets, in document order, from the same pass the
+    // table of contents reads, so the two agree by construction.
     let mut heading_ids = headings(src).into_iter().map(|h| h.slug);
 
     for event in parser {
         match event {
-            // MAPPS-741: a heading carries an id derived from its text, so a
-            // table of contents can point at it and the id survives any edit
-            // that leaves the heading alone.
+            // A heading carries an id derived from its text, so a table of
+            // contents can point at it and the id survives any edit that
+            // leaves the heading alone.
             //
-            // MAPPS-1241: the id is written here already
+            // The id is written here already
             // prefixed, as `heading_dom_id(slug)`. It used to be the bare slug,
             // left for ammonia's `id_prefix` to prefix, but ammonia skips an id
             // that already starts with the prefix, so a heading slugged
@@ -106,7 +106,7 @@ fn to_html_with(src: &str, people: &[Mention], api_origin: &str, interactive: bo
                 // pushing it as text would escape the spans we just added.
                 events.push(Event::Html(highlight::highlight_html(lang, text).into()));
             }
-            // MAPPS-595: an attachment path is stored relative and joined here.
+            // An attachment path is stored relative and joined here.
             Event::Start(Tag::Image {
                 link_type,
                 dest_url,
@@ -121,9 +121,9 @@ fn to_html_with(src: &str, people: &[Mention], api_origin: &str, interactive: bo
                     id,
                 }));
             }
-            // MAPPS-741: a `#fragment` link follows the heading ids, which
-            // the sanitizer prefixes; ammonia's `id_prefix` rewrites ids and
-            // not hrefs, so the link is moved here to stay on target.
+            // A `#fragment` link follows the heading ids, which the sanitizer
+            // prefixes; ammonia's `id_prefix` rewrites ids and not hrefs, so
+            // the link is moved here to stay on target.
             Event::Start(Tag::Link {
                 link_type,
                 dest_url,
@@ -170,7 +170,7 @@ fn to_html_with(src: &str, people: &[Mention], api_origin: &str, interactive: bo
     html_out
 }
 
-/// MAPPS-745: the rendered text of `src` as the browser would report it as
+/// The rendered text of `src` as the browser would report it as
 /// `textContent`: the sanitized HTML with the tags removed and the entities
 /// the serializer writes decoded. The inline-comment resolver runs over
 /// exactly this on the article page (read from the DOM); the editor runs it
@@ -178,7 +178,7 @@ fn to_html_with(src: &str, people: &[Mention], api_origin: &str, interactive: bo
 /// will orphan, with no DOM in the loop and the same answer on both hosts.
 // SPEC-4.69.3
 ///
-/// MAPPS-1241: `people` is the same mention directory the page renders with,
+/// `people` is the same mention directory the page renders with,
 /// so a resolved `@handle` reads as the chip's `@<display name>` here too. With
 /// none, every mention stays its handle, which is what the page shows then.
 pub fn rendered_text(src: &str, people: &[Mention]) -> String {
@@ -248,7 +248,7 @@ fn decode_entity(name: &str) -> Option<char> {
     }
 }
 
-/// MAPPS-741: what a table of contents needs to know about one heading.
+/// What a table of contents needs to know about one heading.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Heading {
     /// 1 for `#`, 6 for `######`.
@@ -261,11 +261,10 @@ pub struct Heading {
 }
 
 // SPEC-4.67.6
-/// The prefix every `id` in rendered Markdown carries (MAPPS-741), so nothing
-/// an author writes can name an element of the page chrome. The renderer
-/// writes it on heading ids and on `#fragment` links itself (`to_html`);
-/// ammonia's `id_prefix` adds it to any other id (raw HTML) and never
-/// touches an `href` (MAPPS-1241).
+/// The prefix every `id` in rendered Markdown carries, so nothing an author
+/// writes can name an element of the page chrome. The renderer writes it on
+/// heading ids and on `#fragment` links itself (`to_html`); ammonia's
+/// `id_prefix` adds it to any other id (raw HTML) and never touches an `href`.
 pub const ID_PREFIX: &str = "kb-";
 
 /// The id a heading has in the rendered document.
@@ -275,7 +274,7 @@ pub fn heading_dom_id(slug: &str) -> String {
 }
 
 /// Every heading in `src`, in document order, with the id the renderer
-/// gives it (MAPPS-741). The slug is a function of the heading's text,
+/// gives it. The slug is a function of the heading's text,
 /// lower-cased, alphanumerics kept and everything else folded to one `-`,
 /// so it survives any edit that leaves the heading unchanged; a repeated
 /// heading gets `-2`, `-3` and so on, in order, so two "Notes" sections
@@ -356,7 +355,7 @@ fn heading_slug(text: &str) -> String {
 }
 
 /// Split `text` into plain runs and bare URLs, pushing link events for the
-/// URLs (MAPPS-573).
+/// URLs.
 ///
 /// pulldown-cmark 0.12 has no GFM autolink option (`ENABLE_GFM` covers
 /// blockquote alerts, not literal links), so a pasted URL rendered as plain
@@ -427,7 +426,7 @@ struct FoundMention {
 ///
 /// An `@` that does not resolve is skipped, not marked: the text stays exactly
 /// as the author wrote it. That is the whole point, so an unresolved mention
-/// is visibly unresolved rather than looking authoritative (MAPPS-578).
+/// is visibly unresolved rather than looking authoritative.
 // SPEC-4.66.10
 fn find_mention(s: &str, people: &[Mention]) -> Option<FoundMention> {
     if people.is_empty() {
@@ -464,7 +463,7 @@ fn mention_html(person: &Mention) -> String {
         "<span class=\"mention\" data-mention=\"{}\" title=\"{}\">@{}</span>",
         escape_attr(&person.id),
         // What the author typed, next to who it resolved to. Not an email:
-        // `GET /auth/directory` (PMS-921) returns the handle only.
+        // `GET /auth/directory` returns the handle only.
         escape_attr(&format!("{} (@{})", person.display, person.handle)),
         escape_text(&person.display),
     )
@@ -547,12 +546,12 @@ fn find_url(s: &str) -> Option<Found> {
     None
 }
 
-/// Join a server-supplied attachment path onto the API origin (MAPPS-595).
+/// Join a server-supplied attachment path onto the API origin.
 ///
 /// `KbAttachmentService` hands back `/api/v1/public/kb/attachments/{id}` and
 /// documents it as relative on purpose, because nothing on the server knows
 /// which origin a given client reaches it on. The SPA is that client and has to
-/// do the join, exactly as it already does for `branding.logo_url` (PMS-758).
+/// do the join, exactly as it already does for `branding.logo_url`.
 ///
 /// Skipping it is invisible in dev and broken everywhere else: `api_base()`
 /// resolves to the same-origin `/api/v1` on any host that is not `msp.*`, and
@@ -581,13 +580,13 @@ pub fn absolutize_attachment(dest: &str, api_origin: &str) -> String {
 
 /// Scrub raw HTML with ammonia, additionally allowing the task-list checkbox
 /// `<input>` that `ENABLE_TASKLISTS` emits (the default allowlist drops it,
-/// leaving the checkbox text bare - PMS-347). `type` is permitted only via
+/// leaving the checkbox text bare). `type` is permitted only via
 /// `add_tag_attribute_values` (restricted to `checkbox`); also listing it in
 /// `add_tag_attributes` would let the generic allowlist win and pass any value
 /// (e.g. `type="text"`). `data-ti` carries the task index for interactive
-/// toggling (PMS-348).
+/// toggling.
 ///
-/// MAPPS-859: the allowlist below is static configuration with no
+/// The allowlist below is static configuration with no
 /// per-call variation, so the `Builder` is built once behind a
 /// `LazyLock` and reused across every `sanitize` call instead of being
 /// reconstructed (and its whole allowlist reapplied) per render.
@@ -597,11 +596,11 @@ fn sanitize(html: &str) -> String {
         let mut builder = ammonia::Builder::default();
         builder
             // SPEC-4.65.4
-            // MAPPS-741: headings carry the id the renderer gave them (already
-            // prefixed), and only headings carry an id at all. `id_prefix` puts
-            // `kb-` on any id that lacks it, so an author-written id cannot name
-            // a page element. It rewrites ids only, never an `href`: the
-            // renderer moves `#fragment` links itself (MAPPS-1241).
+            // Headings carry the id the renderer gave them (already prefixed),
+            // and only headings carry an id at all. `id_prefix` puts `kb-` on
+            // any id that lacks it, so an author-written id cannot name a page
+            // element. It rewrites ids only, never an `href`: the
+            // renderer moves `#fragment` links itself.
             .add_tag_attributes("h1", ["id"])
             .add_tag_attributes("h2", ["id"])
             .add_tag_attributes("h3", ["id"])
@@ -613,11 +612,11 @@ fn sanitize(html: &str) -> String {
             .add_tags(["input"])
             .add_tag_attributes("input", ["checked", "disabled", "data-ti"])
             .add_tag_attribute_values("input", "type", ["checkbox"])
-            // MAPPS-573: the highlighter's token classes. `add_allowed_classes`
-            // permits these VALUES on `class` and nothing else, so an author who
-            // writes raw `<span class="...">` in an article cannot reach for an
+            // The highlighter's token classes. `add_allowed_classes` permits
+            // these VALUES on `class` and nothing else, so an author who writes
+            // raw `<span class="...">` in an article cannot reach for an
             // arbitrary app style; the tag also has to be one we already allow.
-            // MAPPS-578: the mention chip, alongside the highlighter's tokens.
+            // The mention chip rides alongside the highlighter's tokens.
             // SPEC-4.65.5
             .add_allowed_classes(
                 "span",
@@ -634,7 +633,7 @@ fn sanitize(html: &str) -> String {
             // SPEC-4.65.7
             .add_allowed_classes("code", LANGUAGE_CLASSES.iter().map(String::as_str))
             .add_tag_attributes("span", ["style"])
-            // MAPPS-573: authors colour text with `<span style="color:red">`, which
+            // Authors colour text with `<span style="color:red">`, which
             // the default allowlist dropped entirely. Blanket `style` is a CSS
             // injection surface and this content also feeds the public portal, so
             // the attribute is permitted and then filtered down to a single
@@ -656,7 +655,7 @@ fn sanitize(html: &str) -> String {
 // SPEC-4.65.5
 /// `class` values permitted on a fenced code block: `language-<name>` for
 /// every fence name the highlighter recognises. Derived from
-/// [`highlight::LANGUAGE_NAMES`] (MAPPS-1241): the hand-kept list here had
+/// [`highlight::LANGUAGE_NAMES`]: the hand-kept list here had
 /// drifted, so a fence named `rs`, `py`, `sh`, `javascript` and a dozen
 /// more was coloured but lost its `language-` class in sanitized output.
 static LANGUAGE_CLASSES: LazyLock<Vec<String>> = LazyLock::new(|| {
@@ -701,7 +700,7 @@ pub fn render_markdown(src: &str) -> String {
     render_markdown_with_mentions(src, &[], "")
 }
 
-/// Like [`render_markdown`], resolving `@handle` against `people` (MAPPS-578).
+/// Like [`render_markdown`], resolving `@handle` against `people`.
 ///
 /// An empty directory renders every `@` as the plain text it already was, so
 /// this is a superset of [`render_markdown`] and a caller with no directory
@@ -710,8 +709,8 @@ pub fn render_markdown_with_mentions(src: &str, people: &[Mention], api_origin: 
     sanitize(&to_html(src, people, api_origin))
 }
 
-/// Like [`render_markdown`] but task-list checkboxes are interactive
-/// (PMS-348): the `disabled` attribute is stripped and each checkbox is
+/// Like [`render_markdown`] but task-list checkboxes are interactive:
+/// the `disabled` attribute is stripped and each checkbox is
 /// tagged with `data-ti="<index>"` (its 0-based order in the document) so a
 /// click handler can map the click back to a task item. Used only where the
 /// host wires an `on_toggle` callback.
@@ -719,7 +718,7 @@ pub fn render_markdown_interactive(src: &str) -> String {
     render_markdown_interactive_with_mentions(src, &[], "")
 }
 
-/// [`render_markdown_interactive`] with a mention directory (MAPPS-578).
+/// [`render_markdown_interactive`] with a mention directory.
 pub fn render_markdown_interactive_with_mentions(
     src: &str,
     people: &[Mention],
@@ -727,7 +726,7 @@ pub fn render_markdown_interactive_with_mentions(
 ) -> String {
     // SPEC-4.64.6
     // Each real task checkbox is emitted clickable and indexed by `to_html_with`;
-    // an author's raw `<input>` passes through untouched (MAPPS-1241).
+    // an author's raw `<input>` passes through untouched.
     sanitize(&to_html_with(src, people, api_origin, true))
 }
 
@@ -735,8 +734,8 @@ pub fn render_markdown_interactive_with_mentions(
 /// GFM task-list item in `src`, in document order.
 ///
 /// This walks the same `Parser`/`render_options()` pulldown-cmark uses to
-/// build the HTML in [`to_html`], and keys on its `Event::TaskListMarker`
-/// (MAPPS-835): a line only counts here if pulldown-cmark's own task-list
+/// build the HTML in [`to_html`], and keys on its `Event::TaskListMarker`:
+/// a line only counts here if pulldown-cmark's own task-list
 /// rules also turn it into a checkbox in `render_markdown_interactive`. A
 /// hand-rolled line-scanner used to do this counting separately and
 /// disagreed with the renderer on edge cases (blank-line-terminated items,
@@ -754,16 +753,15 @@ fn task_marker_offsets(src: &str) -> Vec<usize> {
 }
 
 /// Number of GFM task-list markers in `src` that render as an interactive
-/// checkbox, i.e. the same count `render_markdown_interactive` would produce
-/// (MAPPS-835).
+/// checkbox, i.e. the same count `render_markdown_interactive` would produce.
 // SPEC-4.68.1
 pub fn count_tasks(src: &str) -> usize {
     task_marker_offsets(src).len()
 }
 
 /// Toggle the `index`-th GFM task-list item in `src` (`- [ ]` <-> `- [x]`),
-/// counting markers in document order to match the rendered checkbox order
-/// (PMS-348, MAPPS-835). Returns the updated source, or `None` if `index` is
+/// counting markers in document order to match the rendered checkbox order.
+/// Returns the updated source, or `None` if `index` is
 /// out of range. Only the bracket marker flips; the rest of the line is
 /// untouched.
 pub fn toggle_task(src: &str, index: usize) -> Option<String> {
@@ -779,7 +777,7 @@ pub fn toggle_task(src: &str, index: usize) -> Option<String> {
 
 /// The byte range of each top-level block in `src`, in document order.
 ///
-/// PMS-949: this is the whole of the caret-to-preview mapping. `pulldown-cmark`
+/// This is the whole of the caret-to-preview mapping. `pulldown-cmark`
 /// already knows where every block started - `into_offset_iter` yields a byte
 /// range beside each event - and a top-level block renders as exactly one child
 /// element of the rendered document. So the Nth range here is the Nth child of
@@ -832,10 +830,10 @@ pub fn block_index_at(ranges: &[std::ops::Range<usize>], byte_offset: usize) -> 
     )
 }
 
-/// MAPPS-1241: heading ids, fragment links, the comment-anchor text, task
-/// indices and the language classes.
+/// Heading ids, fragment links, the comment-anchor text, task indices and
+/// the language classes.
 #[cfg(test)]
-mod mapps_1241_tests {
+mod anchor_and_task_index_tests {
     use super::*;
 
     #[test]
@@ -868,7 +866,7 @@ mod mapps_1241_tests {
     #[test]
     fn the_comments_say_the_renderer_moves_fragment_links() {
         let src = include_str!("markdown.rs");
-        let code = &src[..src.find("mod mapps_1241_tests").unwrap()];
+        let code = &src[..src.find("mod anchor_and_task_index_tests").unwrap()];
         assert!(!code.contains(concat!("AND on every `#fragment`", " href")));
         assert!(!code.contains(concat!("and so on every `#fragment`", " link")));
         assert!(code.contains("touches an `href`"));
@@ -916,7 +914,7 @@ mod mapps_1241_tests {
 #[cfg(test)]
 mod tests {
 
-    /// PMS-949: the caret's block, which is what "put the preview back where I
+    /// The caret's block, which is what "put the preview back where I
     /// am" resolves to.
     #[test]
     fn a_caret_resolves_to_the_block_it_is_in() {
@@ -974,7 +972,7 @@ mod tests {
     #[test]
     fn renders_headings_and_lists() {
         let out = render_markdown("# Title\n\n- a\n- b");
-        // MAPPS-741: a heading carries its id.
+        // A heading carries its id.
         assert!(out.contains("<h1 id=\"kb-title\">Title</h1>"), "{out}");
         assert!(out.contains("<li>a</li>"));
     }
@@ -1064,7 +1062,7 @@ mod tests {
         assert!(toggle_task("no tasks here", 0).is_none());
     }
 
-    /// MAPPS-835: GFM requires whitespace right after the `]`, so `- [ ]done`
+    /// GFM requires whitespace right after the `]`, so `- [ ]done`
     /// (no space before the text) is not a task marker to pulldown-cmark - it
     /// renders as a plain list item whose text happens to start with `[ ]`.
     /// `count_tasks` has to agree with `render_markdown_interactive`, which
@@ -1081,7 +1079,7 @@ mod tests {
         assert_eq!(count_tasks(src), 2, "the space-less marker does not count");
     }
 
-    // MAPPS-573 -------------------------------------------------------------
+    // Highlighting and style ------------------------------------------------
 
     /// A fenced block keeps its language marker and carries token spans. Before
     /// this, `ammonia::Builder::default()` stripped `class`, so pulldown's
@@ -1136,7 +1134,7 @@ mod tests {
         assert!(out.contains("<strong>REST API</strong>"), "{out}");
     }
 
-    /// MAPPS-584: the nesting the stylesheet's colour rule selects on.
+    /// The nesting the stylesheet's colour rule selects on.
     ///
     /// `a_span_colour_is_kept` proves the declaration survives sanitizing, and
     /// it always did - yet no colour reached the page, because the typography
@@ -1258,7 +1256,7 @@ mod tests {
         }
     }
 
-    // MAPPS-578 -------------------------------------------------------------
+    // Mentions ---------------------------------------------------------------
 
     fn directory() -> Vec<Mention> {
         vec![
@@ -1275,7 +1273,7 @@ mod tests {
         ]
     }
 
-    /// MAPPS-595: an attachment path is joined onto the API origin.
+    /// An attachment path is joined onto the API origin.
     ///
     /// The server returns `/api/v1/public/kb/attachments/{id}` and says in its
     /// own doc comment that the SPA is expected to join it with the API base.
@@ -1492,7 +1490,7 @@ Features
 
 * [ ] <span style="color:red">**REST API**</span> - @acmeworks
     - [ ] Secrets and tokens stored in Infisical
-* [x] Ticketing. **Built** (PSA-19).
+* [x] Ticketing. **Built** (TASK-19).
 
 # Build status
 
@@ -1500,7 +1498,7 @@ Verified by reading code on `main`: mokosh-server `bfeaf92e`. See https://app.ex
 
 | Issue | Area | Status |
 |---|---|---|
-| PSA-19 | Help desk | Mostly built |
+| TASK-19 | Help desk | Mostly built |
 
 ```bash
 just check   # runs the guards
@@ -1530,7 +1528,7 @@ export TOKEN="$MOKOSH_TOKEN"
         assert!(out.contains(r#"<code class="language-bash""#), "{out}");
     }
 
-    /// MAPPS-578 against the same article. `@acmeworks` is the mention it
+    /// Mention rendering against the same article. `@acmeworks` is the mention it
     /// actually carries, and whether it resolves is a property of the tenant's
     /// directory, not of the text. Both outcomes are pinned, because the
     /// unresolved one is the half that must not decorate anything.
@@ -1584,7 +1582,7 @@ export TOKEN="$MOKOSH_TOKEN"
     }
 }
 
-/// MAPPS-741: heading ids, the contract the table of contents rests on.
+/// Heading ids, the contract the table of contents rests on.
 #[cfg(test)]
 mod heading_id_tests {
     use super::{heading_dom_id, headings, render_markdown, Heading};
@@ -1666,7 +1664,7 @@ mod heading_id_tests {
     }
 }
 
-/// MAPPS-745: the text the resolver sees, computed without a DOM.
+/// The text the resolver sees, computed without a DOM.
 #[cfg(test)]
 mod rendered_text_tests {
     use super::rendered_text;

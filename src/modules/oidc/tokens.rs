@@ -23,7 +23,7 @@ pub struct Tokens {
 ///
 /// Role and active-tenant are intentionally not read here: post-cutover
 /// bunyip-as-OP does not emit usable `mokosh_role` / `mokosh_active_tenant`
-/// claims, and `/api/v1/auth/me` is the source of truth for both (PMS-158).
+/// claims, and `/api/v1/auth/me` is the source of truth for both.
 #[derive(Clone, Debug, serde::Deserialize)]
 // SPEC-3.10.7: sub, exp and iat are required; role and tenant are not read from the token.
 pub struct IdTokenClaims {

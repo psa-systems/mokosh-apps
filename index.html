@@ -22,15 +22,15 @@
          SPA's CSP `style-src 'self' 'unsafe-inline'` refuses external
          stylesheets, so the previous <link rel="stylesheet" href="fonts.googleapis.com/...">
          was blocked at runtime anyway. If we later want Inter shipped for real,
-         self-host it under assets/fonts/ (MAPPS-356). -->
+         self-host it under assets/fonts/. -->
 
-    <!-- MAPPS-356: FOUC-prevention theme applier. External same-origin file
+    <!-- FOUC-prevention theme applier. External same-origin file
          because the CSP `script-src 'self' 'wasm-unsafe-eval'` refuses inline
          script execution. The WASM app takes over the theme once it boots. -->
     <!-- SPEC-1.1.6: same-origin script tag, consistent with the CSP's script-src. -->
     <script src="/assets/theme-init.js"></script>
 
-    <!-- MAPPS-970: auto-hiding scrollbars. Same-origin for the same CSP reason; `defer` so the
+    <!-- auto-hiding scrollbars. Same-origin for the same CSP reason; `defer` so the
          DOM is parsed first. Without it the bars stay visible (input.css fails visible). -->
     <script src="/assets/scrollbar-autohide.js" defer></script>
 </head>

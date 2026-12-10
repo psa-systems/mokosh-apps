@@ -1,8 +1,8 @@
-//! Where to send a contact after they sign in (MAPPS-761).
+//! Where to send a contact after they sign in.
 //!
 //! A portal link arrives by email pointing at a login page, because the page
-//! it really wants is behind a session the customer does not have yet. PMS-1168
-//! is the shape: the invoice mail links the contact login, and the invoice
+//! it really wants is behind a session the customer does not have yet. The invoice
+//! email is the shape: the invoice mail links the contact login, and the invoice
 //! itself is at `/invoices/{id}`, so without this the customer signs in and
 //! lands on the dashboard holding an email about one specific invoice.
 //!
@@ -30,7 +30,7 @@
 //! than any string check and it closes two holes at once: an absolute URL can
 //! never parse as a route, so the link cannot be turned into an open redirect
 //! wearing the MSP's domain; and a path that no longer exists is refused here
-//! rather than becoming the 404 the customer was sent to (PMS-1168 again).
+//! rather than becoming the 404 the customer was sent to.
 //!
 //! The value is deliberately NOT percent-decoded. A path this links to is
 //! plain ASCII (`/invoices/{uuid}`), and leaving escapes alone means an
@@ -118,7 +118,7 @@ pub(crate) fn take() -> Option<Route> {
 }
 
 /// Where a signed-in contact should land: the remembered target, else the
-/// dashboard, which is where every one of these landed before MAPPS-761.
+/// dashboard, which is where every one of these used to land.
 // SPEC-6.4.10: every contact-plane sign-in page must land through here.
 pub(crate) fn landing() -> Route {
     take().unwrap_or(Route::Dashboard {})
@@ -138,7 +138,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-779: the quote email's `?next=` is a quote, and a login page that
+    /// The quote email's `?next=` is a quote, and a login page that
     /// dropped it would sign the customer in and leave them on the dashboard,
     /// one step short of the decision the email asked them to make.
     #[test]
@@ -186,7 +186,7 @@ mod tests {
 
     /// A path this build does not serve is refused here rather than becoming
     /// the 404 the customer was sent to. `/portal/invoices/{id}` is the exact
-    /// path PMS-1168 was emailing.
+    /// path the invoice mail used to link.
     #[test]
     fn a_path_that_names_no_route_is_refused() {
         assert!(sanitize("/portal/invoices/2f1c2f1e-0000-4000-8000-00000000abcd").is_none());

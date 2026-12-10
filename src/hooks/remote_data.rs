@@ -1,4 +1,4 @@
-//! Remote-data loading with an explicit server-unreachable state (MAPPS-351).
+//! Remote-data loading with an explicit server-unreachable state.
 //!
 //! ## Why this exists
 //!
@@ -14,12 +14,12 @@
 //! The `.ok().unwrap_or_default()` swallows a failed request into a
 //! *default* value, so when mokosh-server is unreachable the page renders
 //! an empty table / zero counts and looks exactly like a brand-new tenant
-//! with no data. The MAPPS-333 banner is the only signal; the content
+//! with no data. The server status banner is the only signal; the content
 //! itself lies.
 //!
 //! [`use_remote_resource`] keeps the same ergonomics but preserves the
 //! failure so a page can tell "no data" apart from "server down", and it
-//! subscribes to the MAPPS-333 [`SERVER_REACHABLE`] flag so the resource
+//! subscribes to the [`SERVER_REACHABLE`] flag so the resource
 //! **auto-refetches the moment the server comes back** (paired with the
 //! recovery poll in [`crate::hooks::server_status`]).
 //!
@@ -106,7 +106,7 @@ impl<T: Default> RemoteData<T> {
 /// - `Some(Err(_))` while reachable -> `Ready(default)`, matching the old
 ///   `unwrap_or_default()` so non-outage failures do not regress. The
 ///   error is not dropped unseen: [`use_remote_resource`] logs it with its
-///   cause when the fetch completes (MAPPS-1239), once per fetch rather
+///   cause when the fetch completes, once per fetch rather
 ///   than here, which runs on every render.
 pub fn classify_remote<T: Default>(
     outcome: Option<Result<T, String>>,
@@ -125,7 +125,7 @@ pub fn classify_remote<T: Default>(
 }
 
 /// Load a remote resource with an explicit unreachable state and
-/// auto-refetch on reconnect (MAPPS-351).
+/// auto-refetch on reconnect.
 ///
 /// Pass an async fetcher that returns the *raw* `Result` (do NOT
 /// `.ok().unwrap_or_default()` inside it - that is exactly the swallow
@@ -136,7 +136,7 @@ pub fn classify_remote<T: Default>(
 ///     crate::hooks::fetch::api::get_authed::<DashboardReport>("/reports/dashboard").await
 /// });
 /// if report.is_unavailable() {
-///     // MAPPS-366: pages render bare inside the persistent AppShell and set
+///     // Pages render bare inside the persistent AppShell and set
 ///     // their title via use_page_title; ContentUnavailable self-titles, so
 ///     // there is no AppLayout wrapper here.
 ///     return rsx! { ContentUnavailable {} };
@@ -166,7 +166,7 @@ where
             // SPEC-4.24.8
             let _reachable = *crate::hooks::fetch::SERVER_REACHABLE.read();
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-1239: a failure while the server is reachable renders as
+            // A failure while the server is reachable renders as
             // the type's default (see `classify_remote`), so a 403 or a
             // decode error looked like an empty tenant with nothing in the
             // console. Log the cause here, once per fetch.
@@ -194,7 +194,7 @@ where
     RemoteData::Ready(T::default())
 }
 
-/// MAPPS-1239: a failed load that renders as the default leaves a trace.
+/// A failed load that renders as the default leaves a trace.
 /// Pinned in source, since `use_remote_resource` needs a runtime.
 #[cfg(test)]
 mod failure_trace_tests {
@@ -260,7 +260,7 @@ mod tests {
     fn down_then_reconnect_transition() {
         // Models the full server-down -> reconnect sequence a page sees as
         // its resource resolves and the reachability flag flips back
-        // (MAPPS-351 AC: cover the server-down and reconnect transitions).
+        // (cover the server-down and reconnect transitions).
         // 1. In flight, server already down -> Loading (banner shows, no
         //    misleading empty body yet).
         let loading: Option<Result<Vec<i32>, String>> = None;

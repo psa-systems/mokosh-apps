@@ -1,8 +1,8 @@
-//! Per-nav-area section colors (MAPPS-359).
+//! Per-nav-area section colors.
 //!
 //! A small, fixed palette that ties each product area to one hue, applied
 //! as an accent (icon / heading tint, left-border) rather than a flood.
-//! First introduced privately in the Settings landing pages (MAPPS-257) to
+//! First introduced privately in the Settings landing pages to
 //! color each group's cards; promoted here so the sidebar categories
 //! (`src/components/layout.rs`) and the Settings landings share ONE source
 //! of truth, which is what keeps a domain's color identical in the nav rail
@@ -16,9 +16,9 @@
 //! are always present.
 
 /// One nav-area accent hue. The five original hues (Emerald, Amber, Blue,
-/// Violet, Rose) come from the Settings taxonomy (MAPPS-257); the four
-/// added for MAPPS-359 (Indigo, Cyan, Teal, Fuchsia) give every top-level
-/// sidebar category its own distinct hue. Sky was added for MAPPS-956 to
+/// Violet, Rose) come from the Settings taxonomy; the four
+/// added for the sidebar (Indigo, Cyan, Teal, Fuchsia) give every top-level
+/// sidebar category its own distinct hue. Sky was added to
 /// give the Platform nav section its own identity, distinct from Admin's
 /// Violet.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -43,7 +43,7 @@ pub enum SectionColor {
     Rose,
     /// Admin / Integrations.
     Violet,
-    /// Platform (MAPPS-956): distinct from Admin's Violet.
+    /// Platform: distinct from Admin's Violet.
     Sky,
 }
 
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn heading_class_has_light_and_dark_variants() {
-        // MAPPS-359 AC: the themed chrome must render in BOTH base modes, so
+        // The themed chrome must render in BOTH base modes, so
         // every hue carries a base (light) tint and a `dark:` override.
         for c in ALL {
             let cls = c.heading_class();

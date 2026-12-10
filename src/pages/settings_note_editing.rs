@@ -1,7 +1,7 @@
-//! Settings > Tickets > Note Editing (MAPPS-749).
+//! Settings > Tickets > Note Editing.
 //!
 //! Who may edit a ticket note, the tenant setting `tickets/note_editing`
-//! (PMS-974). Until this the policy was reachable only through
+//! Until this the policy was reachable only through
 //! `PUT /api/v1/settings` with an admin bearer, so an MSP whose owner wanted
 //! managers to be able to correct a colleague's note had nowhere in this app
 //! to say so, and the tenant that wanted notes append-only had nowhere at all.
@@ -114,7 +114,7 @@ fn NoteEditingSettingsBody() -> Element {
                 SettingsBreadcrumb { current: Route::SettingsNoteEditing {} }
             },
         }
-        // MAPPS-966: the error banner and the card are gapped, not stacked.
+        // The error banner and the card are gapped, not stacked.
         div { class: "space-y-6",
             if !error().is_empty() {
                 ErrorBanner { "{error}" }

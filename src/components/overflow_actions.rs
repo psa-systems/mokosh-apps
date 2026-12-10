@@ -10,7 +10,7 @@ use crate::hooks::dropdown_nav::use_dropdown_nav;
 
 #[component]
 pub fn OverflowActions(children: Element) -> Element {
-    // MAPPS-508: shared keyboard contract via use_dropdown_nav in menu
+    // Shared keyboard contract via use_dropdown_nav in menu
     // mode - Escape closes, Up/Down move the internal highlight, Tab and
     // Enter fall through to the browser (Tab walks the menu buttons,
     // Enter fires the focused one).

@@ -31,7 +31,7 @@ pub fn s256_challenge(verifier: &str) -> String {
 
 /// Random opaque value for the `state` and `nonce` query parameters.
 ///
-/// MAPPS-338: 32 bytes (256 bits) instead of the prior 16 bytes. RFC 6819
+/// 32 bytes (256 bits) rather than 16. RFC 6819
 /// §5.3.5 floors `state` at 128 bits; 256 bits gives ample headroom and
 /// matches the entropy budget of the PKCE verifier so the weakest link
 /// in the flow is no longer the nonce.
@@ -42,14 +42,14 @@ pub fn random_opaque() -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// MAPPS-1235 finding 9 is not a defect: the file has two call sites, as
-/// the import comment says. This keeps the comment honest if one is added.
+/// The file has two call sites, as the import comment says. This test
+/// keeps the comment honest if one is added.
 #[cfg(test)]
-mod mapps1235_pkce_tests {
+mod pkce_comment_tests {
     #[test]
     fn the_comment_counts_the_call_sites_there_are() {
         let src = include_str!("pkce.rs");
-        let head = &src[..src.find("mod mapps1235_pkce_tests").expect("this module")];
+        let head = &src[..src.find("mod pkce_comment_tests").expect("this module")];
         assert!(head.contains("the two `rand::rng().fill_bytes(...)` call sites"));
         assert_eq!(head.matches("rand::rng().fill_bytes(&mut").count(), 2);
     }

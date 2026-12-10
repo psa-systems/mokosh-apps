@@ -1,15 +1,14 @@
 #!/usr/bin/env nu
 
 # Renders and checks docs/configuration.md from config/variables.toml and the
-# `${MOKOSH_...}` reads in oci-build/entrypoint.sh (MAPPS-1027).
+# `${MOKOSH_...}` reads in oci-build/entrypoint.sh.
 #
-# Mirrors mokosh-server's scripts/config-docs.nu (PMS-1442) but mokosh-apps
+# Mirrors mokosh-server's scripts/config-docs.nu but mokosh-apps
 # has no Rust `declare_keys!` registry: every variable the image reads is
 # documented in `config/variables.toml`. Discovery compares that file
 # against the actual `${VAR}` reads in the entrypoint and fails if either
-# side names something the other does not. PC-89 tracks moving the
-# shared logic into psa-systems/common; until then this copy is the
-# whole script.
+# side names something the other does not. Until the shared logic moves
+# into psa-systems/common, this copy is the whole script.
 #
 # Subcommands: generate | check | since <version> | release-notes <version> [--ref] | self-test.
 
@@ -92,7 +91,7 @@ def build-catalog [meta: record] {
             required_since: null
             source: "removed"
             deprecated: null
-            removed: { release: $v.removed, issue: ($v.issue? | default ""), action: ($v.action? | default ""), level: ($v.breaking? | default "") }
+            removed: { release: $v.removed, action: ($v.action? | default ""), level: ($v.breaking? | default "") }
         }
     })
     $vars | append $removed
@@ -139,17 +138,17 @@ def build-entries [catalog: list, meta: record] {
     for v in $catalog {
         let at_add = ($v.required and $v.required_since == null)
         let level = if $at_add and $v.since != $BASELINE { "wont-start" } else { "" }
-        $auto = ($auto | append { release: $v.since, group: "Added", var: $v.name, required: $at_add, level: $level, feature: "", issue: "", action: "" })
+        $auto = ($auto | append { release: $v.since, group: "Added", var: $v.name, required: $at_add, level: $level, feature: "", action: "" })
         if $v.required_since != null {
-            $auto = ($auto | append { release: $v.required_since, group: "Changed", var: $v.name, required: true, level: "wont-start", feature: "", issue: "", action: "" })
+            $auto = ($auto | append { release: $v.required_since, group: "Changed", var: $v.name, required: true, level: "wont-start", feature: "", action: "" })
         }
         if $v.deprecated != null {
             let d = $v.deprecated
-            $auto = ($auto | append { release: $d.release, group: "Deprecated", var: $v.name, required: false, level: "", feature: "", issue: ($d.issue? | default ""), action: $"Renamed to `($d.replacement)`. The old name still works and logs a warning naming the new one; rename it at your next compose edit." })
+            $auto = ($auto | append { release: $d.release, group: "Deprecated", var: $v.name, required: false, level: "", feature: "", action: $"Renamed to `($d.replacement)`. The old name still works and logs a warning naming the new one; rename it at your next compose edit." })
         }
         if $v.removed != null {
             let r = $v.removed
-            $auto = ($auto | append { release: $r.release, group: "Removed", var: $v.name, required: false, level: $r.level, feature: "", issue: $r.issue, action: $r.action })
+            $auto = ($auto | append { release: $r.release, group: "Removed", var: $v.name, required: false, level: $r.level, feature: "", action: $r.action })
         }
     }
 
@@ -183,12 +182,11 @@ def build-entries [catalog: list, meta: record] {
                 }
                 let v = ($catalog | where name == $var | first)
                 let req = ($v.required and ($v.required_since == null or (vnum $v.required_since) <= (vnum $c.release)))
-                $explicit = ($explicit | append { release: $c.release, group: "Changed", var: $var, required: $req, level: $level, feature: ($c.feature? | default ""), issue: ($c.issue? | default ""), action: ($c.action? | default "") })
+                $explicit = ($explicit | append { release: $c.release, group: "Changed", var: $var, required: $req, level: $level, feature: ($c.feature? | default ""), action: ($c.action? | default "") })
             } else {
                 let i = $hit.0.index
                 let e = $hit.0.item
                 $auto = ($auto | update $i ($e | merge {
-                    issue: ($c.issue? | default $e.issue)
                     action: ($c.action? | default $e.action)
                     level: (if ($level | is-empty) { $e.level } else { $level })
                     feature: ($c.feature? | default $e.feature)
@@ -201,16 +199,13 @@ def build-entries [catalog: list, meta: record] {
         if ($e.action | is-empty) { $e | update action (default-action $e) } else { $e }
     })
     for e in $all {
-        # SPEC-2.5.27: a breaking entry missing its required action text or issue id.
-        if ($e.level | is-not-empty) and (($e.action | is-empty) or not ($e.issue =~ '^[A-Z]+-\d+$')) {
-            $errors = ($errors | append $"($LEVELS | get $e.level) ($e.group) ($e.var) in ($e.release) needs a [[change]] record in ($VARIABLES_FILE) with the operator action and the issue that introduced it")
+        # SPEC-2.5.27: a breaking entry missing its required action text.
+        if ($e.level | is-not-empty) and ($e.action | is-empty) {
+            $errors = ($errors | append $"($LEVELS | get $e.level) ($e.group) ($e.var) in ($e.release) needs a [[change]] record in ($VARIABLES_FILE) with the operator action")
         }
         # SPEC-2.5.27: a feature-off breaking entry missing its feature name.
         if $e.level == "feature-off" and ($e.feature | str trim | is-empty) {
             $errors = ($errors | append $"Breaking: feature off ($e.group) ($e.var) in ($e.release) needs `feature` naming what stops working")
-        }
-        if ($e.issue | is-not-empty) and not ($e.issue =~ '^[A-Z]+-\d+$') {
-            $errors = ($errors | append $"($e.var) in ($e.release): issue '($e.issue)' is not an issue id")
         }
     }
     { entries: $all, errors: $errors }
@@ -235,8 +230,7 @@ def render-entry [e: record] {
     let mark = if ($e.level | is-empty) { "" } else { $"**($LEVELS | get $e.level):** " }
     let req = if $e.required { "yes" } else { "no" }
     let feature = if $e.level == "feature-off" { $"Feature: ($e.feature). " } else { "" }
-    let issue = if ($e.issue | is-empty) { "" } else { $" \(($e.issue))" }
-    $"- ($mark)[`($e.var)`]\(#(slug $e.var)) \(Required: ($req)) - ($feature)($e.action)($issue)" # nu-interp-guard-allow
+    $"- ($mark)[`($e.var)`]\(#(slug $e.var)) \(Required: ($req)) - ($feature)($e.action)" # nu-interp-guard-allow
 }
 
 def render-recent [entries: list, tags: list] {
@@ -244,7 +238,7 @@ def render-recent [entries: list, tags: list] {
     mut out = [
         $BEGIN
         ""
-        $"Configuration changes in the last ($WINDOW) releases, newest first, rendered by `just config-docs` from `($VARIABLES_FILE)` \(edit that, not this section). **Breaking: won't start** marks a change after which the container refuses to start until the operator acts; apply it before restarting. **Breaking: feature off** marks a change after which the image runs but the named feature stops working or changes until the operator acts; review it before restarting. Both name the operator action and the issue that introduced them. An unmarked entry needs no action unless you relied on the old behavior. Upgrading across more releases than this? Run `just config-since <running version>`."
+        $"Configuration changes in the last ($WINDOW) releases, newest first, rendered by `just config-docs` from `($VARIABLES_FILE)` \(edit that, not this section). **Breaking: won't start** marks a change after which the container refuses to start until the operator acts; apply it before restarting. **Breaking: feature off** marks a change after which the image runs but the named feature stops working or changes until the operator acts; review it before restarting. Both name the operator action. An unmarked entry needs no action unless you relied on the old behavior. Upgrading across more releases than this? Run `just config-since <running version>`."
     ]
     let versions = ($w.unreleased | each {|v| { v: $v, label: $"Unreleased \(($v))" } } | append ($w.released | each {|v| { v: $v, label: $v } }))
     for r in $versions {
@@ -340,7 +334,7 @@ def check-list [lines: list, catalog: list] {
 const ENTRY_RE = r#'^- (?:\*\*Breaking: (?<b>won't start|feature off):\*\* )?\[`(?<var>[A-Z][A-Z0-9_]*)`\]\(#(?<anchor>[a-z0-9-]+)\) \(Required: (?<req>yes|no)\) - (?<text>.+)$'#
 
 # SPEC-2.5.27: malformed "Recently added" entries, entries naming a change
-# the facts do not record, or whose Required/Breaking-mark/issue/feature/
+# the facts do not record, or whose Required/Breaking-mark/feature/
 # anchor text disagrees with the facts, plus a current-window fact missing an entry.
 def check-recent [lines: list, entries: list, tags: list] {
     let bounds = (recent-bounds $lines)
@@ -381,9 +375,6 @@ def check-recent [lines: list, entries: list, tags: list] {
         let want = if ($e.level | is-empty) { "" } else { $LEVELS | get $e.level | str replace "Breaking: " "" }
         if ($d.b | default "") != $want {
             $errors = ($errors | append $"($DOC_FILE): ($release) ($group) ($d.var) mark is '($d.b | default "none")', the facts say '(if ($want | is-empty) { "none" } else { $want })'") # nu-interp-guard-allow
-        }
-        if ($e.level | is-not-empty) and not ($d.text | str contains $e.issue) {
-            $errors = ($errors | append $"($DOC_FILE): ($release) Breaking ($d.var) does not name its issue ($e.issue)")
         }
         if $e.level == "feature-off" and not ($d.text | str starts-with $"Feature: ($e.feature). ") {
             $errors = ($errors | append $"($DOC_FILE): ($release) feature-off ($d.var) does not name its feature '($e.feature)'")
@@ -545,7 +536,7 @@ def "main check" [] {
         | append (check-list $lines $repo.catalog)
         | append (check-recent $lines $repo.entries $repo.tags)
     )
-    fail-on $errors $"($DOC_FILE) disagrees with the configuration facts \(MAPPS-1027)"
+    fail-on $errors $"($DOC_FILE) disagrees with the configuration facts"
     print $"config docs OK: ($repo.catalog | length) variables, ($repo.entries | length) changelog entries"
 }
 
@@ -558,7 +549,7 @@ def "main since" [
     let after = ($repo.entries | where {|e| (vnum $e.release) > (vnum $version) })
     let sorted = ($after | sort-by {|e| $"((vnum $e.release) + 1000000000)(level-rank $e.level)($e.var)" }) # nu-interp-guard-allow
     if $json {
-        print ($sorted | each {|e| { release: $e.release, group: $e.group, variable: $e.var, required: $e.required, level: (if ($e.level | is-empty) { "none" } else { $e.level }), feature: $e.feature, issue: $e.issue, action: $e.action } } | to json)
+        print ($sorted | each {|e| { release: $e.release, group: $e.group, variable: $e.var, required: $e.required, level: (if ($e.level | is-empty) { "none" } else { $e.level }), feature: $e.feature, action: $e.action } } | to json)
         return
     }
     if ($after | is-empty) { print $"No configuration changes after ($version)."; return }
@@ -569,7 +560,6 @@ def "main since" [
             variable: $e.var
             required: (if $e.required { "REQUIRED" } else { "no" })
             level: (match $e.level { "wont-start" => "WON'T START", "feature-off" => $"FEATURE OFF: ($e.feature)", _ => "" })
-            issue: $e.issue
             action: $e.action
         }
     })
@@ -605,7 +595,7 @@ def "main release-notes" [
         print ""
         for e in $breaking {
             let feature = if $e.level == "feature-off" { $"Feature: ($e.feature). " } else { "" }
-            print $"- **($LEVELS | get $e.level):** `($e.var)` - ($feature)($e.action) \(($e.issue))"
+            print $"- **($LEVELS | get $e.level):** `($e.var)` - ($feature)($e.action)"
         }
     }
 }
@@ -621,11 +611,11 @@ def fixture [] {
             { name: "MOKOSH_BOOT_KEY", since: "v9.1.0", required: false, reader: $ENTRYPOINT_FILE }
         ]
         removed: [
-            { name: "MOKOSH_GONE_KEY", since: "v9.0.0", removed: "v9.1.0", issue: "MAPPS-2", action: "Delete it." }
+            { name: "MOKOSH_GONE_KEY", since: "v9.0.0", removed: "v9.1.0", action: "Delete it." }
         ]
         change: [
-            { release: "v9.1.0", group: "Changed", variables: ["MOKOSH_LATE_REQ"], issue: "MAPPS-1", breaking: "wont-start", action: "Set it." }
-            { release: "v9.1.0", group: "Changed", variables: ["MOKOSH_OLD_KEY"], issue: "MAPPS-4", breaking: "feature-off", feature: "Widget export", action: "Move it." }
+            { release: "v9.1.0", group: "Changed", variables: ["MOKOSH_LATE_REQ"], breaking: "wont-start", action: "Set it." }
+            { release: "v9.1.0", group: "Changed", variables: ["MOKOSH_OLD_KEY"], breaking: "feature-off", feature: "Widget export", action: "Move it." }
         ]
     }
     let entrypoint_text = '
@@ -681,7 +671,7 @@ def "main self-test" [] {
     let good = (generated $f)
     let new_req_meta = ($f.meta
         | update variable ($f.meta.variable | append { name: "MOKOSH_NEW_REQ", since: "v9.1.0", required: true, reader: $ENTRYPOINT_FILE })
-        | update change ($f.meta.change | append { release: "v9.1.0", group: "Added", variables: ["MOKOSH_NEW_REQ"], issue: "MAPPS-3", action: "Set it first." }))
+        | update change ($f.meta.change | append { release: "v9.1.0", group: "Added", variables: ["MOKOSH_NEW_REQ"], action: "Set it first." }))
     let new_req_entry = ($f.entrypoint_text + "\necho \"${MOKOSH_NEW_REQ:-}\"\n")
     let new_req_doc = (generated { meta: $new_req_meta, tags: $f.tags, entrypoint_text: $new_req_entry })
     let cases = [

@@ -1,10 +1,10 @@
-//! Which runtime feature toggles the server has turned on (MAPPS-955).
+//! Which runtime feature toggles the server has turned on.
 //!
-//! The server publishes two surfaces (PMS-1414):
+//! The server publishes two surfaces:
 //! - `GET /api/v1/public/config` returns `{features: {key: bool}}` and
 //!   needs no auth; this is the one the gating hook reads. The read goes
 //!   through `get_authed`, which attaches the bearer when one is held, so a
-//!   signed-in session is not a different request path (MAPPS-1238: this
+//!   signed-in session is not a different request path (this
 //!   said the read itself was unauthenticated).
 //! - `GET/PUT /api/v1/settings/feature-toggles` lets a super admin flip
 //!   a key; the admin page uses that.
@@ -64,7 +64,7 @@ pub async fn refresh_feature_map() {
 }
 
 /// Set while a refresh loop is running, so a second caller does not start
-/// another (MAPPS-1238).
+/// another.
 #[cfg(feature = "app")]
 static LOOP_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -92,7 +92,7 @@ impl Drop for LoopClaim {
 
 /// Mount the shared feature-map ticker. The first caller starts the loop;
 /// a later caller, while it runs, re-uses the same `GlobalSignal` and starts
-/// nothing (MAPPS-1238: there was no guard, so each call spawned its own
+/// nothing (there was no guard, so each call spawned its own
 /// 60-second loop). Called once from the root layout.
 pub fn use_feature_map_refresh() {
     #[cfg(feature = "app")]
@@ -148,7 +148,7 @@ pub struct FeatureRow {
 mod tests {
     use super::*;
 
-    /// MAPPS-1238: one loop at a time, and the slot comes back when the
+    /// One loop at a time, and the slot comes back when the
     /// loop's task is dropped.
     #[test]
     fn only_one_refresh_loop_holds_the_slot_at_a_time() {

@@ -550,7 +550,7 @@ inputs changed, the container image. Tag pushes `v*` publish `:vX.Y.Z`.
 Scope: every file under `scripts/`: the 37 `check-*.sh` lint/invariant scripts
 and `config-docs.nu`, the configuration-documentation generator. Each
 `check-*.sh` script is a standalone, repeatable guard against one named
-regression (most carry an issue id in their header comment); each is invoked
+regression (described in its header comment); each is invoked
 from `justfile` and, for the ones `just check` depends on, from
 `.forgejo/workflows/check.yml`. This section does not cover the files these
 scripts read as fixtures or targets (`src/**`, `input.css`, `justfile`,
@@ -585,7 +585,7 @@ those files' own behavior belongs to the sections that own them.
   test of the guard).
 - **SPEC-2.1.4**: `check-types-pin.sh` must additionally accept a `--strict`
   flag before `--self-test` or the real run, selecting the unnarrowed
-  pre-MAPPS-537 rule (every lock move not just a `mokosh-types`-touching
+  original unnarrowed rule (every lock move not just a `mokosh-types`-touching
   one); `check-types-pin.sh` and `check-types-pin.sh --compare OLD NEW
   [STATE]` must accept that explicit two/three-argument form for driving the
   comparison directly off two lock-file snapshots instead of running
@@ -613,11 +613,11 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-2.2.1**: `config-docs.nu` must read three kinds of fact records
   from `config/variables.toml`: `[[variable]]` (`name`, `since`, `required`
   defaulting to false, optional `required_since`, optional `deprecated =
-  { release, replacement, issue }`), `[[removed]]` (`name`, `since`,
-  `removed`, `issue`, optional `action` defaulting to empty, optional
+  { release, replacement }`), `[[removed]]` (`name`, `since`,
+  `removed`, optional `action` defaulting to empty, optional
   `breaking` defaulting to empty), and `[[change]]` (`release`, `group` one
-  of Added/Changed/Deprecated/Removed, `variables`, optional `issue`
-  defaulting to empty, optional `action` defaulting to empty, optional
+  of Added/Changed/Deprecated/Removed, `variables`, optional `action`
+  defaulting to empty, optional
   `breaking` defaulting to empty, optional `feature` defaulting to empty),
   and must derive from them a flat list of changelog entries, one per
   (release, group, variable) combination, each carrying whether the
@@ -923,13 +923,13 @@ those files' own behavior belongs to the sections that own them.
   `required` or not later than `since`; a `[[change]]` record naming an
   unknown group, an unrecognized `breaking` level, a variable not in the
   catalog, or (for a non-`Changed` group) one with no matching derived
-  fact; a breaking entry missing its required action text, issue id, or (for
+  fact; a breaking entry missing its required action text or (for
   `feature-off`) its feature name; a name read by the entrypoint but absent
   from the catalog, or a catalog name the entrypoint no longer reads; a
   malformed, missing, duplicated, or extra "All variables" table row, or one
   whose anchor, Required, or Added-in column disagrees with the facts; and a
   malformed "Recently added" entry, one naming a change the facts do not
-  record, one whose Required/Breaking-mark/issue/feature/anchor text
+  record, one whose Required/Breaking-mark/feature/anchor text
   disagrees with the facts, or a fact inside the current release window with
   no matching entry in that block.
 - **SPEC-2.5.28**: `config-docs.nu generate` must fail (stderr, exit 1)
@@ -4176,7 +4176,7 @@ DTOs these pages exchange with the API server.
   authoritative list for a contact's phone numbers and company links;
   the mirrored `phone`/`company_id`/`company_name` fields on the same
   struct are read only as a fallback when the list is empty, for a
-  server that predates PMS-806 (`contacts.rs:342-382`).
+  server that predates the structured-phones migration (`contacts.rs:342-382`).
 - **SPEC-7.2.3**: `CompanyFormBody`, `ContactFormBody`, `UpdateCompanyBody`,
   `UpdateContactBody`, `SiteFormBody`, `GrantPortalAccessBody`,
   `ResolveAccessRequestBody`, and `CreateCompanyFromNameBody`
@@ -4185,7 +4185,7 @@ DTOs these pages exchange with the API server.
   in `contacts.rs` must destructure every such DTO against the matching
   body struct so that a server-side field add, remove, rename, or
   retype fails this crate's build rather than silently 422ing at
-  runtime (MAPPS-687, `contacts.rs:11381-12132`).
+  runtime (`contacts.rs:11381-12132`).
 - **SPEC-7.2.4**: `UpdateCompanyBody` and `UpdateContactBody` must omit a
   field the firing control did not set (via `skip_serializing_if`)
   rather than sending it as JSON `null`, except `CompanyFormBody.fax`,
@@ -4235,7 +4235,7 @@ DTOs these pages exchange with the API server.
   listed in `US_STATES` (`contacts.rs:29-82`), keyed by USPS code.
 - **SPEC-7.3.5**: The contact form's phone-type select must offer
   exactly the five values in `PHONE_TYPES` (mobile, work, home, fax,
-  other), matching PMS-806's `contact_phones.phone_type` CHECK
+  other), matching the server's `contact_phones.phone_type` CHECK
   constraint (`contacts.rs:1846-1852`).
 
 ### 7.4 Security
@@ -4304,7 +4304,7 @@ DTOs these pages exchange with the API server.
   backup status) scoped to its own card, never collapsing the whole
   page; a failure while the server is unreachable must instead render
   `ContentUnavailable` for the page's primary resource, consistent with
-  the MAPPS-357 pattern already stated at SPEC-6's error-handling
+  the scoped-failure pattern already stated at SPEC-6's error-handling
   sections.
 - **SPEC-7.5.2**: `CompanyForm` and `ContactForm`'s `handle_submit` must
   collect every field's validation failure via `FormGuard` in one pass
@@ -4332,7 +4332,7 @@ DTOs these pages exchange with the API server.
 - **SPEC-7.5.6**: No awaited fetch result in the shipping portion of
   `contacts.rs` may be discarded via `.ok()` without first being logged
   through `.inspect_err(...)`; a `#[cfg(test)]` source scan
-  (`contacts.rs:11300`, module `mapps692_fetch_error_logging_tests`)
+  (`contacts.rs:11300`, module `fetch_error_logging_tests`)
   enforces this over the whole file.
 - **SPEC-7.5.7**: `assign_portal_roles_no_roles_configured`
   (`contacts.rs:8712`) must return `false` while the role list is still

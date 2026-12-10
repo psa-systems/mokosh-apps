@@ -1,17 +1,17 @@
-//! Settings > Google sign-in client (MAPPS-980).
+//! Settings > Google sign-in client.
 //!
 //! The deployment's Google OAuth client, server `GET`/`PUT
-//! /settings/google-contacts-client` (PMS-1444). Deployment-wide like
+//! /settings/google-contacts-client`. Deployment-wide like
 //! [`super::settings_email`] and app name: one Google application per
 //! installation, effective for every tenant, so it gets its own page rather
 //! than joining Organization.
 //!
-//! ## Why this is not the form MAPPS-977 deleted
+//! ## Why this is not the form that was deleted
 //!
-//! PMS-1264 put a Google client form on the Contact sync CARD and PMS-1340 gave
-//! every tenant its own, which put a Google Cloud console walkthrough in front
-//! of every customer for a credential that was never theirs. MAPPS-977 removed
-//! it. This is the opposite surface: the deployment's operator, on a page a
+//! A Google client form once sat on the Contact sync CARD, and later
+//! every tenant got its own, which put a Google Cloud console walkthrough in front
+//! of every customer for a credential that was never theirs. It was
+//! removed. This is the opposite surface: the deployment's operator, on a page a
 //! tenant admin cannot reach, for a credential that genuinely is theirs to set.
 //! The console steps live here for the same reason, and that is where they
 //! always belonged.
@@ -19,7 +19,7 @@
 //! ## Neither half is ever read back
 //!
 //! The server returns whether each half is set and which provider serves them,
-//! never a value, not even the id (PMS-1444 is deliberate about the id: an
+//! never a value, not even the id (the server is deliberate about the id: an
 //! endpoint that returns it grows a page that displays it). So the fields start
 //! blank even on a configured deployment, and saving always sends a complete
 //! pair. That is not a limitation to work around: a client id and its secret
@@ -48,7 +48,7 @@ const CLIENT_PATH: &str = "/settings/google-contacts-client";
 /// The path the OAuth callback is served at, relative to the API base.
 const CALLBACK_PATH: &str = "/public/contact-sync/google/callback";
 
-/// The console walkthrough, carried over from the card MAPPS-977 emptied.
+/// The console walkthrough, carried over from the old Contact sync card.
 ///
 /// Two of these six are the ones people get wrong: the scope list, because a
 /// consent screen that grants less than the sync asks for fails later and
@@ -201,7 +201,7 @@ fn GoogleClientForm() -> Element {
                         // SPEC-11.45.5
                         // The server says whether its write is live, and this
                         // line is the only thing an operator has to go on, so it
-                        // reads the field rather than restating what PMS-1444
+                        // reads the field rather than restating what the server
                         // does today. A page that promised immediacy
                         // unconditionally would start lying the moment the
                         // server's answer changed.
@@ -398,20 +398,20 @@ mod tests {
     /// can come from.
     ///
     /// Not from `window.location`: on every hosted deployment the SPA and the
-    /// API are different hosts (`msp.a8n.systems` and `api.msp.a8n.systems`),
+    /// API are different hosts (`msp.example.com` and `api.msp.example.com`),
     /// so an origin-derived URI would be wrong exactly where it matters and
     /// right in dev, which is the worst way for this to be wrong.
     #[test]
     fn the_redirect_uri_is_the_api_base_plus_the_callback() {
         assert_eq!(
-            callback_uri("https://api.msp.a8n.systems/api/v1"),
-            "https://api.msp.a8n.systems/api/v1/public/contact-sync/google/callback"
+            callback_uri("https://api.msp.example.com/api/v1"),
+            "https://api.msp.example.com/api/v1/public/contact-sync/google/callback"
         );
         // A trailing slash on the base must not double the separator: Google
         // compares the string, so `//public` is a different URI.
         assert_eq!(
-            callback_uri("https://api.msp.psa.systems/api/v1/"),
-            "https://api.msp.psa.systems/api/v1/public/contact-sync/google/callback"
+            callback_uri("https://api.msp.example.org/api/v1/"),
+            "https://api.msp.example.org/api/v1/public/contact-sync/google/callback"
         );
         // Dev's same-origin base.
         assert_eq!(
@@ -422,7 +422,7 @@ mod tests {
 
     /// The console steps name the API and every scope the server asks for.
     ///
-    /// Carried over from the page MAPPS-977 deleted, because the pairing it
+    /// Carried over from the deleted page, because the pairing it
     /// guards is unchanged: `contact_sync::oauth::SCOPES` on the server is the
     /// other half, and a scope missing from this list is a consent screen that
     /// grants less than the sync needs. The seven-day rule is on the page for
@@ -455,7 +455,7 @@ mod tests {
     /// The second clause is the one worth scanning for. The server does not
     /// return either value, so a `set` from a response is a page displaying
     /// something it invented, and the id is as strict as the secret here on
-    /// purpose: PMS-1444 withholds it precisely so no page can show it.
+    /// purpose: the server withholds it precisely so no page can show it.
     #[test]
     fn neither_half_is_ever_filled_from_a_response() {
         let src = include_str!("settings_google_client.rs");
@@ -473,10 +473,7 @@ mod tests {
                 "{banned} fills a field from a read; the server returns neither half"
             );
         }
-        assert!(
-            !head.contains("json!("),
-            "request bodies are typed (MAPPS-685)"
-        );
+        assert!(!head.contains("json!("), "request bodies are typed");
 
         // The view carries booleans and a provider name. A field typed
         // `String` other than `provider` would be a value coming back.
@@ -493,7 +490,7 @@ mod tests {
     /// The page does not promise immediacy on its own authority.
     ///
     /// `restart_required` exists on the server's view so the client can stop
-    /// claiming a save is live if that ever stops being true (PMS-1444 swaps
+    /// claiming a save is live if that ever stops being true (the server swaps
     /// the running client, so it is `false` today). A hard-coded "no restart"
     /// line would turn that field into decoration and the page into a lie on
     /// the day it flipped.

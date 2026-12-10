@@ -1,4 +1,4 @@
-//! Bulk-action primitives shared across every list view (MAPPS-290).
+//! Bulk-action primitives shared across every list view.
 //!
 //! Pages opt in by mounting a [`BulkSelection`] signal at page scope,
 //! wrapping their `for row in rows` loop's first cell in

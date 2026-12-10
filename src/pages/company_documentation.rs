@@ -1,10 +1,10 @@
-//! Per-client documentation view (MAPPS-455).
+//! Per-client documentation view.
 //!
 //! One screen that answers a client-specific question while a technician
 //! works a ticket: which assets belong to this company, which credential
 //! references apply, which runbooks (KB articles) target it. The server
 //! endpoint is `GET /api/v1/companies/{company_id}/documentation`, added
-//! by PMS-800: a pure composition of the per-tenant assets, credential
+//! by the server shape: a pure composition of the per-tenant assets, credential
 //! vault and KB services, each already scoped to the one company at the
 //! service layer, each list bounded at 100 rows.
 //!
@@ -14,7 +14,7 @@
 //! here and the audit trail records the reveal from this screen exactly
 //! as it does from the vault page.
 //!
-//! Scope note: the client-scoped documentation search (MAPPS-455 AC 2)
+//! Scope note: the client-scoped documentation search
 //! is pending its server-side half; this page lands the three composed
 //! lists first and the search box arrives when the matching
 //! `/documentation/search` endpoint lands. The empty branch names the
@@ -26,6 +26,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::components::{use_page_title, Card, DetailSkeleton, ErrorBanner, PageHeader};
+use crate::Route;
 
 // SPEC-7.2.7: every field but id/name/title defaults on absence.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -36,6 +37,17 @@ pub struct CompanyDocumentation {
     pub credentials: Vec<DocCredential>,
     #[serde(default)]
     pub articles: Vec<DocArticle>,
+    /// Server-reported total asset count. The server caps `assets` at
+    /// `PER_LIST_LIMIT = 100`; when this exceeds `assets.len()` the SPA
+    /// renders a "Showing N of M" line pointing at the full list.
+    /// `#[serde(default)]` keeps an older server (which does not
+    /// emit totals) rendering exactly as today - 0 never trips the gate.
+    #[serde(default)]
+    pub total_assets: u64,
+    /// Server-reported total KB article count. Same shape as
+    /// `total_assets`.
+    #[serde(default)]
+    pub total_articles: u64,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -138,9 +150,13 @@ pub fn CompanyDocumentationPage(props: CompanyDocumentationPageProps) -> Element
             },
             Some(Ok(doc)) => rsx! {
                 div { class: "space-y-6",
-                    DocAssetsSection { assets: doc.assets.clone() }
+                    DocAssetsSection { assets: doc.assets.clone(), total: doc.total_assets }
                     DocCredentialsSection { credentials: doc.credentials.clone() }
-                    DocArticlesSection { articles: doc.articles.clone() }
+                    DocArticlesSection {
+                        articles: doc.articles.clone(),
+                        total: doc.total_articles,
+                        company_id: company_id.clone(),
+                    }
                 }
             },
         }
@@ -148,7 +164,9 @@ pub fn CompanyDocumentationPage(props: CompanyDocumentationPageProps) -> Element
 }
 
 #[component]
-fn DocAssetsSection(assets: Vec<DocAsset>) -> Element {
+fn DocAssetsSection(assets: Vec<DocAsset>, total: u64) -> Element {
+    let shown = assets.len() as u64;
+    let truncated = total > shown;
     rsx! {
         Card { title: "Assets",
             if assets.is_empty() {
@@ -187,6 +205,14 @@ fn DocAssetsSection(assets: Vec<DocAsset>) -> Element {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                if truncated {
+                    p { class: "mt-3 text-xs text-muted",
+                        "Showing {shown} of {total}. "
+                        Link { to: Route::AssetList {}, class: "underline hover:text-content",
+                            "See the full list."
                         }
                     }
                 }
@@ -234,7 +260,9 @@ fn DocCredentialsSection(credentials: Vec<DocCredential>) -> Element {
 }
 
 #[component]
-fn DocArticlesSection(articles: Vec<DocArticle>) -> Element {
+fn DocArticlesSection(articles: Vec<DocArticle>, total: u64, company_id: String) -> Element {
+    let shown = articles.len() as u64;
+    let truncated = total > shown;
     rsx! {
         Card { title: "Runbooks",
             if articles.is_empty() {
@@ -267,6 +295,14 @@ fn DocArticlesSection(articles: Vec<DocArticle>) -> Element {
                         }
                     }
                 }
+                if truncated {
+                    p { class: "mt-3 text-xs text-muted",
+                        "Showing {shown} of {total}. "
+                        Link { to: Route::KBCompany { id: company_id.clone() }, class: "underline hover:text-content",
+                            "See the full list."
+                        }
+                    }
+                }
             }
         }
     }
@@ -276,12 +312,14 @@ fn DocArticlesSection(articles: Vec<DocArticle>) -> Element {
 mod tests {
     use super::*;
 
-    /// PMS-800 server shape: the three parallel lists arrive on one
-    /// envelope. Every encrypted field (password, secret_data,
-    /// username, notes_encrypted, password_encrypted) is deliberately
-    /// absent from `DocCredential`; a reveal still goes through the
-    /// existing audited endpoint, which is what makes the "no secret
-    /// in a list payload" AC enforceable at the type level.
+    /// Server shape: the three parallel lists arrive on one
+    /// envelope, with the `total_assets` and `total_articles`
+    /// totals that back the SPA's "Showing N of M" affordance. Every
+    /// encrypted field (password, secret_data, username,
+    /// notes_encrypted, password_encrypted) is deliberately absent from
+    /// `DocCredential`; a reveal still goes through the existing
+    /// audited endpoint, which is what makes the "no secret in a list
+    /// payload" AC enforceable at the type level.
     #[test]
     fn credential_summary_carries_no_secret_fields() {
         let json = serde_json::json!({
@@ -292,16 +330,35 @@ mod tests {
                 "credential_type": "login",
                 "url": "https://qb.example"
             }],
-            "articles": []
+            "articles": [],
+            "total_assets": 42,
+            "total_articles": 17
         });
         let doc: CompanyDocumentation = serde_json::from_value(json).expect("decode");
         assert_eq!(doc.credentials.len(), 1);
         let cred = &doc.credentials[0];
         assert_eq!(cred.name, "QB admin login");
+        assert_eq!(doc.total_assets, 42);
+        assert_eq!(doc.total_articles, 17);
         // The `DocCredential` struct has no field named `password`,
         // `password_encrypted`, `username`, `notes_encrypted` or
         // `secret_data` - compile-time proof the list payload cannot
         // carry one. Compile check only; nothing to assert at runtime.
+    }
+
+    /// An older server (no `total_*` fields) still deserialises
+    /// and renders exactly as today: the totals default to 0, so the
+    /// `total > list.len()` gate never trips.
+    #[test]
+    fn totals_absent_defaults_to_zero_and_keeps_old_rendering() {
+        let json = serde_json::json!({
+            "assets": [],
+            "credentials": [],
+            "articles": []
+        });
+        let doc: CompanyDocumentation = serde_json::from_value(json).expect("decode");
+        assert_eq!(doc.total_assets, 0);
+        assert_eq!(doc.total_articles, 0);
     }
 
     /// An all-empty response hits the "nothing documented yet" branch,
@@ -312,6 +369,8 @@ mod tests {
             assets: Vec::new(),
             credentials: Vec::new(),
             articles: Vec::new(),
+            total_assets: 0,
+            total_articles: 0,
         };
         assert!(doc.assets.is_empty() && doc.credentials.is_empty() && doc.articles.is_empty());
     }

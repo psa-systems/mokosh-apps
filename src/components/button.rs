@@ -80,12 +80,12 @@ pub struct ButtonProps {
     #[props(default)]
     data_testid: Option<String>,
     /// Optional native tooltip text, emitted as the `title` attribute.
-    /// Used to explain why a disabled control is not actionable (MAPPS-217).
+    /// Used to explain why a disabled control is not actionable.
     #[props(default)]
     title: Option<String>,
     /// Optional accessible label, emitted as `aria-label`. For buttons whose
     /// visible text is decorative (e.g. a bare "×"), so assistive tech
-    /// announces a meaningful name (MAPPS-416).
+    /// announces a meaningful name.
     #[props(default)]
     aria_label: Option<String>,
 }
@@ -117,7 +117,7 @@ pub fn Button(props: ButtonProps) -> Element {
             disabled: is_disabled,
             // Mirror the native disabled state into aria-disabled so assistive
             // tech announces the control as unavailable, paired with the `title`
-            // reason for why (MAPPS-262).
+            // reason for why.
             "aria-disabled": is_disabled.then_some("true"),
             // SPEC-5.9.6
             title: props.title.as_deref(),

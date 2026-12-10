@@ -1,5 +1,4 @@
-//! The tenant's own taxonomy of what money went to (MAPPS-1157, server
-//! MAPPS-1100 Phase A).
+//! The tenant's own taxonomy of what money went to.
 //!
 //! A category is applied to a bill line or an expense line to classify the
 //! cost. One taxonomy per tenant: a tenant seeds its own set rather than
@@ -16,7 +15,7 @@
 //! answers `super_admin | admin | finance`.
 //!
 //! A QuickBooks tenant maps each of these to a ledger account on the
-//! provider's mapping page (MAPPS-1156): a QuickBooks bill line carries an
+//! provider's mapping page: a QuickBooks bill line carries an
 //! `AccountRef`, and the category is what resolves it.
 
 use dioxus::prelude::*;
@@ -78,7 +77,7 @@ fn ExpenseCategoriesSettingsBody() -> Element {
     let current_page = (*page.read()).max(1);
     let mut resource = use_resource(move || {
         // Read inside the closure so the resource subscribes to the page
-        // signal itself (MAPPS-847).
+        // signal itself.
         // SPEC-10.43.4: page, tenant and reachability all re-run this fetch.
         let path = list_path((*page.read()).max(1));
         async move {
@@ -187,7 +186,7 @@ fn ExpenseCategoriesSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row opens a modal, so this cell is
+                                            // The row opens a modal, so this cell is
                                             // the keyboard path. SPEC-10.43.10
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }

@@ -22,7 +22,7 @@ use serde::{Deserialize, Deserializer};
 /// base URL by `crate::hooks::fetch::api`. This is the public build-info
 /// endpoint mokosh-server serves (the same one the System Status page
 /// probes); the previously-used `/system/version` was never deployed
-/// and 404'd on every poll (MAPPS-151).
+/// and 404'd on every poll.
 // SPEC-3.19.1
 pub const VERSION_PATH: &str = "/version";
 
@@ -53,7 +53,7 @@ pub struct VersionPair {
     /// What `running` is compared against. For the server pair this is
     /// always `None`: `/version` has no registry poll (see the module doc).
     /// For the client pair it is the server's version, since the two share a
-    /// release line (MAPPS-372; MAPPS-1236: this used to say "until the registry poll has
+    /// release line (this used to say "until the registry poll has
     /// resolved", a poll that does not exist).
     #[serde(default, deserialize_with = "deserialize_optional_semver")]
     pub latest: Option<String>,
@@ -68,7 +68,7 @@ impl VersionPair {
     /// against a 0.7.0 API is expected and fine), so only a differing
     /// major/minor is a real mismatch. Returns false when the two share a
     /// release line (any patch delta), when `latest` is older, absent, or
-    /// when either side fails to parse. MAPPS-370, MAPPS-372.
+    /// when either side fails to parse.
     // SPEC-3.19.6, SPEC-3.19.8: unparseable input fails closed to "no update".
     pub fn update_available(&self) -> bool {
         match (
@@ -85,7 +85,7 @@ impl VersionPair {
     /// [`update_available`]. For the client pair this means the loaded
     /// bundle is a minor ahead of the server it talks to: the server image
     /// lags and should be upgraded. Same minor-granularity, fail-closed
-    /// rules, so the two are mutually exclusive. MAPPS-370, MAPPS-372.
+    /// rules, so the two are mutually exclusive.
     // SPEC-3.19.7, SPEC-3.19.8
     pub fn running_ahead(&self) -> bool {
         match (
@@ -127,7 +127,7 @@ pub async fn get_version() -> Result<SystemVersion, String> {
         // line (the two share a major.minor; patch hotfixes ship
         // independently), so treat the server's version as the client's
         // "latest": a bundle on an older minor is stale and flags an
-        // update. MAPPS-372.
+        // update.
         client: VersionPair {
             running: env!("CARGO_PKG_VERSION").to_string(),
             latest: Some(server_running),
@@ -169,7 +169,7 @@ fn parse_semver(s: &str) -> Option<(u64, u64, u64)> {
 /// The `(major, minor)` release line of a parsed semver. Skew between the API
 /// and the SPA is judged at this granularity: the two images ship patch
 /// hotfixes independently, so a differing patch is not a mismatch - only a
-/// differing major/minor is. MAPPS-372.
+/// differing major/minor is.
 fn major_minor((major, minor, _patch): (u64, u64, u64)) -> (u64, u64) {
     (major, minor)
 }
@@ -196,7 +196,7 @@ where
 mod tests {
     use super::*;
 
-    /// MAPPS-1236: `latest` was documented as waiting on a registry poll
+    /// `latest` was documented as waiting on a registry poll
     /// that `get_version` never makes. Pinned in source because
     /// `get_version` needs a server.
     #[test]
@@ -236,7 +236,7 @@ mod tests {
         // Same release line, any patch delta in either direction: no update.
         assert!(!pair("0.7.0", Some("0.7.0")).update_available());
         assert!(!pair("0.7.0", Some("0.7.9")).update_available());
-        // MAPPS-372: a patch-newer server is not an update (a 0.7.2 client on a
+        // A patch-newer server is not an update (a 0.7.2 client on a
         // 0.7.0 API is the same 0.7 line).
         assert!(!pair("0.7.2", Some("0.7.0")).update_available());
         // Newer minor on the server: client behind -> update.
@@ -262,7 +262,7 @@ mod tests {
         assert!(pair("0.8.0", Some("0.7.0")).running_ahead());
         // Multi-digit minor orders numerically (0.10 > 0.7).
         assert!(pair("0.10.0", Some("0.7.9")).running_ahead());
-        // MAPPS-372: a patch ahead within the same minor is NOT server-behind
+        // A patch ahead within the same minor is NOT server-behind
         // (a 0.7.2 client on a 0.7.0 API is fine).
         assert!(!pair("0.7.2", Some("0.7.0")).running_ahead());
         assert!(!pair("0.7.10", Some("0.7.9")).running_ahead());

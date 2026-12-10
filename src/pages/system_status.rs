@@ -1,4 +1,4 @@
-//! System Status page (PMS-237).
+//! System Status page.
 //!
 //! Elevates the build-info that used to live only in the cramped
 //! bottom-left footer (`VersionFooter`) into a dedicated, linkable
@@ -130,7 +130,7 @@ fn StatusRow(label: String, value: String) -> Element {
 
 /// System Status page.
 ///
-/// MAPPS-357: N/A for the `use_remote_resource`/`ContentUnavailable`
+/// N/A for the `use_remote_resource`/`ContentUnavailable`
 /// retrofit. This is the diagnostics page that *reports* connectivity, so it
 /// must render precisely when the server is down (swapping in
 /// `ContentUnavailable` would hide the very "API server: Unreachable" signal
@@ -188,7 +188,7 @@ pub fn SystemStatusPage() -> Element {
 
             // Client build (always available, no network).
             Card {
-                // MAPPS-967: the status badge is a heading-row control, so it moves to
+                // The status badge is a heading-row control, so it moves to
                 // `actions` and stays on the header's baseline.
                 title: "Client build".to_string(),
                 actions: rsx! {
@@ -234,7 +234,7 @@ pub fn SystemStatusPage() -> Element {
 
             // Dependency readiness breakdown.
             Card {
-                // MAPPS-967: the status badge is a heading-row control, so it moves to
+                // The status badge is a heading-row control, so it moves to
                 // `actions` and stays on the header's baseline.
                 title: "Dependencies".to_string(),
                 actions: rsx! {

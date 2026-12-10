@@ -1,21 +1,30 @@
 ---
 
-# MAPPS-537 backstop.
+# Backstop for the narrowed per-PR pin guard.
 #
 # check.yml's pin guard now passes a catch-up-only move, because failing every
 # mokosh-apps PR whenever mokosh-server merged anything made a reviewed, green
 # PR go red for reasons in another repository, and taught reviewers to approve
 # lock bumps without reading them.
 #
-# What that gives up is the thing MAPPS-525 was filed for: with nothing
+# What that gives up is the reason the guard exists: with nothing
 # obliging anyone to bump, the pin drifted 92, then 138, then 214 commits
 # behind across three parity audits while every check stayed green. This run is
-# what keeps that visible. It applies the pre-MAPPS-537 rule once a week and is
+# what keeps that visible. It applies the strict any-move rule once a week and is
 # allowed to be red: it gates no pull request, so a catch-up bump is scheduled
 # work rather than a toll on whoever happened to open a PR that morning.
 #
-# A red run here means: run `cargo update --package mokosh-types`, read the
-# diff, and land it as its own PR.
+# A red --strict run means: run `cargo update --package mokosh-types`, read
+# the diff, and land it as its own PR.
+#
+# The second class this file guards is a type mokosh-apps imports that the
+# server has retired wholesale, so `cargo update --package mokosh-types`
+# followed by `cargo check --tests` fails even though the distance check says
+# nothing structural about which symbols still exist. A compile-time parity
+# test catches a local shadow of a currently-exported type, and the strict
+# distance check only counts commits; neither catches a submodule that the
+# server deleted. A red compile here means: the server retired or reshaped a
+# type we still use; file a mokosh-apps ticket for the follow-up.
 name: mokosh-types pin drift
 
 on:
@@ -30,9 +39,10 @@ on:
 jobs:
   drift:
     name: how far behind is the pin
-    # Medium label: `cargo update` and git reads only; the base image ships
-    # cargo and nothing here compiles or links.
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
+    # Heavy, not medium: the compile step below needs the same class of runner
+    # the push gate uses; medium is enough for a lock read but cannot fit
+    # `cargo check --tests` on the workspace.
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
 
     steps:
       - name: Clone the repository
@@ -42,3 +52,19 @@ jobs:
         run: |
           bash scripts/check-types-pin.sh --self-test
           bash scripts/check-types-pin.sh --strict
+
+      # `assets/styles.css` is a gitignored Tailwind build artifact.
+      # SPEC-1.8.8: a placeholder is enough to satisfy the asset!() macro.
+      - name: Stub generated CSS asset
+        if: always()
+        run: mkdir -p assets && touch assets/styles.css
+
+      # Probe the head for retired or reshaped symbols. `cargo update` is
+      # best-effort (a no-op when the strict step above was happy, a real
+      # move otherwise); the check is what fails. The updated lock is a
+      # transient artifact of this job, never committed.
+      - name: cargo check against the latest mokosh-types head
+        if: always()
+        run: |
+          cargo update --package mokosh-types || true
+          cargo check --tests --workspace

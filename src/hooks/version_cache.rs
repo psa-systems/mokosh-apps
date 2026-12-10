@@ -1,4 +1,4 @@
-//! Cached system-version state for the admin update banner (MAPPS-203).
+//! Cached system-version state for the admin update banner.
 //!
 //! ## Why
 //!
@@ -11,7 +11,7 @@
 //! soon as the fetch returns "no update" the row collapses with a
 //! 200ms `grid-template-rows: 1fr -> 0fr` animation, and every page
 //! visit visibly nudges the rest of the layout for the duration of
-//! that collapse. MAPPS-203 is the user-reported symptom: the
+//! that collapse. User-reported symptom: the
 //! sidebar scrolls to the top and the page jumps on every nav click.
 //!
 //! ## The fix

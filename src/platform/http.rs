@@ -1,4 +1,4 @@
-//! HTTP (MAPPS-504).
+//! HTTP.
 //!
 //! The surface is the subset of `gloo-net`'s builder that
 //! `crate::hooks::fetch::api` already speaks - `Request::get(url)`,
@@ -9,7 +9,7 @@
 //!
 //! Desktop maps the same surface onto `reqwest`. `multipart_file` is the
 //! one method `gloo-net` does not have: the tenant-logo `PUT`
-//! (MAPPS-429) needs a `multipart/form-data` body whose boundary the
+//! needs a `multipart/form-data` body whose boundary the
 //! client picks, which is `FormData` in a browser and
 //! `reqwest::multipart` on the desktop.
 
@@ -26,7 +26,7 @@ mod imp {
     /// The `Content-Type` header is deliberately NOT set: the browser
     /// derives it from the `FormData` and appends the boundary. Setting
     /// it by hand omits the boundary and the server cannot split the
-    /// body (the MAPPS-429 note in `hooks::fetch`).
+    /// body (see the multipart note in `hooks::fetch`).
     pub trait MultipartExt {
         fn multipart_file(
             self,
@@ -143,7 +143,7 @@ mod imp {
         body: Body,
     ) -> Result<reqwest::Request, Error> {
         let mut req = client.request(builder.method, &builder.url);
-        // MAPPS-1236: a JSON or multipart body writes its own `Content-Type`
+        // A JSON or multipart body writes its own `Content-Type`
         // below, and reqwest *appends* headers, so a caller's
         // `.header("Content-Type", ..)` would otherwise go out as a second,
         // conflicting value. The body's own type wins, as it does in the
@@ -368,7 +368,7 @@ mod imp {
         /// `gloo_net::Request::json()` already does implicitly.
         #[test]
         fn json_request_sets_content_type_without_explicit_header() {
-            // MAPPS-1158: reqwest 0.13 + `rustls-no-provider` leaves the
+            // Reqwest 0.13 + `rustls-no-provider` leaves the
             // crypto provider install to the caller. `main.rs` installs
             // `ring` on process start; a `#[test]` binary never runs
             // `main`, so `reqwest::Client::new()` here would panic with
@@ -397,7 +397,7 @@ mod imp {
                 .collect()
         }
 
-        /// MAPPS-1236: a caller-set `Content-Type` on a JSON body used to go
+        /// A caller-set `Content-Type` on a JSON body used to go
         /// out next to the one `Body::Json` adds, two values for one header.
         #[test]
         fn json_request_with_a_caller_content_type_sends_exactly_one() {
@@ -412,7 +412,7 @@ mod imp {
             assert_eq!(content_types(&req), vec!["application/json".to_string()]);
         }
 
-        /// MAPPS-1236: the same for a multipart upload, where a hand-set type
+        /// The same for a multipart upload, where a hand-set type
         /// would also lack the boundary the server needs to split the body.
         #[test]
         fn multipart_request_with_a_caller_content_type_keeps_only_the_boundary_one() {

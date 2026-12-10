@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-1211 guard: a settings surface marked `StaffAdmin` refuses a non-admin
+# Guard: a settings surface marked `StaffAdmin` refuses a non-admin
 # in its own page, not only in the Settings hub.
 #
 # `SETTINGS_SURFACES` in src/pages/settings.rs carries a `visibility` per tile,
@@ -81,7 +81,7 @@ module_file() {
 
 # Does <component> in <file> refuse somebody, or does the single component it
 # delegates to? One hop, because the gate-then-body split IS the house pattern
-# (MAPPS-602 forbids the early return sitting above the body's hooks), so the
+# (the hooks guard forbids the early return sitting above the body's hooks), so the
 # page component is often three lines that render a `*Body`.
 component_gates() {
   local file="$1" name="$2" body hop
@@ -103,7 +103,7 @@ component_gates() {
 # SPEC-2.5.1: the reason the invariant cannot be evaluated under <root>, or
 # nothing when it can. A missing registry or one with no StaffAdmin surface
 # (a renamed variant, a moved file) makes `run_guard` print nothing, which
-# would otherwise read as a pass (MAPPS-1224).
+# would otherwise read as a pass.
 cannot_evaluate() {
   local registry="$1/src/pages/settings.rs"
   if [ ! -f "$registry" ]; then
@@ -272,5 +272,5 @@ echo "A surface marked SurfaceVisibility::StaffAdmin is only HIDDEN from a"
 echo "non-admin's hub. The route stays reachable, so the page needs its own"
 echo "early return: \`if !crate::pages::settings::use_is_admin() { return rsx! {"
 echo "AdminOnlyNotice { title: \"...\" } }; }\`, above the body it would"
-echo "otherwise render and below every hook (MAPPS-602). MAPPS-1211."
+echo "otherwise render and below every hook."
 exit 1

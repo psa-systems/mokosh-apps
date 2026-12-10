@@ -44,7 +44,7 @@ pub fn CollapsibleRail(
     };
     rsx! {
         // Wide screens: inline rail, collapses to a thin handle.
-        // MAPPS-286: bind `aria-expanded` to the rail's collapsed state so
+        // Bind `aria-expanded` to the rail's collapsed state so
         // assistive tech announces "collapsed" / "expanded" alongside the
         // existing aria-label. The chevron glyph alone was not announced
         // (it is a punctuation char, not a recognised symbol), so the

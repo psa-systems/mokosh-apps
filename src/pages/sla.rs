@@ -28,7 +28,7 @@ use crate::modules::sla::{
     BusinessHours, HolidayCalendar, SlaPolicy, SlaTarget, TicketPriorityOption,
 };
 
-// MAPPS-528: the SLA views have no pager of their own, so each list reads
+// The SLA views have no pager of their own, so each list reads
 // every page and renders the lot. The old `per_page=100` single ask was the
 // server's cap, and a tenant past it lost rows with nothing on screen to say
 // so.
@@ -76,7 +76,7 @@ pub fn SlaManagementPage() -> Element {
         };
     }
 
-    // MAPPS-357: the AppLayout + tab-bar chrome moved into `SlaShell` so each
+    // The AppLayout + tab-bar chrome moved into `SlaShell` so each
     // tab owns it. That lets a tab whose primary resource fails during an
     // outage return the full-page ContentUnavailable (a single AppLayout)
     // instead of nesting a second AppLayout inside this one.
@@ -91,7 +91,7 @@ pub fn SlaManagementPage() -> Element {
     }
 }
 
-/// MAPPS-357: shared chrome for the three SLA tabs. Owning the AppLayout,
+/// Shared chrome for the three SLA tabs. Owning the AppLayout,
 /// page header, and tab bar here (rather than in `SlaManagementPage`) lets a
 /// tab return the full-page `ContentUnavailable` on an outage without nesting
 /// a second AppLayout. The tab bar reads and writes the shared `tab` signal so
@@ -174,7 +174,7 @@ fn SlaTabButton(props: SlaTabButtonProps) -> Element {
 
 #[component]
 fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
-    // MAPPS-357: the policies list is this tab's PRIMARY resource. Pattern B:
+    // The policies list is this tab's PRIMARY resource. Pattern B:
     // it stays a hand-rolled `use_resource` (the create/edit flow calls
     // `policies.restart()`) and keeps `.ok()` - NOT `.unwrap_or_default()` -
     // so a failed load stays distinguishable from an empty policy set and can
@@ -215,7 +215,7 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
     // Every page was read, so the row count IS the total.
     let total = rows.len();
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty policy set - render the honest unavailable page (which keeps
     // the nav + banner) instead of an empty table. A fetch that fails while the
     // server is still reachable (a 4xx) keeps the inline banner below. Writes
@@ -236,7 +236,7 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block create while the server is unreachable.
+                    // Block create while the server is unreachable.
                     // SPEC-9.37.9, SPEC-9.38.5
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't create a policy while the server is unreachable".to_string()),
@@ -512,7 +512,7 @@ fn PolicyFormModal(props: PolicyFormModalProps) -> Element {
         });
     };
 
-    // MAPPS-357: block the save while the server is unreachable so a click
+    // Block the save while the server is unreachable so a click
     // cannot silently fail (edits are discarded, not queued).
     // SPEC-9.4.11: disables the save control while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
@@ -565,7 +565,7 @@ fn PolicyFormModal(props: PolicyFormModalProps) -> Element {
                     name: "policy_business_hours",
                     label: "Business Hours",
                     placeholder: "No profile (runs 24/7)",
-                    // PMS-586: the old "None (24x7)" conflated "no profile
+                    // The old "None (24x7)" conflated "no profile
                     // selected" with a 24x7 schedule. Spell out the real effect.
                     help: "With no business-hours profile, the SLA clock runs continuously (24/7). Pick a profile to pause the clock outside its hours."
                         .to_string(),
@@ -709,7 +709,7 @@ fn TargetsModal(props: TargetsModalProps) -> Element {
                             TableHeader { "Actions" }
                         }
                     }
-                    // MAPPS-1250: the empty-state text only after a load that
+                    // The empty-state text only after a load that
                     // succeeded; a failure is the banner above, not "none".
                     if loading {
                         TableLoading { columns: 5, rows: 4 }
@@ -788,7 +788,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
     let mut operational_hours = use_signal(|| init_ops.clone());
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
-    // PMS-369: the Remove button used to block-confirm via the native
+    // The Remove button used to block-confirm via the native
     // browser confirm dialog, which the cc-reviews/mokosh-2 reviewer
     // correctly flagged as the kind of unstyled native dialog that reads
     // like "no confirmation". Switch to the polished ConfirmDialog
@@ -875,7 +875,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
         });
     };
 
-    // PMS-369: opening the dialog is now the Remove button's only
+    // Opening the dialog is now the Remove button's only
     // immediate side effect; the actual DELETE fires from
     // `on_confirm_delete` below when the user clicks Remove inside the
     // ConfirmDialog. Clone `target_id` for each closure so neither
@@ -929,7 +929,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
 
     let has_target = target_id.is_some();
 
-    // MAPPS-357: block save / remove while the server is unreachable.
+    // Block save / remove while the server is unreachable.
     // SPEC-9.4.11: disables the row's save/remove controls while unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
@@ -942,7 +942,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
                 crate::components::Input {
                     name: "first_{props.priority_id}",
                     // Free-text so H:MM (e.g. "1:30") and fractional hours
-                    // can be entered; type="number" blocks both. PMS-340.
+                    // can be entered; type="number" blocks both.
                     r#type: "text",
                     placeholder: "2, 2.5, or 1:30",
                     value: first_hours.read().clone(),
@@ -952,7 +952,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
             TableCell {
                 crate::components::Input {
                     name: "resolution_{props.priority_id}",
-                    // Free-text for H:MM / fractional hours (PMS-340).
+                    // Free-text for H:MM / fractional hours.
                     r#type: "text",
                     placeholder: "2, 2.5, or 1:30",
                     value: resolution_hours.read().clone(),
@@ -996,7 +996,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
                     }
                 }
             }
-            // PMS-369: the polished ConfirmDialog replaces the native
+            // The polished ConfirmDialog replaces the native
             // browser confirm. Rendering it inside the row's last
             // TableCell keeps the modal alive only while this row is in
             // the DOM, so navigating away cleanly tears it down.
@@ -1029,7 +1029,7 @@ fn TargetRow(props: TargetRowProps) -> Element {
 
 #[component]
 fn BusinessHoursTab(tab: Signal<SlaTab>) -> Element {
-    // MAPPS-357: the business-hours list is this tab's PRIMARY resource.
+    // The business-hours list is this tab's PRIMARY resource.
     // Pattern B: it stays a hand-rolled `use_resource` (the create/edit flow
     // calls `hours.restart()`) and keeps `.ok()` so a failed load stays
     // distinguishable from an empty set and can render `ContentUnavailable`.
@@ -1067,7 +1067,7 @@ fn BusinessHoursTab(tab: Signal<SlaTab>) -> Element {
     // Every page was read, so the row count IS the total.
     let total = rows.len();
 
-    // MAPPS-357: outage (failed load while flagged down) -> honest unavailable
+    // Outage (failed load while flagged down) -> honest unavailable
     // page, not an empty set. A reachable 4xx keeps the inline banner below.
     // Writes are blocked while down via `can_mutate`.
     // SPEC-9.5.8: unreachable server renders the shared unavailable state here.
@@ -1085,7 +1085,7 @@ fn BusinessHoursTab(tab: Signal<SlaTab>) -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block create while the server is unreachable.
+                    // Block create while the server is unreachable.
                     disabled: !can_mutate,
                     // SPEC-9.37.9, SPEC-9.41.3
                     title: (!can_mutate).then(|| "Can't create business hours while the server is unreachable".to_string()),
@@ -1246,7 +1246,7 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
     let mut is_default = use_signal(|| initial.is_default);
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-604: schedule-specific error rendered inline on the Textarea (bad
+    // Schedule-specific error rendered inline on the Textarea (bad
     // client-side JSON, or the server's field-keyed 422), not in the banner.
     let mut schedule_err = use_signal(String::new);
 
@@ -1278,7 +1278,7 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
             }
         };
         // Validate the timezone as an IANA name (empty defaults to UTC) so a
-        // typo surfaces here instead of as an opaque 422 (MAPPS-240).
+        // typo surfaces here instead of as an opaque 422.
         // SPEC-9.41.7
         // SPEC-9.5.9: invalid IANA zone shows a dedicated error and sends no
         // request; an empty zone is accepted and coerced to UTC.
@@ -1330,7 +1330,7 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
                     }
                     Err(err) => {
                         crate::hooks::push_api_error(&err);
-                        // PMS-604: a malformed-schedule 422 is keyed onto the
+                        // A malformed-schedule 422 is keyed onto the
                         // `schedule` field; show it inline. Anything else stays
                         // in the banner.
                         // SPEC-9.41.9
@@ -1348,7 +1348,7 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
         });
     };
 
-    // MAPPS-357: block the save while the server is unreachable.
+    // Block the save while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
     let footer = rsx! {
         Button {
@@ -1427,7 +1427,7 @@ fn BusinessHoursFormModal(props: BusinessHoursFormModalProps) -> Element {
 
 #[component]
 fn HolidayCalendarsTab(tab: Signal<SlaTab>) -> Element {
-    // MAPPS-357: the holiday-calendar list is this tab's PRIMARY resource.
+    // The holiday-calendar list is this tab's PRIMARY resource.
     // Pattern B: it stays a hand-rolled `use_resource` (the create/edit flow
     // calls `calendars.restart()`) and keeps `.ok()` so a failed load stays
     // distinguishable from an empty set and can render `ContentUnavailable`.
@@ -1465,7 +1465,7 @@ fn HolidayCalendarsTab(tab: Signal<SlaTab>) -> Element {
     // Every page was read, so the row count IS the total.
     let total = rows.len();
 
-    // MAPPS-357: outage (failed load while flagged down) -> honest unavailable
+    // Outage (failed load while flagged down) -> honest unavailable
     // page, not an empty set. A reachable 4xx keeps the inline banner below.
     // Writes are blocked while down via `can_mutate`.
     // SPEC-9.5.8: unreachable server renders the shared unavailable state here.
@@ -1483,7 +1483,7 @@ fn HolidayCalendarsTab(tab: Signal<SlaTab>) -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block create while the server is unreachable.
+                    // Block create while the server is unreachable.
                     disabled: !can_mutate,
                     // SPEC-9.37.9, SPEC-9.42.3
                     title: (!can_mutate).then(|| "Can't create a holiday calendar while the server is unreachable".to_string()),
@@ -1621,7 +1621,7 @@ fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
     let holidays_json = use_signal(|| initial.holidays_json.clone());
     let mut saving = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-604: holidays-specific error rendered inline on the Textarea (bad
+    // Holidays-specific error rendered inline on the Textarea (bad
     // client-side JSON, or the server's field-keyed 422), not in the banner.
     let mut holidays_err = use_signal(String::new);
 
@@ -1686,7 +1686,7 @@ fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
                     }
                     Err(err) => {
                         crate::hooks::push_api_error(&err);
-                        // PMS-604: a malformed-holidays 422 is keyed onto the
+                        // A malformed-holidays 422 is keyed onto the
                         // `holidays` field; show it inline. Anything else stays
                         // in the banner.
                         // SPEC-9.42.8
@@ -1704,7 +1704,7 @@ fn HolidayFormModal(props: HolidayFormModalProps) -> Element {
         });
     };
 
-    // MAPPS-357: block the save while the server is unreachable.
+    // Block the save while the server is unreachable.
     // SPEC-9.4.11: disables the save control while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
     let footer = rsx! {
@@ -1777,7 +1777,7 @@ fn optional_trim(value: &str) -> Option<String> {
 /// Parse an hours input into an optional `Decimal`: `None` for empty or
 /// unparseable input. It does not decide what `None` means; the caller
 /// [`validate_hours`] does, treating an empty value as "no commitment" and
-/// rejecting an unparseable one with a message (MAPPS-1250: this doc said
+/// rejecting an unparseable one with a message (this doc said
 /// unparseable input was sent as "no commitment", which it never is).
 fn parse_hours(value: &str) -> Option<rust_decimal::Decimal> {
     let trimmed = value.trim();
@@ -1785,7 +1785,7 @@ fn parse_hours(value: &str) -> Option<rust_decimal::Decimal> {
         return None;
     }
     // SPEC-9.2.10: accepts a plain decimal or an H:MM duration.
-    // Accept H:MM as well as a plain decimal (PMS-340). For H:MM, reuse the
+    // Accept H:MM as well as a plain decimal. For H:MM, reuse the
     // shared minute parser (so validation matches the Log Time field) and
     // convert to exact Decimal hours; a plain decimal keeps its exact value.
     if trimmed.contains(':') {
@@ -1799,10 +1799,10 @@ fn parse_hours(value: &str) -> Option<rust_decimal::Decimal> {
 /// commitment for this dimension); a non-empty value must parse and be
 /// non-negative, otherwise an error message is returned so the save is
 /// rejected with visible feedback instead of silently dropping the input or
-/// storing a negative target (MAPPS-239).
+/// storing a negative target.
 // SPEC-9.43.1, SPEC-9.43.3, SPEC-9.43.4
 fn validate_hours(value: &str) -> Result<Option<rust_decimal::Decimal>, &'static str> {
-    // MAPPS-582: the H:MM / decimal parsers are ASCII-only.
+    // The H:MM / decimal parsers are ASCII-only.
     let value = crate::utils::text::clean_strict(value);
     // SPEC-9.2.10: an empty value means "no commitment", not zero.
     if value.is_empty() {
@@ -1834,7 +1834,7 @@ fn holiday_count(value: &serde_json::Value) -> Option<usize> {
     value.as_array().map(Vec::len)
 }
 
-/// The list cell for a calendar's holidays (MAPPS-1250). A malformed value
+/// The list cell for a calendar's holidays. A malformed value
 /// used to read "0 dates", the same as an empty calendar; it now reads
 /// "Unreadable holidays" and is logged with the calendar id.
 fn holiday_count_label(calendar_id: &str, value: &serde_json::Value) -> String {
@@ -1854,10 +1854,10 @@ fn holiday_count_label(calendar_id: &str, value: &serde_json::Value) -> String {
     }
 }
 
-/// MAPPS-1250: a malformed calendar is not an empty one, a failed priority
+/// A malformed calendar is not an empty one, a failed priority
 /// load is not "no priorities", and `parse_hours` says what it does.
 #[cfg(test)]
-mod mapps_1250_tests {
+mod sla_failure_state_tests {
     use super::{holiday_count, holiday_count_label, validate_hours};
     use serde_json::json;
 
@@ -1878,7 +1878,7 @@ mod mapps_1250_tests {
         assert_eq!(validate_hours(""), Ok(None));
         assert!(validate_hours("soon").is_err());
         let src = include_str!("sla.rs");
-        let code = &src[..src.find("mod mapps_1250_tests").unwrap()];
+        let code = &src[..src.find("mod sla_failure_state_tests").unwrap()];
         assert!(!code.contains(concat!(
             "Empty or unparseable",
             "\n/// input becomes `None` (server treats"
@@ -1888,7 +1888,7 @@ mod mapps_1250_tests {
     #[test]
     fn a_failed_priority_load_does_not_also_say_none_exist() {
         let src = include_str!("sla.rs");
-        let code = &src[..src.find("mod mapps_1250_tests").unwrap()];
+        let code = &src[..src.find("mod sla_failure_state_tests").unwrap()];
         let flat = code.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(flat.contains("} else if load_failed { } else if priority_rows.is_empty() {"));
     }

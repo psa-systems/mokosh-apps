@@ -30,9 +30,9 @@ Full OIDC setup is in [OIDC integration](oidc-integration.md).
 
 | Variable | Required | Summary |
 | --- | --- | --- |
-| `MOKOSH_PORTAL_HOST` | No | The single host the client portal is served from (for example `portal.psa.systems`). Needs one DNS record and a matching TLS SAN. Empty disables the portal-host derivation. |
+| `MOKOSH_PORTAL_HOST` | No | The single host the client portal is served from (for example `portal.example.org`). Needs one DNS record and a matching TLS SAN. Empty disables the portal-host derivation. |
 | `MOKOSH_PUBLIC_URL` | No | The site's public base URL. Used to absolutise a root-relative `MOKOSH_BRAND_LOGO_URL` so link-preview tags resolve for crawlers. |
-| `MOKOSH_DOCS_BASE_URL` | No | Documentation subdomain base URL (for example `https://docs.a8n.systems`). Unset hides the Documentation menu unless derived from a `msp.<tld>` host. Set to the empty string to hide it explicitly. |
+| `MOKOSH_DOCS_BASE_URL` | No | Documentation subdomain base URL (for example `https://docs.example.com`). Unset hides the Documentation menu unless derived from a `msp.<tld>` host. Set to the empty string to hide it explicitly. |
 
 ## Branding
 

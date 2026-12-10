@@ -1,6 +1,6 @@
 //! Shared, session-scoped cache for the user roster, extending the
-//! [`crate::hooks::version_cache`] pattern from MAPPS-203 to reference-list
-//! data (MAPPS-860).
+//! [`crate::hooks::version_cache`] pattern to reference-list
+//! data.
 //!
 //! ## Why
 //!
@@ -19,22 +19,22 @@
 //! resource depends on, so the fetch fires once and every consumer,
 //! including a fresh mount of the same or a different page, reads the same
 //! cached `Resource`. The alternative of fetching eagerly at startup was
-//! rejected (MAPPS-860): some consumers (the team-management modals) are
+//! rejected: some consumers (the team-management modals) are
 //! admin-only, so an eager fetch would run for sessions that never need it.
 //!
 //! Re-fetches once when [`crate::hooks::fetch::active_tenant_generation`]
 //! changes (org switch / token swap), matching the per-page resources this
 //! replaces.
 //!
-//! ## MAPPS-1010: role-aware source
+//! ## Role-aware source
 //!
 //! `GET /auth/users` is `RequireManager` on mokosh-server, so a technician
 //! asking for it got a 403, and every name and picker on a page that reads
 //! the roster went empty for that role. The fetch closure below reads
 //! [`crate::hooks::auth::AuthContext::can_manage`] before choosing an
 //! endpoint: a caller at or above the manager floor still reads
-//! `GET /auth/users`; anyone else reads `GET /auth/directory` (PMS-921,
-//! `RequireAuth`, active users only) and the response is mapped onto
+//! `GET /auth/users`; anyone else reads `GET /auth/directory`
+//! (`RequireAuth`, active users only) and the response is mapped onto
 //! [`UserRow`] with only `id` and `full_name` populated. The read happens
 //! inside the resource's own async closure, before its first `await`, so
 //! the resource subscribes to the auth signal the same way it already
@@ -82,10 +82,10 @@ impl UserRow {
     }
 }
 
-/// Provide the shared roster at the App root (MAPPS-1001: see
+/// Provide the shared roster at the App root (see
 /// [`crate::hooks::shared_list`]).
 ///
-/// MAPPS-1010: the source endpoint is chosen per fetch from the caller's own
+/// The source endpoint is chosen per fetch from the caller's own
 /// role, not fixed to `/auth/users`, so a technician's fetch succeeds against
 /// `/auth/directory` instead of 403ing. See the module doc.
 pub fn use_user_roster_provider() {
@@ -104,7 +104,7 @@ pub fn use_user_roster_provider() {
 enum RosterSource {
     /// `GET /auth/users`, `RequireManager`.
     Users,
-    /// `GET /auth/directory` (PMS-921), `RequireAuth`.
+    /// `GET /auth/directory`, `RequireAuth`.
     Directory,
 }
 
@@ -119,7 +119,7 @@ fn roster_source(can_manage: bool) -> RosterSource {
     }
 }
 
-/// `GET /auth/directory`'s shape (PMS-921): `id`, `name` and `handle` for
+/// `GET /auth/directory`'s shape: `id`, `name` and `handle` for
 /// active users only. `handle` is unread here; the roster has no field for
 /// it and nothing downstream of [`UserRow`] matches on it the way the
 /// mention directory does.
@@ -162,7 +162,7 @@ async fn fetch_roster(_can_manage: bool) -> Vec<UserRow> {
 }
 
 // SPEC-4.40.7: active users only, so a deactivated name falls back.
-/// `GET /auth/directory` (PMS-921, `RequireAuth`), mapped onto [`UserRow`]
+/// `GET /auth/directory` (`RequireAuth`), mapped onto [`UserRow`]
 /// via [`user_row_from_directory_entry`]. The directory holds active users
 /// only, so a technician sees a deactivated person's name fall back the way
 /// an unknown id does today; that is accepted, not a bug.
@@ -209,7 +209,7 @@ pub fn use_user_roster(enabled: bool) -> Resource<Vec<UserRow>> {
 mod tests {
     use super::*;
 
-    /// MAPPS-1010: a caller at or above the manager floor reads the full
+    /// A caller at or above the manager floor reads the full
     /// roster; anyone else reads the unprivileged directory instead of
     /// 403ing against `/auth/users`.
     #[test]

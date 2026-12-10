@@ -5,7 +5,7 @@
 //! authorize URL and comes back on `/auth/callback` with the response in
 //! its query string; the desktop opens the authorize URL in the user's
 //! own browser and reads the response off an RFC 8252 loopback listener
-//! (MAPPS-505, `super::native_flow`). Everything else - PKCE, the
+//! (`super::native_flow`). Everything else - PKCE, the
 //! `state` and `nonce` checks, the exchange, `classify_flow_error` - is
 //! shared, and `complete_login` runs on the same `/auth/callback` route
 //! either way.
@@ -29,7 +29,7 @@ pub enum FlowError {
     Network(String),
     #[error("token endpoint: {error} ({description})")]
     TokenEndpoint { error: String, description: String },
-    /// MAPPS-432: `code` or `state` absent from the callback URL. A variant of
+    /// `code` or `state` absent from the callback URL. A variant of
     /// its own (not a `TokenEndpoint { error: "invalid_request" }`) so
     /// [`classify_flow_error`] can recognise "no live flow on this URL"
     /// without matching `Display` prose.
@@ -57,7 +57,7 @@ pub fn start_login(cfg: &OidcConfig, return_to: impl Into<String>) -> Result<(),
 
 /// Begin the login flow: mint a `PendingFlow`, bind the RFC 8252
 /// loopback listener, and open the authorize endpoint in the user's own
-/// browser (MAPPS-505).
+/// browser.
 ///
 /// Returns as soon as that browser has been opened. The authorization
 /// response arrives later, on the listener, and the flow finishes on
@@ -94,7 +94,7 @@ pub(super) fn authorize_url(cfg: &OidcConfig, return_to: String) -> Result<Strin
         state: state.clone(),
         nonce: nonce.clone(),
         return_to: return_to.clone(),
-        // MAPPS-338: stamped inside `save_pending` (defaults to 0 here).
+        // Stamped inside `save_pending` (defaults to 0 here).
         issued_at_ms: 0,
     })
     .map_err(FlowError::Storage)?;
@@ -149,7 +149,7 @@ pub fn snapshot_initial_search() {
     INITIAL_SEARCH.with(|cell| *cell.borrow_mut() = Some(s));
 }
 
-/// MAPPS-664: the same router-strip that erases `?code=...&state=...` on
+/// The same router-strip that erases `?code=...&state=...` on
 /// AuthCallback (see the `INITIAL_SEARCH` doc above) also erases every
 /// other route's query string, since a Dioxus route that does not
 /// declare a param in its `#[route(...)]` pattern gets a `replaceState`
@@ -171,7 +171,7 @@ pub fn initial_search() -> String {
 
 /// The authorization response to complete, as a URL query string.
 ///
-/// MAPPS-505: on the desktop it never was in a URL bar - it arrived on
+/// On the desktop it never was in a URL bar - it arrived on
 /// the loopback listener, and `native_flow` holds it. Reading it here
 /// keeps `complete_login` and everything downstream of it (the `state`
 /// check, the exchange, `classify_flow_error`) identical on both
@@ -193,7 +193,7 @@ fn current_search() -> String {
 /// the auth plumbing itself (round-tripping back through any login
 /// page or `/auth/callback` would loop) and the bare root.
 ///
-/// MAPPS-518 URL swap: `/login` is the platform-admin login,
+/// URL swap: `/login` is the platform-admin login,
 /// `/client/login` is the tenant login, `/platform/login` is the
 /// stage-A legacy alias for the platform-admin page. All three are
 /// login screens and must be excluded.
@@ -220,7 +220,7 @@ fn sanitize_return_to(path: &str, search: &str) -> String {
 /// The route the browser is currently on (`pathname` + the preserved
 /// original query), suitable as `start_login`'s `return_to` so a
 /// cold-loaded / bookmarked deep link survives the authorize round-trip
-/// instead of collapsing to `/dashboard` (MAPPS-323).
+/// instead of collapsing to `/dashboard`.
 ///
 /// Uses [`current_search`] rather than the live `location.search` because
 /// the Dioxus router strips the query during init; the snapshot taken in
@@ -268,7 +268,7 @@ pub fn classify_return_to(return_to: &str) -> ReturnTarget {
     }
 }
 
-/// MAPPS-432: what `/auth/callback` should do with a failed exchange.
+/// What `/auth/callback` should do with a failed exchange.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallbackRecovery {
     /// "There is no live authorization flow on this URL": restart the login
@@ -336,8 +336,8 @@ pub async fn complete_login(cfg: &OidcConfig) -> Result<(Tokens, String), FlowEr
         });
     }
 
-    // MAPPS-432: a bare `/auth/callback` (reload, restored tab, bookmark) is
-    // the normal post-MAPPS-336 state, not a protocol fault. Typed so the
+    // A bare `/auth/callback` (reload, restored tab, bookmark) is
+    // the normal state once the URL is stripped, not a protocol fault. Typed so the
     // callback page restarts the login flow instead of showing an error.
     let code = params
         .get("code")
@@ -439,7 +439,7 @@ pub async fn complete_login(cfg: &OidcConfig) -> Result<(Tokens, String), FlowEr
     Ok((tokens, pending.return_to))
 }
 
-/// MAPPS-823: the OP is free to narrow the requested scope (RFC 6749
+/// The OP is free to narrow the requested scope (RFC 6749
 /// 3.3), and bunyip's `allowed_scopes` registration for this client
 /// currently drops `profile` silently. Neither the operator (who added
 /// `profile` to `MOKOSH_OIDC_SCOPES` per the documented override) nor
@@ -535,8 +535,8 @@ pub async fn refresh_tokens(
     })
 }
 
-/// MAPPS-427 WARNING: bunyip's `/v1/*` family is a Resource Server whose at+jwt
-/// verifier enforces `aud == OIDC_RS_AUDIENCE` (BUNYIP-252), and the access
+/// WARNING: bunyip's `/v1/*` family is a Resource Server whose at+jwt
+/// verifier enforces `aud == OIDC_RS_AUDIENCE`, and the access
 /// token this SPA holds is minted for MOKOSH's audience. Any call made through
 /// the two helpers below is therefore answered 401, by design, and cannot be
 /// fixed on bunyip's side without letting another RP's token through. They have
@@ -606,7 +606,7 @@ pub async fn issuer_post_authed<T: serde::de::DeserializeOwned, B: serde::Serial
 
 /// RFC 7009 token revocation. The spec has the OP answer 200 even for an
 /// unknown or already-invalid token, so a 2xx is success and anything else
-/// is a real failure, returned so `sign_out` logs it (MAPPS-1235: the
+/// is a real failure, returned so `sign_out` logs it (the
 /// response used to be discarded, so a 4xx or 5xx read as success). Used by
 /// the logout flow to kill the refresh-token family server-side before the
 /// browser navigates away.
@@ -680,7 +680,7 @@ fn form_encode(pairs: &[(&str, &str)]) -> String {
 // SPEC-3.10.5: spaces become `+`.
 fn urlencode(s: &str) -> String {
     // application/x-www-form-urlencoded percent-encoding. Spaces become
-    // `+`. MAPPS-504: `encode_uri_component` is now ours (it was
+    // `+`. `encode_uri_component` is now ours (it was
     // `js_sys`'s), so this rule holds on both targets; the `%20` patch
     // is unchanged.
     crate::utils::url::encode_uri_component(s).replace("%20", "+")
@@ -693,7 +693,7 @@ mod tests {
         CallbackRecovery, FlowError, ReturnTarget,
     };
 
-    // MAPPS-823: `profile` requested via MOKOSH_OIDC_SCOPES, but bunyip's
+    // `profile` requested via MOKOSH_OIDC_SCOPES, but bunyip's
     // current `allowed_scopes` registration for this client has no
     // `profile` entry, so the OP drops it. This is the reproduction of
     // the report, exercised without a live token exchange.
@@ -740,7 +740,7 @@ mod tests {
 
     #[test]
     fn sanitize_drops_auth_plumbing_and_root() {
-        // MAPPS-518: three login screens now: /login (platform),
+        // Three login screens now: /login (platform),
         // /client/login (tenant), /platform/login (stage-A legacy).
         // All three must be excluded from return_to targets.
         for p in [
@@ -781,8 +781,8 @@ mod tests {
             "//evil.example",         // protocol-relative
             "https://evil.example/x", // cross-origin
             "javascript:alert(1)",    // scheme injection
-            "/login",                 // would loop (platform login post MAPPS-518)
-            "/client/login",          // would loop (tenant login post MAPPS-518)
+            "/login",                 // would loop (platform login)
+            "/client/login",          // would loop (tenant login)
             "/platform/login",        // would loop (stage-A legacy alias)
             "/auth/callback?code=x",  // would loop
         ] {
@@ -790,7 +790,7 @@ mod tests {
         }
     }
 
-    // MAPPS-432: one case per FlowError variant. The classifier's match is
+    // One case per FlowError variant. The classifier's match is
     // exhaustive, so a new variant breaks the build; these pin the mapping.
     #[test]
     fn classify_restarts_when_no_live_flow_exists() {
@@ -847,13 +847,13 @@ mod tests {
     }
 }
 
-/// MAPPS-1235: a non-2xx revoke was discarded and read as success.
+/// A non-2xx revoke was discarded and read as success.
 #[cfg(test)]
-mod mapps1235_revoke_tests {
+mod revoke_tests {
     #[test]
     fn a_non_2xx_revoke_is_an_error() {
         let src = include_str!("flow.rs");
-        let head = &src[..src.find("mod mapps1235_revoke_tests").expect("this module")];
+        let head = &src[..src.find("mod revoke_tests").expect("this module")];
         let revoke = &head[head
             .find("pub async fn revoke_refresh_token(")
             .expect("the fn")..];

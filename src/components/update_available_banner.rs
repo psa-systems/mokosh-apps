@@ -1,5 +1,4 @@
-//! Full-width "a new version was deployed, reload this page" banner
-//! (MAPPS-428).
+//! Full-width "a new version was deployed, reload this page" banner.
 //!
 //! [`crate::hooks::update_check`] already detects that a new SPA build is
 //! live, but did so silently: the only feedback a stale tab gave was
@@ -40,7 +39,7 @@ pub fn UpdateAvailableBanner() -> Element {
         return rsx! {};
     }
 
-    // MAPPS-509: the deployment's brand, not a baked-in product name.
+    // The deployment's brand, not a baked-in product name.
     let brand = crate::branding::product_name();
 
     rsx! {
@@ -71,7 +70,7 @@ pub fn UpdateAvailableBanner() -> Element {
     }
 }
 
-/// MAPPS-428 recurrence gates. Rendering a Dioxus component needs a
+/// Recurrence gates. Rendering a Dioxus component needs a
 /// browser, so these are source scans over the banner, the shell that
 /// mounts it, and the admin banner it must not disturb.
 #[cfg(test)]
@@ -143,7 +142,7 @@ mod tests {
     }
 
     /// The copy names the cause in user terms. No build hashes, no version
-    /// numbers, no operator instructions. MAPPS-509: the product name is
+    /// numbers, no operator instructions. The product name is
     /// the deployment's brand, from runtime config, not a literal.
     #[test]
     fn copy_is_user_facing_only() {

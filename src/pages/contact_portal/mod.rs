@@ -7,17 +7,17 @@
 //! navigates the visitor into the workspace at `/dashboard`.
 
 pub mod login;
-// MAPPS-572 (prompt 010): magic-link finder + Company picker land as
-// two sibling routes. Post MAPPS-589 (prompt 011) the finder moved
+// Magic-link finder + Company picker land as two sibling routes.
+// Since the password login pages arrived, the finder moved
 // from `/portal/login` to `/portal/find?:email` so the shorter path
 // can host the primary three-field password login page.
 pub mod magic_link_login;
-/// MAPPS-761: where a contact lands after signing in, when the link that
+/// Where a contact lands after signing in, when the link that
 /// brought them named a page.
 pub mod next_target;
 pub mod picker;
 pub mod set_password;
-// MAPPS-589 (prompt 011): Portal-ID login pages.
+// Portal-ID login pages.
 // - `generic_login` at `/portal/login` (three-field: Company ID +
 //   email + password).
 // - `portal_id_login` at `/portal/{portal_id}/login` via the
@@ -27,7 +27,7 @@ pub mod generic_login;
 pub mod portal_branding;
 pub mod portal_id_login;
 
-/// MAPPS-763: a portal password is its own, and the sign-in page has to say so.
+/// A portal password is its own, and the sign-in page has to say so.
 ///
 /// A customer who already has an account with this product - the MSP's own
 /// staff testing the portal, or a contact who is also a user elsewhere -
@@ -39,13 +39,13 @@ pub mod portal_id_login;
 ///
 /// The refusal is correct. A portal identity is a `contacts` row with its own
 /// password and a platform identity is a `users` row; one address can hold
-/// both, and pointing the portal at the other credential is the defect PMS-820
-/// exists to have closed, where a customer resetting their portal password
+/// both, and pointing the portal at the other credential is a defect already
+/// closed once, where a customer resetting their portal password
 /// reset a staff login. What was missing is anyone saying it.
 ///
 /// Two rules these strings obey.
 ///
-/// They speak as the MSP to their customer (the MAPPS-755 rule): the words
+/// They speak as the MSP to their customer (a copy rule): the words
 /// "platform", "tenant" and "plane" describe how this is built and mean
 /// nothing to the person reading. "Any other password you use" is the same
 /// fact in their terms.
@@ -57,7 +57,7 @@ pub mod portal_id_login;
 /// The heading over the passwordless route, which is an OFFER and not a
 /// fallback.
 ///
-/// MAPPS-766: it was a text link reading "Or sign in without a password" at
+/// It was a text link reading "Or sign in without a password" at
 /// the bottom of the form. That is the right route - redeeming the link
 /// prompts the customer to create a password afterwards - but a person stuck
 /// on a form they cannot fill is not scanning for small print, and nothing on
@@ -67,7 +67,7 @@ pub const PORTAL_NO_PASSWORD_PROMPT: &str = "First time here, or never set a pas
 /// The action itself, named for what it does rather than for what it lacks.
 pub const PORTAL_NO_PASSWORD_ACTION: &str = "Email me a sign-in link";
 
-/// PMS-1343: what the sign-in pages say in place of a "Forgot password?"
+/// What the sign-in pages say in place of a "Forgot password?"
 /// button, on both portal entry points.
 ///
 /// The MSP owns the client relationship and therefore owns this: a portal user
@@ -97,7 +97,7 @@ mod sign_in_copy_tests {
         PORTAL_SIGN_IN_FAILED,
     };
 
-    /// MAPPS-766: the passwordless route reads as an offer.
+    /// The passwordless route reads as an offer.
     ///
     /// It was "Or sign in without a password" in small text at the bottom of a
     /// form. "Or" and "without" both frame it as the lesser path, and the
@@ -143,7 +143,7 @@ mod sign_in_copy_tests {
         }
     }
 
-    /// Both strings speak as the MSP to their customer (MAPPS-755). The words
+    /// Both strings speak as the MSP to their customer. The words
     /// below describe how this is built and mean nothing to the reader.
     #[test]
     fn the_copy_uses_no_implementation_words() {
@@ -160,7 +160,7 @@ mod sign_in_copy_tests {
         }
     }
 
-    /// PMS-1343: the guidance sends the customer to their provider AND tells
+    /// The guidance sends the customer to their provider AND tells
     /// them what they can do unaided.
     ///
     /// Either half alone is a worse page. Naming only the provider reads as

@@ -1,4 +1,4 @@
-//! MAPPS-453: a reusable contextual help affordance.
+//! A reusable contextual help affordance.
 //!
 //! Drops beside a feature and deep-links to the matching article on the
 //! documentation subdomain, opening in a new tab. Renders nothing when no docs

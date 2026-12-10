@@ -81,9 +81,12 @@ Either:
 `just dev-sso` layers [`compose.dev-sso.yml`](../compose.dev-sso.yml) on top of
 `compose.yml`: the container drops both host port publishes, joins the shared
 `traefik-public` network, and Traefik routes
-`https://${USER}-mokosh.a8n.run` to it. Use it when the flow under test is the
+`https://${USER}-mokosh.${DEV_DOMAIN}` to it. Use it when the flow under test is the
 OIDC redirect, which needs a real hostname and real TLS. `just down` stops
 either profile, and `just restart` is `down` followed by `dev-sso`.
+
+Set `DEV_DOMAIN` (the domain your dev Traefik serves) in `.env` or the
+environment. `just dev-sso` fails when it is unset.
 
 ## Ports
 
@@ -114,7 +117,7 @@ login screen:
 - `debug_assertions` is on, so a release build has no bypass code in it at all.
 - The `dev_admin_bypass` feature is enabled. It is off by default in every
   profile, including debug, so a debug bundle that reaches staging by accident
-  does not auto-grant Admin (MAPPS-338). The gate is
+  does not auto-grant Admin. The gate is
   `#[cfg(all(debug_assertions, feature = "dev_admin_bypass"))]` in
   [`src/hooks/auth.rs`](../src/hooks/auth.rs).
 - Both env vars are set and non-empty at compile time.

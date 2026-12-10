@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-442 guard: every settings type-editor list renders the rich three-part
+# Guard: every settings type-editor list renders the rich three-part
 # EmptyState - `title`, `description`, and the page's "New <thing>" Button as
 # `actions` - never `TableEmpty`'s bare-message mode.
 #

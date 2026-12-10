@@ -1,4 +1,4 @@
-//! Render Markdown text for display (PMS-309).
+//! Render Markdown text for display.
 //!
 //! Thin wrapper over [`crate::utils::markdown::render_markdown`] (which
 //! sanitizes with ammonia) plus Tailwind `prose` styling, so detail-page
@@ -8,23 +8,22 @@
 //! With `interactive` set, task-list checkboxes become clickable: each
 //! rendered checkbox carries a `data-ti="<index>"` attribute, and a single
 //! delegated click listener on the container reports the toggled index to
-//! `on_toggle` so the host can flip the source marker and persist it
-//! (PMS-348).
+//! `on_toggle` so the host can flip the source marker and persist it.
 //!
-//! MAPPS-578: `@handle` resolves against the tenant's staff directory. A
+//! `@handle` resolves against the tenant's staff directory. A
 //! resolved mention renders as a chip naming the person; anything that does
 //! not resolve stays the plain text the author wrote. The chip routes to the
 //! team roster on click, but only for a viewer who can open it, so a reader
 //! without access gets an informative chip rather than a link that 403s.
 //!
-//! MAPPS-856: a page that renders many instances of this component (a
+//! A page that renders many instances of this component (a
 //! ticket's journal, a KB article's comments) fetches the directory once
 //! itself and hands it down through the `people` prop, so only the page
 //! makes the request. A caller with no such directory (most of them, still)
 //! leaves `people` unset and this component fetches its own through
 //! `use_mention_directory`.
 //!
-//! MAPPS-860: "fetches its own" no longer means "fetches again". Every
+//! "fetches its own" no longer means "fetches again". Every
 //! instance that leaves `people` unset shares the one App-root cache
 //! `use_mention_directory` reads from (see `crate::hooks::mentions`), so a
 //! page with many sibling instances and no `people` prop still makes one
@@ -42,20 +41,20 @@ pub struct MarkdownProps {
     #[props(default)]
     class: String,
     /// When true, task-list checkboxes are enabled and clicking one calls
-    /// `on_toggle` with its 0-based document index (PMS-348).
+    /// `on_toggle` with its 0-based document index.
     #[props(default = false)]
     // SPEC-5.33.9
     interactive: bool,
     /// Fires with the toggled task index when `interactive`. No-op otherwise.
     #[props(default)]
     on_toggle: EventHandler<usize>,
-    /// MAPPS-578: resolve `@handle` against the staff directory. Off by
+    /// Resolve `@handle` against the staff directory. Off by
     /// default so a surface that renders untrusted or historical text can opt
     /// out; every in-app caller wants it on.
     #[props(default = true)]
     // SPEC-5.33.4
     mentions: bool,
-    /// MAPPS-856: a directory the host page already fetched once, handed
+    /// A directory the host page already fetched once, handed
     /// down instead of this component fetching its own. A page that renders
     /// many `Markdown` instances (a ticket's journal, a KB article's
     /// comments) fetches once and passes the same list to every instance
@@ -76,7 +75,7 @@ pub fn Markdown(props: MarkdownProps) -> Element {
         format!("md-{}", NEXT.fetch_add(1, Ordering::Relaxed))
     });
 
-    // MAPPS-856: `props.people` carries an already-fetched directory down
+    // `props.people` carries an already-fetched directory down
     // from a page that renders many `Markdown` instances, so only the page
     // fetches. The hook is still called unconditionally (Rules of Hooks:
     // `props.people`'s presence is fixed for a given call site, so the
@@ -94,7 +93,7 @@ pub fn Markdown(props: MarkdownProps) -> Element {
         None => crate::hooks::mention_people(&directory),
     };
 
-    // MAPPS-595: the origin an attachment path is joined onto. Empty in dev,
+    // The origin an attachment path is joined onto. Empty in dev,
     // where the SPA and the API already share one; the API's own origin on a
     // split-origin deployment, where a bare `/api/v1/...` would be answered by
     // the SPA's own fallback with an HTML document and render as a broken
@@ -119,7 +118,7 @@ pub fn Markdown(props: MarkdownProps) -> Element {
     // content re-renders because only the container's innerHTML changes, not
     // the element itself.
     //
-    // MAPPS-603: a mention chip is NOT clickable, for anybody.
+    // A mention chip is NOT clickable, for anybody.
     //
     // It used to route to `/admin/team` for an Admin and do nothing for anyone
     // else. That page does not list team members: it invites people and manages
@@ -129,12 +128,12 @@ pub fn Markdown(props: MarkdownProps) -> Element {
     // looked different for no reason they could act on.
     //
     // What a mention is worth is identity, and the chip already carries it:
-    // MAPPS-578 puts the name and email in `title`, which every reader gets on
+    // the name and email are in `title`, which every reader gets on
     // hover whatever their role. Removing the navigation costs nothing that was
     // worth having and takes three pieces of machinery with it: the container
-    // class that existed to make two kinds of chip look different (MAPPS-585),
+    // class that existed to make two kinds of chip look different,
     // the router call from a raw DOM listener that killed the page when it
-    // panicked (MAPPS-586), and the role read that made an article render
+    // panicked, and the role read that made an article render
     // differently for two people reading the same words.
     #[cfg(feature = "app")]
     {
@@ -146,11 +145,11 @@ pub fn Markdown(props: MarkdownProps) -> Element {
             if !interactive {
                 return;
             }
-            // MAPPS-504: the rendered markdown is raw HTML, so these clicks are
+            // The rendered markdown is raw HTML, so these clicks are
             // caught by one delegated listener rather than per-element Dioxus
             // handlers. The browser attaches that listener itself; the desktop
-            // cannot attach one from Rust, so MAPPS-511 has the injected script
-            // attach it and post each click back over the `eval` channel.
+            // cannot attach one from Rust, so the injected script
+            // attaches it and posts each click back over the `eval` channel.
             #[cfg(target_arch = "wasm32")]
             install_click_listener(dom_id.clone(), interactive.then_some(on_toggle));
             // SPEC-5.34.4: desktop host uses the platform watcher
@@ -175,7 +174,7 @@ pub fn Markdown(props: MarkdownProps) -> Element {
 /// cannot carry a Dioxus handler, so it reports its `data-ti` index back to the
 /// caller through this listener instead.
 ///
-/// MAPPS-586: the callback is an `EventHandler`, and that is load-bearing
+/// The callback is an `EventHandler`, and that is load-bearing
 /// rather than stylistic. This closure runs from a raw DOM listener, so no
 /// dioxus scope is on the stack; anything that asks the runtime which scope it
 /// is in panics inside `Runtime::current_scope_id`, which unwraps an empty
@@ -185,7 +184,7 @@ pub fn Markdown(props: MarkdownProps) -> Element {
 /// killed the page for good. `EventHandler::call` pushes its origin scope
 /// first, which is what a bare boxed closure does not do.
 ///
-/// MAPPS-603 removed the other caller, a mention chip that routed to the team
+/// There used to be another caller, a mention chip that routed to the team
 /// page. The rule outlives it: whatever this listener calls next has to carry
 /// its own scope.
 #[cfg(all(feature = "app", target_arch = "wasm32"))]
@@ -197,7 +196,7 @@ fn install_click_listener(dom_id: String, on_toggle: Option<EventHandler<usize>>
         .and_then(|w| w.document())
         .and_then(|d| d.get_element_by_id(&dom_id))
     else {
-        // MAPPS-1245: as below, the checkboxes would render and do nothing.
+        // As below, the checkboxes would render and do nothing.
         tracing::error!("no #{dom_id} to attach the markdown click listener to");
         return;
     };
@@ -231,7 +230,7 @@ fn install_click_listener(dom_id: String, on_toggle: Option<EventHandler<usize>>
     cb.forget();
 }
 
-/// MAPPS-578: the two decisions the mention chip rests on, neither of which a
+/// The two decisions the mention chip rests on, neither of which a
 /// rendered snapshot shows.
 ///
 /// Source scans, deliberately: the directory fetch and the click listener only
@@ -239,7 +238,7 @@ fn install_click_listener(dom_id: String, on_toggle: Option<EventHandler<usize>>
 /// pinned is the decision, and the decision lives in the source. The module is
 /// excluded from its own scan because every assertion quotes the pattern it
 /// looks for, which would otherwise match itself and pass regardless.
-/// MAPPS-1245: a missing container is logged, like a failed registration.
+/// A missing container is logged, like a failed registration.
 #[cfg(test)]
 mod listener_trace_tests {
     #[test]
@@ -266,7 +265,7 @@ mod mention_wiring_tests {
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// MAPPS-586: everything the raw click listener calls is an
+    /// Everything the raw click listener calls is an
     /// `EventHandler`.
     ///
     /// The listener runs from a plain DOM event, so nothing has pushed a
@@ -276,8 +275,8 @@ mod mention_wiring_tests {
     /// Every later render then panics on `scope_stack.borrow_mut()`, so a
     /// single click left the page permanently unresponsive.
     ///
-    /// MAPPS-603 removed the caller that did it (the mention chip's
-    /// navigation). The rule outlives it: the checkbox branch is what is left,
+    /// The caller that did it (the mention chip's
+    /// navigation) is gone. The rule outlives it: the checkbox branch is what is left,
     /// and whatever is added next has to carry its own scope too.
     #[test]
     fn the_raw_listener_only_calls_things_that_carry_their_own_scope() {
@@ -294,7 +293,7 @@ mod mention_wiring_tests {
         );
     }
 
-    /// MAPPS-603: a mention chip is inert, for every reader.
+    /// A mention chip is inert, for every reader.
     ///
     /// It used to route to `/admin/team` for an Admin and do nothing for anyone
     /// else. That page does not list team members: it invites people and
@@ -326,7 +325,7 @@ mod mention_wiring_tests {
         );
     }
 
-    /// MAPPS-595: the render call passes the API origin.
+    /// The render call passes the API origin.
     ///
     /// `utils::markdown` cannot know it, and this component is the only place
     /// article markdown becomes HTML, so this call is the single point where
@@ -348,7 +347,7 @@ mod mention_wiring_tests {
         );
     }
 
-    /// MAPPS-592: list density lives in the stylesheet, and nothing else in
+    /// List density lives in the stylesheet, and nothing else in
     /// the crate would notice it going missing.
     ///
     /// The plugin's `li { margin: 0.5em 0 }` put 8px between every bullet on
@@ -387,7 +386,7 @@ mod mention_wiring_tests {
         );
     }
 
-    /// MAPPS-511: the checkboxes are wired on the desktop too.
+    /// The checkboxes are wired on the desktop too.
     ///
     /// They used to render there and do nothing, because the listener that
     /// carries a click out of `dangerous_inner_html` could only be attached
@@ -406,12 +405,12 @@ mod mention_wiring_tests {
         );
     }
 
-    /// MAPPS-592: the component reads the directory through the shared hook.
+    /// The component reads the directory through the shared hook.
     ///
     /// Three surfaces need the same list and each had fetched it for itself,
     /// which is how the KB editor's copy came to fall back to the handle for a
-    /// nameless row while this one did not. The endpoint choice (PMS-921's
-    /// `/auth/directory`, never the manager-gated `/auth/users`) and the
+    /// nameless row while this one did not. The endpoint choice
+    /// (`/auth/directory`, never the manager-gated `/auth/users`) and the
     /// degrade-to-empty rule are pinned in `hooks::mentions` now, where they
     /// have one definition.
     #[test]

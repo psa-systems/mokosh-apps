@@ -1,11 +1,11 @@
 # KB UI/UX Overhaul - Design
 
 Date: 2026-06-05
-Status: implemented (see MAPPS-423); design superseded in part, see the note below
+Status: implemented; design superseded in part, see the note below
 Area: `src/pages/knowledge_base.rs`, `src/modules/kb/`, `Cargo.toml`
 
 > **Historical record.** Parts of the article-detail layout below were superseded
-> by #MAPPS-423, which found the resulting title row too busy. Where this document
+> by a follow-up change that found the resulting title row too busy. Where this document
 > puts the rating, Edit / Delete, "Open ticket about this article" and the density
 > toggle on the title row inside `OverflowActions`, the current screen puts those
 > four actions in an "Actions" card at the top of the right rail (with a header
@@ -17,7 +17,7 @@ Area: `src/pages/knowledge_base.rs`, `src/modules/kb/`, `Cargo.toml`
 
 ## Background
 
-The Knowledge Base client pages were wired to the API under PMS-79. They work, but the reading and authoring experience is rough:
+The Knowledge Base client pages were wired to the API in an earlier change. They work, but the reading and authoring experience is rough:
 
 - The article body is rendered inside a `<pre class="whitespace-pre-wrap">` block ([knowledge_base.rs:655](../../src/pages/knowledge_base.rs#L655)). Markdown source is shown verbatim, not rendered, and the `<pre>` gives it a boxed, monospace look. A comment at line 651 explicitly defers real rendering.
 - The article detail view is a 4-column grid: the article occupies `lg:col-span-3` on the left with the rating thumbs embedded in that same column, and the right `1/4` holds metadata plus version history.

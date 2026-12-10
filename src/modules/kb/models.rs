@@ -70,9 +70,9 @@ pub struct KbCategory {
 /// portal feed (the server returns the same DTO from
 /// `GET /api/v1/portal/kb`).
 ///
-/// MAPPS-739 (reversing the MAPPS-138 no-fix): the header prints who wrote
+/// Reversing an earlier no-fix decision, the header prints who wrote
 /// and who last edited the article, so the author and the editor ride
-/// along as the display NAMES the server resolves (PMS-1126), never as
+/// along as the display NAMES the server resolves, never as
 /// ids. The contact projection carries none of these, so every one
 /// defaults, and the page prints attribution only on a staff session.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -117,7 +117,7 @@ pub struct KbArticle {
     pub published_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub tags: Vec<String>,
-    /// MAPPS-515: companies a `client_specific` article is scoped to; empty
+    /// Companies a `client_specific` article is scoped to; empty
     /// for `public` / `internal`. The article form round-trips this set, and
     /// the portal filter matches on it, so an empty set on a client-specific
     /// article means no client can see it.
@@ -132,7 +132,7 @@ pub struct KbArticle {
     // SPEC-3.15.6: one level only, a top-level parent.
     #[serde(default)]
     pub parent_article_id: Option<Uuid>,
-    /// MAPPS-1044: server-resolved company display names, one per id in
+    /// Server-resolved company display names, one per id in
     /// `company_ids` and in the same order, joined server-side so the
     /// scoped-article reads do not pay for a separate
     /// `/contacts/companies` fetch to turn a UUID into a word.
@@ -151,7 +151,7 @@ pub struct KbArticle {
     pub template_variables: Vec<KbTemplateVariable>,
 }
 
-/// `KbCommentResponse` (PMS-1128): one comment, with its replies nested when
+/// `KbCommentResponse`: one comment, with its replies nested when
 /// it is a root. A deleted comment keeps its place with `deleted: true` and
 /// an empty body.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -185,25 +185,25 @@ pub struct KbComment {
     pub replies: Vec<KbComment>,
 }
 
-/// `POST /kb/articles/{id}/comments` (PMS-1128).
+/// `POST /kb/articles/{id}/comments`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 // SPEC-3.15.9: parent_id and anchor are omitted when None.
 pub struct CreateKbCommentRequest {
     pub body: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<Uuid>,
-    /// MAPPS-744: a root's anchor into the rendered text (PMS-1130).
+    /// A root's anchor into the rendered text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anchor: Option<serde_json::Value>,
 }
 
-/// `PUT /kb/comments/{id}` (PMS-1128).
+/// `PUT /kb/comments/{id}`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct UpdateKbCommentRequest {
     pub body: String,
 }
 
-/// `KbArticleTicketRow` (PMS-1127): a ticket that references the article,
+/// `KbArticleTicketRow`: a ticket that references the article,
 /// from `GET /kb/articles/{id}/tickets`. `relation` is `source` (opened
 /// from the article) or `procedure` (the article says how to work it).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -228,9 +228,9 @@ pub struct KbArticleTicket {
 
 /// `KbArticleVersionResponse` subset for the version-history list.
 ///
-/// MAPPS-739: a version says who wrote it, what kind of change it was
+/// A version says who wrote it, what kind of change it was
 /// (`create`, `edit`, `restore`), why, and for a restore which version it
-/// brought back (PMS-1126).
+/// brought back.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 // SPEC-3.15.11: id, article_id and version_number are required.
 pub struct KbArticleVersion {
@@ -253,7 +253,7 @@ pub struct KbArticleVersion {
     pub created_at: Option<DateTime<Utc>>,
 }
 
-/// MAPPS-739: the body of `POST /kb/articles/{id}/versions/{n}/restore`.
+/// The body of `POST /kb/articles/{id}/versions/{n}/restore`.
 #[derive(Clone, Debug, PartialEq, Serialize, Default)]
 // SPEC-3.15.12: change_note is omitted when None.
 pub struct RestoreKbArticleVersionRequest {
@@ -319,7 +319,7 @@ pub struct CreateKbArticleRequest {
     pub visibility: String,
     pub status: String,
     pub tags: Vec<String>,
-    /// MAPPS-515: required (non-empty) when `visibility = client_specific`;
+    /// Required (non-empty) when `visibility = client_specific`;
     /// `None` for any other visibility, which the server stores as an empty
     /// scope.
     pub company_ids: Option<Vec<Uuid>>,
@@ -338,7 +338,7 @@ pub struct CreateKbArticleRequest {
 }
 
 /// One uploaded image, as `POST /kb/articles/{id}/attachments` returns it
-/// (MAPPS-587, server side PMS-923).
+/// (image upload).
 ///
 /// Only `url` is read today, and it is the reason the rest is here: the field
 /// is relative on purpose, because nothing server-side can know the API base
@@ -368,7 +368,7 @@ pub struct UpdateKbArticleRequest {
     pub visibility: Option<String>,
     pub status: Option<String>,
     pub tags: Option<Vec<String>>,
-    /// MAPPS-515: the company scope. `Some(ids)` when the submitted
+    /// The company scope. `Some(ids)` when the submitted
     /// visibility is `client_specific`; `None` otherwise, since the server
     /// clears the stored scope for any other visibility anyway.
     pub company_ids: Option<Vec<Uuid>>,
@@ -379,7 +379,7 @@ pub struct UpdateKbArticleRequest {
     /// form, so the edit path never sends an explicit clear.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_article_id: Option<Uuid>,
-    /// MAPPS-739: why this edit was made; the server stores it on the
+    /// Why this edit was made; the server stores it on the
     /// version the save creates and drops it when the save creates none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub change_note: Option<String>,
@@ -390,7 +390,7 @@ pub struct UpdateKbArticleRequest {
     pub template_variables: Option<Vec<KbTemplateVariable>>,
 }
 
-/// PMS-485: one row of the `/kb/top-ticket-driving-articles` feed used
+/// One row of the `/kb/top-ticket-driving-articles` feed used
 /// by the KB landing-page widget.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 // SPEC-3.15.18: id, title and ticket_count are required.
@@ -400,7 +400,7 @@ pub struct TopTicketDrivingArticle {
     pub ticket_count: i64,
 }
 
-/// PMS-732: what the tracked time says a request documented by this article
+/// What the tracked time says a request documented by this article
 /// actually takes (`GET /kb/articles/{id}/measured-duration`).
 ///
 /// Every measurement field is `Option` and they move together: an article no

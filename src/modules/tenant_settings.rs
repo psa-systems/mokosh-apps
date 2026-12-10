@@ -1,7 +1,7 @@
 //! Reading one tenant setting through its category (`GET /settings/{category}`).
 //!
 //! The per-key route answers a key the tenant never set with a 404, and every
-//! browser logs that 404 as a console error on a page that worked (MAPPS-1001).
+//! browser logs that 404 as a console error on a page that worked.
 //! The category route answers 200 with the rows that exist, so an unset key is
 //! simply absent. Writes still go to the per-key route.
 

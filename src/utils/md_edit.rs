@@ -1,4 +1,4 @@
-//! Markdown source transforms for the editor toolbar (MAPPS-579).
+//! Markdown source transforms for the editor toolbar.
 //!
 //! The toolbar's whole job is "do to the selection what the button says", and
 //! that is pure text work. Keeping it here, away from the DOM and the
@@ -56,7 +56,7 @@ pub enum Action {
         rows: usize,
         cols: usize,
     },
-    /// MAPPS-600: re-align the GFM table the caret is sitting in, so its pipes
+    /// Re-align the GFM table the caret is sitting in, so its pipes
     /// line up. A caret outside any table leaves the document alone.
     ///
     /// On demand rather than while typing, which is where this differs from the
@@ -71,7 +71,7 @@ pub enum Action {
 /// Byte offset of the `n`th UTF-16 code unit in `s`, clamped to the string.
 ///
 /// `pub(crate)` because a caret arrives from the DOM in UTF-16 units and has to
-/// become a byte offset before any Rust string work touches it. PMS-949's
+/// become a byte offset before any Rust string work touches it. The
 /// caret-to-block lookup needs the same conversion; a third private copy of it
 /// is a third place for the accent bug this function's callers document.
 // SPEC-4.72.2: an offset inside a surrogate pair resolves past that character.
@@ -133,7 +133,7 @@ pub fn apply(src: &str, start: u32, end: u32, action: &Action) -> EditResult {
     }
 }
 
-/// MAPPS-600: re-align the GFM table the caret is in.
+/// Re-align the GFM table the caret is in.
 ///
 /// Returns the source unchanged when the caret is not inside one, so the
 /// toolbar button is safe to press anywhere.
@@ -654,7 +654,7 @@ fn heading(src: &str, a: usize, b: usize, level: u8) -> EditResult {
     let (ls, le) = line_span(src, a, b);
     let block = &src[ls..le];
     // SPEC-4.73.5
-    // MAPPS-1241: clamped once and used for both the write and the toggle
+    // Clamped once and used for both the write and the toggle
     // test; a level above 6 wrote six hashes but only toggled off a line
     // with the unclamped count, so `Heading(7)` could never remove one.
     let level = level.min(6);
@@ -685,7 +685,7 @@ fn heading(src: &str, a: usize, b: usize, level: u8) -> EditResult {
     }
 }
 
-/// PMS-939: an image takes its own line.
+/// An image takes its own line.
 ///
 /// This used to insert `![alt](url)` at the caret with no whitespace handling
 /// at all, alone among the block inserts - `code_block` and `table` both guard
@@ -769,10 +769,10 @@ fn table(src: &str, a: usize, b: usize, rows: usize, cols: usize) -> EditResult 
     insert(src, a, b, &out, skip, "Column 1".chars().count())
 }
 
-/// MAPPS-1241: the heading level is clamped once, and each insert carries
+/// The heading level is clamped once, and each insert carries
 /// its own doc.
 #[cfg(test)]
-mod mapps_1241_tests {
+mod heading_and_fence_tests {
     use super::{apply, Action};
 
     #[test]
@@ -960,7 +960,7 @@ mod tests {
         assert_eq!(selected(&r), "A diagram");
     }
 
-    /// PMS-939. Dropping a file with the caret at the end of a word produced
+    /// Dropping a file with the caret at the end of a word produced
     /// `Features![4th Floor Meeting](...)`: one run-on line where the author
     /// meant a paragraph and then a picture.
     #[test]
@@ -1102,7 +1102,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-839: a multi-byte character sitting right before the selection
+    /// A multi-byte character sitting right before the selection
     /// used to make the "markers outside the selection" check slice `m` bytes
     /// back from the selection start without checking that the landing byte
     /// was a character boundary. "日" is three UTF-8 bytes but one UTF-16
@@ -1125,13 +1125,13 @@ mod tests {
     }
 }
 
-/// MAPPS-579 AC12: an untouched body survives the editor byte-identical.
+/// AC12: an untouched body survives the editor byte-identical.
 ///
 /// The toolbar is the only thing in this pass that rewrites the source, so
 /// "untouched" means "no action ran". That is trivially true by construction,
 /// which is exactly why it is worth an assertion: the risk is not that an
 /// unused transform corrupts text, it is that a transform which DOES run
-/// mangles the raw HTML MAPPS-573 went to trouble to preserve.
+/// mangles the raw HTML the renderer goes to trouble to preserve.
 #[cfg(test)]
 mod raw_html_fidelity {
     use super::*;
@@ -1139,7 +1139,7 @@ mod raw_html_fidelity {
     const BODY: &str = "# Description\n\n\
 * [ ] <span style=\"color:red\">**REST API**</span> - @acmeworks\n\
     - [ ] Secrets and tokens stored in Infisical\n\n\
-| Issue | Status |\n|---|---|\n| PSA-19 | Mostly built |\n\n\
+| Issue | Status |\n|---|---|\n| TASK-19 | Mostly built |\n\n\
 ```bash\njust check   # runs the guards\n```\n";
 
     /// Every action, applied at a caret in the middle of the raw HTML span,
@@ -1182,7 +1182,7 @@ mod raw_html_fidelity {
                 out.text
             );
             assert!(
-                out.text.contains("| PSA-19 | Mostly built |"),
+                out.text.contains("| TASK-19 | Mostly built |"),
                 "{action:?} disturbed the table: {}",
                 out.text
             );
@@ -1193,7 +1193,7 @@ mod raw_html_fidelity {
             );
             assert!(
                 out.text.contains("style=\"color:red\""),
-                "{action:?} disturbed the raw HTML attribute MAPPS-573 preserves: {}",
+                "{action:?} disturbed the raw HTML attribute the renderer preserves: {}",
                 out.text
             );
         }
@@ -1215,7 +1215,7 @@ mod raw_html_fidelity {
 }
 
 #[cfg(test)]
-mod mapps600_table_tests {
+mod table_format_tests {
     use super::{apply, Action};
 
     /// Run FormatTable with the caret at a byte offset expressed as UTF-16.

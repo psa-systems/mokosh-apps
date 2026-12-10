@@ -13,7 +13,7 @@ pub struct CardProps {
     /// Optional header title
     #[props(default)]
     title: String,
-    /// PMS-765: optional line under the title, inside the header.
+    /// Optional line under the title, inside the header.
     ///
     /// A card that needs a sentence of explanation used to put one at the top
     /// of its body, where it lands under the header's rule with whatever
@@ -24,10 +24,10 @@ pub struct CardProps {
     /// descriptive copy.
     #[props(default)]
     subtitle: String,
-    /// MAPPS-1038: hover text for the subtitle line.
+    /// Hover text for the subtitle line.
     ///
     /// Exists because a card's subtitle can BE the unresolved reference. The
-    /// projects list's company name is this card's subtitle (MAPPS-967), and
+    /// projects list's company name is this card's subtitle, and
     /// when the server sends no name for a `company_id` the placeholder has to
     /// carry the "Unresolved company <id>" tooltip the no-masking rule in
     /// `docs/form-conventions.md`'s `subtitle_title` paragraph asks for. A
@@ -40,7 +40,7 @@ pub struct CardProps {
     /// Whether to add padding
     #[props(default = true)]
     padding: bool,
-    /// MAPPS-966: a danger zone (a page's destructive action). Red-toned
+    /// A danger zone (a page's destructive action). Red-toned
     /// border and title; pair it with a `ButtonVariant::Danger` button.
     #[props(default)]
     danger: bool,
@@ -295,7 +295,7 @@ mod tests {
         }
     }
 
-    /// PMS-765 regression: a card's description belongs in the header, above
+    /// Regression: a card's description belongs in the header, above
     /// the rule. As the first thing in the body it had no space above it (a
     /// `padding: false` card gives its body none at all) and a table header row
     /// directly below, so it read as small grey text wedged between two lines.
@@ -339,7 +339,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-966: a danger card is red-toned on its border and its title, and
+    /// A danger card is red-toned on its border and its title, and
     /// an ordinary card never is.
     #[test]
     fn a_danger_card_is_red_toned_and_an_ordinary_card_is_not() {

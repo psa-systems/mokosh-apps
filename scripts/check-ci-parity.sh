@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-534 CI-parity guard.
+# CI-parity guard.
 #
 # `.forgejo/workflows/check.yml` says it "Mirrors the local `just check` +
 # `just test` recipes". It had drifted from `just check` in four places, and
@@ -217,7 +217,7 @@ EOF
         run: cargo check --features desktop
 EOF
 
-    # The real shape of the MAPPS-534 drift: the guard is there, its self-test
+    # The real shape of the drift this guards: the guard is there, its self-test
     # is not.
     cat > "$fixtures/no-selftest.yml" <<'EOF'
       - name: Alpha guard

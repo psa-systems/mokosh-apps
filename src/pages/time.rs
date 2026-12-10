@@ -12,16 +12,16 @@ use crate::components::{
 };
 use crate::utils::{FormGuard, Paginated, Rule};
 use crate::Route;
-// MAPPS-383: the enum behind `TimeEntryResponse.billing_status`.
+// The enum behind `TimeEntryResponse.billing_status`.
 // `mokosh_types::time_tracking` imports it privately, so it is reached here
 // through its defining module.
 use mokosh_types::tickets::BillingStatus;
 
 /// A time entry (`GET /api/v1/time-entries`). The work-item names (ticket
-/// number/title, project name, task title) are joined server-side (PMS-332),
+/// number/title, project name, task title) are joined server-side,
 /// so the list shows real names via `work_item_label` rather than bare ids.
 ///
-/// MAPPS-627: deliberately narrower and more tolerant than the server's
+/// Deliberately narrower and more tolerant than the server's
 /// `TimeEntryResponse`. Every field is `#[serde(default)]` so a server that
 /// predates a field still decodes, and the fields the server always sends are
 /// widened to `Option` here for the same reason. That tolerance is a read-path
@@ -36,7 +36,7 @@ struct RemoteTimeEntry {
     duration_minutes: i64,
     #[serde(default)]
     work_type_id: Option<uuid::Uuid>,
-    /// MAPPS-1044: server-resolved work-type display name joined via a
+    /// Server-resolved work-type display name joined via a
     /// tenant-scoped LEFT JOIN on `work_types` (mokosh-types
     /// `TimeEntryResponse::work_type_name`). Preferred over the shared
     /// `use_work_types` cache for the per-row label so the list stops
@@ -49,13 +49,13 @@ struct RemoteTimeEntry {
     ticket_id: Option<uuid::Uuid>,
     #[serde(default)]
     project_id: Option<uuid::Uuid>,
-    // PMS-394 / MAPPS-243: server classifier for the kind of work
+    // Server classifier for the kind of work
     // ("ticketed" | "project" | "general"). Drives the "General" label for
     // a ticketless overhead entry. `None` on older entries the server has
     // not classified.
     #[serde(default)]
     work_category: Option<String>,
-    // Work-item names joined server-side (PMS-332) so the list can show the
+    // Work-item names joined server-side so the list can show the
     // ticket/project and task name instead of a bare "Ticket"/"Project".
     #[serde(default)]
     ticket_number: Option<String>,
@@ -69,18 +69,18 @@ struct RemoteTimeEntry {
     notes: Option<String>,
     #[serde(default)]
     is_billable: bool,
-    // PMS-942 / MAPPS-626: "client" or "employee". The only field that tells
+    // "client" or "employee". The only field that tells
     // the MSP's own overhead apart from a client's unticketed work, because
     // `work_category` is derived from the absence of a ticket and a project
-    // and reads "general" for both. `None` on a server that predates PMS-942,
+    // and reads "general" for both. `None` on an older server,
     // which reads as client work: the behaviour before the split.
     #[serde(default)]
     entry_kind: Option<String>,
-    // MAPPS-383: the shared enum, not a free `String`, so an unknown wire tag
+    // The shared enum, not a free `String`, so an unknown wire tag
     // fails decoding instead of reaching the UI as raw text.
     #[serde(default)]
     billing_status: BillingStatus,
-    // MAPPS-340: creation / last-edit timestamps (server `TimeEntryResponse`
+    // Creation / last-edit timestamps (server `TimeEntryResponse`
     // always carries them; `Option` tolerates an older server that omits
     // them). The approvals history derives a "Logged" event from `created_at`
     // and a "Edited" event when `updated_at` is strictly later.
@@ -91,7 +91,7 @@ struct RemoteTimeEntry {
 }
 
 // ============================================================================
-// Request bodies (MAPPS-627)
+// Request bodies
 //
 // The write path has no tolerance argument: a field the server no longer
 // accepts, or one whose type moved, should fail THIS build rather than reach
@@ -103,7 +103,7 @@ struct RemoteTimeEntry {
 // functions in the tests below are what tie each one to its shared DTO: they
 // destructure the shared request exhaustively and feed the bindings into the
 // body struct, so an added, removed, renamed or retyped field is a compile
-// error. This is the shape `src/pages/login.rs` already uses (MAPPS-397).
+// error. This is the shape `src/pages/login.rs` already uses.
 // ============================================================================
 
 /// `POST /api/v1/time-entries`.
@@ -195,21 +195,21 @@ struct RemoteTimesheet {
     approval_status: String,
 }
 
-/// Human label for the shared `BillingStatus`. MAPPS-383: the entry row used
+/// Human label for the shared `BillingStatus`. The entry row used
 /// to print the raw wire tag, so a billed-ready entry read "ready_to_bill".
 fn billing_status_label(status: BillingStatus) -> &'static str {
     match status {
         BillingStatus::NotBilled => "Not Billed",
         BillingStatus::ReadyToBill => "Ready to Bill",
         BillingStatus::Billed => "Billed",
-        // MAPPS-726 / PMS-1035: fully covered by a block-hours allotment
+        // Fully covered by a block-hours allotment
         // the customer already paid for; never reaches an invoice.
         BillingStatus::Prepaid => "Prepaid",
     }
 }
 
 /// Start of the Monday-Sunday week that contains `date`.
-/// MAPPS-752: the week a period tile covers, inclusive at BOTH ends.
+/// The week a period tile covers, inclusive at BOTH ends.
 ///
 /// The upper bound is the half that was missing: `date >= week_start` with
 /// nothing above it counted a future-dated entry as this week's, and a time
@@ -245,7 +245,7 @@ fn monday_of_week(date: NaiveDate) -> NaiveDate {
 /// it accumulates, and where its name came from.
 ///
 /// A struct rather than the `(String, Option<Route>, [i64; 7])` tuple it
-/// replaces, because MAPPS-1038 adds a fourth member that is easy to read as
+/// replaces, because it has a fourth member that is easy to read as
 /// one of the other two at a call site: `tooltip` is the unresolved id, set
 /// only when the response named no work item.
 struct TimesheetRow {
@@ -259,7 +259,7 @@ struct TimesheetRow {
 /// The pivot's dedup key for a time entry's work item, distinct from its
 /// display `label`.
 ///
-/// MAPPS-1103: two unresolved tickets (no `ticket_number`/`ticket_title`)
+/// Two unresolved tickets (no `ticket_number`/`ticket_title`)
 /// both render the placeholder label "Ticket", so grouping pivot rows by
 /// `label` merged their minutes into one row and hid the second ticket
 /// entirely. The id is always distinct per ticket/project even when its
@@ -286,7 +286,7 @@ fn work_item_key(e: &RemoteTimeEntry) -> WorkItemKey {
 /// placeholder and the route to the work item.
 ///
 /// Reads `ticket_number` / `ticket_title` / `project_name`, which the server
-/// joins into the same response (PMS-332). MAPPS-1038: the grid used to fetch
+/// joins into the same response. The grid used to fetch
 /// the whole of `GET /tickets` and `GET /projects` and join on id, printing
 /// "Ticket 4f3a1b2c" from the id itself when the list was late, truncated by
 /// pagination or simply failed. That fallback LOOKED like a degraded label and
@@ -296,7 +296,7 @@ fn work_item_key(e: &RemoteTimeEntry) -> WorkItemKey {
 /// list's `work_item_label`: the label is this grid's pivot KEY, so folding
 /// the task into it would split one project row into one row per task. That is
 /// a change to what the grid counts, not to where a name comes from, and
-/// MAPPS-1038 is the latter.
+/// this is only the latter.
 // SPEC-14.1.4: an unresolved ticket/project shows a placeholder label and
 // logs the unresolved reference, never a fabricated name from an id.
 fn grid_work_item(e: &RemoteTimeEntry) -> (String, Option<String>, Option<Route>) {
@@ -335,15 +335,15 @@ fn grid_work_item(e: &RemoteTimeEntry) -> (String, Option<String>, Option<Route>
 }
 
 /// Human label for a time entry's work item: "Ticket {n}: {title}" or
-/// "{project} · {task}" using the names joined server-side (PMS-332).
-/// MAPPS-243: a ticketless general/overhead entry shows "General". Falls
+/// "{project} · {task}" using the names joined server-side.
+/// A ticketless general/overhead entry shows "General". Falls
 /// back to the bare kind when a name is missing, or "-" when unlinked.
 /// Pivots a week's entries into per-work-item rows with seven day buckets
 /// (Mon..Sun), summing duration into each (row, weekday) cell. Each row also
-/// carries a link to its work item's detail page (MAPPS-206 for projects,
+/// carries a link to its work item's detail page (projects,
 /// and tickets too for parity), or `None` for internal time.
 ///
-/// MAPPS-1103: grouped by `work_item_key`, not by the `grid_work_item` label,
+/// Grouped by `work_item_key`, not by the `grid_work_item` label,
 /// so two distinct unresolved tickets (both rendering the placeholder label
 /// "Ticket") land in separate rows instead of merging into one.
 fn pivot_timesheet_rows(entries: &[RemoteTimeEntry], start: NaiveDate) -> Vec<TimesheetRow> {
@@ -392,7 +392,7 @@ fn work_item_label(e: &RemoteTimeEntry) -> String {
             _ => p,
         }
     } else if e.work_category.as_deref() == Some("general") {
-        // MAPPS-243: a deliberate overhead entry (no ticket, no project),
+        // A deliberate overhead entry (no ticket, no project),
         // classified server-side. Distinguishes it from an unlinked "-".
         "General".to_string()
     } else {
@@ -400,7 +400,7 @@ fn work_item_label(e: &RemoteTimeEntry) -> String {
     }
 }
 
-/// PMS-942 / MAPPS-626: is this the MSP's own time rather than a client's?
+/// Is this the MSP's own time rather than a client's?
 ///
 /// Employee time can never be billed (the server settles `is_billable` from
 /// the kind), so a list that only knows "billable" and "non-billable" files
@@ -412,20 +412,20 @@ fn is_employee_time(e: &RemoteTimeEntry) -> bool {
     e.entry_kind.as_deref() == Some("employee")
 }
 
-/// MAPPS-626: client work that has not been billed, which is what the
+/// Client work that has not been billed, which is what the
 /// "Non-Billable" figure has always meant. Employee time is non-billable by
-/// construction since PMS-942, so it is excluded here rather than inflating
+/// construction, so it is excluded here rather than inflating
 /// every tenant's unbilled client work by the whole of its own overhead.
 // SPEC-14.1.7: "Non-Billable" excludes the MSP's own (employee) time.
 fn is_unbilled_client_work(e: &RemoteTimeEntry) -> bool {
     !e.is_billable && !is_employee_time(e)
 }
 
-/// MAPPS-626: does this work-item selection produce the MSP's own time?
+/// Does this work-item selection produce the MSP's own time?
 ///
 /// General is the only selection that does, and it does so on every tenant:
 /// the form sends the tenant's internal company when it has one and no
-/// company when it does not, and PMS-942 derives `employee` from both. A
+/// company when it does not, and the server derives `employee` from both. A
 /// ticket or a project always names a client, so it never does.
 ///
 /// One definition, because two places act on the answer: the Billable
@@ -446,7 +446,7 @@ pub fn TimeEntryListPage() -> Element {
     use_page_title("Time Entries");
     let mut entries_resource = use_resource(|| async {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the list auto-refetches the
+        // Subscribe to reachability so the list auto-refetches the
         // instant the server comes back (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         crate::hooks::fetch::api::get_all_authed::<RemoteTimeEntry>("/time-entries")
@@ -454,7 +454,7 @@ pub fn TimeEntryListPage() -> Element {
             .inspect_err(|e| tracing::error!("time entry list load failed: {e}"))
             .ok()
     });
-    // MAPPS-166: click-to-edit a time entry via the modal below.
+    // Click-to-edit a time entry via the modal below.
     let mut selected_entry = use_signal(|| None::<RemoteTimeEntry>);
 
     // Resolve each entry's `work_type_id` to the work type's human name for
@@ -476,7 +476,7 @@ pub fn TimeEntryListPage() -> Element {
     let load_failed = matches!(&snapshot, Some(None));
     let entries: Vec<RemoteTimeEntry> = snapshot.flatten().unwrap_or_default();
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (which keeps the
     // nav + banner) instead of an empty time-entry table. A fetch that fails
     // while still reachable (a 4xx) keeps the inline notice + empty state below.
@@ -489,7 +489,7 @@ pub fn TimeEntryListPage() -> Element {
 
     // Stat cards computed from the fetched entries (no hardcoded totals).
     //
-    // MAPPS-752: every tile is scoped to the same week, and the day comes
+    // Every tile is scoped to the same week, and the day comes
     // from the user's own zone. Before this, `Today` and `This Week` filtered
     // on the date while `Billable`, `Non-Billable` and `Own Time` carried no
     // date predicate at all, so five identical tiles in one row sat on two
@@ -529,12 +529,12 @@ pub fn TimeEntryListPage() -> Element {
             },
         }
 
-        // MAPPS-730: the day's clock, breaks and breakdown (PMS-950). Renders
+        // The day's clock, breaks and breakdown. Renders
         // nothing when the timesheets module is off, which the server says
         // with a 404 on `GET /workday`.
         crate::pages::work_day::WorkDayStrip {}
 
-        // MAPPS-752: two groups, visibly separated, each stating its scope.
+        // Two groups, visibly separated, each stating its scope.
         // One row of five states a single scale, and these are two: a period
         // total and a breakdown of that period by category.
         div { class: "grid grid-cols-1 gap-5 sm:grid-cols-2 mb-5",
@@ -572,7 +572,7 @@ pub fn TimeEntryListPage() -> Element {
                     if is_loading {
                         TableRow { TableCell { class: "text-subtle", "Loading…" } }
                     } else if entries.is_empty() {
-                        // MAPPS-388: centered across the table, not left-aligned.
+                        // Centered across the table, not left-aligned.
                         TableEmptyRow { columns: 6, class: "text-subtle italic", "No time logged yet." }
                     } else {
                         for e in entries.iter() {
@@ -585,7 +585,7 @@ pub fn TimeEntryListPage() -> Element {
                                     .unwrap_or_else(|| "-".to_string());
                                 let status = e.billing_status;
                                 let wi_label = work_item_label(e);
-                                // MAPPS-1044: prefer the server-sent
+                                // Prefer the server-sent
                                 // `work_type_name`; fall back to the
                                 // shared cache lookup for a row from a
                                 // server that predates the field.
@@ -617,7 +617,7 @@ pub fn TimeEntryListPage() -> Element {
                                                     }
                                                 }
                                             } else if let Some(pid) = e.project_id {
-                                                // PMS-320: link the project like the ticket
+                                                // Link the project like the ticket
                                                 // above. stop_propagation so the link
                                                 // navigates instead of opening the edit modal.
                                                 span {
@@ -631,7 +631,7 @@ pub fn TimeEntryListPage() -> Element {
                                             } else if e.work_category.as_deref()
                                                 == Some("general")
                                             {
-                                                // MAPPS-243: a ticketless overhead entry. No
+                                                // A ticketless overhead entry. No
                                                 // detail page to link to, so render the
                                                 // "General" label as plain content.
                                                 span { class: "font-medium text-content", "{wi_label}" }
@@ -644,7 +644,7 @@ pub fn TimeEntryListPage() -> Element {
                                         TableCell { class: "font-medium", "{hrs}" }
                                         TableCell {
                                             if is_employee_time(e) {
-                                                // MAPPS-626: the MSP's own time. Not
+                                                // The MSP's own time. Not
                                                 // "Non-Billable", which reads as client
                                                 // work nobody has billed yet; this can
                                                 // never be billed at all.
@@ -690,7 +690,7 @@ fn sum_minutes(entries: &[RemoteTimeEntry], pred: impl Fn(&RemoteTimeEntry) -> b
 }
 
 /// Minutes rendered using the user's chosen duration format (decimal
-/// "1.5h" or H:MM "1:30"); see `crate::utils::duration` (PMS-265).
+/// "1.5h" or H:MM "1:30"); see `crate::utils::duration`.
 fn fmt_hours(minutes: i64) -> String {
     crate::utils::duration::fmt_duration(minutes)
 }
@@ -700,13 +700,13 @@ fn short_id(id: uuid::Uuid) -> String {
     id.to_string().chars().take(8).collect()
 }
 
-/// PMS-362: optional ticket prefill carried on the Log Time URL
+/// Optional ticket prefill carried on the Log Time URL
 /// (`/time/new?ticket_id=<uuid>`). The ticket-detail "Log Time" affordance
 /// links here so the work-item picker opens with that ticket preselected,
 /// instead of dropping the user into an empty form they have to re-search.
 /// Returns the `work_item` select value (`ticket:<uuid>`) or empty.
 ///
-/// MAPPS-683: read off the router rather than the browser URL, so the
+/// Read off the router rather than the browser URL, so the
 /// desktop build gets the prefill the `Link` actually carried.
 // SPEC-14.1.11: `?ticket_id=` / `?project_id=` on the Log Time route
 // preselects that work item; an unparseable or absent id leaves it empty.
@@ -729,7 +729,7 @@ fn ticket_prefill_from(search: &str) -> String {
     if uuid::Uuid::parse_str(&id).is_ok() {
         return format!("ticket:{id}");
     }
-    // MAPPS-275: also honour `?project_id=` so the project-detail "Log
+    // Also honour `?project_id=` so the project-detail "Log
     // Time" affordance can pre-select that project in the work-item
     // picker. Mirrors the existing ticket prefill (the picker value is
     // the `project:<uuid>` / `ticket:<uuid>` discriminator).
@@ -745,7 +745,7 @@ fn ticket_prefill_from(search: &str) -> String {
 pub fn TimeEntryNewPage() -> Element {
     use_page_title("Log Time");
     let auth = crate::hooks::auth::use_auth();
-    // PMS-362: seed the work-item picker from `?ticket_id=` when linked from a
+    // Seed the work-item picker from `?ticket_id=` when linked from a
     // ticket; falls back to empty for direct navigation (no regression).
     let mut work_item = use_signal(read_ticket_prefill_from_url);
     let mut task = use_signal(String::new);
@@ -755,7 +755,7 @@ pub fn TimeEntryNewPage() -> Element {
     let mut is_billable = use_signal(|| true);
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-518: per-field inline error slots, fed by the FormGuard in the submit
+    // Per-field inline error slots, fed by the FormGuard in the submit
     // handler. The form-level `error` banner is kept for the cross-field /
     // resolution / daily-cap messages that have no single field to attach to.
     let mut work_item_error = use_signal(String::new);
@@ -811,7 +811,7 @@ pub fn TimeEntryNewPage() -> Element {
         }
     });
 
-    // MAPPS-244: the configured per-day cap (minutes). An unset cap or any
+    // The configured per-day cap (minutes). An unset cap or any
     // fetch failure falls back to the 24h default so a settings outage never
     // blocks logging; the server still enforces the real cap.
     let cap_resource = use_resource(|| async {
@@ -849,7 +849,7 @@ pub fn TimeEntryNewPage() -> Element {
         }
     });
 
-    // MAPPS-244: minutes already logged by this user for today, so the cap
+    // Minutes already logged by this user for today, so the cap
     // check below sees the day's running total. The page always logs against
     // today (see `date` in the submit handler). Any failure falls back to 0.
     // SPEC-14.1.13: today's running total is scoped to the user's own day
@@ -857,12 +857,12 @@ pub fn TimeEntryNewPage() -> Element {
     // skips the client pre-flight cap check but not the server's own check.
     let today_total_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-752: the user's day, not the UTC one. A cap check against the
+        // The user's day, not the UTC one. A cap check against the
         // wrong day is the worst shape of this bug on the page - it either
         // refuses a legitimate entry or lets the day run over.
         let today = crate::utils::datetime::user_today();
         let user_id = auth.read().user.as_ref().map(|u| u.id)?;
-        // MAPPS-528: page the whole day. The old `per_page=500` was clamped
+        // Page the whole day. The old `per_page=500` was clamped
         // to 100 by the server, so a busy day undercounted its own total and
         // the cap check silently passed.
         let path = format!("/time-entries?user_id={user_id}&date_from={today}&date_to={today}");
@@ -895,14 +895,14 @@ pub fn TimeEntryNewPage() -> Element {
     let tasks = tasks_resource.read_unchecked().clone().unwrap_or_default();
 
     // Snapshots captured by the submit closure for the pre-flight day-cap
-    // check (MAPPS-244). Both are `Some` only once their resource resolves;
+    // check. Both are `Some` only once their resource resolves;
     // while loading, the pre-flight check is skipped and the server enforces.
     let cap_minutes: i64 = (*cap_resource.read_unchecked()).unwrap_or(DEFAULT_MAX_MINUTES_PER_DAY);
     let existing_today_minutes: Option<i64> = (*today_total_resource.read_unchecked()).flatten();
 
-    // MAPPS-243: the tenant's own-company id (PMS-413), the company_id a
+    // The tenant's own-company id, the company_id a
     // General / overhead entry is attributed to. Sourced from the cached
-    // `/auth/me` user. MAPPS-626: `None` is no longer a dead end. PMS-942
+    // `/auth/me` user. `None` is no longer a dead end. The server
     // made the column nullable, so an overhead entry with no company at all
     // is a legal row the server reads as employee time. We still send the
     // own-company when the tenant has one, purely so existing overhead stays
@@ -910,14 +910,14 @@ pub fn TimeEntryNewPage() -> Element {
     let own_company_id: Option<uuid::Uuid> =
         auth.read().user.as_ref().and_then(|u| u.own_company_id);
 
-    // MAPPS-274: the Select component already renders its own disabled
+    // The Select component already renders its own disabled
     // placeholder option from the `placeholder: "Select work item"` prop
     // below, so seeding a second `("", "Select a work item")` row here
     // produced two near-identical empty entries in the dropdown. Start
     // empty and let the Select's placeholder do that job.
     let mut work_item_options: Vec<SelectOption> = Vec::new();
-    // MAPPS-243: a deliberate General (no ticket or project) overhead entry,
-    // modeled like the required Work Type field. MAPPS-626: always offered.
+    // A deliberate General (no ticket or project) overhead entry,
+    // modeled like the required Work Type field. Always offered.
     // It was disabled on a tenant with no own-company because the column was
     // NOT NULL and there was nothing to put there, which left exactly the
     // people with no internal company unable to log their own time at all.
@@ -953,8 +953,8 @@ pub fn TimeEntryNewPage() -> Element {
     );
 
     let is_project_item = work_item.read().starts_with("project:");
-    // MAPPS-626: a General selection is the employee's own time, whether it
-    // names the tenant's internal company or no company at all, and PMS-942
+    // A General selection is the employee's own time, whether it
+    // names the tenant's internal company or no company at all, and the server
     // settles `is_billable` from the kind rather than from the request. So a
     // ticked Billable box on this selection is discarded server-side.
     let is_general_item = work_item_is_own_time(work_item.read().as_str());
@@ -967,7 +967,7 @@ pub fn TimeEntryNewPage() -> Element {
     let projects_for_submit = projects.clone();
     let err = error.read().clone();
 
-    // MAPPS-357: N/A for ContentUnavailable - this is a write (create) form, not
+    // N/A for ContentUnavailable - this is a write (create) form, not
     // a data-display page. The tickets / projects / work-types / tasks resources
     // above are all SECONDARY lookups that degrade to empty dropdowns, so there
     // is no primary resource whose absence means "no meaningful content". We only
@@ -992,7 +992,7 @@ pub fn TimeEntryNewPage() -> Element {
                     let desc = description.read().trim().to_string();
                     let billable = *is_billable.read();
 
-                    // PMS-518: validate every required field through the shared
+                    // Validate every required field through the shared
                     // FormGuard so all "you forgot to fill X" failures surface at
                     // once (each in its own inline slot) and the first is focused.
                     // Description is now enforced (it carried the asterisk but was
@@ -1012,7 +1012,7 @@ pub fn TimeEntryNewPage() -> Element {
 
                     // The Hours field is free-text (it accepts H:MM as well as
                     // decimal), so it keeps its custom parse: 0 < t <= 24h (the
-                    // hard single-entry bound, MAPPS-244 AC6). It reports through
+                    // hard single-entry bound). It reports through
                     // the guard so it joins the same up-front pass.
                     // SPEC-14.1.15: Hours accepts decimal ("2.5") or H:MM
                     // ("1:30") free text; the parsed duration must be greater
@@ -1041,7 +1041,7 @@ pub fn TimeEntryNewPage() -> Element {
                     let Some(duration_minutes) = duration_minutes else {
                         return;
                     };
-                    // MAPPS-244: pre-flight per-day cap check. Once today's
+                    // Pre-flight per-day cap check. Once today's
                     // existing total is known, block (before the network
                     // call) any entry that would push the day over the
                     // configured cap, naming the cap and the minutes left.
@@ -1065,17 +1065,17 @@ pub fn TimeEntryNewPage() -> Element {
                     // task_id, company_id, work_category). A ticket carries
                     // its company; a project carries its own (required,
                     // which is why the picker only lists projects that have
-                    // one). MAPPS-243: a "general" selection carries no work
+                    // one). A "general" selection carries no work
                     // item and attributes to the tenant's own company; the
-                    // server classifies it via work_category (PMS-394).
+                    // server classifies it via work_category.
                     // SPEC-14.1.17: a General selection attributes to the
                     // tenant's own company when one exists, else to none,
                     // never blocked for lacking an internal company.
                     let (ticket_id, project_id, task_id, company_id, work_category) =
                         if wi == "general" {
-                            // MAPPS-626: the MSP's own time. Send the tenant's
+                            // The MSP's own time. Send the tenant's
                             // own-company when it has one, and no company at
-                            // all when it has none; PMS-942 reads both as
+                            // all when it has none; the server reads both as
                             // employee time, so the two tenants get the same
                             // kind of row and neither is refused.
                             (None, None, None, own_company_id, "general")
@@ -1093,7 +1093,7 @@ pub fn TimeEntryNewPage() -> Element {
                             match projects_for_submit.iter().find(|p| p.id.to_string() == pid) {
                                 Some(p) => match p.company_id {
                                     Some(cid) => {
-                                        // MAPPS-627: the picker's values are
+                                        // The picker's values are
                                         // `TaskPick::id`, so an unparseable one
                                         // is a bug here, not bad user input.
                                         // Say so rather than posting a string
@@ -1107,7 +1107,7 @@ pub fn TimeEntryNewPage() -> Element {
                                                 Err(e) => {
                                                     tracing::error!("task option is not a uuid ({tk:?}): {e}");
                                                     error.set(
-                                                        "Could not resolve the task; reload the page and try again."
+                                                        "Could not resolve the task; refresh the page and try again."
                                                             .to_string(),
                                                     );
                                                     return;
@@ -1143,7 +1143,7 @@ pub fn TimeEntryNewPage() -> Element {
                             return;
                         }
                     };
-                    // MAPPS-627: the Work Type select's values are
+                    // The Work Type select's values are
                     // `WorkTypeOption::id`, so this only fails when the option
                     // list itself is wrong. The old `json!` body posted the raw
                     // string and let the server answer 422.
@@ -1152,20 +1152,20 @@ pub fn TimeEntryNewPage() -> Element {
                         Err(e) => {
                             tracing::error!("work-type option is not a uuid ({wtid:?}): {e}");
                             work_type_error.set(
-                                "Pick a work type from the list; reload the page if it is empty."
+                                "Pick a work type from the list; refresh the page if it is empty."
                                     .to_string(),
                             );
                             return;
                         }
                     };
-                    // MAPPS-626: match the server rather than send it something
-                    // it will drop. PMS-942 makes employee time non-billable
+                    // Match the server rather than send it something
+                    // it will drop. The server makes employee time non-billable
                     // whatever the request says, and General is employee time.
                     let billable = billable && !work_item_is_own_time(&wi);
-                    // MAPPS-752: the date this entry is BILLED under, so the
+                    // The date this entry is BILLED under, so the
                     // UTC day was the costliest instance of the bug: a
                     // technician west of UTC logging in the evening dated the
-                    // entry tomorrow. PMS-1027 settled that "today" is the
+                    // entry tomorrow. "Today" is the
                     // user's, and the server dates a time entry the same way
                     // when the request names no date.
                     let date = crate::utils::datetime::user_today();
@@ -1185,15 +1185,15 @@ pub fn TimeEntryNewPage() -> Element {
                                 ticket_id,
                                 project_id,
                                 task_id,
-                                // MAPPS-243 / PMS-394: classify the entry so
+                                // Classify the entry so
                                 // reports split overhead ("general") from
                                 // client-attributable work. "ticketed" with
                                 // a ticket and "project" with a project both
                                 // pass the server's derive_work_category
                                 // consistency check.
                                 work_category: Some(work_category.to_string()),
-                                // MAPPS-626: null on a tenant with no internal
-                                // company. PMS-942 made that a legal employee
+                                // Null on a tenant with no internal
+                                // company. The server treats that as a legal employee
                                 // entry rather than a 400.
                                 company_id,
                                 notes: Some(desc),
@@ -1208,8 +1208,8 @@ pub fn TimeEntryNewPage() -> Element {
                                 Ok(_) => {
                                     dioxus::prelude::navigator().push(Route::TimeEntryList {});
                                 }
-                                // MAPPS-244: surface the server's day-cap
-                                // rejection (409/422 from PMS-396, e.g. a
+                                // Surface the server's day-cap
+                                // rejection (409/422, e.g. a
                                 // race past the pre-flight check) and any
                                 // other validation message in the banner.
                                 Err(e) => {
@@ -1276,10 +1276,10 @@ pub fn TimeEntryNewPage() -> Element {
                     name: "hours",
                     label: "Hours",
                     // Free-text so H:MM (e.g. "0:30") can be typed; a
-                    // type="number" input blocks the colon. PMS-314.
+                    // type="number" input blocks the colon.
                     // Validation lives in the submit handler (free-text
                     // parse, not a simple `rules` rule), surfaced inline
-                    // via `hours_error` (PMS-518).
+                    // via `hours_error`.
                     r#type: "text",
                     placeholder: "2, 2.5, or 1:30",
                     help: "Decimal hours or H:MM.",
@@ -1310,13 +1310,13 @@ pub fn TimeEntryNewPage() -> Element {
                 crate::components::Checkbox {
                     name: "billable",
                     label: "Billable",
-                    // MAPPS-626: off and locked on General, where the server
+                    // Off and locked on General, where the server
                     // will not bill it. The signal itself is left alone, so
                     // picking a ticket or project again restores the choice.
                     checked: *is_billable.read() && !is_general_item,
                     disabled: is_general_item,
                     help: billable_help.to_string(),
-                    // PMS-571: drive state from the event's actual checked
+                    // Drive state from the event's actual checked
                     // value (re-anchoring to the DOM) instead of inverting
                     // stored state, which could desync a controlled checkbox
                     // so clicks appeared to do nothing. Matches the working
@@ -1336,7 +1336,7 @@ pub fn TimeEntryNewPage() -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // MAPPS-357: block submit while the server is down.
+                        // Block submit while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         "Save Time Entry"
@@ -1357,14 +1357,14 @@ pub fn TimeEntryNewPage() -> Element {
 pub fn TimesheetsPage() -> Element {
     use_page_title("Timesheets");
     let auth = crate::hooks::auth::use_auth();
-    // MAPPS-752: the user's day decides which week opens, so a timesheet does
+    // The user's day decides which week opens, so a timesheet does
     // not jump a week early for anyone east of UTC or a week late west of it.
     let today = crate::utils::datetime::user_today();
     let mut week_start = use_signal(|| monday_of_week(today));
     let mut is_submitting = use_signal(|| false);
     let mut action_msg = use_signal(String::new);
     let mut action_err = use_signal(String::new);
-    // PMS-183 submit-confirmation modal + certification gate, and withdraw.
+    // Submit-confirmation modal + certification gate, and withdraw.
     let mut show_submit_modal = use_signal(|| false);
     let mut certified = use_signal(|| false);
     let mut is_withdrawing = use_signal(|| false);
@@ -1373,7 +1373,7 @@ pub fn TimesheetsPage() -> Element {
     // `week_start`/`auth` inside makes the resource re-run when they change.
     let entries_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the week auto-refetches when
+        // Subscribe to reachability so the week auto-refetches when
         // the server returns (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         let start = week_start();
@@ -1391,7 +1391,7 @@ pub fn TimesheetsPage() -> Element {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let start = week_start();
         let user_id = auth.read().user.as_ref().map(|u| u.id)?;
-        // MAPPS-543: not a collection read. This filters to one user's one
+        // Not a collection read. This filters to one user's one
         // week and takes the first match, so the server's default page size
         // cannot truncate anything that would be rendered.
         let path = format!("/timesheets?user_id={user_id}&week={start}");
@@ -1411,7 +1411,7 @@ pub fn TimesheetsPage() -> Element {
     let load_failed = matches!(&snapshot, Some(None));
     let entries: Vec<RemoteTimeEntry> = snapshot.flatten().unwrap_or_default();
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty week - render the honest unavailable state (keeping the nav
     // + banner) instead of an empty timesheet grid. A fetch that fails while
     // still reachable keeps the inline "Could not load" row below. Writes are
@@ -1457,7 +1457,7 @@ pub fn TimesheetsPage() -> Element {
     // be neither.
     let already_approved = approval == "approved";
     let is_pending = approval == "pending";
-    // PMS-310: make the empty-week state self-explanatory. The current week
+    // Make the empty-week state self-explanatory. The current week
     // drives the "jump back" control; the hint explains why Submit is greyed
     // out (no time logged) rather than leaving the user with a dead button.
     let current_week = monday_of_week(today);
@@ -1480,7 +1480,7 @@ pub fn TimesheetsPage() -> Element {
                         Button {
                             variant: ButtonVariant::Secondary,
                             loading: withdrawing,
-                            // MAPPS-357: block withdraw while the server is down.
+                            // Block withdraw while the server is down.
                             disabled: !can_mutate,
                             title: (!can_mutate).then(|| "Can't withdraw while the server is unreachable".to_string()),
                             onclick: move |_| {
@@ -1526,12 +1526,12 @@ pub fn TimesheetsPage() -> Element {
                         }
                     } else {
                         // Draft / rejected: open the submit confirmation modal.
-                        // Column so the disabled reason (PMS-310) can sit
+                        // Column so the disabled reason can sit
                         // directly under the button, right-aligned with it.
                         div { class: "flex flex-col items-end gap-1",
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // MAPPS-357: also block while the server is down.
+                                // Also block while the server is down.
                                 disabled: already_approved || !has_entries || !can_mutate,
                                 title: if already_approved {
                                     Some("This timesheet has already been approved.".to_string())
@@ -1585,7 +1585,7 @@ pub fn TimesheetsPage() -> Element {
                     span { class: "text-lg font-medium text-content",
                         "{week_label}"
                     }
-                    // PMS-310: one-click return to the current week (only
+                    // One-click return to the current week (only
                     // shown when paged away from it), so a future/empty
                     // week is not a dead end.
                     if !is_current_week {
@@ -1632,7 +1632,7 @@ pub fn TimesheetsPage() -> Element {
                 }
                 TableBody {
                     if is_loading {
-                        // PMS-353: shimmer rows in the shared grid's empty body.
+                        // Shimmer rows in the shared grid's empty body.
                         for _ in 0..4 {
                             TableRow {
                                 TableCell { colspan: Some(9),
@@ -1645,7 +1645,7 @@ pub fn TimesheetsPage() -> Element {
                             "Could not load timesheet. The time-tracking service may be unavailable."
                         }
                     } else if !has_entries {
-                        // MAPPS-201: empty-week prompt + one-click path to a new
+                        // Empty-week prompt + one-click path to a new
                         // entry for the week. Submit stays disabled until one exists.
                         TableRow {
                             TableCell { colspan: Some(9), class: "text-center",
@@ -1672,8 +1672,8 @@ pub fn TimesheetsPage() -> Element {
                                 rsx! {
                                     TableRow {
                                         TableCell {
-                                            // MAPPS-206: link the work item to its detail.
-                                            // MAPPS-1038: `title` carries the
+                                            // Link the work item to its detail.
+                                            // `title` carries the
                                             // unresolved id when the response
                                             // named no work item.
                                             if let Some(r) = route {
@@ -1723,7 +1723,7 @@ pub fn TimesheetsPage() -> Element {
             }
         }
 
-        // PMS-183 submit confirmation with required certification.
+        // Submit confirmation with required certification.
         {
             // SPEC-14.1.21: submit requires the certification checkbox to be
             // checked; an unsubmitted/unchecked submit is a no-op.
@@ -1782,7 +1782,7 @@ pub fn TimesheetsPage() -> Element {
                         Button {
                             variant: ButtonVariant::Primary,
                             loading: submitting,
-                            // MAPPS-357: also block while the server is down.
+                            // Also block while the server is down.
                             disabled: !certified() || !can_mutate,
                             title: if !can_mutate {
                                 Some("Can't submit while the server is unreachable".to_string())
@@ -1812,7 +1812,7 @@ pub fn TimesheetsPage() -> Element {
 }
 
 // ============================================================================
-// Timesheet approvals (MAPPS-194)
+// Timesheet approvals
 //
 // Manager/admin surface for the approval half of the timesheet workflow.
 // The employee side (submit/withdraw + status badge) lives in
@@ -1825,7 +1825,7 @@ pub fn TimesheetsPage() -> Element {
 /// A week summary row from `GET /timesheets` (no `user_id` filter aggregates
 /// every user). The badge-only `RemoteTimesheet` above drops everything but
 /// the status; the approvals queue needs the user, totals and entry count to
-/// render and act on a row. PMS-506 adds `week_start` (now that the page
+/// render and act on a row. It also carries `week_start` (the page
 /// can span a multi-week range) and the rolled decision audit (so a
 /// history row labels who approved/rejected and when, plus the rejection
 /// reason).
@@ -1851,7 +1851,7 @@ struct ApprovalSummary {
 }
 
 // ============================================================================
-// MAPPS-340: reviewable submit / change / approve / reject history.
+// Reviewable submit / change / approve / reject history.
 //
 // A timesheet is a week aggregation over `time_entries`, so its history is
 // composed client-side from data the server already exposes: each entry's
@@ -1920,7 +1920,7 @@ struct DecisionEvent {
 }
 
 /// Build the chronological submit / change / approve / reject history for one
-/// timesheet week (MAPPS-340). Each entry contributes a `Logged` event at its
+/// timesheet week. Each entry contributes a `Logged` event at its
 /// `created_at` and, when `updated_at` is strictly later, an `Edited` event;
 /// the decision (if any) contributes the terminal `Approved`/`Rejected` event.
 /// Events are returned oldest-first so the reader follows the progression.
@@ -1975,7 +1975,7 @@ fn build_timesheet_history(
             // SPEC-14.1.23: a blank reviewer name is reported as an
             // unresolved reference and shown as "Unknown reviewer".
             actor: if d.actor.trim().is_empty() {
-                // MAPPS-1063: no reviewer name on the wire and no id to key
+                // No reviewer name on the wire and no id to key
                 // on either (the server sends neither); log the substitution
                 // through the shared helper so it is findable even without
                 // an id to pin to.
@@ -1996,7 +1996,7 @@ fn build_timesheet_history(
 }
 
 /// A tenant rounding rule (`GET /time-rounding-rules`), one of the applicable
-/// "timesheet rules" surfaced alongside the approvals history (MAPPS-340).
+/// "timesheet rules" surfaced alongside the approvals history.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct RoundingRuleRow {
     #[serde(default)]
@@ -2012,7 +2012,7 @@ struct RoundingRuleRow {
 }
 
 /// The row a manager clicked "History" on: the natural (user, week) key plus
-/// the decision fields already resolved for display (MAPPS-340).
+/// the decision fields already resolved for display.
 #[derive(Clone, Debug, PartialEq)]
 struct HistoryTarget {
     uid: uuid::Uuid,
@@ -2032,7 +2032,7 @@ struct HistoryTarget {
 #[component]
 pub fn TimesheetApprovalsPage() -> Element {
     use_page_title("Timesheet Approvals & History");
-    // MAPPS-939: resolve once for the whole row list, not once per row's
+    // Resolve once for the whole row list, not once per row's
     // "decided at" cell.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
@@ -2046,7 +2046,7 @@ pub fn TimesheetApprovalsPage() -> Element {
         .as_ref()
         .is_some_and(|u| u.role.can_manage_users());
 
-    // MAPPS-752, as on the timesheet above.
+    // As on the timesheet above.
     let today = crate::utils::datetime::user_today();
     let mut week_start = use_signal(|| monday_of_week(today));
     let mut action_msg = use_signal(String::new);
@@ -2054,16 +2054,16 @@ pub fn TimesheetApprovalsPage() -> Element {
     // Per-row approve in flight (so only the pressed row shows a spinner).
     let mut approving = use_signal::<Option<uuid::Uuid>>(|| None);
     // Reject modal: the (user_id, week_start, display name) of the row being
-    // rejected, plus the required reason and an in-flight flag. PMS-506:
+    // rejected, plus the required reason and an in-flight flag.
     // the (uid, week) pair is the natural key now that the queue can span
     // multiple weeks in range mode.
     let mut reject_target = use_signal::<Option<(uuid::Uuid, NaiveDate, String)>>(|| None);
     let mut reject_reason = use_signal(String::new);
     let mut is_rejecting = use_signal(|| false);
-    // MAPPS-340: the row whose reviewable history modal is open (None = closed).
+    // The row whose reviewable history modal is open (None = closed).
     let mut history_target = use_signal::<Option<HistoryTarget>>(|| None);
 
-    // PMS-506: status filter (default `pending` so the action queue stays
+    // Status filter (default `pending` so the action queue stays
     // first-visit) + range mode toggle. `Range` mode swaps the single-week
     // selector for a from/to date pair (default = last 12 weeks).
     let mut status_filter = use_signal(|| "pending".to_string());
@@ -2076,7 +2076,7 @@ pub fn TimesheetApprovalsPage() -> Element {
     // fetch for them entirely (the gate below renders a notice instead).
     let summaries_resource = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the queue auto-refetches when
+        // Subscribe to reachability so the queue auto-refetches when
         // the server returns (paired with the recovery poll).
         let _reachable = crate::hooks::use_server_reachable();
         let can = auth
@@ -2087,7 +2087,7 @@ pub fn TimesheetApprovalsPage() -> Element {
         if !can {
             return None;
         }
-        // PMS-506: build the query off the active mode. Range mode sends
+        // Build the query off the active mode. Range mode sends
         // ?from=&to= so the server scans the full span in one call;
         // single-week stays on ?week=. Status is always sent (the server
         // treats `all` the same as missing, so the SPA may default to
@@ -2101,7 +2101,7 @@ pub fn TimesheetApprovalsPage() -> Element {
             let start = week_start();
             format!("/timesheets?week={start}&status={status}")
         };
-        // MAPPS-528: the approval queue is the page's whole point, so it pages
+        // The approval queue is the page's whole point, so it pages
         // to the end. The old `per_page=200` was clamped to 100.
         crate::hooks::fetch::api::get_all_authed::<ApprovalSummary>(&path)
             .await
@@ -2109,7 +2109,7 @@ pub fn TimesheetApprovalsPage() -> Element {
             .ok()
     });
 
-    // Names for the user_ids in the summaries. MAPPS-860: shared roster
+    // Names for the user_ids in the summaries. Shared roster
     // cache, not a per-page fetch.
     let can_see_users = auth
         .read()
@@ -2118,7 +2118,7 @@ pub fn TimesheetApprovalsPage() -> Element {
         .is_some_and(|u| u.role.can_manage_users());
     let users_resource = crate::hooks::use_user_roster(can_see_users);
 
-    // MAPPS-377: read reachability before the manager / outage early returns
+    // Read reachability before the manager / outage early returns
     // below so the hook set stays stable across renders. Both only read global
     // signals and take no post-return state.
     let reachable = crate::hooks::use_server_reachable();
@@ -2151,7 +2151,7 @@ pub fn TimesheetApprovalsPage() -> Element {
     let load_failed = matches!(&snapshot, Some(None));
     let summaries: Vec<ApprovalSummary> = snapshot.flatten().unwrap_or_default();
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty queue - render the honest unavailable state (keeping the nav
     // + banner) instead of an empty approvals table. A fetch that fails while
     // still reachable keeps the inline "Could not load" row below. Writes are
@@ -2171,7 +2171,7 @@ pub fn TimesheetApprovalsPage() -> Element {
             .unwrap_or_else(|| format!("User {}", short_id(uid)))
     };
 
-    // PMS-506: server already filters by `status`, so the SPA renders
+    // Server already filters by `status`, so the SPA renders
     // whatever it received. The legacy `pending && entries > 0` guard
     // stays applied only when the status filter is `pending` so an empty
     // never-submitted week does not pollute the action queue.
@@ -2214,7 +2214,7 @@ pub fn TimesheetApprovalsPage() -> Element {
             ErrorBanner { class: "mb-4", "{err}" }
         }
 
-        // PMS-506: status filter + range-mode toggle. The status
+        // Status filter + range-mode toggle. The status
         // Select defaults to `pending` so the action queue stays the
         // first-visit surface; admins flip to `approved` / `all` to
         // see history. The range checkbox swaps the single-week
@@ -2330,7 +2330,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                 }
             }
         }
-        } // PMS-506: end `if !in_range_mode` single-week selector.
+        } // end `if !in_range_mode` single-week selector.
 
         DataTable {
             total_items: rows_count,
@@ -2359,7 +2359,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                             "Could not load timesheets. The time-tracking service may be unavailable."
                         }
                     } else if rows.is_empty() {
-                        // MAPPS-388: centered across the table, not left-aligned.
+                        // Centered across the table, not left-aligned.
                         TableEmptyRow { columns: 7, class: "text-subtle italic",
                             if active_status == "pending" {
                                 "No timesheets awaiting approval for this scope."
@@ -2403,7 +2403,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                                     .map(name_of)
                                     .unwrap_or_default();
                                 let rejection = s.rejection_reason.clone().unwrap_or_default();
-                                // MAPPS-340: everything the History modal needs, cloned out
+                                // Everything the History modal needs, cloned out
                                 // of the row before it is moved into the button handler.
                                 let name_for_history = name.clone();
                                 let history_status = s.approval_status.clone();
@@ -2435,7 +2435,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                                         }
                                         TableCell {
                                             div { class: "flex justify-end gap-2",
-                                                // MAPPS-340: History opens the reviewable
+                                                // History opens the reviewable
                                                 // submit/change/approve/reject timeline. It is a
                                                 // read-only view, so it stays enabled while the
                                                 // server is down (it fetches on open) and is
@@ -2464,7 +2464,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                                                 if row_pending {
                                                     Button {
                                                         variant: ButtonVariant::Secondary,
-                                                        // MAPPS-357: also block while the server is down.
+                                                        // Also block while the server is down.
                                                         disabled: row_busy || !can_mutate,
                                                         title: (!can_mutate).then(|| "Can't reject while the server is unreachable".to_string()),
                                                         onclick: move |_| {
@@ -2478,7 +2478,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                                                     Button {
                                                         variant: ButtonVariant::Primary,
                                                         loading: approving_id == Some(uid),
-                                                        // MAPPS-357: also block while the server is down.
+                                                        // Also block while the server is down.
                                                         disabled: row_busy || !can_mutate,
                                                         title: (!can_mutate).then(|| "Can't approve while the server is unreachable".to_string()),
                                                         onclick: move |_| {
@@ -2521,9 +2521,9 @@ pub fn TimesheetApprovalsPage() -> Element {
                 }
             }
         }
-        } // PMS-506: close DataTable
+        } // close DataTable
 
-        // Reject reason modal (MAPPS-189: in-app modal, not window.prompt).
+        // Reject reason modal (in-app modal, not window.prompt).
         {
             let target = reject_target.read().clone();
             let open = target.is_some();
@@ -2594,7 +2594,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                         Button {
                             variant: ButtonVariant::Danger,
                             loading: rejecting,
-                            // MAPPS-357: also block while the server is down.
+                            // Also block while the server is down.
                             disabled: reason_empty || !can_mutate,
                             title: if !can_mutate {
                                 Some("Can't reject while the server is unreachable".to_string())
@@ -2624,7 +2624,7 @@ pub fn TimesheetApprovalsPage() -> Element {
             }
         }
 
-        // MAPPS-340: reviewable submit/change/approve/reject history for the
+        // Reviewable submit/change/approve/reject history for the
         // clicked row. Mounted on demand so the entry + rules fetches only
         // fire when a manager actually opens the timeline.
         if let Some(t) = history_target.read().clone() {
@@ -2642,7 +2642,7 @@ pub fn TimesheetApprovalsPage() -> Element {
     }
 }
 
-/// MAPPS-340: the reviewable-history modal for one (user, week) timesheet.
+/// The reviewable-history modal for one (user, week) timesheet.
 /// Fetches the week's entries to derive the submit/change timeline, folds in
 /// the rolled-up decision, and shows the applicable timesheet rules (per-day
 /// hours cap + rounding rules) alongside it. Read-only: no writes here.
@@ -2663,7 +2663,7 @@ struct TimesheetHistoryModalProps {
 // server is unreachable and on an already-decided week.
 #[component]
 fn TimesheetHistoryModal(props: TimesheetHistoryModalProps) -> Element {
-    // MAPPS-939: resolve once for the whole event list, not once per event.
+    // Resolve once for the whole event list, not once per event.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     let uid = props.uid;
@@ -2683,7 +2683,7 @@ fn TimesheetHistoryModal(props: TimesheetHistoryModalProps) -> Element {
     });
 
     // AC2: the applicable per-day max-hours cap (a JSON integer setting;
-    // MAPPS-244). An unset cap simply omits the line.
+    // An unset cap simply omits the line.
     let cap_resource = use_resource(|| async {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         crate::modules::tenant_settings::get("time_tracking", "max_hours_per_day")
@@ -2880,7 +2880,7 @@ fn TimesheetHistoryModal(props: TimesheetHistoryModalProps) -> Element {
 }
 
 // ============================================================================
-// Time-entry edit modal (MAPPS-166)
+// Time-entry edit modal
 //
 // Click-to-edit a logged time entry. Edits the common fields (work type,
 // hours, date, description, billable) and supports delete. The work item
@@ -2889,7 +2889,7 @@ fn TimesheetHistoryModal(props: TimesheetHistoryModalProps) -> Element {
 // company_id, so changing them would risk a stale company. Those ids are
 // re-sent unchanged so the partial-looking update does not null them. `task_id`
 // is not in the time-entry response, so it cannot be echoed; the entry's task
-// is preserved server-side by PMS-328 (COALESCE on task_id when omitted). To
+// is preserved server-side (COALESCE on task_id when omitted). To
 // move an entry to a different work item, delete it and re-log.
 // ============================================================================
 
@@ -2931,7 +2931,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
             .unwrap_or_default()
     });
     // Pre-fill in a clean, parseable shape honoring the duration-format
-    // pref (PMS-314); avoids raw decimals like "0.16666666666666666".
+    // pref; avoids raw decimals like "0.16666666666666666".
     let mut hours = use_signal(|| crate::utils::duration::fmt_input(entry.duration_minutes));
     let mut date = use_signal(|| entry.date.to_string());
     let mut description = use_signal(|| entry.notes.clone().unwrap_or_default());
@@ -2939,7 +2939,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
     let mut saving = use_signal(|| false);
     let mut deleting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-518: per-field inline error slots fed by the FormGuard in
+    // Per-field inline error slots fed by the FormGuard in
     // handle_save. The form-level `error` banner is kept for the server
     // save/delete failures, which have no single field to attach to.
     let mut work_type_error = use_signal(String::new);
@@ -2947,7 +2947,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
     let mut date_error = use_signal(String::new);
 
     let wi_label = work_item_label(&entry);
-    // MAPPS-626: an employee entry is the MSP's own time and PMS-942 keeps it
+    // An employee entry is the MSP's own time and the server keeps it
     // non-billable server-side, so offering the checkbox here would let an
     // edit look like it changed something it cannot.
     let own_time = is_employee_time(&entry);
@@ -2966,7 +2966,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
         let d = date.read().trim().to_string();
         let hrs = hours.read().clone();
 
-        // PMS-518: validate every required field through the shared FormGuard
+        // Validate every required field through the shared FormGuard
         // so all "you forgot to fill X" failures surface at once (each in its
         // own inline slot) and the first invalid field is focused.
         // SPEC-14.1.32: Work type and Date are required on the edit form;
@@ -3002,7 +3002,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
         let Some(duration_minutes) = duration_minutes else {
             return;
         };
-        // MAPPS-627: parse both ids into the shapes the server's
+        // Parse both ids into the shapes the server's
         // `UpdateTimeEntryRequest` declares, so a bad value stops here with a
         // message on its own field instead of being posted as a raw string.
         let date_value = match NaiveDate::parse_from_str(&d, "%Y-%m-%d") {
@@ -3018,7 +3018,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
             Err(e) => {
                 tracing::error!("work-type option is not a uuid ({wtid:?}): {e}");
                 work_type_error.set(
-                    "Pick a work type from the list; reload the page if it is empty.".to_string(),
+                    "Pick a work type from the list; refresh the page if it is empty.".to_string(),
                 );
                 return;
             }
@@ -3034,8 +3034,8 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
             {
                 // Re-send ticket/project so the direct-set update keeps them.
                 // `task_id` is intentionally omitted: the response does not
-                // carry it, so we cannot echo the current value; PMS-328 makes
-                // the server preserve task_id when it is absent (COALESCE).
+                // carry it, so we cannot echo the current value; the
+                // server preserves task_id when it is absent (COALESCE).
                 // SPEC-14.1.34: ticket_id/project_id are re-sent unchanged on
                 // every edit because the server direct-sets them with no
                 // COALESCE; task_id is omitted because the response does not
@@ -3063,7 +3063,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
         });
     };
 
-    // MAPPS-189: the Delete button opens the styled ConfirmDialog instead
+    // The Delete button opens the styled ConfirmDialog instead
     // of the native window.confirm(); the DELETE fires from
     // `on_confirm_delete` once the user confirms.
     let mut confirming_delete = use_signal(|| false);
@@ -3095,7 +3095,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
         });
     };
 
-    // MAPPS-357: block save / delete while the server is unreachable so a click
+    // Block save / delete while the server is unreachable so a click
     // can't silently fail. This modal is opened from TimeEntryListPage, whose
     // primary-resource outage state renders ContentUnavailable; this component
     // is a write surface with no primary resource of its own, so it only gates
@@ -3112,7 +3112,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: *deleting.read(),
-                    // MAPPS-357: block delete while the server is down.
+                    // Block delete while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                     onclick: handle_delete,
@@ -3127,7 +3127,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     loading: *saving.read(),
-                    // MAPPS-357: block save while the server is down.
+                    // Block save while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                     onclick: handle_save,
@@ -3158,10 +3158,10 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
                     name: "edit_hours",
                     label: "Hours",
                     // Free-text so H:MM (e.g. "0:30") can be typed; a
-                    // type="number" input blocks the colon. PMS-314.
+                    // type="number" input blocks the colon.
                     // Validation lives in the save handler (free-text parse,
                     // not a simple `rules` rule), surfaced inline via
-                    // `hours_error` (PMS-518). Enforces 0 < t <= 24h.
+                    // `hours_error`. Enforces 0 < t <= 24h.
                     r#type: "text",
                     placeholder: "2, 2.5, or 1:30",
                     help: "Decimal hours or H:MM.",
@@ -3198,7 +3198,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
                     checked: *is_billable.read() && !own_time,
                     disabled: own_time,
                     help: billable_help.to_string(),
-                    // PMS-571: re-anchor to the event's checked value (see the
+                    // Re-anchor to the event's checked value (see the
                     // create-form billable checkbox) so the toggle is reliable.
                     onchange: move |e: FormEvent| is_billable.set(e.checked()),
                 }
@@ -3228,7 +3228,7 @@ mod tests {
 
     #[test]
     fn ticket_prefill_comes_off_the_query_the_link_carried() {
-        // MAPPS-683: the string the router hands back on the desktop for
+        // The string the router hands back on the desktop for
         // `Link { to: "/time/new?ticket_id=..." }`.
         assert_eq!(
             ticket_prefill_from("?ticket_id=11111111-1111-1111-1111-111111111111"),
@@ -3272,7 +3272,7 @@ mod tests {
         }
     }
 
-    // MAPPS-243: a ticketless entry the server classified as "general" reads
+    // A ticketless entry the server classified as "general" reads
     // as "General", not the bare "-" used for a truly unlinked entry.
     #[test]
     fn work_item_label_general_entry_reads_general() {
@@ -3290,7 +3290,7 @@ mod tests {
         assert_eq!(work_item_label(&entry()), "-");
     }
 
-    // ---- PMS-942 / MAPPS-626: whose time is it ----------------------------
+    // ---- Whose time is it --------------------------------------------------
 
     // The MSP's own time is the kind, never the category: `work_category` is
     // derived from the absence of a ticket and a project, so it says "general"
@@ -3312,7 +3312,7 @@ mod tests {
         assert!(!is_employee_time(&clients));
     }
 
-    // A server that predates PMS-942 sends no `entry_kind` at all. That must
+    // An older server sends no `entry_kind` at all. That must
     // read as client work, which is what every entry was before the split, and
     // not blank the row or reclassify it.
     #[test]
@@ -3322,7 +3322,7 @@ mod tests {
     }
 
     // The "Non-Billable" total means client work nobody has billed. Employee
-    // time is non-billable by construction since PMS-942, so leaving it in
+    // time is non-billable by construction, so leaving it in
     // would grow that figure by the whole of the tenant's own overhead while
     // still calling it client work.
     #[test]
@@ -3354,7 +3354,7 @@ mod tests {
 
     // General is the employee's own time on EVERY tenant, including one with
     // an internal company to attribute it to: the form sends that company and
-    // PMS-942 derives `employee` from it just as it does from no company at
+    // the server derives `employee` from it just as it does from no company at
     // all. This is what locks the Billable checkbox and what strips the flag
     // out of the request body, so the two cannot drift apart.
     #[test]
@@ -3393,7 +3393,7 @@ mod tests {
         assert_eq!(work_item_label(&project), "Migration · Cutover");
     }
 
-    // ---- MAPPS-340: reviewable history assembly ---------------------------
+    // ---- Reviewable history assembly --------------------------------------
 
     fn ts(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> DateTime<Utc> {
         NaiveDate::from_ymd_opt(y, mo, d)
@@ -3530,7 +3530,7 @@ mod tests {
         assert_eq!(h[2].kind, HistoryKind::Edited);
     }
 
-    /// MAPPS-383: the entry row printed the raw wire tag while
+    /// The entry row printed the raw wire tag while
     /// `billing_status` was a `String`. The match is exhaustive over the
     /// shared enum, so a new variant fails to compile rather than leaking.
     #[test]
@@ -3555,7 +3555,7 @@ mod tests {
         }))
         .expect("wire tag decodes");
         assert_eq!(decoded.billing_status, BillingStatus::ReadyToBill);
-        // MAPPS-726: the PMS-1035 value decodes, so a prepaid entry renders.
+        // The prepaid value decodes, so a prepaid entry renders.
         let prepaid: RemoteTimeEntry = serde_json::from_value(serde_json::json!({
             "id": uuid::Uuid::nil(),
             "date": "2026-06-18",
@@ -3575,7 +3575,7 @@ mod tests {
         );
     }
 
-    // ---- MAPPS-627: the shared-DTO contract ------------------------------
+    // ---- The shared-DTO contract -----------------------------------------
     //
     // `mokosh_types::time_tracking` derives `Deserialize` on the request types
     // and `Serialize` on the response types, which is the server's half of the
@@ -3585,7 +3585,7 @@ mod tests {
     // actually sends or decodes, so a field added, removed, renamed or retyped
     // on mokosh-server fails this build instead of drifting silently. They are
     // never called; compiling them is the whole check. Same shape as the
-    // MAPPS-397 gate in `src/pages/login.rs`.
+    // gate in `src/pages/login.rs`.
 
     #[allow(dead_code)]
     fn create_request_fields_are_all_considered(
@@ -3625,8 +3625,8 @@ mod tests {
         };
         // Deliberately not sent by the Log Time form: it posts a duration
         // rather than a (start, end) pair, leaves the worked / billed split
-        // and the rate to the server's rounding rules, and lets PMS-942 derive
-        // `entry_kind` from the company and the work item (MAPPS-626).
+        // and the rate to the server's rounding rules, and lets the server derive
+        // `entry_kind` from the company and the work item.
         let _ = (
             start_time,
             end_time,
@@ -3668,7 +3668,7 @@ mod tests {
         };
         // Deliberately not sent by the edit modal: the work item is not
         // changeable there, so `work_category` must not be re-derived; the
-        // response carries no `task_id` to echo and PMS-328 preserves it when
+        // response carries no `task_id` to echo and the server preserves it when
         // absent; the rest is the server's rounding and rate work.
         let _ = (
             start_time,
@@ -3849,9 +3849,9 @@ mod tests {
         let _ = id;
     }
 
-    /// MAPPS-627 AC2: the tolerance the assertion above states, exercised.
-    /// A response from a server that predates `entry_kind` (PMS-942) and the
-    /// MAPPS-340 timestamps still decodes; the missing fields read as `None`
+    /// The tolerance the assertion above states, exercised.
+    /// A response from a server that predates `entry_kind` and the
+    /// later timestamps still decodes; the missing fields read as `None`
     /// rather than failing the whole list.
     #[test]
     fn an_older_servers_entry_still_decodes_with_the_new_fields_absent() {
@@ -3893,12 +3893,12 @@ mod tests {
         assert!(json.get("project_id").is_none());
         assert!(json.get("task_id").is_none());
         // A tenant with no internal company sends an explicit null, which
-        // PMS-942 accepts as employee time (MAPPS-626).
+        // The server accepts that as employee time.
         assert_eq!(json["company_id"], serde_json::Value::Null);
         assert_eq!(json["date"], "2026-06-18");
     }
 
-    /// MAPPS-752: the week a tile covers is closed at both ends.
+    /// The week a tile covers is closed at both ends.
     ///
     /// The old predicate was `date >= week_start` with nothing above it, so
     /// an entry dated next month counted as this week's. Time entries can be
@@ -3975,8 +3975,8 @@ mod tests {
         assert_eq!(60 + 30 + 15, 105);
     }
 
-    /// MAPPS-752: no surface on this page may compute a day from the UTC
-    /// clock. PMS-1027 settled that "today" is where the person is, and this
+    /// No surface on this page may compute a day from the UTC
+    /// clock. "Today" is where the person is, and this
     /// file had five instances of the UTC day - one of them deciding the date
     /// a billable time entry is filed under. A source scan, because the
     /// helper is one call away and nothing else would notice its return.
@@ -4057,11 +4057,11 @@ mod week_label_tests {
     }
 }
 
-/// MAPPS-1038: the timesheet grid labels a row from the work-item names the
-/// server joins into each entry (PMS-332), not from `GET /tickets` and
+/// The timesheet grid labels a row from the work-item names the
+/// server joins into each entry, not from `GET /tickets` and
 /// `GET /projects`.
 #[cfg(test)]
-mod mapps1038_work_item_tests {
+mod work_item_tests {
     use super::{grid_work_item, RemoteTimeEntry};
 
     fn entry(json: &str) -> RemoteTimeEntry {
@@ -4079,7 +4079,7 @@ mod mapps1038_work_item_tests {
         let (label, tooltip, route) = grid_work_item(&e);
         assert_eq!(label, "TKT-1042: Printer offline");
         assert!(tooltip.is_none());
-        assert!(route.is_some(), "MAPPS-206: the row still links out");
+        assert!(route.is_some(), "the row still links out");
     }
 
     /// The masking this removes: the old grid printed "Ticket 4f3a1b2c" built
@@ -4148,7 +4148,7 @@ mod mapps1038_work_item_tests {
 }
 
 #[cfg(test)]
-mod mapps1103_pivot_tests {
+mod pivot_tests {
     use super::{pivot_timesheet_rows, RemoteTimeEntry};
     use chrono::NaiveDate;
 
@@ -4159,7 +4159,7 @@ mod mapps1103_pivot_tests {
     const TICKET_A: &str = "33333333-3333-4333-8333-333333333333";
     const TICKET_B: &str = "55555555-5555-4555-8555-555555555555";
 
-    /// MAPPS-1103: two distinct unresolved tickets (both missing
+    /// Two distinct unresolved tickets (both missing
     /// `ticket_number`/`ticket_title`, so both render the same placeholder
     /// label "Ticket") must not merge into one pivot row.
     #[test]

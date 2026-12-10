@@ -1,4 +1,4 @@
-//! Wall-clock reads (MAPPS-504).
+//! Wall-clock reads.
 //!
 //! No target split: `chrono`'s `wasmbind` feature (enabled in
 //! `Cargo.toml`) already routes `Utc::now()` through `Date.now()` in the

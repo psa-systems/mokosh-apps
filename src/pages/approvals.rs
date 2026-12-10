@@ -1,4 +1,4 @@
-//! PMS-481: "My approvals" page.
+//! "My approvals" page.
 //!
 //! Lists every pending approval the signed-in user can decide
 //! (either named approver or holder of the assigned role) and lets
@@ -24,7 +24,7 @@ use crate::components::{
 use crate::Route;
 
 /// Polymorphic approval row as `/approvals/pending` returns it
-/// (PMS-470 widened the schema). Every field tolerates a missing key
+/// (the schema was widened). Every field tolerates a missing key
 /// so an older server that pre-dates the polymorphic columns still
 /// decodes - `target` defaults to `"ticket"` and `entity_id` falls
 /// back to `ticket_id` when the wider columns are absent.
@@ -38,19 +38,19 @@ struct PendingApproval {
     entity_id: Option<Uuid>,
     #[serde(default)]
     ticket_id: Option<Uuid>,
-    /// PMS-940: the parent's human handle (a ticket number, a quote
+    /// The parent's human handle (a ticket number, a quote
     /// number). Null for the targets that have no number column and
     /// for a parent that has been deleted.
     #[serde(default)]
     entity_reference: Option<String>,
-    /// PMS-940: the parent's title, or a time entry's duration and
+    /// The parent's title, or a time entry's duration and
     /// date. Null on a deleted parent, and absent entirely from a
-    /// server that pre-dates PMS-940 - hence `default`.
+    /// server that pre-dates the field - hence `default`.
     #[serde(default)]
     entity_label: Option<String>,
     #[serde(default)]
     requested_by_name: Option<String>,
-    /// PMS-937: the portal contact who filed the approval, when a
+    /// The portal contact who filed the approval, when a
     /// contact did; `requested_by_name` is None on that row.
     #[serde(default)]
     requested_by_contact_name: Option<String>,
@@ -58,7 +58,7 @@ struct PendingApproval {
     approver_user_name: Option<String>,
     #[serde(default)]
     approver_role: Option<String>,
-    /// PMS-1084: the portal contact the approval is addressed to, the
+    /// The portal contact the approval is addressed to, the
     /// third approver kind beside a user and a role.
     #[serde(default)]
     approver_contact_name: Option<String>,
@@ -73,7 +73,7 @@ fn named(name: Option<&str>) -> Option<&str> {
     name.map(str::trim).filter(|n| !n.is_empty())
 }
 
-/// MAPPS-736: who an approval is addressed to. A user by name, a role by
+/// Who an approval is addressed to. A user by name, a role by
 /// its label, or a portal contact by name with the plane said out loud,
 /// because the same first-and-last name can exist on both planes and the
 /// reader needs to know which one is being asked. Shared with the ticket
@@ -91,7 +91,7 @@ pub(crate) fn approver_label(
     } else if let Some(c) = named(contact) {
         format!("To: {c} (customer contact)")
     } else {
-        // MAPPS-1063: the server resolved neither a user, role, nor
+        // The server resolved neither a user, role, nor
         // contact name. The approval row doesn't carry an id to key on,
         // but the substitution still deserves to be findable.
         // SPEC-9.35.8
@@ -101,8 +101,8 @@ pub(crate) fn approver_label(
     }
 }
 
-/// MAPPS-736: who filed an approval, a staff user or a portal contact
-/// (PMS-937), with the same plane suffix as `approver_label`.
+/// Who filed an approval, a staff user or a portal contact,
+/// with the same plane suffix as `approver_label`.
 // SPEC-9.35.6, SPEC-9.35.10
 pub(crate) fn requester_label(user: Option<&str>, contact: Option<&str>) -> String {
     if let Some(n) = named(user) {
@@ -110,7 +110,7 @@ pub(crate) fn requester_label(user: Option<&str>, contact: Option<&str>) -> Stri
     } else if let Some(c) = named(contact) {
         format!("{c} (customer contact)")
     } else {
-        // MAPPS-1063: an approval row without a requester name on either
+        // An approval row without a requester name on either
         // plane is a server-side gap, not a legitimate absence; log it so
         // the "(unknown requester)" substitution is findable.
         // SPEC-9.35.8
@@ -120,8 +120,8 @@ pub(crate) fn requester_label(user: Option<&str>, contact: Option<&str>) -> Stri
     }
 }
 
-/// MAPPS-736: who decided an approval, when the server named anyone; a
-/// row decided before PMS-1084 or by a deleted account carries neither.
+/// Who decided an approval, when the server named anyone; a
+/// row decided before the server recorded it, or by a deleted account, carries neither.
 // SPEC-9.35.9, SPEC-9.35.10
 pub(crate) fn decided_by_label(user: Option<&str>, contact: Option<&str>) -> Option<String> {
     if let Some(n) = named(user) {
@@ -145,7 +145,7 @@ impl PendingApproval {
         self.entity_id.or(self.ticket_id)
     }
 
-    /// PMS-940: the parent's handle, empty when the server sent none.
+    /// The parent's handle, empty when the server sent none.
     /// Trimmed because a blank chip is worse than no chip.
     // SPEC-9.35.2
     fn reference(&self) -> String {
@@ -156,7 +156,7 @@ impl PendingApproval {
             .to_string()
     }
 
-    /// PMS-940: the parent's title, empty when the server sent none.
+    /// The parent's title, empty when the server sent none.
     fn label(&self) -> String {
         self.entity_label
             .clone()
@@ -165,7 +165,7 @@ impl PendingApproval {
             .to_string()
     }
 
-    /// PMS-940: what the chip shows when the server resolved neither a
+    /// What the chip shows when the server resolved neither a
     /// handle nor a title. Only a deleted parent reaches this - the
     /// server always resolves at least a title for a live one - and the
     /// full 36-character key buys nothing there, so show a prefix and
@@ -187,7 +187,7 @@ impl PendingApproval {
 
 #[component]
 pub fn ApprovalsPage() -> Element {
-    // MAPPS-939: resolve once for the whole row list, not once per row's
+    // Resolve once for the whole row list, not once per row's
     // "requested at" cell.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
@@ -195,13 +195,13 @@ pub fn ApprovalsPage() -> Element {
     use_page_title("My Approvals");
     let mut version = use_signal(|| 0u32);
     let mut decision_error = use_signal(String::new);
-    // MAPPS-1113: client-side narrowing of the pending queue. The queue is
+    // Client-side narrowing of the pending queue. The queue is
     // unpaginated and bounded (per-caller, pending-only), so filtering lives on
     // the client. `target_filter` drives the kind chip, `search` filters by
     // requester or the parent's reference / title.
     let mut target_filter = use_signal(String::new);
     let mut search = use_signal(String::new);
-    // MAPPS-737: the server's contact arm (PMS-1084) requires
+    // The server's contact arm requires
     // `approvals:decide`; staff bypass the cap check as everywhere. Read
     // before any early return, because it is a hook.
     // SPEC-9.33.2: capability gate, read before any early return
@@ -212,7 +212,7 @@ pub fn ApprovalsPage() -> Element {
     let mut pending_resource = use_resource(move || async move {
         // SPEC-9.6.7: refetch on tenant switch.
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-351: subscribe to reachability so the queue auto-refetches
+        // Subscribe to reachability so the queue auto-refetches
         // the instant the server comes back (paired with the recovery poll).
         // SPEC-9.6.7: refetch on a server-reachability transition.
         let _reachable = crate::hooks::use_server_reachable();
@@ -222,7 +222,7 @@ pub fn ApprovalsPage() -> Element {
         if !can_decide {
             return Some(Vec::new());
         }
-        // MAPPS-737: `get_authed_any` prefers the contact bearer, so a
+        // `get_authed_any` prefers the contact bearer, so a
         // contact holding the cap reads the approvals addressed to it on
         // the contact plane; staff keep the staff bearer as before.
         // SPEC-9.33.3
@@ -242,7 +242,7 @@ pub fn ApprovalsPage() -> Element {
     let loading = snap.is_none();
     let fetch_failed = matches!(*snap, Some(None));
 
-    // MAPPS-1113: narrow in-memory. Target chip is exact; search matches
+    // Narrow in-memory. Target chip is exact; search matches
     // requester name, parent reference, parent title.
     let target_q = target_filter.read().clone();
     let search_q = search.read().trim().to_lowercase();
@@ -272,7 +272,7 @@ pub fn ApprovalsPage() -> Element {
     let has_filters = !target_q.is_empty() || !search_q.is_empty();
     let filtered_out_all = has_filters && rows.is_empty() && total_before_filter > 0;
 
-    // MAPPS-351: a failed load while the server is flagged down is an
+    // A failed load while the server is flagged down is an
     // outage, not an empty queue - show the honest unavailable state (which
     // keeps the nav + banner and offers the dashboard) instead of the
     // generic "could not load" line. A fetch that fails while the server is
@@ -287,7 +287,7 @@ pub fn ApprovalsPage() -> Element {
             crate::components::ContentUnavailable { title: "My Approvals".to_string() }
         };
     }
-    // MAPPS-737: a contact without the grant gets a plain sentence, not a
+    // A contact without the grant gets a plain sentence, not a
     // 403 banner; the badge and the sidebar entry are gated the same way,
     // so this is only reachable by typing the URL.
     // SPEC-9.33.2
@@ -306,14 +306,14 @@ pub fn ApprovalsPage() -> Element {
     // SPEC-9.36.2
     let decide = move |id: Uuid, decision: &'static str| {
         spawn(async move {
-            // MAPPS-1250: a new attempt clears the last failure, so it cannot
+            // A new attempt clears the last failure, so it cannot
             // outlive later decisions and retries.
             decision_error.set(String::new());
             // SPEC-9.8.1: this whole decision POST compiles to a no-op without the app feature.
             #[cfg(feature = "app")]
             {
                 let body = serde_json::json!({ "decision": decision });
-                // MAPPS-737: the same contact-first bearer as the read, so a
+                // The same contact-first bearer as the read, so a
                 // contact decides on the contact plane (the server 404s any
                 // approval not addressed to it).
                 // SPEC-9.7.7: dual-plane bearer path, never the staff-only path.
@@ -339,7 +339,7 @@ pub fn ApprovalsPage() -> Element {
                     // SPEC-9.36.4
                     // SPEC-9.36.5: not enforced here, see the tracked defect (decision_error is never cleared on the next attempt or on success).
                     // SPEC-9.5.7: single page-level error, row stays in the list.
-                    // MAPPS-1250: cleared when the next decision starts.
+                    // Cleared when the next decision starts.
                     Err(e) => {
                         tracing::warn!("approval {id} {decision} failed: {e}");
                         decision_error
@@ -363,7 +363,7 @@ pub fn ApprovalsPage() -> Element {
             }
         }
 
-        // MAPPS-1113: filter chips above the queue. Rendered even on the empty
+        // Filter chips above the queue. Rendered even on the empty
         // state so an operator can see the filters are what hid their rows.
         // SPEC-9.34.1, SPEC-9.34.2, SPEC-9.34.3
         if !loading && !fetch_failed && total_before_filter > 0 {
@@ -475,7 +475,7 @@ pub fn ApprovalsPage() -> Element {
                             "quote" => "Quote",
                             other => other,
                         };
-                        // PMS-940: name the subject. The server
+                        // Name the subject. The server
                         // resolves the parent's handle and title; a
                         // target with no number column sends only the
                         // title, and a parent that has been deleted
@@ -503,7 +503,7 @@ pub fn ApprovalsPage() -> Element {
                         // ticket and we have an id. The other three
                         // targets render unlinked - there are still no
                         // client routes for them.
-                        // MAPPS-632: routed `Link`, not a raw `<a href>` - the
+                        // Routed `Link`, not a raw `<a href>` - the
                         // desktop webview refuses an internal navigation.
                         // SPEC-9.35.4
                         // SPEC-9.1.16: linked only for a ticket target with an id, else plain text.
@@ -553,7 +553,7 @@ pub fn ApprovalsPage() -> Element {
                                         }
                                     }
                                     div { class: "flex items-center gap-2",
-                                        // MAPPS-351: block decisions while the server is
+                                        // Block decisions while the server is
                                         // unreachable, with an explanatory tooltip, so a
                                         // click cannot silently fail (edits are discarded,
                                         // not queued - hold-and-replay is scaffolded in
@@ -589,8 +589,8 @@ pub fn ApprovalsPage() -> Element {
     }
 }
 
-/// MAPPS-737: the queue serves a contact on the contact plane.
-/// MAPPS-1250: a decision failure does not outlive the next attempt.
+/// The queue serves a contact on the contact plane.
+/// A decision failure does not outlive the next attempt.
 #[cfg(test)]
 mod decision_error_tests {
     #[test]
@@ -612,7 +612,7 @@ mod decision_error_tests {
 }
 
 #[cfg(test)]
-mod mapps737_contact_plane_tests {
+mod contact_plane_tests {
     /// `use_capability` and the fetch helpers read session state the test
     /// runtime has none of, so this pins the shape in the source: the read
     /// and the write go through the contact-first helpers, and the page is
@@ -620,9 +620,7 @@ mod mapps737_contact_plane_tests {
     #[test]
     fn the_queue_reads_and_decides_on_whichever_bearer_the_session_holds() {
         let src = include_str!("approvals.rs");
-        let head = &src[..src
-            .find("mod mapps737_contact_plane_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod contact_plane_tests").expect("this module")];
         assert!(
             head.contains("get_authed_any::<Vec<PendingApproval>>(\"/approvals/pending\")"),
             "the queue must be read through get_authed_any"
@@ -642,9 +640,9 @@ mod mapps737_contact_plane_tests {
     }
 }
 
-/// MAPPS-736: the three actor labels, shared with the ticket section.
+/// The three actor labels, shared with the ticket section.
 #[cfg(test)]
-mod mapps736_actor_label_tests {
+mod actor_label_tests {
     use super::{approver_label, decided_by_label, requester_label, PendingApproval};
     use serde_json::json;
 
@@ -693,8 +691,8 @@ mod mapps736_actor_label_tests {
         assert_eq!(decided_by_label(None, Some("  ")), None);
     }
 
-    /// A contact-addressed, contact-filed row decodes with the PMS-1084 and
-    /// PMS-937 names, and a row from an older server without them decodes
+    /// A contact-addressed, contact-filed row decodes with the decider and
+    /// requester names, and a row from an older server without them decodes
     /// to the same labels as before.
     #[test]
     fn a_contact_addressed_row_decodes_and_labels() {
@@ -735,7 +733,7 @@ mod mapps736_actor_label_tests {
 }
 
 #[cfg(test)]
-mod mapps611_subject_tests {
+mod subject_tests {
     use super::PendingApproval;
     use serde_json::json;
 
@@ -787,7 +785,7 @@ mod mapps611_subject_tests {
             "id": "11111111-1111-1111-1111-111111111111",
             "ticket_id": "853a5a2f-a58e-44e5-9a80-f8f8852e1a93",
         }))
-        .expect("decode without the PMS-940 fields");
+        .expect("decode without the subject fields");
         assert_eq!(r.fallback(), "853a5a2f");
     }
 }

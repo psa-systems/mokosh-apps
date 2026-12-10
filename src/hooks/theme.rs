@@ -94,8 +94,8 @@ fn resolved_is_dark(theme: Theme) -> bool {
     }
 }
 
-/// MAPPS-504: `prefers-color-scheme` in the browser. The desktop reads
-/// the same query out of its webview once MAPPS-511's listener has
+/// `prefers-color-scheme` in the browser. The desktop reads
+/// the same query out of its webview once the injected listener has
 /// reported one, and the window's tao theme until then.
 fn system_prefers_dark() -> bool {
     crate::platform::dom::system_prefers_dark()
@@ -104,7 +104,7 @@ fn system_prefers_dark() -> bool {
 /// Apply the current theme to the `<html>` element. Toggles
 /// `class="dark"` (the Tailwind variant the SPA already uses).
 ///
-/// MAPPS-504: the two writes go through [`crate::platform::dom`], which
+/// The two writes go through [`crate::platform::dom`], which
 /// touches the DOM directly in the browser and evaluates the equivalent
 /// script in the webview on the desktop.
 pub fn apply_now() {
@@ -150,7 +150,7 @@ fn apply_accent(is_dark: bool) {
 /// boot and subscribes to OS-level dark-mode changes so `Theme::System`
 /// users follow the system in real time.
 ///
-/// MAPPS-504 / MAPPS-511: both hosts subscribe to the same
+/// Both hosts subscribe to the same
 /// `prefers-color-scheme` media query. The browser attaches the listener
 /// itself; the desktop has its webview attach one and post each change
 /// back over the `eval` channel, which
@@ -188,7 +188,7 @@ fn subscribe_to_system_theme() {
         .ok()
         .flatten()
     else {
-        // MAPPS-1240: as below, a `system` theme then stays on the boot-time
+        // As below, a `system` theme then stays on the boot-time
         // answer; say which object was missing.
         tracing::warn!(
             "no prefers-color-scheme media query; the system theme will not follow OS changes"
@@ -216,13 +216,13 @@ fn subscribe_to_system_theme() {
     cb.forget();
 }
 
-/// MAPPS-511: both hosts follow the OS light/dark preference.
+/// Both hosts follow the OS light/dark preference.
 ///
 /// A source scan: the subscription needs a document (or a webview) and no
 /// host test has either. What is pinned is that the desktop has a branch at
 /// all - it had none, and a `Theme::System` user there stayed on whatever the
 /// OS said when the app started, which reads as "the setting does nothing".
-/// MAPPS-1240: every early return in the browser subscription logs.
+/// Every early return in the browser subscription logs.
 #[cfg(test)]
 mod subscribe_failure_tests {
     #[test]

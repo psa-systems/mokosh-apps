@@ -1,8 +1,8 @@
-//! MAPPS-351 (scaffold only): offline edit queue for future hold-and-replay.
+//! Scaffold only: offline edit queue for future hold-and-replay.
 //!
 //! ## Status: infrastructure, intentionally inert
 //!
-//! MAPPS-351 ships options 1 + 2 (explicit unavailable content state,
+//! The app ships options 1 + 2 (explicit unavailable content state,
 //! auto-refetch on reconnect, and blocking writes at the button while the
 //! server is down). Option 3 - holding a user's edits while offline and
 //! replaying them when the connection returns - is the first slice of the
@@ -60,13 +60,13 @@ pub struct PendingEdit {
 
 /// The offline edit queue. Empty in the shipped build (nothing enqueues
 /// yet). A `GlobalSignal` so the enqueue sites in the fetch layer, once
-/// MAPPS-910 builds them (plain async fns that cannot reach a context
+/// hold-and-replay builds them (plain async fns that cannot reach a context
 /// signal), can push to it, exactly like `SERVER_REACHABLE`.
 #[cfg(feature = "app")]
 pub static EDIT_QUEUE: GlobalSignal<Vec<PendingEdit>> = Signal::global(Vec::new);
 
 /// Append an edit to the offline queue. The mutation guard would call this
-/// instead of blocking once MAPPS-910 lands hold-and-replay; today it is
+/// instead of blocking once hold-and-replay lands; today it is
 /// unused (writes are blocked at the button while down).
 #[cfg(feature = "app")]
 pub fn enqueue_pending_edit(edit: PendingEdit) {
@@ -81,7 +81,8 @@ pub fn enqueue_pending_edit(_edit: PendingEdit) {}
 /// Drain and replay the offline queue after the server comes back.
 ///
 /// SCAFFOLD: today this replays nothing. An empty queue returns at once; a
-/// non-empty one is kept as it is and logged, never cleared (MAPPS-1238). The real implementation is sketched, commented out, below so the
+/// non-empty one is kept as it is and logged, never cleared. The real
+/// implementation is sketched, commented out, below so the
 /// shape is fixed: drain in `seq` order, re-issue each request through the
 /// normal authed fetch helpers, retry transient failures with exponential
 /// backoff, and surface conflicts (e.g. a `409`) to the user rather than
@@ -96,7 +97,7 @@ pub async fn replay_pending_edits() {
     if held == 0 {
         return;
     }
-    // MAPPS-1238: something enqueued, but replay is not built yet. This used
+    // Something enqueued, but replay is not built yet. This used
     // to fall through to the `clear()` below and drop every held edit with no
     // trace, against the doc above. Keep them queued and say so; the
     // local-first epic replaces this with the drain sketched below.
@@ -173,7 +174,7 @@ pub fn use_replay_pending_edits() {
 #[cfg(not(feature = "app"))]
 pub fn use_replay_pending_edits() {}
 
-/// MAPPS-1238: a non-empty queue is kept and logged, never cleared. Pinned in
+/// A non-empty queue is kept and logged, never cleared. Pinned in
 /// source because `EDIT_QUEUE` is a `GlobalSignal` that needs a runtime.
 #[cfg(test)]
 mod replay_tests {

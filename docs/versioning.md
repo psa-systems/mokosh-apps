@@ -1,8 +1,8 @@
 # Version sourcing and update targets
 
 How `mokosh-apps` decides what version string to display, and how it
-detects that a newer build/release is available. Written for MAPPS-200
-("footer showed 0.2 after 0.3 was released").
+detects that a newer build/release is available. Written after an incident
+in which the footer showed `0.2` after `0.3` was released.
 
 ## TL;DR
 
@@ -110,8 +110,7 @@ pairs it with the SPA's own `CARGO_PKG_VERSION`:
   A shared release line (any patch delta), an unknown, or an unparseable
   version shows nothing. Each side parses to `(major, minor, patch)` and the
   compare uses `(major, minor)`, so multi-digit fields order numerically
-  (`0.10` > `0.7`) and a patch-older API never triggers a prompt. See
-  MAPPS-370, MAPPS-372.
+  (`0.10` > `0.7`) and a patch-older API never triggers a prompt.
 
 The **target** of this comparison is the server named by
 `MOKOSH_API_BASE` (set per-container via
@@ -138,7 +137,7 @@ environment the user is on.
 
 On that same mismatch it raises the app-wide
 [`src/components/update_available_banner.rs`](../src/components/update_available_banner.rs)
-banner (MAPPS-428), shown to every signed-in user regardless of role,
+banner, shown to every signed-in user regardless of role,
 with a "Reload page" button so the user does not have to wait for the
 automatic boundary. That is distinct from the admin update banner
 above: this one carries no version numbers or hashes and no operator

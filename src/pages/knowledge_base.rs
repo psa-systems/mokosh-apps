@@ -1,6 +1,6 @@
 //! Knowledge base pages.
 //!
-//! Wired to the mokosh-server KB module (PMS-79..84):
+//! Wired to the mokosh-server KB module:
 //!   - `GET/POST  /api/v1/kb/categories`
 //!   - `PUT/DELETE /api/v1/kb/categories/{id}`
 //!   - `GET/POST  /api/v1/kb/articles` (filters: `category_id`, `q`,
@@ -10,12 +10,11 @@
 //!   - `POST /api/v1/kb/articles/{id}/versions/{n}/restore`
 //!   - `POST /api/v1/kb/articles/{id}/helpful` and `/not_helpful`
 //!
-//! A `client_specific` article carries a company scope (`company_ids`,
-//! PMS-341): the article form submits it, the edit form reads it back and
-//! resolves the ids to names through one `GET /contacts/companies` call
-//! (MAPPS-857 batched this; it used to be one `GET /contacts/companies/{id}`
-//! per scoped company), and the detail page and list badge show what an
-//! article is scoped to (MAPPS-515).
+//! A `client_specific` article carries a company scope (`company_ids`): the
+//! article form submits it, the edit form reads it back and resolves the ids
+//! to names through one batched `GET /contacts/companies` call (used to be
+//! one `GET /contacts/companies/{id}` per scoped company), and the detail
+//! page and list badge show what an article is scoped to.
 //!
 //! Structure and conventions mirror `crate::pages::contacts`: every
 //! list/detail view reads `active_tenant_generation()` inside its
@@ -49,7 +48,7 @@ use crate::Route;
 const PER_PAGE: usize = 25;
 
 /// The id of the body's source field. `MarkdownEditor` renders it as the
-/// `Textarea`'s `id` and derives the preview box's id from it (MAPPS-610), so
+/// `Textarea`'s `id` and derives the preview box's id from it, so
 /// this is the one identity the page has to name.
 const KB_SOURCE_ID: &str = "content";
 
@@ -59,7 +58,7 @@ const RECENT_LIMIT: usize = 5;
 
 /// Client-side `maxlength` caps for the article form's text fields, mirroring
 /// the server's KB article column limits so over-long input is blocked at the
-/// field rather than failing as an opaque 422 (MAPPS-218). The slug column is
+/// field rather than failing as an opaque 422. The slug column is
 /// `length(min = 1, max = 255)` (see [`slugify`]); title and summary share the
 /// 255-char varchar cap; the body is a large TEXT column, capped here only to
 /// stop an absurd paste. The server stays the source of truth.
@@ -71,7 +70,7 @@ const BODY_MAX: usize = 100_000;
 
 /// Per-tag character cap. Tags render as inline chips and feed the tag
 /// taxonomy (search/filter), so a single tag longer than this is almost
-/// certainly garbage (MAPPS-218).
+/// certainly garbage.
 // SPEC-12.3.1: per-tag cap
 const TAG_MAX: usize = 50;
 
@@ -79,11 +78,11 @@ const TAG_MAX: usize = 50;
 /// and control characters, trim, cap each tag at [`TAG_MAX`] characters, and
 /// drop empties. Mirrors the issue's "tags are length-capped and stripped of
 /// markup/control characters" requirement so junk like `<script>` or an
-/// unbounded blob never reaches the tag taxonomy (MAPPS-218).
+/// unbounded blob never reaches the tag taxonomy.
 ///
-/// MAPPS-582: `is_control` is true only for `Cc`, so an invisible `Cf`
-/// character used to survive and split one tag into two that render
-/// identically. `clean_strict` removes those before this filter runs.
+/// `is_control` is true only for `Cc`, so an invisible `Cf` character used
+/// to survive and split one tag into two that render identically.
+/// `clean_strict` removes those before this filter runs.
 // SPEC-12.3.2: tag cleaning
 fn sanitize_tags(raw: &str) -> Vec<String> {
     crate::utils::text::clean_strict(raw)
@@ -109,9 +108,9 @@ fn sanitize_tags(raw: &str) -> Vec<String> {
 /// (`slug` is required, `length(min = 1, max = 255)`). Empty input yields
 /// `"article"` so we never POST an empty slug.
 ///
-/// MAPPS-582: strip the invisibles first. Every non-alphanumeric collapses to a
-/// hyphen here, so an invisible character in the title would otherwise put a
-/// hyphen in the URL with nothing on screen to account for it.
+/// Strip the invisibles first. Every non-alphanumeric collapses to a hyphen
+/// here, so an invisible character in the title would otherwise put a hyphen
+/// in the URL with nothing on screen to account for it.
 // SPEC-12.3.2: slug normalization
 fn slugify(input: &str) -> String {
     let input = crate::utils::text::clean_strict(input);
@@ -151,8 +150,7 @@ fn next_slug(new_title: &str, touched: bool) -> Option<String> {
 /// Blank is `0`, which is what an untouched field has always meant here.
 /// Anything else that is not an `i32` is reported on the field and logged: it
 /// used to become `0` silently, so a typo reordered the category list and said
-/// nothing (MAPPS-703). Same convention as `settings.rs::parse_sort_order`
-/// (MAPPS-688).
+/// nothing. Same convention as `settings.rs::parse_sort_order`.
 // SPEC-12.12.1: a bad sort order is reported, never defaulted
 fn parse_sort_order(raw: &str) -> Result<i32, String> {
     let trimmed = raw.trim();
@@ -167,7 +165,7 @@ fn parse_sort_order(raw: &str) -> Result<i32, String> {
     })
 }
 
-/// What the pre-save orphan check found (MAPPS-745, SPEC-12.5.11).
+/// What the pre-save orphan check found (SPEC-12.5.11).
 #[derive(Debug, PartialEq)]
 enum OrphanCheck {
     /// Nothing anchored would be lost.
@@ -206,7 +204,7 @@ fn orphan_check(
 /// A parse failure should be unreachable, since the string is this page's own
 /// `serde_json::to_string`. It still renders with no picks rather than
 /// failing the render, but it is logged, because otherwise the reader's
-/// choices vanish without a trace (SPEC-12.5.10, MAPPS-1225).
+/// choices vanish without a trace (SPEC-12.5.10).
 fn parse_template_picks(raw: &str) -> std::collections::BTreeMap<String, String> {
     serde_json::from_str(raw).unwrap_or_else(|e| {
         tracing::error!("kb template picks {raw:?} did not parse, rendering with none: {e}");
@@ -221,7 +219,7 @@ fn parse_template_picks(raw: &str) -> std::collections::BTreeMap<String, String>
 /// from a server-issued id this page itself listed, so there is nothing for a
 /// person to mistype. It is logged rather than left silent because if it ever
 /// does happen the substitution is a real loss (an article filed nowhere, a
-/// client that loses access) and the log is the only witness (MAPPS-703).
+/// client that loses access) and the log is the only witness.
 // SPEC-12.11.2, SPEC-12.12.2: blank is none; a non-UUID is logged
 fn picked_uuid(raw: &str, field: &str) -> Option<uuid::Uuid> {
     let trimmed = raw.trim();
@@ -237,7 +235,7 @@ fn picked_uuid(raw: &str, field: &str) -> Option<uuid::Uuid> {
     }
 }
 
-/// MAPPS-612: does the metadata panel have to be open?
+/// Does the metadata panel have to be open?
 ///
 /// True while the article is missing a required field, which is what an
 /// untouched new article looks like. It is the ONE direction the form decides
@@ -253,7 +251,7 @@ fn meta_must_be_open(title: &str, slug: &str) -> bool {
 /// category by walking `parent_id`. Returns `[]` when the article has no
 /// category or the id is dangling. Guards against cycles with a visited
 /// set so a malformed parent chain cannot loop forever.
-/// MAPPS-740: the crumb an article with no category shows.
+/// The crumb an article with no category shows.
 const UNCATEGORISED_CRUMB: &str = "Uncategorised";
 
 // SPEC-12.2.2: root-first chain with a cycle guard
@@ -339,7 +337,7 @@ fn build_kb_tree(
     (roots, uncategorized)
 }
 
-/// MAPPS-423: drop nav-tree categories that hold no articles anywhere in
+/// Drop nav-tree categories that hold no articles anywhere in
 /// their subtree. Computed bottom-up, so a parent that only holds non-empty
 /// descendants survives while a leaf with no articles disappears. Categories
 /// stay fully visible on the KB home grid, which is where create / edit /
@@ -376,7 +374,7 @@ fn visibility_label(raw: &str) -> (String, BadgeVariant) {
     }
 }
 
-/// MAPPS-515: the visibility badge for an article, with the scoped-company
+/// The visibility badge for an article, with the scoped-company
 /// count appended for a `client_specific` one ("Client-specific (2)"), so a
 /// scoped article is distinguishable from a broken one without a second fetch.
 /// [`visibility_label`] stays the shared label source; only the count is added
@@ -406,7 +404,7 @@ fn parent_header_label(parent_title: Option<&str>) -> String {
     }
 }
 
-/// MAPPS-515: label on the control that opens the company picker on the
+/// Label on the control that opens the company picker on the
 /// article form, by count. Same rule as the contact form's
 /// `add_company_label`: "add" here means add another company to the scope, and
 /// never create a company record.
@@ -419,7 +417,7 @@ fn add_scope_company_label(selected: usize) -> &'static str {
     }
 }
 
-/// MAPPS-515: display label for one scoped company. The resolved name, or the
+/// Display label for one scoped company. The resolved name, or the
 /// raw id when the name lookup failed, so a failed lookup is still a visible,
 /// removable row instead of a blank line.
 // SPEC-12.11.11, SPEC-12.13.4: the id stands in for a blank name
@@ -431,7 +429,7 @@ fn company_label(id: &str, name: &str) -> String {
     }
 }
 
-/// MAPPS-515: the article form's submit guard for the company scope. The
+/// The article form's submit guard for the company scope. The
 /// server 422s a `client_specific` article with an empty `company_ids`
 /// (`KbService::create_article`), so the form blocks it rather than sending a
 /// request it knows will be rejected.
@@ -444,7 +442,7 @@ fn company_scope_error(visibility: &str, companies: &[(String, String)]) -> Opti
     }
 }
 
-/// MAPPS-515: what saving under a non-client-specific visibility does to the
+/// What saving under a non-client-specific visibility does to the
 /// selected companies, stated in the user's own values. The server clears the
 /// stored scope for any other visibility, so this note is what keeps that
 /// clear from being silent. Empty when there is nothing to lose.
@@ -465,7 +463,7 @@ fn company_scope_clear_note(visibility: &str, companies: &[(String, String)]) ->
 }
 
 /// One company row, the subset of the server's `CompanyResponse` the KB
-/// pages read when resolving a `client_specific` article's scope (MAPPS-515).
+/// pages read when resolving a `client_specific` article's scope.
 #[derive(Clone, Debug, serde::Deserialize)]
 // SPEC-12.2.1: a missing name decodes as empty
 struct CompanyNameRow {
@@ -474,7 +472,7 @@ struct CompanyNameRow {
     name: String,
 }
 
-/// MAPPS-515/MAPPS-857: resolve `company_ids` to `(id, name)` pairs, in the
+/// Resolve `company_ids` to `(id, name)` pairs, in the
 /// order `ids` was given, from a single `GET /contacts/companies` call - the
 /// same "fetch the whole list, look up by id" pattern `ProjectsPage` and
 /// `AssetsPage` already use for their company filters. The server has no
@@ -514,7 +512,7 @@ async fn resolve_company_names(ids: &[uuid::Uuid]) -> Vec<(String, String)> {
 /// Truncate an ISO timestamp to its date portion for compact display.
 /// The server returns RFC 3339 (`2026-06-05T12:34:56Z`); we show the
 /// leading `YYYY-MM-DD`. Falls back to the raw string if it is shorter.
-/// MAPPS-939: takes `pref`/`tz` explicitly so a list page resolves the
+/// Takes `pref`/`tz` explicitly so a list page resolves the
 /// user's timezone once per render pass instead of once per row.
 fn date_only(ts: &Option<DateTime<Utc>>, pref: Option<&str>, tz: chrono_tz::Tz) -> String {
     match ts {
@@ -523,7 +521,7 @@ fn date_only(ts: &Option<DateTime<Utc>>, pref: Option<&str>, tz: chrono_tz::Tz) 
     }
 }
 
-/// MAPPS-739: a timestamp in the user's own format, "-" when absent.
+/// A timestamp in the user's own format, "-" when absent.
 pub(crate) fn when_label(ts: &Option<DateTime<Utc>>) -> String {
     match ts {
         Some(dt) => crate::utils::datetime::fmt_datetime_pref(*dt),
@@ -531,7 +529,7 @@ pub(crate) fn when_label(ts: &Option<DateTime<Utc>>) -> String {
     }
 }
 
-/// MAPPS-739: "Created by Ada Lovelace Sep 07, 2026 10:12 · Updated by
+/// "Created by Ada Lovelace Sep 07, 2026 10:12 · Updated by
 /// Grace Hopper Sep 08, 2026 09:40". A name the server could not resolve
 /// prints as "Unknown" (the server's own word), never as an id, and the
 /// second half is left out when nobody has written the row since it was
@@ -547,7 +545,7 @@ fn attribution_parts(
     updated: &Option<DateTime<Utc>>,
     when: impl Fn(&Option<DateTime<Utc>>) -> String,
 ) -> Vec<(String, Option<String>)> {
-    // MAPPS-1063: a name the server did not resolve is logged via the shared
+    // A name the server did not resolve is logged via the shared
     // helper when an id is attached, so the "Unknown" substitution is
     // findable. A row with no id at all stays a plain fallback.
     let author = resolve_person_label("kb.article_author", author, author_id);
@@ -568,7 +566,7 @@ fn attribution_parts(
     parts
 }
 
-/// MAPPS-1063: KB attribution helper. Logs an unresolved reference via the
+/// KB attribution helper. Logs an unresolved reference via the
 /// shared helper when the server sent an id but no (non-blank) name; a row
 /// with no id at all is a legitimate absence and is not logged.
 /// Parse the row index from a server-returned `FieldError::field` such
@@ -588,7 +586,7 @@ fn attribution_parts(
 /// goes to the banner. Any other field error, `title` or `slug` say, belongs
 /// to neither: the form's top banner already shows it through
 /// `ApiError::user_message`, and repeating it under Template variables put a
-/// title error in the wrong section (MAPPS-1225).
+/// title error in the wrong section.
 fn route_template_var_errors(
     fields: &[crate::utils::error::FieldError],
     mut row_errors: Vec<String>,
@@ -658,19 +656,18 @@ fn resolve_person_label(surface: &str, name: Option<&str>, id: Option<uuid::Uuid
 // SPEC-12.1.1: home page layout
 pub fn KBHomePage() -> Element {
     use_page_title("Knowledge Base");
-    // MAPPS-939: resolve once for the whole recent-articles list, not once
-    // per row.
+    // Resolve once for the whole recent-articles list, not once per row.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     let mut search = use_signal(String::new);
     let navigator = use_navigator();
 
-    // MAPPS-940: shared kb-categories cache, not a per-page fetch. Restarted
-    // below on a successful create/update/delete so every consumer, not
-    // just this page, sees the change.
+    // Shared kb-categories cache, not a per-page fetch. Restarted below on a
+    // successful create/update/delete so every consumer, not just this page,
+    // sees the change.
     let mut categories_resource = crate::hooks::use_kb_categories(true);
 
-    // Category CRUD UI state (MAPPS-230). `category_form` drives the
+    // Category CRUD UI state. `category_form` drives the
     // create/edit modal (`None` = closed); `deleting_category` drives the
     // delete confirmation. Both restart `categories_resource` on success so
     // the grid reflects the change without a full reload.
@@ -685,7 +682,7 @@ pub fn KBHomePage() -> Element {
         let token = crate::hooks::fetch::api::current_access_token()?;
         // No `sort`/`sort_dir`: the server `KbService::list_articles`
         // hardcodes its ORDER BY and silently ignores those params, so
-        // sending them was a no-op (MAPPS-138).
+        // sending them was a no-op.
         let path = format!("/kb/articles?page=1&per_page={RECENT_LIMIT}");
         crate::hooks::fetch::api::get_with_auth::<Paginated<KbArticle>>(&path, &token)
             .await
@@ -694,7 +691,7 @@ pub fn KBHomePage() -> Element {
             .ok()
     });
 
-    // PMS-485: top ticket-driving articles widget. Server endpoint
+    // Top ticket-driving articles widget. Server endpoint
     // defaults to a 90-day window; we ask for the top 10 to fit the
     // landing-page card.
     let top_driving_resource = use_resource(move || async move {
@@ -732,7 +729,7 @@ pub fn KBHomePage() -> Element {
         _ => Vec::new(),
     };
 
-    // MAPPS-357: the category grid is this landing page's PRIMARY content.
+    // The category grid is this landing page's PRIMARY content.
     // A failed load while the server is flagged down is an outage, not an
     // empty KB - render the honest unavailable state (which keeps the nav +
     // banner) instead of an empty category grid. A 4xx while still reachable
@@ -769,12 +766,12 @@ pub fn KBHomePage() -> Element {
             title: "Knowledge Base",
             subtitle: "Documentation and troubleshooting guides",
             actions: rsx! {
-                // MAPPS-453: example contextual help link. Renders nothing until
+                // Example contextual help link. Renders nothing until
                 // a docs subdomain is configured (MOKOSH_DOCS_BASE_URL).
                 ContextualHelpLink { article: "/knowledge-base".to_string() }
                 Button {
                     variant: ButtonVariant::Secondary,
-                    // MAPPS-357: block category creation while the server is down.
+                    // Block category creation while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't create a category while the server is unreachable".to_string()),
                     onclick: move |_| category_form.set(Some(CategoryEdit::New)),
@@ -844,11 +841,11 @@ pub fn KBHomePage() -> Element {
             }
         }
 
-        // PMS-485: Top ticket-driving articles widget. Reads
-        // tickets joined to kb_articles on `source_kb_article_id`
-        // (stamped on ticket create by PMS-482), grouped + ordered
-        // by count over the trailing 90 days. `mb-6` gaps it from Recent
-        // Articles below, like the search Card above (MAPPS-966).
+        // Top ticket-driving articles widget. Reads tickets joined to
+        // kb_articles on `source_kb_article_id` (stamped on ticket create
+        // server-side), grouped + ordered by count over the trailing 90
+        // days. `mb-6` gaps it from Recent Articles below, like the search
+        // Card above.
         Card { title: "Top ticket-driving articles", class: "mb-6",
             if top_driving_failed {
                 div { class: "py-6 text-center text-sm text-red-600 dark:text-red-400",
@@ -911,7 +908,7 @@ pub fn KBHomePage() -> Element {
             }
         }
 
-        // Create / edit category modal (MAPPS-230).
+        // Create / edit category modal.
         if let Some(edit) = category_form() {
             CategoryFormModal {
                 edit,
@@ -924,7 +921,7 @@ pub fn KBHomePage() -> Element {
             }
         }
 
-        // Delete category confirmation (MAPPS-230).
+        // Delete category confirmation.
         ConfirmDialog {
             open: deleting_category.read().is_some(),
             title: "Delete category".to_string(),
@@ -986,7 +983,7 @@ pub fn KBHomePage() -> Element {
 }
 
 /// Whether the category modal is creating a new category or editing an
-/// existing one (MAPPS-230).
+/// existing one.
 #[derive(Clone, PartialEq)]
 enum CategoryEdit {
     New,
@@ -996,7 +993,7 @@ enum CategoryEdit {
 #[derive(Props, Clone, PartialEq)]
 struct CategoryCardProps {
     category: KbCategory,
-    /// MAPPS-357: false while the server is unreachable, so the edit / delete
+    /// False while the server is unreachable, so the edit / delete
     /// affordances (which open mutating flows) disable.
     can_mutate: bool,
     on_edit: EventHandler<KbCategory>,
@@ -1016,7 +1013,7 @@ fn CategoryCard(props: CategoryCardProps) -> Element {
     // Clicking the card body lands on the article list pre-filtered to this
     // category: the id rides the route's `?category=` query so the list
     // pre-selects the dropdown and fetches `GET /kb/articles?category_id=...`.
-    // The edit/delete buttons (MAPPS-230) sit in the top-right corner and
+    // The edit/delete buttons sit in the top-right corner and
     // stop propagation so they never trigger that navigation.
     rsx! {
         Card { class: "relative hover:shadow-lg transition-shadow",
@@ -1028,7 +1025,7 @@ fn CategoryCard(props: CategoryCardProps) -> Element {
                     class: "p-1 rounded text-subtle hover:text-accent hover:bg-surface-2",
                     title: "Edit category",
                     "aria-label": "Edit category",
-                    // MAPPS-357: block edit while the server is unreachable.
+                    // Block edit while the server is unreachable.
                     disabled: !can_mutate,
                     onclick: move |_| props.on_edit.call(edit_target.clone()),
                     PencilIcon { size: IconSize::Small }
@@ -1038,7 +1035,7 @@ fn CategoryCard(props: CategoryCardProps) -> Element {
                     class: "p-1 rounded text-subtle hover:text-red-600 dark:hover:text-red-400 hover:bg-surface-2",
                     title: "Delete category",
                     "aria-label": "Delete category",
-                    // MAPPS-357: block delete while the server is unreachable.
+                    // Block delete while the server is unreachable.
                     disabled: !can_mutate,
                     onclick: move |_| props.on_delete.call(delete_target.clone()),
                     TrashIcon { size: IconSize::Small }
@@ -1120,7 +1117,7 @@ pub fn KBArticleListPage(
     #[props(default)] initial_category: String,
 ) -> Element {
     use_page_title("Articles");
-    // MAPPS-939: resolve once for the whole row list, not once per row.
+    // Resolve once for the whole row list, not once per row.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     let mut search = use_signal(|| initial_q.clone());
@@ -1160,7 +1157,7 @@ pub fn KBArticleListPage(
     use_effect(move || crate::utils::prefs::set_bool("kb_left_rail", left_collapsed()));
 
     // Category options for the filter dropdown and the tree rail.
-    // MAPPS-940: shared kb-categories cache, not a per-page fetch.
+    // Shared kb-categories cache, not a per-page fetch.
     let categories_resource = crate::hooks::use_kb_categories(true);
     let categories: Vec<KbCategory> = categories_resource
         .read_unchecked()
@@ -1191,9 +1188,9 @@ pub fn KBArticleListPage(
     // resource closure so a change to any of them re-runs the fetch. Dioxus
     // `use_resource` only subscribes to signals read within the closure;
     // values captured by value never subscribe (mirrors the contacts list,
-    // MAPPS-148). When a tag filter is active the server cannot narrow on
-    // tags, so we read every page and filter client-side below.
-    // MAPPS-855: debounce the search dependency so a burst of keystrokes
+    // contacts list). When a tag filter is active the server cannot narrow
+    // on tags, so we read every page and filter client-side below.
+    // Debounce the search dependency so a burst of keystrokes
     // fires one refetch per pause in typing rather than one per keystroke.
     // This is also the tag view's fetch (the `tag_filter` branch below), so
     // debouncing here covers both the KB tag view's `get_all_with_auth` pull
@@ -1208,8 +1205,8 @@ pub fn KBArticleListPage(
         async move {
             // SPEC-12.6.1: re-fetch on org switch or token swap
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the article list (this
-            // page's primary resource) auto-refetches on reconnect.
+            // Subscribe to reachability so the article list (this page's
+            // primary resource) auto-refetches on reconnect.
             let _reachable = crate::hooks::use_server_reachable();
             let token = crate::hooks::fetch::api::current_access_token()?;
             let mut filters = String::new();
@@ -1231,7 +1228,7 @@ pub fn KBArticleListPage(
                     .ok()
                     .map(|resp| (resp.data, resp.meta.total))
             } else {
-                // MAPPS-528: the server cannot narrow on tags, so the tag view
+                // The server cannot narrow on tags, so the tag view
                 // reads the WHOLE list and filters below. The old broad
                 // `per_page=200` was clamped to 100 by the server, which
                 // dropped matching articles from the view with nothing to show
@@ -1262,7 +1259,7 @@ pub fn KBArticleListPage(
     let is_loading = resource_snapshot.is_none();
     let fetch_failed = matches!(*resource_snapshot, Some(None));
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list - render the honest unavailable state (which keeps the
     // nav + banner) instead of an empty articles table. A 4xx while still
     // reachable keeps the inline "Could not load articles" banner + empty-state
@@ -1500,7 +1497,7 @@ fn BrowseByCompanyCard() -> Element {
 /// company" picker on `KBHomePage`.
 ///
 /// Two reads: the article list filtered server-side via the `?company_id=`
-/// filter PMS-816 added, and the company's name for the header. A failed
+/// filter the server exposes, and the company's name for the header. A failed
 /// name lookup renders an inline error banner naming the shortfall; the
 /// article list still renders.
 #[component]
@@ -1669,7 +1666,7 @@ struct ArticleRowProps {
     title: String,
     status: String,
     visibility: String,
-    /// MAPPS-515: how many companies a `client_specific` article is scoped to.
+    /// How many companies a `client_specific` article is scoped to.
     #[props(default)]
     company_count: usize,
     updated: String,
@@ -1756,13 +1753,13 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     // in-app article-to-article navigation (same component, new `id` prop)
     // restarts the resource. A plain captured `String` is not reactive, so
     // without this the detail pane keeps showing the previous article even
-    // though the URL changed (MAPPS-155).
+    // though the URL changed.
     // SPEC-12.6.1: the route id is bound reactively
     let mut article_resource = use_resource(use_reactive!(|id_for_article| async move {
         // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-357: subscribe to reachability so the article (this detail
-        // page's primary resource) auto-refetches on reconnect.
+        // Subscribe to reachability so the article (this detail page's
+        // primary resource) auto-refetches on reconnect.
         let _reachable = crate::hooks::use_server_reachable();
         crate::hooks::fetch::api::get_authed::<KbArticle>(&format!("/kb/articles/{id_for_article}"))
             .await
@@ -1775,7 +1772,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     let mut versions_resource = use_resource(use_reactive!(|id_for_versions| async move {
         // SPEC-12.6.1: re-fetch on org switch or token swap
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        // MAPPS-528: every version, not the first page of them; a history
+        // Every version, not the first page of them; a history
         // that stops at an arbitrary row reads as the whole history.
         crate::hooks::fetch::api::get_all_authed::<KbArticleVersion>(&format!(
             "/kb/articles/{id_for_versions}/versions"
@@ -1787,14 +1784,14 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
         .ok()
     }));
 
-    // MAPPS-739: a contact session reads the same page; the names in the
-    // header and the version history are staff surfaces.
+    // A contact session reads the same page; the names in the header and
+    // the version history are staff surfaces.
     // SPEC-12.4.3: contact sessions get no staff surfaces
     let is_contact = crate::hooks::capabilities::use_is_contact_session();
 
-    // MAPPS-742 / MAPPS-744: the comments, read once here and shared by the
-    // stream at the foot and the inline marks in the body. Not fetched on a
-    // contact session: the route refuses a contact bearer.
+    // The comments, read once here and shared by the stream at the foot and
+    // the inline marks in the body. Not fetched on a contact session: the
+    // route refuses a contact bearer.
     let id_for_comments = props.id.clone();
     // SPEC-12.6.1: the route id is bound reactively
     let mut comments_resource =
@@ -1811,14 +1808,14 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
             .inspect_err(|e| tracing::error!("kb comments load failed for {id_for_comments}: {e}"))
             .ok()
         }));
-    // MAPPS-744: what the inline layer found on this render, read by the
-    // stream (an orphan is labelled there), and the thread the reader asked
-    // to jump to from a mark.
+    // What the inline layer found on this render, read by the stream
+    // (an orphan is labelled there), and the thread the reader asked to
+    // jump to from a mark.
     let inline_orphans = use_signal(Vec::<uuid::Uuid>::new);
     let focus_thread = use_signal(|| None::<uuid::Uuid>);
 
     // Category list for the breadcrumb path and the left tree rail.
-    // MAPPS-940: shared kb-categories cache, not a per-page fetch.
+    // Shared kb-categories cache, not a per-page fetch.
     let categories_resource = crate::hooks::use_kb_categories(true);
 
     // Article list feeding the left tree rail.
@@ -1875,7 +1872,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
         };
 
     // SPEC-12.13.2: article delete flow
-    // MAPPS-309: delete-article state. `confirming_delete` drives the
+    // Delete-article state. `confirming_delete` drives the
     // ConfirmDialog; `delete_busy` mirrors the in-flight DELETE so the
     // dialog locks until the request returns. On success we navigate
     // back to the KB landing page (the article id is about to 404).
@@ -1888,7 +1885,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     // SPEC-12.3.6: rail flag is persisted
     let left_collapsed = use_signal(|| crate::utils::prefs::get_bool("kb_left_rail", false));
     let right_collapsed = use_signal(|| crate::utils::prefs::get_bool("kb_right_rail", false));
-    // MAPPS-740: set on /settings/appearance, read here. The toggle that
+    // Set on /settings/appearance, read here. The toggle that
     // used to sit in the Actions card between Delete and Open ticket is
     // gone; a display preference is not an action on the article.
     // SPEC-12.3.6: density is read from the appearance preference
@@ -1897,7 +1894,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     use_effect(move || crate::utils::prefs::set_bool("kb_left_rail", left_collapsed()));
     use_effect(move || crate::utils::prefs::set_bool("kb_right_rail", right_collapsed()));
 
-    // MAPPS-423: voting only means something once a second person can read the
+    // Voting only means something once a second person can read the
     // article, so gate it on the tenant user count. One lookup per article
     // view, secondary to the article fetch: a failure leaves `total` unknown
     // and simply hides the rating UI rather than rendering a broken control.
@@ -1931,13 +1928,13 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
         }
     });
 
-    // MAPPS-515: the article's company scope, resolved to names. The ids
+    // The article's company scope, resolved to names. The ids
     // arrive with the article, so an effect copies them into a signal the
     // lookup resource keys on (the same shape the rating effect above uses).
     // A failed name lookup keeps the id as the chip label rather than
     // dropping the company from the list.
     let mut scope_ids = use_signal(Vec::<uuid::Uuid>::new);
-    // MAPPS-1044: cache the server-sent company_names so we only fall
+    // Cache the server-sent company_names so we only fall
     // back to `resolve_company_names` when the server did not populate
     // them (older server, or an id with no matching company row). Same
     // shape as `(id_string, name_string)` the resolver returns.
@@ -2081,7 +2078,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     };
     use_page_title(header_title.clone());
 
-    // MAPPS-357: the fetched article is this detail page's PRIMARY resource.
+    // The fetched article is this detail page's PRIMARY resource.
     // A failed load while the server is flagged down is an outage, not a
     // missing article - render the honest unavailable state (which keeps the
     // nav + banner). A 4xx/404 while still reachable keeps the "Could not load
@@ -2090,7 +2087,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     // each control reads `can_mutate` itself (ArticleActions, RatingBar,
     // VersionHistoryCard) to disable delete / rating / restore.
     let reachable = crate::hooks::use_server_reachable();
-    // MAPPS-573: a task-list toggle in the body PUTs the whole article, so the
+    // A task-list toggle in the body PUTs the whole article, so the
     // body needs the same reachability gate the other controls read.
     // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
@@ -2109,7 +2106,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     let id_for_delete = props.id.clone();
 
     rsx! {
-        // MAPPS-309: confirm-before-delete dialog for the article.
+        // Confirm-before-delete dialog for the article.
         // Rendered at the page-body root so it overlays every
         // match arm of the article snapshot.
         crate::components::ConfirmDialog {
@@ -2169,7 +2166,6 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
         }
         match &*article_snapshot {
             None => rsx! {
-                // PMS-353
                 crate::components::DetailSkeleton {}
             },
             Some(None) => rsx! {
@@ -2192,7 +2188,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                     &article.status
                 };
                 let (status_variant, status_label) = kb_article_status_badge(status_raw);
-                // MAPPS-739: who and when, by name. Staff only: the contact
+                // Who and when, by name. Staff only: the contact
                 // projection carries no names, and a customer reading a
                 // published article does not need the editor's.
                 // SPEC-12.13.6: contacts see no names
@@ -2253,7 +2249,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                         div { class: "flex-1 min-w-0",
                             div { class: "flex items-center justify-between gap-2",
                                 KbBreadcrumb { path: path.clone(), title: article.title.clone() }
-                                // MAPPS-423: the actions themselves live in the
+                                // The actions themselves live in the
                                 // right rail; this overflow copy keeps them
                                 // reachable when that rail is gone (read mode,
                                 // or below the `sm` breakpoint).
@@ -2270,8 +2266,8 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                 }
                             }
                             // SPEC-12.13.1: Knowledge Base trail above the title
-                            // PMS-1339: this page draws its own title rather than
-                            // using `PageHeader`, so it never got the trail either.
+                            // This page draws its own title rather than using
+                            // `PageHeader`, so it never got the trail either.
                             // Above the title, where a breadcrumb belongs, and
                             // pointing at the Knowledge Base list with no filters.
                             crate::components::Breadcrumbs {
@@ -2316,11 +2312,12 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                     Badge { variant: status_variant, "{status_label}" }
                                     Badge { variant: vis_variant, "{vis_label}" }
                                     // SPEC-12.13.4: scoped-company badges
-                                    // MAPPS-515: who a client-specific article is
-                                    // for. An empty scope is only reachable for
-                                    // data written before PMS-341 and makes the
-                                    // article invisible to every portal user, so
-                                    // it is called out instead of left as a gap.
+                                    // Who a client-specific article is for. An
+                                    // empty scope is only reachable for legacy
+                                    // data from before the scope field was
+                                    // required and makes the article invisible
+                                    // to every portal user, so it is called out
+                                    // instead of left as a gap.
                                     if article.visibility == "client_specific" {
                                         if article.company_ids.is_empty() {
                                             Badge { variant: BadgeVariant::Red, "No companies scoped" }
@@ -2341,26 +2338,27 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                             if !article.tags.is_empty() {
                                 TagChips { tags: article.tags.clone(), class: "mt-3".to_string() }
                             }
-                            // MAPPS-573: through `components::Markdown`, not
-                            // `render_markdown` + `dangerous_inner_html`.
-                            // PMS-348 built interactive task-list checkboxes
-                            // into that component (data-ti indices plus one
-                            // delegated click listener) and tickets and projects
-                            // adopted it; the KB, which is where the long
-                            // checklists actually live, kept its own direct
-                            // call and so rendered them permanently disabled.
+                            // Through `components::Markdown`, not
+                            // `render_markdown` + `dangerous_inner_html`. The
+                            // shared component carries interactive task-list
+                            // checkboxes (data-ti indices plus one delegated
+                            // click listener) and tickets and projects use it;
+                            // the KB, which is where the long checklists
+                            // actually live, used to call `render_markdown`
+                            // directly and so rendered them permanently
+                            // disabled.
                             {
                                 let src = content.clone();
                                 let aid = props.id.clone();
                                 rsx! {
-                                    // MAPPS-741: the root the heading watcher and the
+                                    // The root the heading watcher and the
                                     // table of contents share. Its id has an
                                     // upper-case letter, which no heading slug
                                     // can produce, so it never collides with one.
-                                    // MAPPS-744: a relative frame with a gutter on
-                                    // the left for the inline comment markers; the
-                                    // body keeps its own id so the text the
-                                    // resolver reads holds nothing but the article.
+                                    // A relative frame with a gutter on the left
+                                    // for the inline comment markers; the body
+                                    // keeps its own id so the text the resolver
+                                    // reads holds nothing but the article.
                                     div { class: "relative mt-4 pl-8",
                                     div { id: KB_ARTICLE_BODY_ID,
                                             crate::components::Markdown {
@@ -2369,8 +2367,8 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                                 // A toggle PUTs the whole body, so drop
                                                 // interactivity while the server is
                                                 // unreachable rather than letting the
-                                                // write fail silently (MAPPS-357's rule,
-                                                // matching the ticket page).
+                                                // write fail silently (matches
+                                                // the ticket page's rule).
                                                 interactive: can_mutate,
                                                 // SPEC-12.13.12: task toggle writes the whole body
                                                 on_toggle: move |i: usize| {
@@ -2436,7 +2434,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                     }
                                 }
                             }
-                            // MAPPS-423: the reader forms the opinion at the end
+                            // The reader forms the opinion at the end
                             // of the article, so the vote asks for it there.
                             // Absent entirely on a single-user tenant, where a
                             // helpful score is just self-voting.
@@ -2450,10 +2448,10 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                     }
                                 }
                             }
-                            // MAPPS-742: the discussion and the history as one
-                            // stream at the foot of the article. Staff only:
-                            // there is no customer-visible comment (PMS-1128),
-                            // and the routes refuse a contact bearer.
+                            // The discussion and the history as one stream at
+                            // the foot of the article. Staff only: there is no
+                            // customer-visible comment, and the routes refuse
+                            // a contact bearer.
                             if !is_contact {
                                 crate::pages::kb_activity::ArticleActivity {
                                     article: article.clone(),
@@ -2481,7 +2479,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                     }
                                 }
                             }
-                            // MAPPS-423: one column of actions that act on this
+                            // One column of actions that act on this
                             // article, above the read-only cards below.
                             Card { title: "Actions",
                                 ArticleActions {
@@ -2492,13 +2490,13 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                     delete_busy,
                                 }
                             }
-                            // PMS-732: what the tracked time says this
+                            // What the tracked time says this
                             // procedure actually takes. Sits above the version
                             // history because it is the number the person
                             // about to do the work came here for.
                             MeasuredDurationCard { article_id: props.id.clone() }
                             // SPEC-12.4.3: staff only; the route refuses a contact bearer
-                            // MAPPS-741: which tickets lean on this article.
+                            // Which tickets lean on this article.
                             // Staff only: the route refuses a contact bearer.
                             if !is_contact {
                                 LinkedTicketsCard { article_id: props.id.clone() }
@@ -2519,11 +2517,11 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
                                     versions: children.clone(),
                                 }
                             }
-                            // MAPPS-741: the article's own headings, following
+                            // The article's own headings, following
                             // the reader; above the history because it is about
                             // the text being read, not about its past.
                             ArticleToc { content: article.content.clone() }
-                            // MAPPS-739: the history names staff; a contact
+                            // The history names staff; a contact
                             // session has no read on it (the route refuses a
                             // contact bearer) so it is not rendered there.
                             if !is_contact {
@@ -2545,7 +2543,7 @@ pub fn KBArticleDetailPage(props: KBArticleDetailPageProps) -> Element {
     }
 }
 
-/// PMS-732: the measured duration for the request types this article
+/// The measured duration for the request types this article
 /// documents.
 ///
 /// Reads `GET /kb/articles/{id}/measured-duration`, which aggregates the time
@@ -2625,12 +2623,12 @@ fn MeasuredDurationCard(article_id: String) -> Element {
     }
 }
 
-/// MAPPS-741: the id on the wrapper around the rendered article body, the
+/// The id on the wrapper around the rendered article body, the
 /// root the heading watcher observes inside. Upper-case on purpose: a
 /// heading slug is lower-case, so no heading can carry this id.
 pub(crate) const KB_ARTICLE_BODY_ID: &str = "kbArticleBody";
 
-/// MAPPS-741: the table of contents, from the article's own headings,
+/// The table of contents, from the article's own headings,
 /// nested by level, the current section marked, click to jump.
 ///
 /// The list is a function of the Markdown (`utils::markdown::headings`,
@@ -2709,7 +2707,7 @@ fn ArticleToc(content: String) -> Element {
     }
 }
 
-/// MAPPS-741: how far a heading is indented for its level, in rem, with
+/// How far a heading is indented for its level, in rem, with
 /// the shallowest level in the article flush against the card's padding
 /// so an article that starts at `##` does not open with a gap.
 // SPEC-12.13.14: indent by heading depth
@@ -2717,7 +2715,7 @@ fn toc_indent_rem(level: u8, min_level: u8) -> f32 {
     0.75 + 0.75 * f32::from(level.saturating_sub(min_level))
 }
 
-/// MAPPS-741: what a linked ticket's relation to the article means.
+/// What a linked ticket's relation to the article means.
 // SPEC-12.13.8: relation wording
 fn relation_label(relation: &str) -> &str {
     match relation {
@@ -2727,7 +2725,7 @@ fn relation_label(relation: &str) -> &str {
     }
 }
 
-/// MAPPS-741: the tickets that reference this article (PMS-1127), open
+/// The tickets that reference this article, open
 /// first as the server lists them. A closed ticket keeps its link and its
 /// text, de-emphasised and with the key struck through; the panel is
 /// about whether the article is load-bearing, and a closed ticket is
@@ -2798,7 +2796,7 @@ fn LinkedTicketsCard(article_id: String) -> Element {
 /// Right-rail card listing the per-company versions of a generic article.
 ///
 /// Each row names the companies the child is scoped to (reusing
-/// `KbArticle::company_names` from MAPPS-1044) and links to the variant's
+/// `KbArticle::company_names` from the server) and links to the variant's
 /// detail. An article with no children renders an explicit empty state plus
 /// the "Create a company version" action, so the affordance to make the
 /// first one is discoverable from the generic article itself rather than
@@ -2858,7 +2856,7 @@ fn CompanyVersionsCard(parent_id: uuid::Uuid, versions: Vec<KbArticle>) -> Eleme
     }
 }
 
-/// MAPPS-739: what a version row leads with.
+/// What a version row leads with.
 // SPEC-12.13.9: version row wording
 pub(crate) fn change_kind_label(kind: &str, restored_from: Option<i32>) -> String {
     match (kind, restored_from) {
@@ -2869,12 +2867,12 @@ pub(crate) fn change_kind_label(kind: &str, restored_from: Option<i32>) -> Strin
     }
 }
 
-/// MAPPS-739: a name the server sent, "Unknown" when it sent none. The
-/// server already prints "Unknown" for a user row that is gone; this covers
-/// a build of the server from before it sent names at all.
+/// A name the server sent, "Unknown" when it sent none. The server already
+/// prints "Unknown" for a user row that is gone; this covers a build of the
+/// server from before it sent names at all.
 ///
-/// MAPPS-1063: when the server dropped a name, log the substitution through
-/// the shared helper so the "Unknown" fallback is findable. Called with
+/// When the server dropped a name, log the substitution through the shared
+/// helper so the "Unknown" fallback is findable. Called with
 /// `surface` naming the KB subsite; the version-history row does not carry
 /// an id, so dedup keys on `(surface, None)` for the page load.
 pub(crate) fn person_label(name: Option<&str>) -> String {
@@ -2892,7 +2890,7 @@ pub(crate) fn person_label_logged(name: Option<&str>, surface: &str) -> String {
     }
 }
 
-/// MAPPS-739: the body of one version against another, line by line, the
+/// The body of one version against another, line by line, the
 /// rewritten lines refined to their words. Folds long unchanged stretches
 /// to three lines of context so a one-line edit in a long article does not
 /// print the article. Removed and added lines carry a `-` / `+` gutter as
@@ -2958,7 +2956,7 @@ pub(crate) fn LineDiffView(old: String, new: String) -> Element {
     }
 }
 
-/// The article's version history (MAPPS-739 rework).
+/// The article's version history.
 ///
 /// Each row says who wrote the version, when, what kind of change it was,
 /// why (the change note) and how many lines it added and removed against
@@ -2968,7 +2966,7 @@ pub(crate) fn LineDiffView(old: String, new: String) -> Element {
 /// change (the live body against that version, the same diff the compare
 /// shows the other way round) and taken an optional note. Restore stays a
 /// new version, never a truncation, which the server guarantees. A failed
-/// restore is reported inside the dialog (the MAPPS-574 rule) instead of
+/// restore is reported inside the dialog (per the project-wide rule) instead of
 /// being swallowed as it was before this.
 #[component]
 // SPEC-12.1.10: version list, compare and restore
@@ -2983,7 +2981,7 @@ fn VersionHistoryCard(
     let mut restore_note = use_signal(String::new);
     let mut restore_busy = use_signal(|| false);
     let mut restore_error = use_signal(String::new);
-    // MAPPS-357: block version restore while the server is unreachable.
+    // Block version restore while the server is unreachable.
     // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
 
@@ -3064,7 +3062,7 @@ fn VersionHistoryCard(
                                                         Button {
                                                             variant: ButtonVariant::Link,
                                                             size: ButtonSize::Small,
-                                                            // MAPPS-357: block restore while the server is unreachable.
+                                                            // Block restore while the server is unreachable.
                                                             disabled: !can_mutate,
                                                             title: (!can_mutate).then(|| "Can't restore while the server is unreachable".to_string()),
                                                             onclick: move |_| {
@@ -3101,7 +3099,7 @@ fn VersionHistoryCard(
         }
 
         // SPEC-12.13.10: compare modal
-        // MAPPS-739: a version against the live article.
+        // A version against the live article.
         if let Some(n) = comparing() {
             if let Some(version) = find(n) {
                 Modal {
@@ -3126,7 +3124,7 @@ fn VersionHistoryCard(
         }
 
         // SPEC-12.13.10: restore dialog with diff and optional note
-        // MAPPS-739: what the restore will change, before it changes it.
+        // What the restore will change, before it changes it.
         if let Some(n) = restore_target() {
             if let Some(version) = find(n) {
                 {
@@ -3221,7 +3219,7 @@ struct ArticleFormValues {
     status: String,
     content: String,
     tags: String,
-    /// MAPPS-515: the company scope for a `client_specific` article, as
+    /// The company scope for a `client_specific` article, as
     /// `(id, name)` pairs in selection order. A pair with an empty name is an
     /// id whose lookup failed; the id is kept so saving cannot drop it.
     companies: Vec<(String, String)>,
@@ -3260,7 +3258,7 @@ pub fn KBArticleNewPage(parent_article_id: String, visibility: String) -> Elemen
     } else {
         visibility
     };
-    // MAPPS-357: N/A for a ContentUnavailable swap - this page fetches no
+    // N/A for a ContentUnavailable swap - this page fetches no
     // primary resource of its own (it is a static wrapper around the create
     // form). ArticleForm owns the only mutation (Publish) and disables it via
     // `can_mutate`; its category dropdown is a secondary lookup that degrades
@@ -3296,13 +3294,13 @@ pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
         async move {
             // SPEC-12.6.1: re-fetch on org switch or token swap
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the article (this edit
-            // page's primary resource) auto-refetches on reconnect.
+            // Subscribe to reachability so the article (this edit page's
+            // primary resource) auto-refetches on reconnect.
             let _reachable = crate::hooks::use_server_reachable();
             match crate::hooks::fetch::api::get_authed::<KbArticle>(&format!("/kb/articles/{id}"))
                 .await
             {
-                // MAPPS-515: resolve the company scope in the same pass, so
+                // Resolve the company scope in the same pass, so
                 // the form mounts with its company rows already seeded (its
                 // signals seed once, from `initial`).
                 Ok(article) => {
@@ -3320,7 +3318,7 @@ pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
     });
     let snap = article_resource.read_unchecked();
 
-    // MAPPS-357: the fetched article is this edit page's PRIMARY resource. A
+    // The fetched article is this edit page's PRIMARY resource. A
     // failed load while the server is flagged down is an outage, not a missing
     // article - render the honest unavailable state. A 4xx/404 while still
     // reachable keeps the "Could not load article" arm below. The category
@@ -3335,7 +3333,7 @@ pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
         };
     }
 
-    // PMS-1339: the trail this screen never had.
+    // The trail this screen never had.
     let record_label = match &*snap {
         // The resource yields `(article, tag pairs)`, so the title is `.0`.
         Some(Some((article, _))) if !article.title.trim().is_empty() => article.title.clone(),
@@ -3370,7 +3368,6 @@ pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
         }
         match &*snap {
             None => rsx! {
-                // PMS-353
                 crate::components::DetailSkeleton {}
             },
             Some(None) => rsx! {
@@ -3454,20 +3451,20 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     });
     let mut content = use_signal(|| initial.content.clone());
     let mut tags = use_signal(|| initial.tags.clone());
-    // MAPPS-739: why this edit was made, for the version it creates. Not part
+    // Why this edit was made, for the version it creates. Not part
     // of `initial` and not part of `dirty`: a note with nothing else changed
     // saves nothing, because the server stores it only on a new version.
     let mut change_note = use_signal(String::new);
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-518: per-field inline error slots, fed by the FormGuard on submit.
+    // Per-field inline error slots, fed by the FormGuard on submit.
     let mut title_error = use_signal(String::new);
     let mut content_error = use_signal(String::new);
-    // MAPPS-515: the company scope of a `client_specific` article. `companies`
-    // is the selection (kept across a visibility change, so switching back
-    // restores it), `adding_company` opens the picker, `company_add_note`
-    // carries the "already selected" reply, and `company_error` is the
-    // picker's inline slot (MAPPS-322).
+    // The company scope of a `client_specific` article. `companies` is the
+    // selection (kept across a visibility change, so switching back restores
+    // it), `adding_company` opens the picker, `company_add_note` carries
+    // the "already selected" reply, and `company_error` is the picker's
+    // inline slot.
     let mut companies = use_signal(|| initial.companies.clone());
     let mut adding_company = use_signal(|| false);
     let mut company_add_note = use_signal(String::new);
@@ -3501,7 +3498,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     let parent_article_id_seed = use_signal(|| initial.parent_article_id.clone());
 
     // Category dropdown options, fetched live.
-    // MAPPS-940: shared kb-categories cache, not a per-page fetch.
+    // Shared kb-categories cache, not a per-page fetch.
     let categories_resource = crate::hooks::use_kb_categories(true);
     let categories: Vec<KbCategory> = categories_resource
         .read_unchecked()
@@ -3523,7 +3520,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         SelectOption::new("archived", "Archived"),
     ];
 
-    // MAPPS-587: the article's id, which is NOT the same thing as the form's
+    // The article's id, which is NOT the same thing as the form's
     // mode. An image upload needs an id (`POST /kb/articles/{id}/attachments`,
     // and `article_id` is NOT NULL), and a new article has none until it is
     // saved, so the first upload on a new article creates it as a draft and
@@ -3539,7 +3536,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     // an article they opened for editing obviously does not.
     let mut auto_created = use_signal(|| false);
 
-    // MAPPS-745: the inline comments on the article being edited, so the
+    // The inline comments on the article being edited, so the
     // preview can show their highlights and the save can say which of them
     // the edit orphans. None on a create: there is nothing anchored yet.
     let edit_id_for_comments = match &props.mode {
@@ -3568,7 +3565,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     let saved_content = initial.content.clone();
 
     // SPEC-12.11.6: preview highlights, edit only
-    // MAPPS-745: the preview shows the inline highlights. The editor owns
+    // The preview shows the inline highlights. The editor owns
     // the preview pane and re-renders it on every keystroke, which drops the
     // marks, so a loop re-places them: when the body or an anchor changed,
     // or when the pane is showing with no marks on it (the author switched
@@ -3618,9 +3615,9 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     let mut upload_error = use_signal(String::new);
     let mut uploading = use_signal(|| false);
 
-    // MAPPS-579: whether the metadata block is expanded.
+    // Whether the metadata block is expanded.
     //
-    // MAPPS-612: this is a REAL state, seeded once from the article the form
+    // This is a REAL state, seeded once from the article the form
     // opened with, not a value derived per render from whether the form is
     // finished. It used to be `incomplete || meta_open()`, and the Title field
     // auto-fills the Slug, so the first character typed into a new article made
@@ -3631,7 +3628,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     // A new article starts open (there is nothing yet to summarise); an
     // existing one starts collapsed.
     let mut meta_open = use_signal(|| meta_must_be_open(&initial.title, &initial.slug));
-    // MAPPS-612: an unfinished form OPENS the panel and never closes it.
+    // An unfinished form OPENS the panel and never closes it.
     // Closing is the button's job alone: anything else can close the panel
     // around the field the author is typing in, which is the bug above.
     // Opening is safe because it never moves focus.
@@ -3640,17 +3637,17 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
             meta_open.set(true);
         }
     });
-    // MAPPS-580: who can be mentioned. MAPPS-592: through the shared hook, so
-    // the editor, the renderer and the ticket description all read one list
-    // from one endpoint. An empty list disables the autocomplete entirely,
-    // which is the right degrade because a handle typed by hand still resolves
-    // at render time.
+    // Who can be mentioned, through the shared hook so the editor, the
+    // renderer and the ticket description all read one list from one
+    // endpoint. An empty list disables the autocomplete entirely, which is
+    // the right degrade because a handle typed by hand still resolves at
+    // render time.
     let mention_people = crate::hooks::use_mention_directory(true);
 
-    // MAPPS-573: Cancel with unsaved work asks first.
+    // Cancel with unsaved work asks first.
     let mut confirming_cancel = use_signal(|| false);
 
-    // MAPPS-573: is anything unsaved? Compares every field to what the form
+    // Is anything unsaved? Compares every field to what the form
     // opened with, the same shape the company form uses, with the two
     // blank-reads-as-default cases (visibility, status) handled so opening a
     // fresh form and leaving is not "unsaved changes".
@@ -3686,17 +3683,17 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
     // typing a new title never clobbers an existing URL slug.
     let mut slug_touched = use_signal(|| is_edit);
     let submit_label = if is_edit { "Save Changes" } else { "Publish" };
-    // MAPPS-423: Cancel returns to what the user was editing. Not browser
+    // Cancel returns to what the user was editing. Not browser
     // history: a deep link or a reload leaves no meaningful previous entry.
     let cancel_route = match &mode {
         ArticleFormMode::Edit { id } => Route::KBArticleDetail { id: id.clone() },
         ArticleFormMode::Create => Route::KBHome {},
     };
-    // MAPPS-357: block create / update while the server is unreachable.
+    // Block create / update while the server is unreachable.
     // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
 
-    // MAPPS-587: take a file from the author's machine and put it in the body.
+    // Take a file from the author's machine and put it in the body.
     //
     // The awkward part is not the upload, it is that the upload route is
     // `POST /kb/articles/{id}/attachments` and a new article has no id. So the
@@ -3732,7 +3729,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     let title_val = title.read().trim().to_string();
                     let slug_val = slug.read().trim().to_string();
                     // The metadata block stays open until both are filled
-                    // (MAPPS-579), so an author who has reached the body has
+                    // are filled, so an author who has reached the body has
                     // normally filled them. Saying which one is missing beats
                     // a 422 from a request they did not know was being made.
                     if title_val.is_empty() || slug_val.is_empty() {
@@ -3838,13 +3835,13 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         }
     };
 
-    // MAPPS-588: paste a screenshot straight into the body.
+    // Paste a screenshot straight into the body.
     //
     // Installed from an effect because the textarea has to exist first, and
     // through an `EventHandler` because the listener behind this runs with no
-    // dioxus scope on the stack (MAPPS-586: a bare closure there killed the
-    // page). Installing is idempotent, so a re-render cannot stack up
-    // listeners and upload the same paste twice.
+    // dioxus scope on the stack (a bare closure there killed the page).
+    // Installing is idempotent, so a re-render cannot stack up listeners and
+    // upload the same paste twice.
     use_effect(move || {
         crate::platform::clipboard::on_paste_image(
             "content",
@@ -3855,13 +3852,13 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         );
     });
 
-    // MAPPS-745: `ack` is true when the author has read the orphan warning
+    // `ack` is true when the author has read the orphan warning
     // and chosen to save anyway; the first call from the form passes false.
     let handle_submit = use_callback(move |ack: bool| {
         error.set(String::new());
 
         // SPEC-12.5.3: one pass over title, body and scope
-        // PMS-518: validate both required fields through the shared FormGuard so
+        // Validate both required fields through the shared FormGuard so
         // a missing Title no longer masks a missing Body; each surfaces in its own
         // inline slot and the first invalid field is focused.
         let mut guard = FormGuard::new();
@@ -3870,10 +3867,10 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         let content_val = content.read().to_string();
         content_error.set(guard.field("content", content_val.trim(), "Body", &[Rule::Required]));
 
-        // MAPPS-515: the company scope. A `client_specific` article with no
-        // company is a guaranteed server 422, so it is blocked here with the
-        // message on the picker; evaluated alongside the fields above so one
-        // failure never masks another (PMS-518).
+        // The company scope. A `client_specific` article with no company is
+        // a guaranteed server 422, so it is blocked here with the message on
+        // the picker; evaluated alongside the fields above so one failure
+        // never masks another.
         let visibility_val = visibility.read().clone();
         match company_scope_error(&visibility_val, &companies.read()) {
             Some(message) => {
@@ -3914,14 +3911,14 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         }
 
         // SPEC-12.11.5: first submit stops on an orphaning edit
-        // MAPPS-745: say what this save will orphan before it does. Not a
+        // Say what this save will orphan before it does. Not a
         // block: orphaning is allowed, the point is that it is visible.
         if !ack {
             match orphan_check(
                 inline_comments.read_unchecked().as_ref(),
                 &saved_content,
                 &content_val,
-                // MAPPS-1241: the directory the article renders mentions with.
+                // The directory the article renders mentions with.
                 &crate::hooks::mention_people(&mention_people),
             ) {
                 OrphanCheck::Clear => {}
@@ -3942,7 +3939,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         // Slug: normalize through `slugify` so the stored value is always
         // URL-safe (lowercase, hyphen-separated, no spaces/`<>`/punctuation),
         // whether it was author-supplied or derived from the title when blank.
-        // `slugify` is idempotent on an already-valid slug (MAPPS-218).
+        // `slugify` is idempotent on an already-valid slug.
         let slug_raw = slug.read().trim().to_string();
         let slug_source = if slug_raw.is_empty() {
             &title_val
@@ -3959,7 +3956,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         let category_opt = picked_uuid(&category_id.read(), "article category");
         let status_val = status.read().clone();
         let tags_vec: Vec<String> = sanitize_tags(&tags.read());
-        // MAPPS-515: the server ignores and clears the scope for any other
+        // The server ignores and clears the scope for any other
         // visibility, so `None` is the honest payload there.
         let company_ids_opt = if visibility_val == "client_specific" {
             Some(company_ids)
@@ -4024,7 +4021,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
             #[cfg(feature = "app")]
             {
                 // SPEC-12.11.2: update when an id exists, create otherwise
-                // MAPPS-587: keyed on `article_id()`, not on the mode. A new
+                // Keyed on `article_id()`, not on the mode. A new
                 // article whose first image upload created it already has a row,
                 // and POSTing again would leave a second, image-less copy behind.
                 let existing = article_id.read().clone();
@@ -4115,7 +4112,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
         });
     });
 
-    // MAPPS-515: company-scope view state. The selection survives a visibility
+    // Company-scope view state. The selection survives a visibility
     // change (so switching back inside one edit restores it); the block itself
     // only renders for `client_specific`, and the note below the Visibility
     // select states what saving under another visibility drops.
@@ -4157,12 +4154,12 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     ErrorBanner { "{error.read()}" }
                 }
 
-                // MAPPS-515: the failed name lookups, at form level.
+                // The failed name lookups, at form level.
                 if !unresolved_note.is_empty() {
                     ErrorBanner { "{unresolved_note}" }
                 }
 
-                // MAPPS-579: the eight metadata controls collapse to a summary
+                // The eight metadata controls collapse to a summary
                 // row once the required ones are filled, so the body gets the
                 // screen instead of starting below the fold. Always expanded
                 // while Title or Slug is still empty, because collapsing a form
@@ -4176,7 +4173,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     let slug_v = slug.read().clone();
                     // Still gates the Hide button: an unfinished form is not
                     // collapsible by hand. It no longer decides `open`, which
-                    // is what MAPPS-612 was.
+                    // is what the panel-open fix was.
                     let incomplete = meta_must_be_open(&title_v, &slug_v);
                     let open = meta_open();
                     // Named apart from the form's own `summary` field, which
@@ -4281,7 +4278,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                                     visibility.set(e.value());
                                 },
                             }
-                            // MAPPS-515: the server clears the stored scope under
+                            // The server clears the stored scope under
                             // any other visibility. Say so, in the author's own
                             // values, instead of letting the save do it silently.
                             if !scope_clear_note.is_empty() {
@@ -4297,7 +4294,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                         }
                     }
 
-                    // MAPPS-515: the company scope. Only a `client_specific`
+                    // The company scope. Only a `client_specific`
                     // article has one, and the server requires it to be non-empty.
                     // SPEC-12.11.8: scope block only for client-specific
                     if show_company_block {
@@ -4341,7 +4338,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                                     // CRM company record; the contact and project
                                     // forms remain the paths that do.
                                     allow_inline_create: false,
-                                    // MAPPS-322: the submit guard's message lands
+                                    // The submit guard's message lands
                                     // here, beside the control that fixes it.
                                     error: company_error.read().clone(),
                                     onselect: move |(id, name): (String, String)| {
@@ -4534,17 +4531,17 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     }
                 }
 
-                // MAPPS-573: both panes stay mounted and the panel carries a
-                // floor height. Two separate bugs shared one cause: the page
-                // jumped because swapping the panes changed the document's
-                // height and the browser clamped `scrollTop`, and unmounting
-                // the textarea threw away the caret and its scroll offset.
+                // Both panes stay mounted and the panel carries a floor
+                // height. Two separate bugs shared one cause: the page jumped
+                // because swapping the panes changed the document's height and
+                // the browser clamped `scrollTop`, and unmounting the textarea
+                // threw away the caret and its scroll offset.
                 //
-                // MAPPS-610: all of that, the Write/Preview/Split switcher and
-                // the scroll link now live in `MarkdownEditor`, so the ticket
-                // description and the note editors get the same control instead
-                // of a copy each. What stays here is what belongs to an article:
-                // how tall this screen's editor is, where an uploaded file goes,
+                // All of that, the Write/Preview/Split switcher and the scroll
+                // link now live in `MarkdownEditor`, so the ticket description
+                // and the note editors get the same control instead of a copy
+                // each. What stays here is what belongs to an article: how
+                // tall this screen's editor is, where an uploaded file goes,
                 // and the counts underneath.
                 crate::components::MarkdownEditor {
                     name: KB_SOURCE_ID.to_string(),
@@ -4552,17 +4549,17 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     placeholder: "## Overview\n\nWrite the article in Markdown…".to_string(),
                     views: true,
                     view_pref_key: "kb_view_mode".to_string(),
-                    // PMS-939: the panel takes its height from the window
-                    // instead of from 18 rows of text. On a tall screen the old
-                    // fixed field left most of the page empty while the author
-                    // read a long article through a small window.
+                    // The panel takes its height from the window instead of
+                    // from 18 rows of text. On a tall screen the old fixed
+                    // field left most of the page empty while the author read
+                    // a long article through a small window.
                     //
-                    // PMS-949: 22rem was the chrome above AND below the panel
-                    // with nothing scrolled away, page header and expanded
-                    // details card included, and it cost the editor 96px on a
-                    // 726px window - roughly a fifth of the writing area, to
-                    // hold space for two things the author has already scrolled
-                    // past by the time they are writing.
+                    // An earlier 22rem subtrahend was the chrome above AND
+                    // below the panel with nothing scrolled away, page header
+                    // and expanded details card included, and it cost the
+                    // editor 96px on a 726px window - roughly a fifth of the
+                    // writing area, to hold space for two things the author
+                    // has already scrolled past by the time they are writing.
                     //
                     // The subtrahend is now what has to stay on screen BESIDE
                     // the panel and cannot scroll away from it, because it is
@@ -4571,7 +4568,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     // Save row and the card's bottom padding below (~6.25rem),
                     // and the page's own `py-6` (3rem). The page header and the
                     // details block are deliberately not counted - scrolling
-                    // them off is what MAPPS-612's collapsible summary row is
+                    // them off is what the collapsible summary row is
                     // for. The floor keeps it honest on a short window.
                     panel_class: "h-[calc(100vh-16rem)] min-h-[26rem]".to_string(),
                     // The floor, for the case where the panel is at its `min-h`.
@@ -4587,18 +4584,18 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     error: content_error.read().clone(),
                     value: content.read().clone(),
                     people: crate::hooks::mention_people(&mention_people),
-                    // MAPPS-587: the KB editor is the one surface with somewhere
-                    // to put a file, until PMS-941 gives tickets one too.
+                    // The KB editor is the one surface with somewhere to put
+                    // a file.
                     on_file: EventHandler::new(move |f: (String, String, Vec<u8>)| upload_image(f)),
                     oninput: move |next: String| {
                         content_error.set(String::new());
                         content.set(next);
                     },
                 }
-                // MAPPS-579: what the author is up against. The body has a
-                // server-side cap, so the character count is the one that can
-                // actually block a save.
-                // MAPPS-587: an upload is the one action here that takes long
+                // What the author is up against. The body has a server-side
+                // cap, so the character count is the one that can actually
+                // block a save.
+                // An upload is the one action here that takes long
                 // enough to doubt and can fail on the server after passing every
                 // check this client can make. Both states are said out loud,
                 // under the field the image is going into.
@@ -4623,7 +4620,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                     }
                 }
 
-                // MAPPS-573: Cancel used to be a plain `Link`, so a click
+                // Cancel used to be a plain `Link`, so a click
                 // discarded a half-written article with no confirmation and no
                 // way back. `use_unsaved_guard` above does not cover it:
                 // `beforeunload` never fires on an in-app route change.
@@ -4634,7 +4631,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                 crate::components::ConfirmDialog {
                     open: confirming_cancel(),
                     title: "Discard your changes?".to_string(),
-                    // MAPPS-587: an upload on a new article creates the article,
+                    // An upload on a new article creates the article,
                     // so from that point discarding deletes something rather
                     // than merely abandoning it. Saying "unsaved" there would be
                     // false, and the author would have no way to know a row and
@@ -4655,14 +4652,14 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                         move |_| {
                             confirming_cancel.set(false);
                             // SPEC-12.5.5, SPEC-12.9.3: delete the auto-created draft; a failure warns
-                            // MAPPS-587: clean up the row the upload created.
+                            // Clean up the row the upload created.
                             // Its attachments go with it (ON DELETE CASCADE).
                             //
                             // It does NOT hold up leaving: the author asked to
                             // discard, and trapping them on the form because a
                             // cleanup DELETE failed would be worse than a stray
                             // draft. But it is not silent either, which is the
-                            // MAPPS-574 rule and it applies here as much as
+                            // project-wide rule and it applies here as much as
                             // anywhere: a failure leaves an article in the KB
                             // that the author never meant to create, so they
                             // are told it is there and what it is called.
@@ -4700,7 +4697,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                 }
 
                 // SPEC-12.11.5: orphan dialog
-                // MAPPS-745: what this save orphans, before it does. Not
+                // What this save orphans, before it does. Not
                 // destructive: the comments stay in the stream, labelled and
                 // quoting what they were attached to; the dialog exists so the
                 // author sees it rather than discovers it.
@@ -4734,7 +4731,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
 
                 // SPEC-12.5.11: the orphan check could not run. Saying so,
                 // rather than saving as if nothing were anchored, keeps the
-                // MAPPS-745 promise that an orphaning edit is never silent.
+                // promise that an orphaning edit is never silent.
                 ConfirmDialog {
                     open: !orphan_check_error.read().is_empty(),
                     title: "Could not check for inline comments".to_string(),
@@ -4752,7 +4749,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                 }
 
                 // SPEC-12.11.9: change note, edit mode only.
-                // MAPPS-739: why. Only on an edit: the creation snapshot has
+                // Why. Only on an edit: the creation snapshot has
                 // no "why" beyond existing, and the server keeps a note only
                 // on the version a save creates.
                 if is_edit {
@@ -4773,7 +4770,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                             let to = cancel_route.clone();
                             move |_| {
                                 // SPEC-12.11.4: cancel confirms when dirty or auto-created
-                                // MAPPS-587: `auto_created()` as well as
+                                // `auto_created()` as well as
                                 // `dirty()`. An upload creates a real article,
                                 // and an author who then edited their way back
                                 // to the starting text is not dirty but does
@@ -4791,7 +4788,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // MAPPS-357: block submit while the server is unreachable.
+                        // Block submit while the server is unreachable.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         "{submit_label}"
@@ -4806,7 +4803,7 @@ fn ArticleForm(props: ArticleFormProps) -> Element {
 // Category create / edit modal
 // ============================================================================
 
-/// Create or edit a KB category (MAPPS-230). Posts to `/kb/categories` (create)
+/// Create or edit a KB category. Posts to `/kb/categories` (create)
 /// or puts to `/kb/categories/{id}` (edit), then calls `on_saved` so the home
 /// grid refetches. Mirrors the article form's slug handling: the slug follows
 /// the name until the author edits it, and is normalized through [`slugify`]
@@ -4876,9 +4873,9 @@ fn CategoryFormModal(props: CategoryFormModalProps) -> Element {
     let mut slug_touched = use_signal(|| is_edit);
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // PMS-518: inline error slot for the required Name, fed by the FormGuard.
+    // Inline error slot for the required Name, fed by the FormGuard.
     let mut name_error = use_signal(String::new);
-    // MAPPS-703: and one for the sort order, the page's only parsed field.
+    // And one for the sort order, the page's only parsed field.
     let mut sort_order_error = use_signal(String::new);
 
     // Parent dropdown: "None" plus every other category. The category being
@@ -4904,7 +4901,7 @@ fn CategoryFormModal(props: CategoryFormModalProps) -> Element {
         "New Category"
     };
     let submit_label = if is_edit { "Save Changes" } else { "Create" };
-    // MAPPS-357: block create / update while the server is unreachable.
+    // Block create / update while the server is unreachable.
     // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
 
@@ -4913,14 +4910,14 @@ fn CategoryFormModal(props: CategoryFormModalProps) -> Element {
         e.prevent_default();
         error.set(String::new());
 
-        // PMS-518: required Name validated through the shared FormGuard (inline
+        // Required Name validated through the shared FormGuard (inline
         // slot + focus), for consistency with the other migrated forms.
         let mut guard = FormGuard::new();
         let name_val = name.read().trim().to_string();
         name_error.set(guard.field("name", &name_val, "Name", &[Rule::Required]));
 
         // SPEC-12.12.1: sort order checked alongside Name
-        // MAPPS-703: evaluated here rather than at the point of use, so a sort
+        // Evaluated here rather than at the point of use, so a sort
         // order that will not parse is reported on its own field alongside a
         // missing Name instead of quietly becoming 0.
         sort_order_error.set(String::new());
@@ -5110,7 +5107,7 @@ fn CategoryFormModal(props: CategoryFormModalProps) -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // MAPPS-357: block submit while the server is unreachable.
+                        // Block submit while the server is unreachable.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         "{submit_label}"
@@ -5125,7 +5122,7 @@ fn CategoryFormModal(props: CategoryFormModalProps) -> Element {
 // Breadcrumb and tree-nav components
 // ============================================================================
 
-/// The trail already walks the category ancestors; MAPPS-740 adds a crumb
+/// The trail already walks the category ancestors; a dedicated crumb
 /// for the article that has none, so "KB > title" says it is uncategorised
 /// rather than looking like a flat KB.
 #[component]
@@ -5170,7 +5167,7 @@ fn KbTreeNav(
         };
     }
     let (roots, uncategorized) = build_kb_tree(&categories, &articles);
-    // MAPPS-423: the nav lists what you can navigate to. An empty category is
+    // The nav lists what you can navigate to. An empty category is
     // an expanded, empty row; hide it here (the KB home grid still shows all).
     let roots = prune_empty_categories(&roots);
     rsx! {
@@ -5236,10 +5233,10 @@ fn KbTreeArticle(article: KbArticle, current_id: String) -> Element {
 
 // ============================================================================
 // Article actions, rating bar, read-mode button (the density toggle moved
-// to /settings/appearance in MAPPS-740)
+// to /settings/appearance)
 // ============================================================================
 
-/// MAPPS-423: the controls that act on the article, as one full-width column.
+/// The controls that act on the article, as one full-width column.
 /// Rendered in the right rail (inside an "Actions" card) and again inside the
 /// header overflow menu, so the same set is reachable when the rail is not.
 #[component]
@@ -5253,13 +5250,13 @@ fn ArticleActions(
 ) -> Element {
     let mut confirming_delete = confirming_delete;
     let mut delete_error = delete_error;
-    // MAPPS-357: block delete while the server is unreachable.
+    // Block delete while the server is unreachable.
     // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
-    // PMS-482: "Open ticket about this article" carries the article id + title
-    // + URL on the query string; the ticket-new form pre-fills its title /
+    // "Open ticket about this article" carries the article id + title + URL
+    // on the query string; the ticket-new form pre-fills its title /
     // description and stamps `source_kb_article_id` on the create body.
-    // MAPPS-632: routed `Link` - a raw `<a href>` to an internal path is inert
+    // Routed `Link` - a raw `<a href>` to an internal path is inert
     // in the desktop webview. The target is a string rather than a typed
     // `Route` because `Route::TicketNew` declares no query segment and its
     // `Display` would drop `?from_kb_*`; `Link` still renders the `href`, so
@@ -5270,7 +5267,7 @@ fn ArticleActions(
         urlencoding_minimal(&article_title),
         urlencoding_minimal(&format!("/kb/articles/{article_id}")),
     );
-    // MAPPS-740: the hierarchy. Edit is the primary act on an article and
+    // The hierarchy. Edit is the primary act on an article and
     // leads; opening a ticket is the ordinary secondary one; Delete comes
     // last as a ghost button in the destructive colour, still behind the
     // ConfirmDialog. Before this Delete was a solid red block above the
@@ -5285,7 +5282,7 @@ fn ArticleActions(
             Link { to: format!("{}?{qs}", Route::TicketNew {}), class: "block",
                 Button { variant: ButtonVariant::Secondary, class: "w-full".to_string(), "Open ticket about this article" }
             }
-            // MAPPS-309: delete affordance. Gated by the `ConfirmDialog`
+            // Delete affordance. Gated by the `ConfirmDialog`
             // rendered at the page root; success navigates back to the KB
             // landing.
             Button {
@@ -5303,7 +5300,7 @@ fn ArticleActions(
     }
 }
 
-/// MAPPS-423: header `...` menu exposing [`ArticleActions`] when the right
+/// Header `...` menu exposing [`ArticleActions`] when the right
 /// rail that normally carries them is not on screen: always while the rail is
 /// collapsed (read mode), and below the `sm` breakpoint regardless.
 #[component]
@@ -5316,7 +5313,7 @@ fn ArticleActionsMenu(
     delete_busy: Signal<bool>,
     right_collapsed: Signal<bool>,
 ) -> Element {
-    // MAPPS-508: shared keyboard contract via use_dropdown_nav in menu
+    // Shared keyboard contract via use_dropdown_nav in menu
     // mode - Escape closes, Up/Down move the internal highlight.
     let mut nav = crate::hooks::dropdown_nav::use_dropdown_nav("kb-article-actions").menu();
     // ArticleActions renders Edit / Open ticket / Delete as three buttons
@@ -5370,7 +5367,7 @@ fn RatingBar(
     let mut counts = counts;
     let mut my_vote = my_vote;
     let mut busy = use_signal(|| false);
-    // MAPPS-357: block voting while the server is unreachable.
+    // Block voting while the server is unreachable.
     // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
     let (h, n) = counts();
@@ -5470,7 +5467,7 @@ fn RatingBar(
 
 /// A vote POST failed: log it against the article and tell the reader the
 /// vote was not recorded, instead of letting the button return to idle as if
-/// it had counted (SPEC-12.1.8, MAPPS-1225).
+/// it had counted (SPEC-12.1.8).
 #[cfg(feature = "app")]
 fn vote_failed(article_id: &str, e: &crate::hooks::fetch::api::ApiError) {
     tracing::error!("kb vote failed for {article_id}: {e}");
@@ -5579,7 +5576,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-703: a blank sort order still saves as 0, a good one parses, and a
+    /// A blank sort order still saves as 0, a good one parses, and a
     /// bad one is a message rather than a silent 0.
     #[test]
     fn sort_order_reports_instead_of_defaulting() {
@@ -5592,7 +5589,7 @@ mod tests {
         assert!(parse_sort_order("2147483648").is_err());
     }
 
-    /// MAPPS-703: blank stays "none", a picked id parses, and anything else
+    /// Blank stays "none", a picked id parses, and anything else
     /// still reads as "none" but has been logged on the way through.
     #[test]
     fn picked_uuid_keeps_blank_as_none() {
@@ -5704,7 +5701,7 @@ mod tests {
 
     #[test]
     fn slugify_normalizes_unsafe_author_input() {
-        // The repro value from MAPPS-218 becomes URL-safe.
+        // A known bad-slug repro value becomes URL-safe.
         assert_eq!(
             slugify("Bad Slug With Spaces!!! <>"),
             "bad-slug-with-spaces"
@@ -5734,7 +5731,7 @@ mod tests {
         assert!(sanitize_tags("").is_empty());
     }
 
-    /// MAPPS-857: `resolve_company_names` used to issue one `GET
+    /// `resolve_company_names` used to issue one `GET
     /// /contacts/companies/{id}` per scoped company (N requests to render N
     /// scope badges). A source scan, not a runtime request count: like the
     /// `archive_scope_tests` module in `pages::contacts`, `use_resource` only
@@ -5771,7 +5768,7 @@ mod tests {
         );
     }
 
-    // MAPPS-515: the company-scope rules.
+    // The company-scope rules.
 
     fn scope(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         pairs
@@ -5873,8 +5870,8 @@ mod tests {
     }
 }
 
-/// MAPPS-573: the three editor and viewer fixes whose whole point is a
-/// lifecycle or a route decision, none of which a rendered snapshot shows.
+/// The three editor and viewer fixes whose whole point is a lifecycle or a
+/// route decision, none of which a rendered snapshot shows.
 ///
 /// Source scans, deliberately. Each of these lives inside a `use_resource` or
 /// an event handler that only runs under the `app` feature and needs a real
@@ -5915,9 +5912,9 @@ mod editor_ux_tests {
     /// thirds and the browser clamped `scrollTop`, which is the jump. A floor
     /// on the panel is what makes the swap height-neutral.
     ///
-    /// MAPPS-610 moved the panes and the switcher into `MarkdownEditor`, so
-    /// what this page still owns is the height it asks that panel for. The
-    /// pane behaviour is pinned in `components::markdown_editor`.
+    /// The panes and the switcher moved into `MarkdownEditor`, so what this
+    /// page still owns is the height it asks that panel for. The pane
+    /// behaviour is pinned in `components::markdown_editor`.
     #[test]
     fn the_body_panel_states_its_own_height() {
         let code = code_only();
@@ -5961,9 +5958,9 @@ mod editor_ux_tests {
         );
         // The clean-form path still leaves at once: a confirmation whose answer
         // is always the same is a click tax, not a safeguard.
-        // MAPPS-587 widened the gate: an upload creates a real article, so a
-        // form that is no longer dirty can still have a row to answer for. What
-        // has to survive is that a form with NEITHER leaves at once, because a
+        // The gate widened: an upload creates a real article, so a form that
+        // is no longer dirty can still have a row to answer for. What has to
+        // survive is that a form with NEITHER leaves at once, because a
         // confirmation whose answer is always the same is a click tax.
         assert!(
             code.contains("if dirty() || auto_created() {"),
@@ -5971,8 +5968,7 @@ mod editor_ux_tests {
         );
     }
 
-    /// MAPPS-587. The save path keys on the article's id, never on the form's
-    /// mode.
+    /// The save path keys on the article's id, never on the form's mode.
     ///
     /// An image upload on a NEW article creates the article, so from then on
     /// the form is editing a real row while its mode still says Create. A save
@@ -5992,10 +5988,10 @@ mod editor_ux_tests {
         );
     }
 
-    /// MAPPS-587. An article that exists only because an upload needed
-    /// somewhere to put a file is litter if the author then discards, so it is
-    /// deleted - and a failure to delete it is said out loud rather than
-    /// swallowed, which is the MAPPS-574 rule.
+    /// An article that exists only because an upload needed somewhere to put
+    /// a file is litter if the author then discards, so it is deleted - and
+    /// a failure to delete it is said out loud rather than swallowed, which
+    /// is the project-wide rule.
     #[test]
     fn discarding_removes_an_article_the_upload_created() {
         let code = code_only();
@@ -6020,7 +6016,7 @@ mod editor_ux_tests {
         );
     }
 
-    /// MAPPS-587. The upload never publishes anything.
+    /// The upload never publishes anything.
     ///
     /// The author has pressed a file picker, not Publish. Creating the article
     /// at whatever status the form currently shows would put an unfinished
@@ -6044,12 +6040,11 @@ mod editor_ux_tests {
         );
     }
 
-    /// MAPPS-588. Paste goes through the platform listener and an
-    /// `EventHandler`, and reuses the same uploader the picker and the drop
-    /// use.
+    /// Paste goes through the platform listener and an `EventHandler`, and
+    /// reuses the same uploader the picker and the drop use.
     ///
     /// The `EventHandler` is the load-bearing half: that listener runs with no
-    /// dioxus scope, and a bare closure there is the MAPPS-586 crash. Reusing
+    /// dioxus scope, and a bare closure there is the earlier crash. Reusing
     /// `upload_image` is the other half, because it carries the type and size
     /// checks, the create-the-article-if-needed step and the error reporting;
     /// a second path would have to grow all of it again.
@@ -6058,7 +6053,7 @@ mod editor_ux_tests {
         let code = code_only();
         assert!(
             code.contains("crate::platform::clipboard::on_paste_image("),
-            "the paste listener lives in the platform layer (MAPPS-504)"
+            "the paste listener lives in the platform layer"
         );
         assert!(
             code.contains("EventHandler::new(move |f: (String, String, Vec<u8>)| {"),
@@ -6066,7 +6061,7 @@ mod editor_ux_tests {
         );
         // One uploader, two ways in from this page: declared once, then
         // reached by the toolbar's picker (through `on_file`) and the paste
-        // handler. MAPPS-610 moved the drop zone into `MarkdownEditor`, where
+        // handler. The drop zone moved into `MarkdownEditor`, where
         // it arrives through that same `on_file`, so a third path that built
         // its own would have to grow the size checks, the create-the-article
         // step and the error reporting all over again.
@@ -6077,13 +6072,13 @@ mod editor_ux_tests {
         );
     }
 
-    /// MAPPS-579 AC1 and AC3. The toolbar wraps at narrow widths rather than
-    /// scrolling actions off the edge, which is the collapse strategy the issue
-    /// asked to be chosen and stated rather than left to overflow.
+    /// AC1 and AC3 of the metadata/editor spec: the toolbar wraps at narrow
+    /// widths rather than scrolling actions off the edge, which is the chosen
+    /// collapse strategy rather than being left to overflow.
     #[test]
     fn the_body_has_a_toolbar_that_wraps_rather_than_scrolling() {
         let code = code_only();
-        // MAPPS-592: the toolbar reaches the body through `MarkdownEditor`,
+        // The toolbar reaches the body through `MarkdownEditor`,
         // which is what the ticket description mounts too.
         assert!(
             code.contains("crate::components::MarkdownEditor {"),
@@ -6127,7 +6122,7 @@ mod editor_ux_tests {
     /// rather than wrapping bare syntax, because a link needs a URL.
     #[test]
     fn the_body_field_takes_the_formatting_shortcuts() {
-        // MAPPS-592: the handler moved into `MarkdownEditor` with the toolbar,
+        // The handler moved into `MarkdownEditor` with the toolbar,
         // so the ticket description gets the same chords rather than a second
         // copy of them.
         const EDITOR: &str = include_str!("../components/markdown_editor.rs");
@@ -6162,7 +6157,7 @@ mod editor_ux_tests {
         );
         assert!(
             code.contains("let open = meta_open();"),
-            "MAPPS-612: the panel's open state is real, not derived from whether \
+            "the panel's open state is real, not derived from whether \
              the form is finished - a derived one collapsed around the focused \
              field on the first character typed"
         );
@@ -6178,7 +6173,7 @@ mod editor_ux_tests {
     }
 
     /// AC7. The KB body renders through `components::Markdown`, which is where
-    /// PMS-348's interactive checkbox path lives. Calling `render_markdown`
+    /// the interactive checkbox path lives. Calling `render_markdown`
     /// with `dangerous_inner_html` directly, which is what it did, means the
     /// `data-ti` indices and the delegated click listener never run and the
     /// checkboxes render permanently disabled.
@@ -6194,7 +6189,7 @@ mod editor_ux_tests {
             "and opt into the interactive checkbox path, gated on reachability because \
              a toggle PUTs the whole article"
         );
-        // MAPPS-579 closed the last one. The editor preview used to call
+        // The last direct render path has been closed. The editor preview used to call
         // `render_markdown` directly, which is how it came to differ from the
         // published article in three ways at once: no resolved @mentions,
         // checkboxes rendered disabled, and a fixed prose density instead of
@@ -6211,7 +6206,7 @@ mod editor_ux_tests {
 }
 
 #[cfg(test)]
-mod mapps612_details_panel_tests {
+mod details_panel_tests {
     use super::meta_must_be_open;
 
     #[test]
@@ -6244,14 +6239,12 @@ mod mapps612_details_panel_tests {
     }
 }
 
-/// MAPPS-740: the page hygiene items.
+/// The page hygiene items.
 #[cfg(test)]
-mod mapps740_page_hygiene_tests {
+mod page_hygiene_tests {
     fn head() -> &'static str {
         let src = include_str!("knowledge_base.rs");
-        &src[..src
-            .find("mod mapps740_page_hygiene_tests")
-            .expect("this module")]
+        &src[..src.find("mod page_hygiene_tests").expect("this module")]
     }
 
     /// Edit leads as the primary action, opening a ticket is a real
@@ -6262,7 +6255,7 @@ mod mapps740_page_hygiene_tests {
         let head = head();
         let actions = &head[head.find("fn ArticleActions(").expect("the card")..];
         let actions = &actions[..actions.find("fn ArticleActionsMenu(").expect("end of card")];
-        // The rendered block, past the PMS-482 comment that names the
+        // The rendered block, past the comment that names the
         // ticket link before the buttons.
         let actions = &actions[actions.find("rsx! {").expect("the rendered block")..];
         let edit = actions.find("\"Edit\"").expect("Edit");
@@ -6328,10 +6321,10 @@ mod mapps740_page_hygiene_tests {
     }
 }
 
-/// MAPPS-739: attribution, version rows, and the restore that shows its
+/// Attribution, version rows, and the restore that shows its
 /// diff first.
 #[cfg(test)]
-mod mapps739_history_tests {
+mod history_tests {
     use super::{attribution_parts, change_kind_label, person_label};
     use chrono::{DateTime, TimeZone, Utc};
 
@@ -6420,7 +6413,7 @@ mod mapps739_history_tests {
     #[test]
     fn restore_shows_its_diff_and_reports_its_failure() {
         let src = include_str!("knowledge_base.rs");
-        let head = &src[..src.find("mod mapps739_history_tests").expect("this module")];
+        let head = &src[..src.find("mod history_tests").expect("this module")];
         let card = &head[head.find("fn VersionHistoryCard(").expect("the card")..];
         let card = &card[..card
             .find("// New / edit article pages")
@@ -6461,14 +6454,14 @@ mod mapps739_history_tests {
     }
 }
 
-/// MAPPS-741: the table of contents and the linked tickets panel.
+/// The table of contents and the linked tickets panel.
 #[cfg(test)]
-mod mapps741_rail_tests {
+mod rail_tests {
     use super::{relation_label, toc_indent_rem, KB_ARTICLE_BODY_ID};
 
     fn head() -> &'static str {
         let src = include_str!("knowledge_base.rs");
-        &src[..src.find("mod mapps741_rail_tests").expect("this module")]
+        &src[..src.find("mod rail_tests").expect("this module")]
     }
 
     #[test]
@@ -6550,15 +6543,13 @@ mod mapps741_rail_tests {
     }
 }
 
-/// MAPPS-745: the editor shows the inline anchors and warns before it
+/// The editor shows the inline anchors and warns before it
 /// orphans one.
 #[cfg(test)]
-mod mapps745_editor_anchor_tests {
+mod editor_anchor_tests {
     fn head() -> &'static str {
         let src = include_str!("knowledge_base.rs");
-        &src[..src
-            .find("mod mapps745_editor_anchor_tests")
-            .expect("this module")]
+        &src[..src.find("mod editor_anchor_tests").expect("this module")]
     }
 
     /// The form submits through the acknowledgement flow: the first call
@@ -6577,7 +6568,7 @@ mod mapps745_editor_anchor_tests {
             head.contains("handle_submit.call(true);"),
             "Save anyway re-enters acknowledged"
         );
-        // MAPPS-1225: the decision moved into `orphan_check`, which also
+        // The decision moved into `orphan_check`, which also
         // reports a check that could not run; the call site is what is pinned.
         let check = head.find("match orphan_check(").expect("the check");
         let armed = head[check..]
@@ -6609,14 +6600,14 @@ mod mapps745_editor_anchor_tests {
     }
 }
 
-/// MAPPS-1225: the nine error-visibility findings from the specification pass.
+/// The nine error-visibility findings from the specification pass.
 ///
 /// The decisions that can be pulled out of a hook are tested directly. The rest
 /// live inside a `use_resource` or an event handler that only runs under the
 /// `app` feature with a real DOM, so, as in `editor_ux_tests`, what is pinned is
 /// the decision as it appears in the source.
 #[cfg(test)]
-mod mapps1225_error_visibility_tests {
+mod error_visibility_tests {
     use super::*;
     use crate::utils::error::FieldError;
 
@@ -6625,7 +6616,7 @@ mod mapps1225_error_visibility_tests {
     fn code() -> String {
         let src = include_str!("knowledge_base.rs");
         let end = src
-            .find("mod mapps1225_error_visibility_tests")
+            .find("mod error_visibility_tests")
             .expect("this module is part of this file");
         src[..end]
             .lines()

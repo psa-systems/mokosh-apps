@@ -119,7 +119,7 @@ replicas:
 
 ```bash
 for i in $(seq 1 20); do
-  curl --silent https://msp.a8n.systems/_mokosh_config.js \
+  curl --silent https://msp.example.com/_mokosh_config.js \
     | grep --only-matching 'build_sha[^,}]*'
 done | sort | uniq -c
 ```

@@ -22,7 +22,7 @@
       ]
     },
     {
-      "description": "mokosh-types is the single-crate shared-DTO dependency pinned by `scripts/check-types-pin.sh`; its bumps are governed by MAPPS-1161's weekly drift guard and must stay reviewable on their own, not folded into the general stream.",
+      "description": "mokosh-types is the single-crate shared-DTO dependency pinned by `scripts/check-types-pin.sh`; its bumps are governed by the weekly drift guard and must stay reviewable on their own, not folded into the general stream.",
       "groupName": "mokosh crates",
       "matchPackageNames": [
         "/^mokosh-/"

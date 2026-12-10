@@ -1,4 +1,4 @@
-//! App-wide server-reachability monitoring (MAPPS-333).
+//! App-wide server-reachability monitoring.
 //!
 //! When mokosh-server is unreachable, the app reflects it as a single
 //! clear app-wide state - the [`crate::components::ServerStatusBanner`] -
@@ -26,7 +26,7 @@
 use dioxus::prelude::*;
 
 /// How often to re-probe `/ready` while the server is marked unreachable.
-/// Assumed 10s per MAPPS-333; revise if it proves too chatty or too slow.
+/// Assumed 10s; revise if it proves too chatty or too slow.
 #[cfg(feature = "app")]
 // SPEC-4.25.5
 const RECOVERY_POLL_SECS: u32 = 10;
@@ -46,7 +46,7 @@ pub fn use_server_reachable() -> bool {
     true
 }
 
-/// MAPPS-428: read the live "a newer SPA build has been deployed, this
+/// Read the live "a newer SPA build has been deployed, this
 /// tab is stale" flag reactively. Same shape as [`use_server_reachable`]
 /// above: [`crate::components::UpdateAvailableBanner`] calls it and
 /// re-renders when [`crate::hooks::update_check::UPDATE_PENDING`] flips.
@@ -64,13 +64,13 @@ pub fn use_update_pending() -> bool {
 }
 
 /// Whether the app may currently send a *mutating* request (create /
-/// update / delete). The inverse of "server down" (MAPPS-351): while
+/// update / delete). The inverse of "server down": while
 /// mokosh-server is unreachable we disable Save/submit at the button so
 /// the user gets immediate, honest "can't save right now" feedback
 /// instead of a write that silently fails and reads as data loss.
 ///
 /// Reading it subscribes the caller, so a disabled Save button re-enables
-/// on its own the instant the MAPPS-333 recovery poll flips the flag back.
+/// on its own the instant the recovery poll flips the flag back.
 /// When the local-first epic lands, the guard flips from "block" to
 /// "enqueue" (see [`crate::hooks::edit_queue`]).
 #[cfg(feature = "app")]
@@ -105,7 +105,7 @@ pub fn use_server_status_monitor() {
             return;
         }
         // SPEC-4.25.5: the wait comes before the first probe.
-        // MAPPS-1239: the first failed probe of an outage is logged with its
+        // The first failed probe of an outage is logged with its
         // cause; the rest would repeat it every poll.
         let mut failure_logged = false;
         loop {
@@ -124,7 +124,7 @@ pub fn use_server_status_monitor() {
             // the server is back.
             // SPEC-4.25.6
             if *crate::hooks::fetch::SERVER_REACHABLE.peek() {
-                // RECONNECT TRANSITION (MAPPS-351). The server just came
+                // RECONNECT TRANSITION. The server just came
                 // back. Pages auto-refetch on their own because their
                 // `use_remote_resource` subscribes to SERVER_REACHABLE.
                 // When the local-first epic lands, drain any edits the
@@ -144,7 +144,7 @@ pub fn use_server_status_monitor() {
 // SPEC-4.25.8
 pub fn use_server_status_monitor() {}
 
-/// MAPPS-1239: the recovery loop's probe failure is logged, once per outage.
+/// The recovery loop's probe failure is logged, once per outage.
 #[cfg(test)]
 mod probe_trace_tests {
     #[test]

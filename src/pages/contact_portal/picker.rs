@@ -1,7 +1,7 @@
-//! MAPPS-572 (mokosh-contact-login prompt 010): magic-link redemption
+//! Magic-link redemption
 //! + multi-Company picker.
 //!
-//! Mounted at `/portal/pick?:token` (MAPPS-560 query-segment shape).
+//! Mounted at `/portal/pick?:token` (query-segment shape).
 //! Public (no `AuthGuard`). On mount POSTs `/contact/auth/login-link/
 //! redeem { token }`; the response is a
 //! [`LoginLinkRedeemOutcomeWire`] that steers the render branch:
@@ -12,7 +12,7 @@
 //! - `auto: Some(resp)` with `mfa_required == true`: render an inline
 //!   TOTP input. Submit reposts `/contact/auth/login-link/redeem` with
 //!   `{ token, mfa_code }` (see [`REDEEM_MFA_ENDPOINT`] const below;
-//!   PMS-918's spec suggests the MFA path reuses the redeem endpoint
+//!   the server spec suggests the MFA path reuses the redeem endpoint
 //!   with a `mfa_code` body field. If the server ships a dedicated
 //!   `/verify-mfa` endpoint instead, flip the const at the top of the
 //!   file; nothing else changes).
@@ -27,7 +27,7 @@
 //!   back to `/portal/login`.
 //!
 //! Both endpoints on 400 (invalid / expired / replayed / revoked)
-//! render the invalid-link branch above. Per PMS-918 the server
+//! render the invalid-link branch above. By design the server
 //! returns a single opaque copy for any of those reasons so the SPA
 //! does not need to distinguish.
 
@@ -39,7 +39,7 @@ use uuid::Uuid;
 use crate::components::{AuthLayout, Button, ButtonVariant, Input};
 use crate::Route;
 
-/// PMS-918 spec: the magic-link redeem path reuses the same
+/// Per the server spec, the magic-link redeem path reuses the same
 /// `/contact/auth/login-link/redeem` endpoint for the MFA step, with
 /// the second post carrying `{ token, mfa_code }`. If the server-side
 /// implementation ships a dedicated verify-mfa endpoint instead, flip
@@ -47,14 +47,14 @@ use crate::Route;
 /// this file changes.
 const REDEEM_MFA_ENDPOINT: &str = "/contact/auth/login-link/redeem";
 
-/// Same rule applies to the select MFA follow-up: PMS-918 documents it
+/// Same rule applies to the select MFA follow-up: the server documents it
 /// as a re-post to `/select` with `{ selection_token, contact_id,
 /// mfa_code }`. If a distinct `select/verify-mfa` shape lands, flip
 /// this const.
 const SELECT_MFA_ENDPOINT: &str = "/contact/auth/login-link/select";
 
 // ============================================================
-// Wire types (must match PMS-918 server DTOs).
+// Wire types (must match the server DTOs).
 // ============================================================
 
 #[derive(Deserialize, Clone, Debug, Default, PartialEq)]
@@ -93,14 +93,14 @@ pub struct ContactSnippetWire {
     /// remembers where to send the visitor.
     #[serde(default)]
     pub portal_slug: String,
-    /// MAPPS-604 (prompt 013): Company UUID this session is scoped to.
-    /// Optional so a pre-PMS-935 server that omits the field still
+    /// Company UUID this session is scoped to.
+    /// Optional so an older server that omits the field still
     /// deserialises; the store is left at `None` and pages fall back
     /// to their previous URL-derived path.
     #[serde(default)]
     pub company_id: Option<Uuid>,
-    /// MAPPS-609: the UUID of the Contact behind this session. Optional
-    /// so a pre-PMS-937 server that omits the field still deserialises;
+    /// The UUID of the Contact behind this session. Optional
+    /// so an older server that omits the field still deserialises;
     /// the store is left at `None` and ticket-detail ownership gates
     /// fall closed.
     #[serde(default)]
@@ -333,7 +333,7 @@ enum PickerState {
 
 #[component]
 pub fn ContactPickerPage(token: String) -> Element {
-    // MAPPS-761: a link that brought this customer here may name the page it
+    // A link that brought this customer here may name the page it
     // really wanted. Captured on arrival, because signing in replaces the URL
     // several times over and the query string does not survive the hops.
     use_hook(super::next_target::remember_from_query);
@@ -576,7 +576,7 @@ pub fn ContactPickerPage(token: String) -> Element {
                 },
                 // SPEC-6.1.14: never render the candidates list; redirect to Company ID entry instead.
                 PickerState::Picker(_cands) => {
-                    // MAPPS-636: the multi-Company picker retires.
+                    // The multi-Company picker retires.
                     // The product intent is one account per portal
                     // (per-Company passwords), so a picker that lets
                     // one email pick a Company to sign in as reads
@@ -598,7 +598,7 @@ pub fn ContactPickerPage(token: String) -> Element {
                             // navigation-flavoured Primary action.
                             // Route the accent recipe through Button so it is
                             // not hand-rolled here; the Link wrapper is what
-                            // BUNYIP-682 and MAPPS-793's own pattern use for a
+                            // The shared routed-button pattern is used for a
                             // routed control that should look like a button.
                             Link {
                                 to: Route::ContactGenericLogin {},
@@ -766,22 +766,22 @@ fn install_session_and_go(nav: &Navigator, resp: &ContactLoginResponseWire) {
         .unwrap_or_default();
     let company_id = resp.contact.as_ref().and_then(|c| c.company_id);
     let contact_id = resp.contact.as_ref().and_then(|c| c.contact_id);
-    // MAPPS-630: cross-plane isolation. Clear any staff bearer +
+    // Cross-plane isolation. Clear any staff bearer +
     // storage before writing the contact session.
     // SPEC-6.4.1: clear any staff session before installing a contact one.
     crate::hooks::fetch::api::on_contact_signin_clear_staff_side();
     crate::hooks::fetch::api::set_contact_access_token(Some(resp.access_token.clone()));
     crate::hooks::fetch::api::set_contact_refresh_token(Some(resp.refresh_token.clone()));
-    // MAPPS-604: stash the session's Company UUID for scoped-URL builders.
+    // Stash the session's Company UUID for scoped-URL builders.
     crate::hooks::fetch::api::set_contact_company_id(company_id);
-    // MAPPS-609: stash the session's Contact UUID so ownership gates
+    // Stash the session's Contact UUID so ownership gates
     // (e.g. the ticket-detail Edit button) know who this contact is.
     crate::hooks::fetch::api::set_contact_id(contact_id);
     if !slug.is_empty() {
         crate::hooks::fetch::api::set_contact_last_slug(&slug);
     }
     crate::hooks::capabilities::set_contact_capabilities(Some(caps));
-    // MAPPS-761: the page the link that brought them named, else the
+    // The page the link that brought them named, else the
     // dashboard, which is where this always went.
     // SPEC-6.4.10: always navigate through the sanitized next-target.
     nav.replace(super::next_target::landing());

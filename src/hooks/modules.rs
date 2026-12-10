@@ -1,13 +1,13 @@
-//! Which gated modules are on for the active tenant (MAPPS-748).
+//! Which gated modules are on for the active tenant.
 //!
 //! The server gates ten route groups per tenant through `module_config`
-//! (`RequireModuleEnabled`, PMS-116 / PMS-943): a module that is off
+//! (`RequireModuleEnabled`): a module that is off
 //! answers 404 exactly like a route that does not exist. The nav and the
 //! pages need the same answer so a switched-off feature is not listed, and
 //! they need it once per tenant rather than once per nav item, so the flags
 //! live in one `GlobalSignal` read from `GET /settings/modules` (any staff
 //! role may read it; only an admin may write) and refreshed on an org
-//! switch and after a toggle on the Modules page (MAPPS-747).
+//! switch and after a toggle on the Modules page.
 //!
 //! A module with no row reads as off, the server's own rule
 //! (`SettingsService::is_module_enabled` COALESCEs a missing row to false).
@@ -128,7 +128,7 @@ pub fn refresh_module_flags() {
 
 /// The cached flags for the active tenant, or `None` while they are unknown.
 ///
-/// MAPPS-1127: the read half of [`use_module_flags`] without its effect, so a
+/// The read half of [`use_module_flags`] without its effect, so a
 /// `use_resource` / `use_effect` closure can depend on the flags. Calling the
 /// hook in there registered its effect from outside render, into whatever
 /// slot came next in the component's hook list, and the next render that
@@ -184,7 +184,7 @@ pub fn use_module_enabled(name: &str) -> bool {
     use_module_flags().is_some_and(|f| f.enabled.iter().any(|m| m == name))
 }
 
-/// MAPPS-1239: the table's doc names the test that really pins it.
+/// The table's doc names the test that really pins it.
 #[cfg(test)]
 mod doc_tests {
     #[test]
@@ -219,7 +219,7 @@ mod tests {
     }
 
     /// A failed load leaves the cache unset instead of writing an empty
-    /// `ModuleFlags` (MAPPS-1008): a transient outage must not read as
+    /// `ModuleFlags`: a transient outage must not read as
     /// "every module off" forever, it must retry on the next mount or
     /// generation bump.
     #[cfg(feature = "app")]

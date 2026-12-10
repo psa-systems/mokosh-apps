@@ -1,4 +1,4 @@
-//! PMS-730: sending a client a request-form link, and seeing what became of
+//! Sending a client a request-form link, and seeing what became of
 //! the ones already sent.
 //!
 //! Lives on the company detail page, because the workflow is "I am looking at
@@ -12,7 +12,7 @@
 //! placing it costs the detail page one line and it can refresh itself after
 //! a send.
 //!
-//! MAPPS-424: the same send lives on the builder too, reached the other way
+//! The same send lives on the builder too, reached the other way
 //! round ("I have just defined this form, send it to someone"). That entry
 //! point picks the company first and then hands off to the modal below with
 //! the form already chosen, so both routes issue the link through one
@@ -46,10 +46,10 @@ struct PickerContact {
 
 // SPEC-9.1.24: per-company table of sent links with a send action
 // disabled while the session cannot mutate.
-/// Shown when the send-link modal's form list did not load (MAPPS-1250).
+/// Shown when the send-link modal's form list did not load.
 const PICKER_FORMS_FAILED: &str =
     "The request forms could not be loaded. Close this and try again.";
-/// Shown when the send-link modal's contact list did not load (MAPPS-1250).
+/// Shown when the send-link modal's contact list did not load.
 const PICKER_CONTACTS_FAILED: &str =
     "This company's contacts could not be loaded. Type an address below, or close this and try again.";
 
@@ -82,7 +82,7 @@ pub fn CompanyRequestFormsCard(company_id: String, company_name: String) -> Elem
     };
     let can_mutate = crate::hooks::use_can_mutate();
     let now = Utc::now();
-    // MAPPS-859: resolve once for the whole row list, not once per
+    // Resolve once for the whole row list, not once per
     // "Expires" cell.
     let tz = crate::utils::datetime::user_timezone();
 
@@ -147,7 +147,7 @@ pub fn CompanyRequestFormsCard(company_id: String, company_name: String) -> Elem
                                             TableCell {
                                                 Badge { variant, "{status.label()}" }
                                                 // SPEC-9.47.4
-                                                // MAPPS-934: a link issued for
+                                                // A link issued for
                                                 // several people says how far it
                                                 // has got; a one-person link has
                                                 // nothing to count.
@@ -181,14 +181,14 @@ pub fn CompanyRequestFormsCard(company_id: String, company_name: String) -> Elem
     }
 }
 
-/// MAPPS-934: the most people one link may cover, matching the server's own
-/// cap (PMS-737). Refused here so the agent hears it from the field rather
+/// The most people one link may cover, matching the server's own
+/// cap. Refused here so the agent hears it from the field rather
 /// than from a round trip.
 // SPEC-9.48.7, SPEC-9.48.8
 // SPEC-9.3.6: the client-side cap, checked again at request build time below.
 const MAX_PEOPLE: i32 = 50;
 
-/// PMS-764: how many of the tenant's most recent links the builder shows.
+/// How many of the tenant's most recent links the builder shows.
 ///
 /// Enough to answer "did that go out, and has anyone replied" at a glance,
 /// short enough that the panel stays a panel rather than becoming a second
@@ -211,7 +211,7 @@ fn recent_visible(rows: Vec<RequestLink>, cap: usize) -> (Vec<RequestLink>, usiz
     (rows, hidden)
 }
 
-/// PMS-764: what became of the forms this tenant has sent, on the page they
+/// What became of the forms this tenant has sent, on the page they
 /// were sent from.
 ///
 /// Until this existed, a sent link appeared in exactly one place, the company
@@ -244,14 +244,14 @@ pub fn SentRequestLinksPanel(reload: ReadSignal<u32>) -> Element {
 
     let snap = links.read_unchecked();
     let now = Utc::now();
-    // MAPPS-859: resolve once for the whole row list, not once per
+    // Resolve once for the whole row list, not once per
     // "Expires" cell.
     let tz = crate::utils::datetime::user_timezone();
 
     rsx! {
         Card {
             title: "Recently sent".to_string(),
-            // PMS-765: the card's own subtitle, in the header above the rule.
+            // The card's own subtitle, in the header above the rule.
             // As the first child of the body it had no space above it (a
             // `padding: false` card gives its body none) and a table header row
             // directly below, so it read as a band of small grey text wedged
@@ -341,12 +341,12 @@ pub fn SentRequestLinksPanel(reload: ReadSignal<u32>) -> Element {
     }
 }
 
-/// PMS-747: where "Add one" goes when a client has no emailable contact.
+/// Where "Add one" goes when a client has no emailable contact.
 ///
 /// `/contacts/new` reads its prefill from the query string rather than from a
 /// typed route param (`contacts.rs::read_company_prefill_from_url`), so the
 /// pair of keys below is the contract: the new contact lands on this client and
-/// its breadcrumb leads back to the company. MAPPS-696: routed through `Link`,
+/// its breadcrumb leads back to the company. Routed through `Link`,
 /// because a raw anchor to an in-app path is inert in the desktop webview.
 // SPEC-9.48.5
 fn add_contact_href(company_id: &str, company_name: &str) -> String {
@@ -357,7 +357,7 @@ fn add_contact_href(company_id: &str, company_name: &str) -> String {
     )
 }
 
-/// MAPPS-424: the builder reaches this after choosing a company, with the
+/// The builder reaches this after choosing a company, with the
 /// definition already known, so `preselected_form_id` seeds the Form select.
 /// It stays editable: preselecting is a convenience, not a lock, and an agent
 /// who opened the wrong row should not have to start over.
@@ -371,7 +371,7 @@ pub(crate) fn SendRequestLinkModal(
 ) -> Element {
     // SPEC-9.48.1
     let form_id = use_signal(|| preselected_form_id.clone().unwrap_or_default());
-    // MAPPS-934: how many people this one request covers (PMS-737). One is the
+    // How many people this one request covers. One is the
     // default and is the link that has always existed; more than one files a
     // parent ticket with a child per person, and the client fills the form
     // once per person from the same link.
@@ -420,7 +420,7 @@ pub(crate) fn SendRequestLinkModal(
         _ => Vec::new(),
     };
     let no_forms = matches!(&*forms.read_unchecked(), Some(Some(list)) if list.is_empty());
-    // MAPPS-1250: a failed load is said in the modal; it used to leave an
+    // A failed load is said in the modal; it used to leave an
     // empty picker indistinguishable from a tenant with no forms.
     let forms_failed = matches!(&*forms.read_unchecked(), Some(None));
 
@@ -429,7 +429,7 @@ pub(crate) fn SendRequestLinkModal(
         let id = contacts_company.clone();
         async move {
             let _token = crate::hooks::fetch::api::current_access_token()?;
-            // MAPPS-528: every contact of the company, paged. A plain `Select`
+            // Every contact of the company, paged. A plain `Select`
             // is right per docs/form-conventions.md, but the old single
             // `per_page=200` ask was clamped to 100 by the server, which hid
             // the rest of a large company's contacts from the picker. This
@@ -481,7 +481,7 @@ pub(crate) fn SendRequestLinkModal(
         })
         .collect();
 
-    // PMS-747: a client with no emailable contact used to get a Select holding
+    // A client with no emailable contact used to get a Select holding
     // nothing but its placeholder, under help text that said only which
     // contacts are listed. True, and useless: it never said there were none,
     // and it read as "this needs a contact I have no way to create". The
@@ -489,7 +489,7 @@ pub(crate) fn SendRequestLinkModal(
     // list is just a list that has not arrived.
     let contacts_loaded = matches!(&*contacts.read_unchecked(), Some(Some(_)));
     let no_contacts = contacts_loaded && contact_options.is_empty();
-    // MAPPS-1250: likewise for the contacts, which the "no contacts" hint
+    // Likewise for the contacts, which the "no contacts" hint
     // above only covers after a successful load.
     let contacts_failed = matches!(&*contacts.read_unchecked(), Some(None));
     let add_contact_href = add_contact_href(&company_id, &company_name);
@@ -518,7 +518,7 @@ pub(crate) fn SendRequestLinkModal(
             form_error.set("Choose a form to send.".to_string());
             failed = true;
         }
-        // MAPPS-934: refused here for the same reason the server refuses it,
+        // Refused here for the same reason the server refuses it,
         // so the agent is not told by a round trip that "5000" is not a batch.
         let people_count = people.read().trim().parse::<i32>().ok();
         match people_count {
@@ -565,7 +565,7 @@ pub(crate) fn SendRequestLinkModal(
                 .await
                 {
                     Ok(link) => {
-                        // MAPPS-934: a multi-person request names the parent
+                        // A multi-person request names the parent
                         // ticket it will file under, because that is where the
                         // MSP works it.
                         // SPEC-9.48.10
@@ -608,7 +608,7 @@ pub(crate) fn SendRequestLinkModal(
 
     let can_mutate = crate::hooks::use_can_mutate();
 
-    // MAPPS-482: what this form already knows about the message. The token,
+    // What this form already knows about the message. The token,
     // its link and the tenant's own identity only exist at send time, so they
     // come back in `unresolved` and the modal shows them as filled in when
     // sent rather than pretending to a value it does not have.
@@ -720,7 +720,7 @@ pub(crate) fn SendRequestLinkModal(
                     name: "contact_id",
                     label: "Contact",
                     options: contact_options,
-                    // PMS-747: the placeholder says what choosing it DOES. As
+                    // The placeholder says what choosing it DOES. As
                     // "Someone else" it was the only entry a client with no
                     // contacts ever showed, and it explained nothing about the
                     // address field below it.
@@ -744,7 +744,7 @@ pub(crate) fn SendRequestLinkModal(
                     },
                 }
 
-                // PMS-747: named as a fact about this client, with the route to
+                // Named as a fact about this client, with the route to
                 // fix it, rather than left as an empty dropdown to interpret.
                 // Not an error: the send works fine on a typed address alone.
                 // SPEC-9.48.5
@@ -806,7 +806,7 @@ pub(crate) fn SendRequestLinkModal(
     }
 }
 
-/// MAPPS-424: sending started from the builder instead of from a company.
+/// Sending started from the builder instead of from a company.
 ///
 /// The builder knows the form but not the client, which is the mirror image of
 /// the company card, so this asks for the company and then hands off to
@@ -928,7 +928,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-934: a link issued for several people reads as its own state
+    /// A link issued for several people reads as its own state
     /// while the client is part way through, and says how far it has got.
     #[test]
     fn a_multi_person_link_shows_its_progress() {
@@ -964,7 +964,7 @@ mod tests {
     fn the_people_count_is_bounded_and_sent() {
         let src = include_str!("request_links.rs");
         let code = &src[..src.find("mod tests").expect("this module")];
-        assert_eq!(MAX_PEOPLE, 50, "the server's cap (PMS-737)");
+        assert_eq!(MAX_PEOPLE, 50, "the server's cap");
         assert!(code.contains("(1..=MAX_PEOPLE).contains(&n)"));
         assert!(code.contains("people: people_count,"));
         assert!(
@@ -974,7 +974,7 @@ mod tests {
         assert!(code.contains("name: \"people\","), "the modal asks for it");
     }
 
-    /// PMS-747: the prefill keys are what makes "Add one" land on THIS client
+    /// The prefill keys are what makes "Add one" land on THIS client
     /// rather than on a blank contact form, so they are asserted rather than
     /// left to drift against `contacts.rs`.
     #[test]
@@ -987,7 +987,7 @@ mod tests {
         );
     }
 
-    /// PMS-764: the panel shows the newest few and says how many it is not
+    /// The panel shows the newest few and says how many it is not
     /// showing. A truncated list that keeps quiet about it reads as "this is
     /// everything", which is exactly the wrong impression for a page whose
     /// whole job is telling you what has been sent.
@@ -1052,7 +1052,7 @@ mod tests {
     }
 }
 
-/// MAPPS-1250: a failed picker load is said in the modal.
+/// A failed picker load is said in the modal.
 #[cfg(test)]
 mod picker_failure_tests {
     #[test]

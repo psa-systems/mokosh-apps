@@ -1,6 +1,6 @@
 //! Calendar / Scheduling Module
 //!
-//! Client-side DTOs for the calendar + dispatch surfaces (PMS-58).
+//! Client-side DTOs for the calendar + dispatch surfaces.
 //! Mirrors the wire shapes mokosh-server emits from
 //! `src/modules/calendar/{models.rs,routes.rs}`:
 //!

@@ -2,7 +2,7 @@
 //!
 //! Mirror of [`crate::components::AssetPicker`] / [`crate::components::ContactPicker`]:
 //! hits `GET /auth/users?q=...&per_page=20` once the query has been still
-//! for 300 ms (MAPPS-855), renders
+//! for 300 ms (debounced), renders
 //! the matches in a click-to-select dropdown, and reports the selected
 //! user's UUID + display name back through callbacks.
 //!
@@ -22,7 +22,7 @@ use crate::utils::url::urlencoding_minimal;
 // SPEC-5.74.3: response row shape; absent fields default to empty
 /// One row of `GET /auth/users`, mokosh-server's `UserResponse`.
 ///
-/// MAPPS-1247: no `#[serde(default)]`. The server serialises all four name
+/// No `#[serde(default)]`. The server serialises all four name
 /// and email fields as plain (non-optional) strings, so a body missing one
 /// is a broken response; it now fails to decode and the search shows its
 /// failure banner, instead of becoming a row with an empty name.
@@ -39,7 +39,7 @@ impl PickerUser {
     // SPEC-5.74.4: display name rule
     /// The name to show: the full name, else first and last, else the email.
     /// A user with none of those shows [`UNNAMED_USER`] and is logged once
-    /// with its id (MAPPS-1247), rather than rendering a blank row and chip.
+    /// with its id, rather than rendering a blank row and chip.
     fn display_name(&self) -> String {
         let name = self.full_name.trim();
         if !name.is_empty() {
@@ -60,7 +60,7 @@ impl PickerUser {
     }
 }
 
-/// Shown for a user with no name and no email (MAPPS-1247).
+/// Shown for a user with no name and no email.
 const UNNAMED_USER: &str = "Unnamed user";
 
 #[derive(Clone, Debug, Deserialize)]
@@ -297,10 +297,9 @@ pub fn UserPicker(props: UserPickerProps) -> Element {
     }
 }
 
-/// MAPPS-1247: no blank names, and no silent defaults on the server's
-/// required fields.
+/// No blank names, and no silent defaults on the server's required fields.
 #[cfg(test)]
-mod mapps_1247_tests {
+mod picker_user_decode_tests {
     use super::{PickerUser, UNNAMED_USER};
 
     fn user(full: &str, first: &str, last: &str, email: &str) -> PickerUser {

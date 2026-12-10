@@ -1,4 +1,4 @@
-//! MAPPS-1036 / MAPPS-1037 / MAPPS-1039: one shared helper for every
+//! One shared helper for every
 //! "placeholder shown instead of a resolved reference" substitution. A
 //! placeholder that leaves no trace is masking (see `docs/form-conventions.md`'s
 //! `subtitle_title` paragraph); this makes
@@ -14,7 +14,7 @@ use std::collections::HashSet;
 
 thread_local! {
     static LOGGED: RefCell<HashSet<(String, Option<uuid::Uuid>)>> = RefCell::new(HashSet::new());
-    /// MAPPS-1063 non-person variant: dedup set for references keyed by a
+    /// Non-person variant: dedup set for references keyed by a
     /// string identifier (e.g. a dashboard widget_key) rather than a Uuid.
     /// Separate from `LOGGED` so neither call site can starve the other's
     /// dedup budget.
@@ -59,7 +59,7 @@ pub fn unresolved(surface: &str, kind: &str, id: Option<uuid::Uuid>, shown: &str
     }
 }
 
-/// MAPPS-1063: the same contract as [`unresolved`] but keyed on a string
+/// The same contract as [`unresolved`] but keyed on a string
 /// identifier instead of a `Uuid`. For references the server tracks by
 /// name (a dashboard widget_key, a feature flag, etc.) rather than by id.
 /// Dedup is per `(surface, key)` for a page load.
@@ -79,7 +79,7 @@ pub fn unresolved_by_key(surface: &str, kind: &str, key: &str, shown: &str) -> S
     format!("Unresolved {kind} {key}")
 }
 
-/// A history/audit actor resolved to one of three states (MAPPS-1037),
+/// A history/audit actor resolved to one of three states,
 /// replacing the `== "-"` display-string comparisons every call site used
 /// to need: a caller matches on the enum instead of a sentinel string.
 #[derive(Clone, Debug, PartialEq)]
@@ -141,7 +141,7 @@ pub fn resolve_person(
     };
     // SPEC-4.84.3
     if let Some((viewer_id, viewer_name)) = viewer {
-        // MAPPS-1242: trimmed, as the server-name branch above is.
+        // Trimmed, as the server-name branch above is.
         let viewer_name = viewer_name.trim();
         if *uid == viewer_id && !viewer_name.is_empty() {
             return PersonRef::Named(viewer_name.to_string());
@@ -163,7 +163,7 @@ pub fn resolve_person(
     }
 }
 
-/// A company reference resolved to one of three states (MAPPS-1038), the
+/// A company reference resolved to one of three states, the
 /// company-shaped sibling of [`PersonRef`].
 ///
 /// The three states are not interchangeable and the old code could not tell
@@ -188,7 +188,7 @@ impl CompanyRef {
     /// The text to render. `not_set` is the caller's existing "no company"
     /// wording, which differs per screen ("-" on the asset screens, "No
     /// company" on the projects list) and is deliberately NOT unified here:
-    /// changing visible copy is not what MAPPS-1038 is for.
+    /// changing visible copy is not what this type is for.
     // SPEC-4.85.5
     pub fn text<'a>(&'a self, not_set: &'a str) -> &'a str {
         match self {
@@ -207,11 +207,11 @@ impl CompanyRef {
 }
 
 /// Resolve a company reference from the name the response carried and the id
-/// beside it (MAPPS-1038).
+/// beside it.
 ///
 /// There is no roster fallback on purpose, which is the whole point of the
-/// ticket: the server resolves the name in the same query that returns the row
-/// (PMS-335 / PMS-336), so a client-side join against a separately fetched
+/// ticket: the server resolves the name in the same query that returns the row,
+/// so a client-side join against a separately fetched
 /// company list is redundant work that also masks the server field going
 /// missing. A `Some` id with no name is therefore terminal: it logs and
 /// tooltips through [`unresolved`] rather than being quietly papered over.
@@ -243,7 +243,7 @@ pub fn resolve_company(
 mod tests {
     use super::*;
 
-    /// MAPPS-1242: the viewer branch trims like the server-name branch.
+    /// The viewer branch trims like the server-name branch.
     #[test]
     fn the_viewer_name_is_trimmed() {
         let me = uuid::Uuid::from_u128(7);

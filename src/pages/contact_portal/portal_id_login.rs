@@ -1,4 +1,4 @@
-//! MAPPS-589 (mokosh-contact-login prompt 011): Portal-ID-scoped
+//! Portal-ID-scoped
 //! contact login page.
 //!
 //! Mounted at `/portal/{portal_id}/login` via the `ContactHandleLogin`
@@ -24,7 +24,7 @@ use crate::Route;
 
 /// Login request body. Company ID is parsed to `i64` at submit time so
 /// the server's `ContactLoginRequest` receives the numeric shape the
-/// PMS-928 DTO defines (see prompt 011 §Login endpoint change).
+/// login DTO defines.
 #[derive(Serialize)]
 struct LoginBody {
     portal_id: i64,
@@ -57,20 +57,20 @@ struct ContactSnippet {
     /// `portal_slug` column removal in a follow-up ticket.
     #[serde(default)]
     portal_slug: String,
-    /// Company ID of the Company this session is for. Present once
-    /// PMS-928 ships; the client stores it in localStorage so a
+    /// Company ID of the Company this session is for. Present on newer
+    /// servers; the client stores it in localStorage so a
     /// subsequent cold-load reaches `/portal/{portal_id}/login`
     /// directly instead of the slug-based bounce.
     #[serde(default)]
     portal_id: Option<i64>,
-    /// MAPPS-604 (prompt 013): Company UUID this session is scoped to.
-    /// Optional so a pre-PMS-935 server that omits the field still
+    /// Company UUID this session is scoped to.
+    /// Optional so an older server that omits the field still
     /// deserialises; the store is left at `None` and pages fall back
     /// to their previous URL-derived path.
     #[serde(default)]
     company_id: Option<uuid::Uuid>,
-    /// MAPPS-609: the UUID of the Contact behind this session. Optional
-    /// so a pre-PMS-937 server that omits the field still deserialises;
+    /// The UUID of the Contact behind this session. Optional
+    /// so an older server that omits the field still deserialises;
     /// the store is left at `None` and ticket-detail ownership gates
     /// fall closed.
     #[serde(default)]
@@ -78,15 +78,15 @@ struct ContactSnippet {
 }
 
 /// Public host hint served at
-/// `GET /contact/portal/{portal_id}/host` (PMS-928 parallel to the
+/// `GET /contact/portal/{portal_id}/host` (parallel to the
 /// existing slug endpoint). Not authenticated; used to paint the
-/// branding block and the MAPPS-559 "portal not available" splash
+/// branding block and the "portal not available" splash
 /// when the owning tenant is not active.
 #[derive(Deserialize, Clone, Debug)]
 struct HostHint {
     #[serde(default)]
     company_name: String,
-    // MAPPS-616 dropped the "at {tenant_display_name}" heading suffix
+    // The page dropped the "at {tenant_display_name}" heading suffix
     // but the server still ships the field. Keep it accepted (and
     // ignored) on the wire so a serde deserialise doesn't reject a
     // future payload that starts sending it again.
@@ -95,12 +95,12 @@ struct HostHint {
     _tenant_display_name: String,
     #[serde(default)]
     tenant_status: String,
-    /// MAPPS-621 (mokosh-branding prompt 005): merged brand painted
+    /// Merged brand painted
     /// on the login page before the visitor signs in. Optional so a
-    /// legacy `/host` response (pre-MAPPS-617) deserializes cleanly.
+    /// legacy `/host` response without it deserializes cleanly.
     #[serde(default)]
     effective_branding: crate::hooks::branding::EffectiveBranding,
-    // PMS-1343: `portal_slug` used to be read here, by MAPPS-806, purely to
+    // `portal_slug` used to be read here, purely to
     // key the self-service reset route. That route is gone with the
     // self-service reset, so the field is not deserialized any more; the
     // server still sends it and `#[serde(deny_unknown_fields)]` is not in use,
@@ -109,7 +109,7 @@ struct HostHint {
 
 #[component]
 pub fn ContactLoginByPortalIdPage(portal_id: String) -> Element {
-    // MAPPS-761: a link that brought this customer here may name the page it
+    // A link that brought this customer here may name the page it
     // really wanted. Captured on arrival, because signing in replaces the URL
     // several times over and the query string does not survive the hops.
     use_hook(super::next_target::remember_from_query);
@@ -144,7 +144,7 @@ pub fn ContactLoginByPortalIdPage(portal_id: String) -> Element {
     });
 
     let host_snap = host_resource.read_unchecked();
-    // MAPPS-621: publish the merged brand into the global signal so
+    // Publish the merged brand into the global signal so
     // `AuthLayout` paints the logo + wordmark + support block BEFORE
     // the visitor signs in. Runs on every render, but the signal
     // dedupes writes so this stays cheap.
@@ -165,20 +165,20 @@ pub fn ContactLoginByPortalIdPage(portal_id: String) -> Element {
         .map(|h| h.tenant_status.trim().to_ascii_lowercase())
         .unwrap_or_default();
     let host_loaded = host.is_some();
-    // MAPPS-559 shape (mirrored from prompt 005): hide the form when
+    // Hide the form when
     // the owning tenant is not active. A missing host hint falls
     // through to the form so a bad Company ID still lets the visitor
     // see a coherent page (submit will 401 or fail closed).
     // SPEC-6.1.12: replace the form with the unavailable-portal notice when not active.
     let tenant_inactive = host_loaded && tenant_status != "active";
 
-    // MAPPS-616 (prompt 014 followup): heading drops the "at
-    // {tenant_display_name}" suffix from prompt 011. Every mokosh
+    // Heading drops the "at
+    // {tenant_display_name}" suffix. Every mokosh
     // instance ships with a seeded tenant literally named "Default";
     // contacts of that instance saw "Sign in to Test at Default"
     // which reads as broken.
     //
-    // MAPPS-635 D2: prefer the brand's `display_name` over the raw
+    // Prefer the brand's `display_name` over the raw
     // CRM `company_name`. The wordmark above the card already reads
     // the brand display name; painting a different label into the
     // heading (the CRM record's internal name, often the shorthand
@@ -351,8 +351,8 @@ pub fn ContactLoginByPortalIdPage(portal_id: String) -> Element {
                             class: "w-full".to_string(),
                             "Sign in"
                         }
-                        // PMS-1343: the MSP owns the reset. This was a link to
-                        // a self-service reset page, added by MAPPS-806
+                        // The MSP owns the reset. This was a link to
+                        // a self-service reset page, added
                         // because this page is where every emailed link lands
                         // and a customer who forgot their password had no
                         // route at all. The route it pointed at is gone, so
@@ -362,12 +362,12 @@ pub fn ContactLoginByPortalIdPage(portal_id: String) -> Element {
                             {super::PORTAL_FORGOT_PASSWORD_GUIDANCE}
                         }
                     }
-                    // MAPPS-615 (prompt 014): step 1 no longer carries
+                    // Step 1 no longer carries
                     // the magic-link fallback (it's Portal-ID-only now),
                     // so this link now hops DIRECTLY to the finder
                     // instead of routing through step 1. Carries an
                     // empty email so the finder shows an empty input.
-                    // MAPPS-766: an offer, not a footnote. The customer who
+                    // An offer, not a footnote. The customer who
                     // needs this is stuck on a form they cannot fill, and was
                     // previously given a text link at the bottom of it.
                     div { class: "pt-4 mt-2 border-t border-line space-y-2 text-center",
@@ -381,7 +381,7 @@ pub fn ContactLoginByPortalIdPage(portal_id: String) -> Element {
                 }
             }
             // SPEC-6.4.11: no link to the staff sign-in page.
-            // MAPPS-806: no "MSP staff sign in instead" here. Only customers
+            // No "MSP staff sign in instead" here. Only customers
             // are sent to this page, by invoice, quote and sign-in emails, and
             // a customer who clicked it landed on a staff sign-in they cannot
             // use. The staff login keeps its link the other way, because a
@@ -408,19 +408,19 @@ fn install_session(nav: &dioxus::router::Navigator, resp: LoginResp, portal_id_s
     let response_portal_id = resp.contact.as_ref().and_then(|c| c.portal_id);
     let response_company_id = resp.contact.as_ref().and_then(|c| c.company_id);
     let response_contact_id = resp.contact.as_ref().and_then(|c| c.contact_id);
-    // MAPPS-630: cross-plane isolation. Clear any staff bearer +
+    // Cross-plane isolation. Clear any staff bearer +
     // storage before writing the contact session.
     // SPEC-6.4.1: clear any staff session before installing a contact one.
     crate::hooks::fetch::api::on_contact_signin_clear_staff_side();
     crate::hooks::fetch::api::set_contact_access_token(Some(resp.access_token));
     crate::hooks::fetch::api::set_contact_refresh_token(Some(resp.refresh_token));
-    // MAPPS-604: stash the session's Company UUID for scoped-URL builders.
+    // Stash the session's Company UUID for scoped-URL builders.
     crate::hooks::fetch::api::set_contact_company_id(response_company_id);
-    // MAPPS-609: stash the session's Contact UUID so ownership gates
+    // Stash the session's Contact UUID so ownership gates
     // (e.g. the ticket-detail Edit button) know who this contact is.
     crate::hooks::fetch::api::set_contact_id(response_contact_id);
-    // Prefer the server-supplied portal_id (source of truth once PMS-928
-    // ships); fall back to the URL handle so a pre-PMS-928 response still
+    // Prefer the server-supplied portal_id (the source of truth when
+    // present); fall back to the URL handle so an older response still
     // writes the key.
     let portal_id_to_store = response_portal_id
         .map(|n| n.to_string())
@@ -433,13 +433,13 @@ fn install_session(nav: &dioxus::router::Navigator, resp: LoginResp, portal_id_s
         crate::hooks::fetch::api::set_contact_last_slug(&slug);
     }
     crate::hooks::capabilities::set_contact_capabilities(Some(caps));
-    // MAPPS-761: the page the link that brought them named, else the
+    // The page the link that brought them named, else the
     // dashboard, which is where this always went.
     // SPEC-6.4.10: always navigate through the sanitized next-target.
     nav.replace(super::next_target::landing());
 }
 
-/// PMS-1343: the customer sign-in pages send a forgotten password to the MSP,
+/// The customer sign-in pages send a forgotten password to the MSP,
 /// and do not send a customer to the staff sign-in.
 #[cfg(test)]
 mod password_reset_tests {

@@ -1,4 +1,4 @@
-//! Advisory ASN / VPN enrichment for one address (PMS-870).
+//! Advisory ASN / VPN enrichment for one address.
 //!
 //! Mirrors mokosh-server's `IpEnrichmentResponse`
 //! (`src/modules/ip_enrich/routes.rs`), served by `GET /api/v1/ip-enrichment?ip=`
@@ -7,7 +7,7 @@
 //! surface ("context for a human reviewing an IP (e.g. an actor IP in the audit
 //! log), never an automatic abuse verdict").
 //!
-//! BUNYIP-437 is the constraint on how it may be used: a VPN must not
+//! The constraint on how it may be used: a VPN must not
 //! auto-classify a request. Nothing here turns a field into a verdict, and
 //! [`enrichment_rows`] deliberately exposes no "suspicious" or "blocked"
 //! reading of `is_anonymizing` - it is one row of context among the others.
@@ -42,7 +42,7 @@ pub struct IpEnrichment {
     #[serde(default)]
     pub vpn: String,
     /// The one-bit "looks like a VPN / proxy" summary. Rendered as context,
-    /// never as a verdict (BUNYIP-437).
+    /// never as a verdict.
     #[serde(default)]
     pub is_anonymizing: bool,
     #[serde(default)]
@@ -177,7 +177,7 @@ mod tests {
         for required in ["ASN", "Organization", "Network", "VPN likelihood"] {
             assert!(
                 labels.contains(&required),
-                "PMS-870 requires {required} to be shown, got {labels:?}"
+                "every enrichment row must be shown; missing {required}, got {labels:?}"
             );
         }
         assert_eq!(
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn nothing_derives_a_verdict_from_the_signal() {
-        // BUNYIP-437: `is_anonymizing` is the one field that could be read as a
+        // `is_anonymizing` is the one field that could be read as a
         // judgement. It contributes no row, no wording and no severity here;
         // the VPN likelihood is shown as the label the server sent and the
         // reader draws their own conclusion.

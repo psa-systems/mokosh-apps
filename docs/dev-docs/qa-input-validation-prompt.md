@@ -22,8 +22,8 @@ A field is correctly validated only if ALL of the following hold:
 A field that "submits fine with normal input" has NOT been validated. You must prove the field rejects bad input, on both layers.
 
 # ENVIRONMENT
-- SPA: https://msp.a8n.systems  (frontend project: MAPPS)
-- API base: https://api.msp.a8n.systems/api/v1  (backend project: PMS)
+- SPA: https://msp.example.com  (frontend project: MAPPS)
+- API base: https://api.msp.example.com/api/v1  (backend project: PMS)
 - Auth: logged in via SSO in the browser. Bearer token is in sessionStorage key `mokosh_auth_bundle_v1` (JSON; field `access_token`). For API calls from page context:
   `fetch(API+path,{method,headers:{Authorization:'Bearer '+JSON.parse(sessionStorage.mokosh_auth_bundle_v1).access_token,'Content-Type':'application/json'},body})`
 - Tag every record you create with a unique searchable prefix (e.g. `QV-<n>`) for cleanup.
@@ -104,7 +104,7 @@ Produce a table with ONE ROW PER FIELD from the inventory. Columns: screen, form
 
 # BUG REPORTING (YouTrack)
 - Frontend defects -> project MAPPS. Backend/API defects -> project PMS. Cross-layer -> file both halves and link them ("relates to").
-- Search existing issues first to avoid duplicates (see the known issues in qa-test-plan.md, e.g. MAPPS-150 hours, MAPPS-149/stored-XSS, PMS-297/298/299, PMS-324/325) and reference related issues.
+- Search existing issues first to avoid duplicates (see the known issues in qa-test-plan.md) and reference related issues.
 - Each issue: Background, Repro (exact field, screen/URL, the input vector, which layer), Evidence (request fired, status code, rendered-vs-expected), Impact, Proposed approach, Acceptance criteria. Set Priority. Do NOT set the AI Agent field. No em-dash characters.
 
 # COMPLETION CRITERIA

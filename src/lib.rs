@@ -9,7 +9,7 @@ pub mod components;
 pub mod hooks;
 pub mod modules;
 pub mod pages;
-// MAPPS-504: everything the app needs from its host, declared once and
+// everything the app needs from its host, declared once and
 // implemented per target. Browser bindings are reachable only from here.
 pub mod platform;
 pub mod utils;
@@ -17,12 +17,12 @@ pub mod utils;
 pub use modules::auth::CurrentUser;
 pub use utils::error::{AppError, AppResult};
 
-// MAPPS-366: the persistent app shell, referenced by the `#[layout(AppShell)]`
+// the persistent app shell, referenced by the `#[layout(AppShell)]`
 // attribute inside the `Route` enum below, so it must be in scope here (the
 // `Routable` derive expands the attribute at the enum site).
 use components::AppShell;
 
-/// MAPPS-623: return true when the given URL pathname is a surface a
+/// return true when the given URL pathname is a surface a
 /// portal contact should NEVER reach. The sidebar already hides
 /// these NavItems (each is gated on `use_capability(STAFF_ONLY)` in
 /// `components/layout.rs`), but the routes themselves stayed
@@ -112,7 +112,7 @@ pub fn pathname_is_contact_forbidden(path: &str) -> bool {
 /// bypass: a popstate-driven re-render of a protected route never
 /// commits any of its content to the DOM, so there is no flash of
 /// authenticated UI before redirect.
-/// MAPPS-769: whether the guard must wait rather than decide.
+/// whether the guard must wait rather than decide.
 ///
 /// A contact session lives in memory, with its refresh token mirrored to
 /// localStorage so a cold load can re-mint it. Between those two facts there
@@ -123,16 +123,15 @@ pub fn pathname_is_contact_forbidden(path: &str) -> bool {
 ///
 /// Pure, and called from the `use_signal` initialiser rather than an effect,
 /// because an effect runs after the first render and cannot gate it. Pure
-/// also so the truth table is testable: this is the logic MAPPS-767 got
-/// wrong, and reading hook ordering out of a component is how it stayed
-/// wrong.
+/// also so the truth table is testable: this is the logic that got wrong, and
+/// reading hook ordering out of a component is how it stayed wrong.
 // SPEC-1.4.2, SPEC-1.6.2: decided in a signal initializer, not an effect.
 pub(crate) fn hold_for_contact_rehydrate(
     staff_bearer: bool,
     contact_session: bool,
     contact_refresh_token: bool,
 ) -> bool {
-    // MAPPS-630: a staff bearer wins outright. Rehydrating a stale contact
+    // a staff bearer wins outright. Rehydrating a stale contact
     // token under one would resurrect a portal session inside a staff tab,
     // and localStorage is cross-tab.
     if staff_bearer {
@@ -142,11 +141,11 @@ pub(crate) fn hold_for_contact_rehydrate(
     if contact_session {
         return false;
     }
-    // MAPPS-1169: whether a rehydrate can succeed is now a server-side
+    // whether a rehydrate can succeed is now a server-side
     // question (the HttpOnly cookie), not something this client can read.
     // `contact_refresh_token` is always `true` on the web target; keeping
     // the parameter instead of hardcoding `true` inline keeps the truth
-    // table (and the MAPPS-630 short-circuit above it) testable.
+    // table (and the short-circuit above it) testable.
     contact_refresh_token
 }
 
@@ -159,12 +158,12 @@ pub fn AuthGuard() -> Element {
     // contact plane. Fires once on mount; if there is no in-memory
     // contact access token, kick off `/contact/auth/refresh` in the
     // background and let the server decide, from its HttpOnly cookie,
-    // whether the rehydrate can succeed (MAPPS-1169). This races the
+    // whether the rehydrate can succeed. This races the
     // first render (intentionally) and mirrors the staff-bearer
     // bootstrap in hooks/auth.rs: a hard refresh on `/dashboard` under
     // a contact session may transiently fall through the guard's next
     // branch, then re-render once the refresh lands.
-    // MAPPS-767 / MAPPS-769: whether a contact rehydrate is still in flight.
+    // whether a contact rehydrate is still in flight.
     //
     // The effect below races the first render on purpose, which is fine while
     // the fall-through only FLASHES. It does not only flash: it navigates, so
@@ -174,13 +173,13 @@ pub fn AuthGuard() -> Element {
     // holds its decision while this is true, the way it already does for
     // `auth_state.is_loading`.
     //
-    // MAPPS-769: the condition is decided HERE, in the initialiser, and not
+    // the condition is decided HERE, in the initialiser, and not
     // inside the effect. `use_effect` runs AFTER the first render, so a flag
     // raised in there is still false on the render that falls through and
     // navigates - it can never gate the one render that does the damage. That
-    // is what shipped under MAPPS-767 and why the bounce survived it.
+    // is what shipped and why the bounce survived it.
     //
-    // MAPPS-1169: there is no client-side token to check any more (the
+    // there is no client-side token to check any more (the
     // refresh token lives only in the HttpOnly cookie), so the gate below
     // holds unconditionally on a cold load and lets the server's cookie
     // check decide whether the refresh succeeds.
@@ -188,11 +187,11 @@ pub fn AuthGuard() -> Element {
         #[cfg(feature = "web")]
         {
             // Same three conditions the effect acts on, in the same order and
-            // for the same reasons (MAPPS-630 on the staff bearer).
+            // for the same reasons (on the staff bearer).
             hold_for_contact_rehydrate(
                 crate::hooks::fetch::api::current_access_token().is_some(),
                 crate::hooks::fetch::api::has_contact_session(),
-                // MAPPS-1169: whether a refresh can succeed belongs to the
+                // whether a refresh can succeed belongs to the
                 // server reading the HttpOnly cookie, not to a client-side
                 // token the client no longer holds.
                 true,
@@ -205,8 +204,8 @@ pub fn AuthGuard() -> Element {
     });
     #[cfg(feature = "web")]
     use_effect(move || {
-        // Same three conditions the initialiser acts on (MAPPS-630 on the
-        // staff bearer; MAPPS-1169 on the always-true refresh condition),
+        // Same three conditions the initialiser acts on (on the
+        // staff bearer; On the always-true refresh condition),
         // read again here because a staff bearer can arrive between the
         // initialiser's read and this effect's.
         if hold_for_contact_rehydrate(
@@ -229,7 +228,7 @@ pub fn AuthGuard() -> Element {
         }
     });
     let auth_state = auth.read();
-    // MAPPS-767: same placeholder, same reason - a session is on its way and
+    // same placeholder, same reason - a session is on its way and
     // deciding now would decide wrong.
     if contact_rehydrating() {
         return rsx! {
@@ -249,7 +248,7 @@ pub fn AuthGuard() -> Element {
         };
     }
     if !auth_state.is_authenticated() {
-        // MAPPS-520: platform-plane admins pass through the tenant
+        // platform-plane admins pass through the tenant
         // AuthGuard when they hold a valid platform bearer in
         // sessionStorage. A platform-admin surface gates its own render
         // on the same signal and issues its own fetches with the
@@ -286,7 +285,7 @@ pub fn AuthGuard() -> Element {
         // prompt 006 to hide the staff-only surfaces.
         #[cfg(feature = "web")]
         if crate::hooks::fetch::api::has_contact_session() {
-            // MAPPS-623: hard block on staff-only surfaces. The
+            // hard block on staff-only surfaces. The
             // sidebar already hides these NavItems for contacts
             // (each is behind `use_capability(STAFF_ONLY)`), but a
             // contact could still reach them by typing the URL,
@@ -321,11 +320,11 @@ pub fn AuthGuard() -> Element {
             };
         }
 
-        // MAPPS-615 (prompt 014): origin cue - a stranded visitor on
+        // origin cue - a stranded visitor on
         // a `/portal/*` URL with no session gets bounced to the
         // contact login instead of the staff `/login`.
         //
-        // MAPPS-634: also bounce a stranded visitor with NO active
+        // also bounce a stranded visitor with NO active
         // session but a `contact_last_portal_id` or
         // `contact_last_slug` hint in localStorage (they were signed
         // in as a contact previously; their session expired while
@@ -377,7 +376,7 @@ pub fn AuthGuard() -> Element {
             }
         }
 
-        // MAPPS-368: a deployment with no OIDC issuer has no bunyip OP to
+        // a deployment with no OIDC issuer has no bunyip OP to
         // redirect to, so send the user to the standalone username/password
         // login form instead of a dead `/oauth2/authorize`.
         //
@@ -411,11 +410,11 @@ pub fn AuthGuard() -> Element {
         let cfg = crate::modules::oidc::OidcConfig::for_current_origin();
         // Carry the route the user actually asked for through the OIDC
         // round-trip so a cold-loaded / bookmarked deep link lands back on
-        // it instead of `/dashboard` (MAPPS-323). The interactive `Login`
+        // it instead of `/dashboard`. The interactive `Login`
         // component passes its own `/dashboard` default; this guard is the
         // path that fires for protected deep links.
         let return_to = crate::modules::oidc::current_return_to();
-        // MAPPS-432: a kickoff that fails leaves the user on the placeholder
+        // a kickoff that fails leaves the user on the placeholder
         // below with no other trace, so log the cause rather than dropping it.
         if let Err(e) = crate::modules::oidc::start_login(&cfg, return_to) {
             crate::modules::oidc::log_auth_error(&format!("auth guard: login kickoff failed: {e}"));
@@ -432,7 +431,7 @@ pub fn AuthGuard() -> Element {
     // placeholders). Bypass when the user is already on the
     // onboarding route itself, otherwise the AuthGuard would re-fire
     // its own redirect every render and loop. `pathname()` reads the
-    // browser's URL bar on wasm and, since MAPPS-697, the router's
+    // browser's URL bar on wasm and, previously, the router's
     // current route string on the native desktop build (a desktop
     // window has no URL bar, but the router holds the same path a
     // `Link` pushed on both hosts). Before that, native `pathname()`
@@ -441,7 +440,7 @@ pub fn AuthGuard() -> Element {
     // redirect re-issued from a guard that was already rendering the
     // onboarding route.
     //
-    // MAPPS-317: gate the redirect on `server_loaded` so the optimistic
+    // gate the redirect on `server_loaded` so the optimistic
     // rehydrate window (which sets profile_completed=true before /me
     // confirms) cannot transiently report `needs_onboarding = false`
     // and then flip later. Without the gate, the chain
@@ -472,7 +471,7 @@ pub fn AuthGuard() -> Element {
             };
         }
     }
-    // MAPPS-318: catch errors propagated up from any route subtree so a
+    // catch errors propagated up from any route subtree so a
     // single broken page does not abandon the user on a frozen URL with
     // no way out. The boundary catches `?` / `bail!` errors returned
     // from a component returning `Element` (which is
@@ -497,7 +496,7 @@ pub fn AuthGuard() -> Element {
 // family (prompt 001). Contact plane replacement in prompt 005 will
 // gate the contact-scoped surface via a different layout.
 
-/// MAPPS-318: full-screen fallback rendered when the route-level
+/// full-screen fallback rendered when the route-level
 /// `ErrorBoundary` catches a propagated error. Sidebar / topbar live
 /// inside each route's `AppLayout`, so they are not present here; the
 /// "Go to dashboard" button clears the boundary AND navigates so the
@@ -524,7 +523,7 @@ fn RouteErrorFallback(errors: ErrorContext) -> Element {
     let reload = {
         let errors = errors.clone();
         move |_| {
-            // MAPPS-504: a desktop window cannot reload a document, so it
+            // a desktop window cannot reload a document, so it
             // takes the same recovery the sibling "back to the dashboard"
             // control does rather than doing nothing when clicked.
             if !crate::platform::location::reload() {
@@ -575,16 +574,16 @@ pub enum Route {
     #[route("/")]
     Home {},
 
-    // MAPPS-520: unified `/login` for both personas.
+    // unified `/login` for both personas.
     //
-    // Post-MAPPS-518 the SPA had TWO visible login URLs (`/login` for
+    // Previously the SPA had TWO visible login URLs (`/login` for
     // the mokosh platform super-admin, `/client/login` for the MSP
-    // tenant admin/user). MAPPS-520 collapses them into ONE URL and
+    // tenant admin/user). Collapses them into ONE URL and
     // one page: the `Login` component (see `pages::login`) tries the
     // platform-admin credential first and falls back to the tenant
-    // credential on 401. The MAPPS-518 credential isolation stays
+    // credential on 401. The credential isolation stays
     // intact underneath (`platform_admins` and `users` are still
-    // separate tables; the MAPPS-498 mirror still cannot touch
+    // separate tables; the mirror still cannot touch
     // `platform_admins`): the unification is UI only.
     //
     // `/client/login` and `/platform/login` are retained as `#[route]`
@@ -602,7 +601,7 @@ pub enum Route {
     #[route("/platform/login")]
     PlatformLoginLegacy {},
 
-    // MAPPS-497 item 6: dedicated intermediate routes for the
+    // item 6: dedicated intermediate routes for the
     // identity-first login flow. Both read cross-page state from the
     // `PENDING_LOGIN` global signal; empty state redirects them back
     // to /login. Same auth surface as /login (public routes; no
@@ -622,7 +621,7 @@ pub enum Route {
     #[route("/reset-password/:token")]
     ResetPassword { token: String },
 
-    // MAPPS-552: first-time password setup for a fresh client-admin.
+    // first-time password setup for a fresh client-admin.
     // The welcome email from `TenantService::mint_and_send_welcome`
     // points here (not `/reset-password/:token`) so the URL bar and
     // the page heading match what the recipient is actually doing -
@@ -634,7 +633,7 @@ pub enum Route {
     #[route("/invite/:token")]
     InviteAccept { token: String },
 
-    // PMS-730: the destination of the client request-form email
+    // the destination of the client request-form email
     // mokosh-server sends when an agent issues a request link. Public by
     // construction: the emailed single-use token in the path is the only
     // credential the visitor has, and they are a client with no session.
@@ -649,11 +648,11 @@ pub enum Route {
 
     // mokosh-contact-login prompt 005: contact-plane portal routes.
     // Public (no AuthGuard, no PortalGuard). The token on the two
-    // password-write routes arrives via the MAPPS-560 query-segment
+    // password-write routes arrives via the query-segment
     // shape so the component receives it as a prop rather than
     // scraping `window.location.search`.
     //
-    // MAPPS-589 (prompt 011): the primary three-field login page
+    // the primary three-field login page
     // (Portal ID + email + password) mounts at `/portal/login`; the
     // Portal-ID-scoped page shares the `/portal/:handle/login` path
     // shape with the legacy slug login and is dispatched at render
@@ -671,13 +670,13 @@ pub enum Route {
     #[route("/portal/:slug/set-password?:token")]
     ContactSetPassword { slug: String, token: String },
 
-    // MAPPS-572 (prompt 010): magic-link finder + Company picker.
+    // magic-link finder + Company picker.
     // Both public (no AuthGuard). Finder accepts an optional
     // `?email=` query segment so the picker's "Request a new sign-in
     // link" button, and the password-login page's "sign in without a
     // password" affordance, can pre-fill the field on hop.
     //
-    // MAPPS-589 (prompt 011): moved from `/portal/login` to
+    // moved from `/portal/login` to
     // `/portal/find?:email` so the shorter path can host the primary
     // three-field password page. The finder path change is contained
     // to the router: every in-code Link/nav.replace still uses the
@@ -701,7 +700,7 @@ pub enum Route {
     #[layout(AuthGuard)]
 
       // ==================================================================
-      // MAPPS-366: chromeless authenticated routes. These render full-screen
+      // chromeless authenticated routes. These render full-screen
       // WITHOUT the AppShell chrome (no TopBar / Sidebar / banners), so they
       // sit directly under AuthGuard, BEFORE the AppShell layout opens below.
       // ==================================================================
@@ -713,15 +712,15 @@ pub enum Route {
       #[route("/onboarding/profile")]
       Onboarding {},
 
-      // MAPPS-256: full-screen, team-scoped wall-monitor "TV view" of the
+      // full-screen, team-scoped wall-monitor "TV view" of the
       // dashboard. Renders WITHOUT chrome so no TopBar / Sidebar / banners /
       // ToastRoot appear over the bare table.
       #[route("/dashboard/tv")]
       DashboardTv {},
 
-      // MAPPS-302: NOC "Big View" kiosk routes - no sidebar or top bar, larger
+      // NOC "Big View" kiosk routes - no sidebar or top bar, larger
       // typography, auto-refresh tick. Moved up here (out of the chrome group)
-      // for MAPPS-366 so they stay outside the AppShell layout.
+      // for so they stay outside the AppShell layout.
       #[route("/big/tickets")]
       BigTickets {},
 
@@ -732,7 +731,7 @@ pub enum Route {
       BigCalendar {},
 
     // ====================================================================
-    // MAPPS-366: everything below runs inside the persistent AppShell layout
+    // everything below runs inside the persistent AppShell layout
     // (TopBar + Sidebar + banners + ToastRoot). The shell stays mounted across
     // navigation; only the routed subtree swaps through its Outlet, so the
     // user<->admin dashboard switch no longer blanks the screen.
@@ -743,15 +742,15 @@ pub enum Route {
       #[route("/dashboard")]
       Dashboard {},
 
-      // PMS-453: per-user saved dashboards (Phase 1: management surface).
+      // per-user saved dashboards (Phase 1: management surface).
       #[route("/dashboards")]
       SavedDashboards {},
 
-      // PMS-472: view surface for one saved dashboard.
+      // view surface for one saved dashboard.
       #[route("/dashboards/:id/view")]
       SavedDashboardView { id: String },
 
-      // MAPPS-1084: by-token grant-invitation landing page. The owner mints
+      // by-token grant-invitation landing page. The owner mints
       // an invite, bunyip emails this link to the grantee; after sign-in
       // they land here and see Accept / Decline.
       #[route("/accept-grant?:token")]
@@ -777,11 +776,11 @@ pub enum Route {
     #[route("/timesheets")]
     Timesheets {},
 
-    // MAPPS-194: manager/admin queue to approve/reject submitted timesheets.
+    // manager/admin queue to approve/reject submitted timesheets.
     #[route("/timesheets/approvals")]
     TimesheetApprovals {},
 
-    // PMS-481: "My approvals" queue across every approval target
+    // "My approvals" queue across every approval target
     // (ticket / time_entry / change_request / quote). The signed-in
     // user sees pending rows where they are the named approver or
     // hold the assigned role; approve / reject inline.
@@ -814,15 +813,15 @@ pub enum Route {
     #[route("/companies/:id/edit")]
     CompanyEdit { id: String },
 
-    // MAPPS-455 / PMS-800: per-client documentation view. One screen
+    // per-client documentation view. One screen
     // for a client's assets, credentials and runbooks, so a technician
     // working a ticket can find the client-specific answer without
     // visiting assets, the vault and the KB separately. The server
-    // endpoint is PMS-800's `GET /api/v1/companies/:id/documentation`.
+    // endpoint is `GET /api/v1/companies/:id/documentation`.
     #[route("/companies/:company_id/documentation")]
     CompanyDocumentation { company_id: String },
 
-    // MAPPS-590 (mokosh-contact-login prompt 012): Company-scoped
+    // Company-scoped
     // portal role editor. `:id == "new"` creates a Company-scoped
     // role; any UUID edits an existing scoped role. The list of
     // scoped roles for a Company lives on the CompanyRolesCard
@@ -836,7 +835,7 @@ pub enum Route {
     #[route("/contacts/new")]
     ContactNew {},
 
-    // MAPPS-810: Google contacts the import was not sure about. Static, so it
+    // Google contacts the import was not sure about. Static, so it
     // resolves ahead of `/contacts/:id` the way `/contacts/new` does.
     #[route("/contacts/import-review")]
     ContactImportReview {},
@@ -857,13 +856,13 @@ pub enum Route {
     #[route("/scheduling-templates")]
     SchedulingTemplates {},
 
-    // MAPPS-302 "Big View" kiosk routes moved up under AuthGuard (chromeless)
-    // for MAPPS-366; see the top of the authenticated block. Operators still
+    // "Big View" kiosk routes moved up under AuthGuard (chromeless)
+    // for; see the top of the authenticated block. Operators still
     // bookmark them on a wall screen with the `?refresh=` / `?status=` /
     // `?priority=` query params.
 
     // Contracts
-    // Quotes (PMS-675): the sales document that precedes a Project.
+    // Quotes: the sales document that precedes a Project.
     #[route("/quotes")]
     QuoteList {},
 
@@ -893,7 +892,7 @@ pub enum Route {
     RateCardList {},
 
     // Static `/new` must precede the `:id` route so it is not parsed as a
-    // rate-card id (MAPPS-217).
+    // rate-card id.
     #[route("/rate-cards/new")]
     RateCardNew {},
 
@@ -910,8 +909,8 @@ pub enum Route {
     #[route("/invoices/:id")]
     InvoiceDetail { id: String },
 
-    // MAPPS-1157: the payables ledger. Beside Invoices because it is the
-    // same kind of document in the other direction (server MAPPS-1100
+    // the payables ledger. Beside Invoices because it is the
+    // same kind of document in the other direction (the server
     // Phase B).
     #[route("/bills")]
     BillList {},
@@ -919,8 +918,8 @@ pub enum Route {
     #[route("/bills/:id")]
     BillDetail { id: String },
 
-    // MAPPS-1163: employee expense claims, the other half of the Bills and
-    // Expenses subsystem (server MAPPS-1100 Phase B).
+    // employee expense claims, the other half of the Bills and
+    // Expenses subsystem (server Phase B).
     #[route("/expenses")]
     ExpenseList {},
 
@@ -936,14 +935,14 @@ pub enum Route {
     #[route("/payment-gateways")]
     PaymentGatewayConfig {},
 
-    // MAPPS-638: credit notes, the correction path for a sent invoice.
+    // credit notes, the correction path for a sent invoice.
     #[route("/credit-notes")]
     CreditNoteList {},
 
     #[route("/credit-notes/:id")]
     CreditNoteDetail { id: String },
 
-    // MAPPS-639: a company's account over a period, computed and not stored.
+    // a company's account over a period, computed and not stored.
     #[route("/statements")]
     Statement {},
 
@@ -1000,7 +999,7 @@ pub enum Route {
     #[route("/settings/active-tenant")]
     ActiveTenant {},
 
-    // MAPPS-169: centralized Settings hub. One left-nav entry lands on
+    // centralized Settings hub. One left-nav entry lands on
     // `/settings` (grouped cards); each configuration surface gets a
     // sub-route. The "re-homed" surfaces (SLA, rate cards, tax rates,
     // payment gateways) render the SAME page components as their original
@@ -1008,14 +1007,14 @@ pub enum Route {
     // nav items and buttons keep working (chosen "keep old + add Settings").
     #[route("/settings")]
     SettingsHome {},
-    /// MAPPS-622 (mokosh-branding prompt 003 sibling): staff-side
+    /// staff-side
     /// tenant branding editor at `/settings/branding`. Sets the MSP
     /// defaults every Company inherits from. Per-Company overrides
-    /// still edit on the Company detail page (MAPPS-619). Page gates
+    /// still edit on the Company detail page. Page gates
     /// on `role.is_admin()`; non-admins get `ContentUnavailable`.
     #[route("/settings/branding")]
     SettingsBranding {},
-    /// MAPPS-620 (mokosh-branding prompt 004): contact-plane portal
+    /// contact-plane portal
     /// branding editor. The page's first-render gate checks
     /// `use_capability("settings:manage_company_branding")`; a
     /// contact without the capability sees a `ContentUnavailable`
@@ -1023,10 +1022,10 @@ pub enum Route {
     /// contact-only endpoint (`/contact/companies/self/branding`)
     /// returns 401 for them, which the page surfaces as an error;
     /// staff editing a per-Company brand goes through the Company
-    /// detail page instead (MAPPS-619).
+    /// detail page instead.
     #[route("/settings/portal-branding")]
     ContactPortalBranding {},
-    // MAPPS-258: per-group landing routes. The index lists these four
+    // per-group landing routes. The index lists these four
     // groups; each landing lists only its own leaf surfaces. The leaf
     // routes below stay flat so existing deep links keep resolving.
     #[route("/settings/group/service-types")]
@@ -1037,7 +1036,7 @@ pub enum Route {
     SettingsGroupTickets {},
     #[route("/settings/group/integrations")]
     SettingsGroupIntegrations {},
-    // MAPPS-364: Data (tenant import/export) group landing.
+    // Data (tenant import/export) group landing.
     #[route("/settings/group/data")]
     SettingsGroupData {},
     #[route("/settings/work-types")]
@@ -1046,27 +1045,27 @@ pub enum Route {
     SettingsTaskStatuses {},
     #[route("/settings/asset-types")]
     SettingsAssetTypes {},
-    // PMS-601: company industry lookup editor.
+    // company industry lookup editor.
     #[route("/settings/company-industries")]
     SettingsCompanyIndustries {},
-    // MAPPS-173: project type editor (server CRUD from PMS-322).
+    // project type editor (server CRUD from).
     #[route("/settings/project-types")]
     SettingsProjectTypes {},
     #[route("/settings/sla")]
     SettingsSla {},
-    // MAPPS-345: tenant-wide standard due date (PMS-345 server setting).
+    // tenant-wide standard due date (server setting).
     #[route("/settings/scheduling")]
     SettingsScheduling {},
-    // MAPPS-728: the PMS-1037 overdue reminder schedule.
+    // the overdue reminder schedule.
     #[route("/settings/payment-reminders")]
     SettingsPaymentReminders {},
-    // MAPPS-259: per-user theme + accent picker.
+    // per-user theme + accent picker.
     #[route("/settings/appearance")]
     SettingsAppearance {},
-    // MAPPS-256: per-user wall-monitor TV-view toggle + team scope.
+    // per-user wall-monitor TV-view toggle + team scope.
     #[route("/settings/tv-view")]
     SettingsTvView {},
-    // MAPPS-244: tenant-wide max hours per day (PMS-396 server setting).
+    // tenant-wide max hours per day (server setting).
     #[route("/settings/time-tracking")]
     SettingsTimeTracking {},
     #[route("/settings/rate-cards")]
@@ -1075,19 +1074,19 @@ pub enum Route {
     SettingsTaxRates {},
     #[route("/settings/gateways")]
     SettingsGateways {},
-    // MAPPS-170: invoice payment-terms lookup editor (server CRUD from PMS-333).
+    // invoice payment-terms lookup editor (server CRUD from).
     #[route("/settings/payment-terms")]
     SettingsPaymentTerms {},
-    // MAPPS-640: the product catalog (server CRUD from PMS-955).
+    // the product catalog (server CRUD from).
     #[route("/settings/products")]
     SettingsProducts {},
-    // MAPPS-1157: who the MSP buys from (server CRUD from MAPPS-1100 Phase A).
+    // who the MSP buys from (server CRUD from Phase A).
     #[route("/settings/vendors")]
     SettingsVendors {},
-    // MAPPS-1157: the tenant's own taxonomy of what a cost was for.
+    // the tenant's own taxonomy of what a cost was for.
     #[route("/settings/expense-categories")]
     SettingsExpenseCategories {},
-    // MAPPS-172: ticket lookup editors (server CRUD from PMS-321).
+    // ticket lookup editors (server CRUD from).
     #[route("/settings/ticket-statuses")]
     SettingsTicketStatuses {},
     #[route("/settings/ticket-priorities")]
@@ -1098,44 +1097,44 @@ pub enum Route {
     SettingsTicketQueues {},
     #[route("/settings/ticket-categories")]
     SettingsTicketCategories {},
-    // MAPPS-199: RMM integration admin UI (server CRUD from PMS-102/103/104/105).
+    // RMM integration admin UI (server CRUD).
     #[route("/settings/rmm/connections")]
     SettingsRmmConnections {},
     #[route("/settings/rmm/device-mappings")]
     SettingsRmmDeviceMappings {},
     #[route("/settings/rmm/alert-rules")]
     SettingsRmmAlertRules {},
-    // MAPPS-887: deployment-wide SMTP settings (server PMS-638/788/1013),
+    // deployment-wide SMTP settings (server),
     // previously reachable only through the API with an admin bearer.
     #[route("/settings/email")]
     SettingsEmail {},
-    // MAPPS-971: the integrations page (server PMS-1310, PMS-1312, PMS-1447).
+    // the integrations page (server).
     // What this organization delegates to other systems; distinct from the
     // per-provider settings pages, which is where credentials are entered.
     #[route("/settings/integrations")]
     SettingsIntegrations {},
-    // MAPPS-980: the deployment's Google OAuth client (server PMS-1444).
-    // Deployment-wide, beside Email, and NOT the per-tenant form MAPPS-977
+    // the deployment's Google OAuth client (server).
+    // Deployment-wide, beside Email, and NOT the per-tenant form
     // deleted: that one was on the tenant card, for a credential that was
     // never the tenant's.
     #[route("/settings/integrations/google-client")]
     SettingsGoogleClient {},
-    // MAPPS-808: Google Contacts import (server PSA-70, PMS-1211..1215, 1241).
+    // Google Contacts import.
     // The OAuth callback and the `contact_sync.failing` mail both land here.
     #[route("/settings/integrations/google-contacts")]
     SettingsGoogleContacts {},
-    // MAPPS-809: choose labels, preview, review, import.
+    // choose labels, preview, review, import.
     #[route("/settings/integrations/google-contacts/import")]
     SettingsGoogleContactsImport {},
-    // PMS-1409: the iCloud half of the contact import (server PMS-1341). Its
+    // the iCloud half of the contact import (server). Its
     // own surface rather than a provider switch on the Google one: a tenant may
     // hold both, and the credentials have nothing in common.
     #[route("/settings/integrations/icloud-contacts")]
     SettingsICloudContacts {},
-    // PMS-1409: choose iCloud groups, preview, review, import.
+    // choose iCloud groups, preview, review, import.
     #[route("/settings/integrations/icloud-contacts/import")]
     SettingsICloudContactsImport {},
-    // MAPPS-1124: the Microsoft 365 half. MAPPS-1101 shipped the Graph client
+    // the Microsoft 365 half. Shipped the Graph client
     // and the Entra consent round trip with no surface in this app, so the
     // flow had no entry point and the URL the server builds for a Microsoft
     // run resolved to nothing.
@@ -1144,7 +1143,7 @@ pub enum Route {
     // The same group picker as iCloud's, told it is talking to Microsoft 365.
     #[route("/settings/integrations/microsoft-contacts/import")]
     SettingsMicrosoftContactsImport {},
-    // MAPPS-1144: the two invoice issuers. MAPPS-1099 shipped the clients,
+    // the two invoice issuers. Shipped the clients,
     // the dispatch, the webhook receivers and the OAuth round trip over a
     // dozen PRs with no surface in this app, so no admin could connect
     // either one and the feature could not be switched on by anyone.
@@ -1152,17 +1151,17 @@ pub enum Route {
     SettingsXero {},
     #[route("/settings/integrations/quickbooks")]
     SettingsQuickBooks {},
-    // MAPPS-1146: which client is which customer over there. Without these
+    // which client is which customer over there. Without these
     // a connected tenant cannot issue one invoice: the dispatcher refuses a
     // company it cannot resolve, naming a route no admin could call.
     #[route("/settings/integrations/xero/mappings")]
     SettingsXeroMappings {},
     #[route("/settings/integrations/quickbooks/mappings")]
     SettingsQuickBooksMappings {},
-    // MAPPS-915: upload a .vcf file into the same import (server PMS-1290).
+    // upload a .vcf file into the same import (server).
     #[route("/settings/integrations/vcard-import")]
     SettingsVcardImport {},
-    // MAPPS-364: admin-only tenant data import/export (server PMS-646).
+    // admin-only tenant data import/export (server).
     #[route("/settings/import-export")]
     SettingsImportExport {},
     // mokosh-contact-login prompt 007: MSP portal-role management. List
@@ -1173,32 +1172,32 @@ pub enum Route {
     ContactRolesList {},
     #[route("/settings/contact-roles/:id")]
     ContactRoleEdit { id: String },
-    // MAPPS-426: admin-only rename of this tenant. The name is not an
+    // admin-only rename of this tenant. The name is not an
     // internal label - it goes out in the request-form email subject and the
     // invitation email, and a fresh tenant is seeded "My workspace".
     #[route("/settings/organization")]
     SettingsOrganization {},
 
-    // MAPPS-747: the per-tenant module flags. Admin only on the page; the
+    // the per-tenant module flags. Admin only on the page; the
     // route is staff-only like every other `/settings/*` but the three the
     // contact allowlist names.
     #[route("/settings/modules")]
     SettingsModules {},
 
-    // MAPPS-938: what a new invoice's number looks like
-    // (`billing_prefs/invoice_numbering`, PMS-979). Admin only, and the one
+    // what a new invoice's number looks like
+    // (`billing_prefs/invoice_numbering`). Admin only, and the one
     // policy page that confirms before it writes: it changes what goes on
     // documents a customer keeps.
     #[route("/settings/invoice-numbering")]
     SettingsInvoiceNumbering {},
 
-    // MAPPS-749: who may edit a ticket note (`tickets/note_editing`,
-    // PMS-974). Admin only on the page, like the write it drives.
+    // who may edit a ticket note (`tickets/note_editing`,
+    //). Admin only on the page, like the write it drives.
     #[route("/settings/note-editing")]
     SettingsNoteEditing {},
 
-    // MAPPS-754: who may correct a work-day segment
-    // (`timesheets/segment_editing`, PMS-1145). Admin only, as above.
+    // who may correct a work-day segment
+    // (`timesheets/segment_editing`). Admin only, as above.
     #[route("/settings/segment-editing")]
     SettingsSegmentEditing {},
 
@@ -1210,7 +1209,7 @@ pub enum Route {
     #[route("/profile")]
     Profile {},
 
-    /// MAPPS-674: contact-plane saved payment methods. Add a card
+    /// contact-plane saved payment methods. Add a card
     /// through Stripe Checkout in setup mode, remove one, pick which
     /// card is the default. Contact plane only: staff have no cards
     /// to save. Page gates on `use_capability("payment_methods:manage_own")`
@@ -1220,34 +1219,34 @@ pub enum Route {
     ContactPaymentMethods {},
 
     // Build versions + live API/dependency health. Reachable by any
-    // authenticated user from the user menu (PMS-237).
+    // authenticated user from the user menu.
     #[route("/system-status")]
     SystemStatus {},
 
-    // Internal reference: canonical Button variants/sizes/states (PMS-357 AC4).
+    // Internal reference: canonical Button variants/sizes/states (AC4).
     #[route("/dev/buttons")]
     ButtonShowcase {},
 
     // Admin surfaces under /admin/*, gated at runtime by the user's role
     // inside each page (matching the server's RequireAdmin), available in
     // every build since the server endpoints exist regardless of tenancy.
-    // MAPPS-526: that gate is enforced by the `admin_route_role_gates` tests
+    // that gate is enforced by the `admin_route_role_gates` tests
     // at the bottom of this file, not by this comment - /admin/forms went a
     // release without one while the comment claimed otherwise.
     #[route("/admin/audit")]
     AuditLog {},
-    // MAPPS-955: runtime feature-toggle admin. Super-admin gated at the SPA
+    // runtime feature-toggle admin. Super-admin gated at the SPA
     // (same posture as AuditLog); server enforces the real check through
     // `RequireAdmin` on `/settings/feature-toggles`.
     #[route("/admin/features")]
     AdminFeatures {},
-    // PMS-731: request-form builder. Admin config, so it lives with the
+    // request-form builder. Admin config, so it lives with the
     // other /admin/* surfaces.
     #[route("/admin/forms")]
     FormsBuilder {},
     #[route("/admin/sla")]
     SlaManagement {},
-    // PMS-791 phase 2: retired the old "team" nav name; the page was
+    // phase 2: retired the old "team" nav name; the page was
     // always invitations. `/admin/team` still routes here for one release
     // via TeamLegacyRedirect below so bookmarks do not break.
     #[route("/admin/invitations")]
@@ -1264,7 +1263,7 @@ pub enum Route {
     #[route("/admin/teams")]
     Teams {},
 
-    // MAPPS-877 phase 2: unified members page. Three tabs (People, Teams,
+    // phase 2: unified members page. Three tabs (People, Teams,
     // Invitations) under one `/settings/members` route; `?tab=` picks the
     // active pane and survives reload. People / Teams / Invitations panes
     // are stubs here, each lands in its own phase (3 / 4 / 5). The old
@@ -1274,8 +1273,8 @@ pub enum Route {
     #[route("/settings/members?:tab")]
     MembersPage { tab: String },
 
-    // MAPPS-946: platform-admin self-service (password + MFA), mirroring
-    // MAPPS-830's tenant-user MFA surface. Renders for a caller who holds
+    // platform-admin self-service (password + MFA), mirroring
+    // tenant-user MFA surface. Renders for a caller who holds
     // only a platform bearer (see the `AuthGuard` branch in `App` above
     // that lets a platform-only session reach this shared `AppShell`),
     // so it lives inside the guarded layout like every other admin route
@@ -1287,7 +1286,7 @@ pub enum Route {
     // mokosh-contact-login: /admin/tenants (Clients tab / TenantManagement)
     // retired on this branch (prompt 001).
 
-    // MAPPS-366: close the AppShell layout. Every route above (from Dashboard
+    // close the AppShell layout. Every route above (from Dashboard
     // down) renders inside the persistent shell; the chromeless routes at the
     // top of the AuthGuard block and the portal routes below do not.
     #[end_layout]
@@ -1309,7 +1308,7 @@ pub enum Route {
 
 // Route component wrappers - these import the actual page components
 //
-// MAPPS-624: every wrapper under `#[layout(AppShell)]` carries its own
+// every wrapper under `#[layout(AppShell)]` carries its own
 // `div { class: "max-w-7xl mx-auto" }`. That cap used to sit in `AppShell`
 // around the `Outlet`, which fixed every page at 1280px; it is inlined per
 // route now so widening one page is a one-line change here and touches no
@@ -1362,7 +1361,7 @@ fn Home() -> Element {
 /// hits a protected route. The pre-cutover behaviour (HubRedirect to bunyip's
 /// `/login` directly) skipped the OIDC handshake entirely, which is why the
 /// user landed on bunyip's dashboard with no way back to msp.
-// MAPPS-520: legacy-URL redirect stubs. Post-unification the only
+// legacy-URL redirect stubs. Post-unification the only
 // public login URL is `/login`; the two previous URLs (`/client/login`
 // and `/platform/login`) render a tiny redirect component so bookmarks
 // from before the unification land on the new URL without a 404. Kept
@@ -1398,14 +1397,14 @@ fn PlatformLoginLegacy() -> Element {
 #[component]
 fn Login() -> Element {
     let _nav = use_navigator();
-    // MAPPS-554: on a tenant subdomain the mokosh-workspace login is
+    // on a tenant subdomain the mokosh-workspace login is
     // NOT reachable. Portal admins have no users row (post-554
     // provisioning creates a contacts row only), so `StandaloneLogin`
     // mokosh-contact-login: PortalLogin redirect retired with the
     // /portal/* route family (prompt 001). Contact login lands under
     // /portal/{slug}/login in prompt 005.
 
-    // MAPPS-368: no OIDC issuer configured -> present the standalone
+    // no OIDC issuer configured -> present the standalone
     // username/password form instead of the bunyip redirect. `is_standalone`
     // is stable for the session (config is memoized), so the effect below is
     // still called on every render and the hook order never changes.
@@ -1413,7 +1412,7 @@ fn Login() -> Element {
     use_effect(move || {
         if !standalone {
             let cfg = crate::modules::oidc::OidcConfig::for_current_origin();
-            // MAPPS-432: this is where a recoverable callback error restarts to,
+            // this is where a recoverable callback error restarts to,
             // so a swallowed failure here would strand the user on the
             // placeholder below with nothing in the console to explain it.
             if let Err(e) = crate::modules::oidc::start_login(&cfg, "/dashboard") {
@@ -1436,7 +1435,7 @@ fn AuthCallback() -> Element {
     rsx! { auth_callback::AuthCallbackPage {} }
 }
 
-// MAPPS-497 item 6: route wrappers so the standalone login's
+// item 6: route wrappers so the standalone login's
 // picker + create-org steps have their own URLs (better back-button
 // + deep-link behavior than the previous inline shape).
 #[component]
@@ -1451,7 +1450,7 @@ fn CreateOrg() -> Element {
 
 #[component]
 fn ForgotPassword() -> Element {
-    // MAPPS-510: standalone deploys have no bunyip hub to redirect to;
+    // standalone deploys have no bunyip hub to redirect to;
     // render the local form and POST to mokosh-server directly.
     if crate::modules::oidc::is_standalone() {
         return rsx! { crate::pages::forgot_password::StandaloneForgotPassword {} };
@@ -1462,7 +1461,7 @@ fn ForgotPassword() -> Element {
 #[component]
 fn ResetPassword(token: String) -> Element {
     use_hook(|| crate::platform::location::replace_state("/reset-password"));
-    // MAPPS-510: standalone deploys own the reset flow locally (the
+    // standalone deploys own the reset flow locally (the
     // token was minted by mokosh-server's `AuthService::reset_password`
     // path, and no bunyip is running to redeem it).
     if crate::modules::oidc::is_standalone() {
@@ -1471,8 +1470,8 @@ fn ResetPassword(token: String) -> Element {
     rsx! { HubRedirect { target: format!("/reset-password/{token}"), label: "password reset" } }
 }
 
-// MAPPS-552: first-time password setup for a fresh client-admin.
-// Landing page for the welcome-email link. Post MAPPS-551 the setup
+// first-time password setup for a fresh client-admin.
+// Landing page for the welcome-email link. Previously the setup
 // token redeems through the same `POST /auth/reset-password` handler
 // as forgot-password, so the URL split is UI-only: a distinct page
 // with copy that names the specific client portal ("Set your password
@@ -1485,7 +1484,7 @@ fn SetPassword(token: String) -> Element {
     // ResetPassword above. HubRedirect for bunyip-configured deploys
     // keeps the token in the URL so bunyip's own set-password surface
     // (when one exists) can pick it up; today it falls back to the
-    // same /reset-password shape until the hub-side companion (MAPPS-910)
+    // same /reset-password shape until the hub-side companion
     // lands.
     if crate::modules::oidc::is_standalone() {
         return rsx! { crate::pages::set_password::SetPasswordPage { token } };
@@ -1565,7 +1564,7 @@ fn TicketList() -> Element {
     }
 }
 
-// MAPPS-693: keeps its `max-w-7xl mx-auto` wrapper, deliberately. The new
+// keeps its `max-w-7xl mx-auto` wrapper, deliberately. The new
 // ticket form is a stack of short inputs, and full width there stretches a
 // Title field across the monitor rather than giving anything back.
 #[component]
@@ -1577,7 +1576,7 @@ fn TicketNew() -> Element {
     }
 }
 
-// MAPPS-693: no `max-w-7xl mx-auto` wrapper, deliberately, for the reason
+// no `max-w-7xl mx-auto` wrapper, deliberately, for the reason
 // `KBArticleEdit` gives below. The page hosts three Markdown editors (the
 // description, the journal note composer and the note edit in the timeline),
 // and `mx-auto` spent every pixel over 1280px on two margins instead of the
@@ -1679,7 +1678,7 @@ fn CompanyList() -> Element {
     }
 }
 
-// MAPPS-693: keeps its cap, deliberately. `CompanyForm` is short inputs with
+// keeps its cap, deliberately. `CompanyForm` is short inputs with
 // one Notes editor at the bottom; widening the form to widen that one field is
 // a bad trade.
 #[component]
@@ -1700,7 +1699,7 @@ fn CompanyDetail(id: String) -> Element {
     }
 }
 
-// MAPPS-693: keeps its cap, deliberately, for the same reason as `CompanyNew`.
+// keeps its cap, deliberately, for the same reason as `CompanyNew`.
 #[component]
 fn CompanyEdit(id: String) -> Element {
     rsx! {
@@ -1710,7 +1709,7 @@ fn CompanyEdit(id: String) -> Element {
     }
 }
 
-// MAPPS-590 (mokosh-contact-login prompt 012): thin wrapper so the
+// thin wrapper so the
 // `Routable` derive resolves `Route::CompanyRoleEdit { company_id, id }`
 // to the CompanyRoleEditPage component. Two positional path params
 // (company_id + id) are forwarded verbatim.
@@ -1723,7 +1722,7 @@ fn CompanyRoleEdit(company_id: String, id: String) -> Element {
     }
 }
 
-// MAPPS-455 / PMS-800: wrapper that resolves `Route::CompanyDocumentation`
+// wrapper that resolves `Route::CompanyDocumentation`
 // to the per-client documentation page.
 #[component]
 fn CompanyDocumentation(company_id: String) -> Element {
@@ -1743,7 +1742,7 @@ fn ContactList() -> Element {
     }
 }
 
-// MAPPS-693: keeps its cap, deliberately. `ContactForm` is short inputs too,
+// keeps its cap, deliberately. `ContactForm` is short inputs too,
 // and a full-width Name field is not an improvement on the margin it removes.
 #[component]
 fn ContactNew() -> Element {
@@ -1763,7 +1762,7 @@ fn ContactDetail(id: String) -> Element {
     }
 }
 
-// MAPPS-693: keeps its cap, deliberately, for the same reason as `ContactNew`.
+// keeps its cap, deliberately, for the same reason as `ContactNew`.
 #[component]
 fn ContactEdit(id: String) -> Element {
     rsx! {
@@ -1800,7 +1799,7 @@ fn SchedulingTemplates() -> Element {
     }
 }
 
-// MAPPS-302: NOC "Big View" route handlers.
+// NOC "Big View" route handlers.
 #[component]
 fn BigTickets() -> Element {
     rsx! { big_view::BigTicketsPage {} }
@@ -2077,7 +2076,7 @@ fn KBArticleList(q: String, tag: String, category: String) -> Element {
     }
 }
 
-// MAPPS-652: no `max-w-7xl mx-auto` wrapper, deliberately, and the same
+// no `max-w-7xl mx-auto` wrapper, deliberately, and the same
 // reasoning as `KBArticleEdit` below. See the comment there.
 #[component]
 fn KBArticleNew(parent_article_id: String, visibility: String) -> Element {
@@ -2089,7 +2088,7 @@ fn KBArticleNew(parent_article_id: String, visibility: String) -> Element {
     }
 }
 
-// MAPPS-624: no `max-w-7xl mx-auto` wrapper, deliberately. The reading view
+// no `max-w-7xl mx-auto` wrapper, deliberately. The reading view
 // has a left tree rail, the article body and a right rail, and at 1280px the
 // body column was the one that lost the space. It fills whatever width `main`
 // gives it.
@@ -2098,7 +2097,7 @@ fn KBArticleDetail(id: String) -> Element {
     rsx! { knowledge_base::KBArticleDetailPage { id } }
 }
 
-// MAPPS-652: no `max-w-7xl mx-auto` wrapper, deliberately. `mx-auto` splits
+// no `max-w-7xl mx-auto` wrapper, deliberately. `mx-auto` splits
 // whatever `main` has over 1280px into two equal margins, so the editor's
 // edges were a function of the SHELL's width: collapsing the sidebar handed
 // back 12rem and the centred column just slid 6rem right instead of growing.
@@ -2168,7 +2167,7 @@ fn PlatformAccount() -> Element {
     }
 }
 
-/// MAPPS-674: contact-plane saved payment methods.
+/// contact-plane saved payment methods.
 #[component]
 fn ContactPaymentMethods() -> Element {
     rsx! {
@@ -2178,7 +2177,7 @@ fn ContactPaymentMethods() -> Element {
     }
 }
 
-// MAPPS-169 Settings hub + sub-routes. The type editors are net-new
+// Settings hub + sub-routes. The type editors are net-new
 // (pages::settings); the re-homed surfaces reuse the existing page
 // components so there is one source of truth per surface.
 #[component]
@@ -2190,7 +2189,7 @@ fn SettingsHome() -> Element {
     }
 }
 
-/// MAPPS-620 (mokosh-branding prompt 004): wire the contact-plane
+/// wire the contact-plane
 /// portal branding editor into the AppShell-scoped router. Page owns
 /// its own capability gate + load state.
 #[component]
@@ -2202,7 +2201,7 @@ fn ContactPortalBranding() -> Element {
     }
 }
 
-/// MAPPS-622: staff-side tenant branding editor.
+/// staff-side tenant branding editor.
 #[component]
 fn SettingsBranding() -> Element {
     rsx! {
@@ -2212,7 +2211,7 @@ fn SettingsBranding() -> Element {
     }
 }
 
-// MAPPS-258 per-group landing pages.
+// per-group landing pages.
 #[component]
 fn SettingsGroupServiceTypes() -> Element {
     rsx! {
@@ -2630,7 +2629,7 @@ fn ContactRoleEdit(id: String) -> Element {
     }
 }
 
-// MAPPS-172 ticket lookup editors.
+// ticket lookup editors.
 #[component]
 fn SettingsTicketStatuses() -> Element {
     rsx! {
@@ -2676,7 +2675,7 @@ fn SettingsTicketCategories() -> Element {
     }
 }
 
-// MAPPS-199 RMM integration admin UI.
+// RMM integration admin UI.
 #[component]
 fn SettingsRmmConnections() -> Element {
     rsx! {
@@ -2767,7 +2766,7 @@ fn Invitations() -> Element {
     }
 }
 
-/// PMS-791 phase 2: legacy bookmarks for `/admin/team` land here and
+/// phase 2: legacy bookmarks for `/admin/team` land here and
 /// bounce to the new `/admin/invitations` route. Delete after the
 /// release after this one; the redirect is only there so a customer with
 /// a saved link does not hit a 404 the day this ships.
@@ -2788,7 +2787,7 @@ fn TeamLegacyRedirect() -> Element {
 #[cfg(feature = "multi-tenant")]
 #[component]
 fn Teams() -> Element {
-    // MAPPS-877 phase 2: the stand-alone teams page retired in favour of the
+    // phase 2: the stand-alone teams page retired in favour of the
     // Teams tab on `/settings/members`. The route stays so a saved bookmark
     // or shared link resolves rather than 404s; the TeamsPage body was
     // reduced to a redirect stub, so this wrapper just renders it.
@@ -2814,7 +2813,7 @@ fn MembersPage(tab: String) -> Element {
 // contact-plane replacements below land per prompt 005 under a new
 // route family (`ContactLogin` etc.) with no PortalGuard layout.
 
-// MAPPS-589 (prompt 011): the two new public login routes.
+// the two new public login routes.
 //
 // - `ContactGenericLogin` at `/portal/login` renders the three-field
 //   Portal ID + email + password form.
@@ -2849,7 +2848,7 @@ fn ContactSetPassword(slug: String, token: String) -> Element {
     rsx! { contact_portal::set_password::ContactSetPasswordPage { slug, token } }
 }
 
-// MAPPS-572 (prompt 010): the slug-less magic-link finder + the
+// the slug-less magic-link finder + the
 // picker/redemption landing page. Both public (no AuthGuard). The
 // finder's `?:email` query segment is optional; when absent the router
 // hands the wrapper an empty string, which the page treats as "no
@@ -2867,7 +2866,7 @@ fn ContactPicker(token: String) -> Element {
 
 // mokosh-contact-login: PortalForgotPassword / PortalResetPassword
 // wrappers retired with the customer-portal route family (prompt 001).
-// PMS-1343: the contact plane has no self-service reset. A portal user asks
+// the contact plane has no self-service reset. A portal user asks
 // their MSP, who reissues the link from the contact record.
 
 #[component]
@@ -2881,12 +2880,12 @@ fn NotFound(route: Vec<String>) -> Element {
     rsx! { not_found::NotFoundPage { route } }
 }
 
-/// MAPPS-769: when the guard waits instead of deciding.
+/// when the guard waits instead of deciding.
 #[cfg(test)]
 mod contact_rehydrate_hold {
     use super::hold_for_contact_rehydrate;
 
-    /// MAPPS-1169 regression: AuthGuard's cold-load path, `has_contact_session()
+    /// regression: AuthGuard's cold-load path, `has_contact_session
     /// == false` and no in-memory refresh token present (the production
     /// call sites pass `true` for the third argument unconditionally, since
     /// whether a refresh can succeed is now the server's call on the
@@ -2917,7 +2916,7 @@ mod contact_rehydrate_hold {
         assert!(!hold_for_contact_rehydrate(false, true, false));
     }
 
-    /// MAPPS-630: a staff bearer wins outright, unconditionally. Attempting a
+    /// a staff bearer wins outright, unconditionally. Attempting a
     /// contact refresh here would resurrect a portal session inside a
     /// freshly opened staff tab.
     #[test]
@@ -2933,11 +2932,11 @@ mod contact_rehydrate_hold {
     }
 }
 
-/// MAPPS-396 recurrence gate: every link mokosh-server builds on the SPA
+/// recurrence gate: every link mokosh-server builds on the SPA
 /// origin (`CLIENT_ORIGIN`, wired into the services in `src/api/router.rs`)
 /// and emails to a user must resolve to a real route here, not the catch-all
 /// `NotFound`. The `/portal/set-password` link had been in customers' inboxes
-/// since PMS-136 with no page behind it.
+/// previously with no page behind it.
 ///
 /// The list is the full set of emitters on mokosh-server `main`, verified at
 /// ff429b3c. Adding an emailed link server-side without adding its route here
@@ -2955,7 +2954,7 @@ mod emailed_link_routes {
     // (prompt 001). Contact-plane replacement lands in prompt 005.
     const EMAILED_LINKS: &[(&str, &str)] = &[
         // src/modules/forms/request_links.rs: client request-form link
-        // (PMS-730). The token is `{token_id}.{secret}`.
+        // The token is `{token_id}.{secret}`.
         (
             "forms::issue_request_link",
             "/request-forms/2f1c2f1e-0000-4000-8000-00000000abcd.Zt4kQ1p9Zt4kQ1p9Zt4kQ1p9Zt4kQ1p9",
@@ -2969,7 +2968,7 @@ mod emailed_link_routes {
         // src/modules/invitations/service.rs (invite): the bare SPA origin.
         ("auth::security_notice / invitations::create", "/"),
         // src/modules/billing/service.rs: the invoice pay link, on the send
-        // path and on the overdue reminder worker (PMS-1168). Both shapes,
+        // path and on the overdue reminder worker. Both shapes,
         // because a company with no `portal_id` gets the generic login.
         //
         // This entry is the one that was missing. The retired
@@ -2985,10 +2984,10 @@ mod emailed_link_routes {
             "billing::email_invoice (company without one)",
             "/portal/login",
         ),
-        // src/modules/quotes/service.rs: the quote sign-off link (MAPPS-779).
+        // src/modules/quotes/service.rs: the quote sign-off link.
         // It was `{origin}/portal/quotes/{id}`, a route retired with the rest
         // of `/portal/*`, so every quote email pointed at the 404 page - the
-        // PMS-1168 defect, fixed for invoices and missed for quotes because
+        // defect, fixed for invoices and missed for quotes because
         // nothing listed this link here. Now the company's portal login with
         // the quote as `?next=`.
         (
@@ -3002,9 +3001,9 @@ mod emailed_link_routes {
         // Where that `?next=` lands after sign-in. The login page restores it
         // only if it parses as a route, so the target is checked in its own
         // right rather than assumed.
-        // src/modules/contact_sync/runs.rs: the `contact_sync.failing` mail
-        // (PMS-1215), and service.rs: where Google's consent screen returns
-        // the browser (PMS-1241).
+        // src/modules/contact_sync/runs.rs: the `contact_sync.failing` mail,
+        // and service.rs: where Google's consent screen returns
+        // the browser.
         (
             "contact_sync::notify_failing",
             "/settings/integrations/google-contacts",
@@ -3065,8 +3064,8 @@ mod emailed_link_routes {
 mod contact_route_gate {
     use super::pathname_is_contact_forbidden as f;
 
-    /// MAPPS-737: the approvals queue is dual-plane on the server
-    /// (PMS-1084) and a contact holding `approvals:decide` reaches it, so
+    /// the approvals queue is dual-plane on the server
+    /// and a contact holding `approvals:decide` reaches it, so
     /// it must never join the forbidden prefixes.
     #[test]
     fn the_approvals_queue_is_permitted() {
@@ -3202,7 +3201,7 @@ mod contact_portal_routes {
     use super::Route;
     use std::str::FromStr;
 
-    // MAPPS-589 (prompt 011): the legacy slug route
+    // the legacy slug route
     // `/portal/:slug/login` and the new portal_id route
     // `/portal/:portal_id/login` share the same `/portal/:X/login`
     // shape and are collapsed into ONE `ContactHandleLogin` route.
@@ -3255,7 +3254,7 @@ mod contact_portal_routes {
         }
     }
 
-    /// PMS-1343: the portal has no self-service password reset.
+    /// the portal has no self-service password reset.
     ///
     /// The MSP owns the client relationship and therefore owns the reset: a
     /// portal user asks their provider, who reissues the link from the contact
@@ -3286,13 +3285,13 @@ mod contact_portal_routes {
         }
     }
 
-    // MAPPS-572 (prompt 010): pin the two slug-less magic-link routes.
+    // pin the two slug-less magic-link routes.
     // Same shape as the four routes above (query-segment `?:token` /
-    // `?:email` per MAPPS-560) so the emailed magic link a server
+    // `?:email`) so the emailed magic link a server
     // builds under a bare `/portal/pick?token=...` URL round-trips
     // through the router without stripping the token.
     //
-    // MAPPS-589 (prompt 011): the finder path moved from
+    // the finder path moved from
     // `/portal/login` to `/portal/find?:email` so the shorter path
     // can host the primary three-field password page. The picker's
     // token-carrying URL is unchanged.
@@ -3326,17 +3325,17 @@ mod contact_portal_routes {
         }
     }
 
-    /// PMS-832 / MAPPS-538 / PMS-1343: a portal path never lands on the
+    /// a portal path never lands on the
     /// PLATFORM reset page.
     ///
     /// `/reset-password/{token}` posts to `/api/v1/auth/reset-password`, which
     /// resolves the token against `users`. A portal customer who reached it
-    /// would be resetting a STAFF login, which is the PMS-820 defect exactly,
+    /// would be resetting a STAFF login, which is the defect exactly,
     /// and the two paths differ by one prefix - so they are asserted apart
     /// rather than assumed.
     ///
     /// The portal half of this test used to assert that the contact-plane
-    /// reset pages resolved. PMS-1343 removed them, because the MSP owns the
+    /// reset pages resolved. Removed them, because the MSP owns the
     /// client relationship and therefore owns the reset. What survives is the
     /// half that was always the security property: whatever a portal path
     /// does or does not resolve to, it is not the staff page.
@@ -3364,8 +3363,8 @@ mod contact_portal_routes {
     }
 }
 
-/// MAPPS-526: every `/admin/*` route's page carries the role gate the route
-/// table above claims it does. `/admin/forms` was added by PMS-731 with the
+/// every `/admin/*` route's page carries the role gate the route
+/// table above claims it does. `/admin/forms` was added with the
 /// comment and no gate, so a technician reached a full form editor whose every
 /// save 403s server-side. The claim is a test now: a new `/admin/*` route
 /// added without a gate fails here rather than shipping.
@@ -3500,7 +3499,7 @@ mod admin_route_role_gates {
     }
 }
 
-/// MAPPS-652: the editing surface at a wide, a medium and a narrow viewport.
+/// the editing surface at a wide, a medium and a narrow viewport.
 ///
 /// There is no browser in this suite, so each tier is asserted as the class
 /// ladder that decides the layout at that width, in the same source-scan shape
@@ -3514,7 +3513,7 @@ mod admin_route_role_gates {
 /// route takes the `max-w-7xl mx-auto` cap back, which is the regression these
 /// tests would otherwise only catch through the `no cap` assertion below.
 ///
-/// MAPPS-693 added the ticket record, where dropping the cap is only half the
+/// added the ticket record, where dropping the cap is only half the
 /// job: the details column beside the editors has to stop growing with the
 /// window, or the width the cap released goes to dropdowns instead.
 #[cfg(test)]
@@ -3666,7 +3665,7 @@ pub mod prelude {
     pub use validator::Validate;
 }
 
-/// MAPPS-919: every token-bearing route wrapper strips the token from the
+/// every token-bearing route wrapper strips the token from the
 /// address bar, and the upload help text does not hardcode the limit.
 #[cfg(test)]
 mod url_token_strip {
@@ -3680,7 +3679,7 @@ mod url_token_strip {
             "fn SignupComplete(",
             "fn RequestForm(",
             "fn ContactSetPassword(",
-            // PMS-1343 removed `fn ContactResetPassword(` with the
+            // removed `fn ContactResetPassword(` with the
             // self-service reset it wrapped. `ContactSetPassword` above is the
             // token-bearing contact route that remains, and it is the one the
             // MSP's reissued link lands on.
@@ -3707,11 +3706,11 @@ mod url_token_strip {
     }
 }
 
-/// SPEC-1.8.1 / PMS-884: `dx` substitutes its own feature list for this
+/// SPEC-1.8.1: `dx` substitutes its own feature list for this
 /// crate's defaults, so every invocation that targets the browser passes
 /// `--features web`, or the bundle compiles and then panics at launch. The
 /// compile guard in `main.rs` names the Dockerfiles and the `build` recipe;
-/// `package.json`'s scripts were the copy nobody checked (MAPPS-1224).
+/// `package.json`'s scripts were the copy nobody checked.
 #[cfg(test)]
 mod browser_builds_pass_the_web_feature {
     /// Every line of `src` that runs `dx build` or `dx serve` for the browser.

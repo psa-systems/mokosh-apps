@@ -1,15 +1,15 @@
 //! Authentication models.
 //!
-//! MAPPS-536: these are the shared wire DTOs, so they come from `mokosh-types`
-//! rather than being declared here. MAPPS-378 adopted `CurrentUser` and
-//! `UserRole`; this finishes the module.
+//! These are the shared wire DTOs, so they come from `mokosh-types`
+//! rather than being declared here. `CurrentUser` and
+//! `UserRole` were adopted first; this finishes the module.
 //!
 //! What was here was 200 lines of hand copy that nothing imported. `AuthState`,
 //! `UserStatus`, `User`, `UserResponse` and `RefreshTokenRequest` had no call
 //! sites anywhere in the SPA, so they were not a wire contract the compiler was
 //! checking - they were a snapshot of one, quietly ageing. Two had already
 //! drifted: the local `AuthState` was missing the crate's `deleted` flag
-//! (MAPPS-348, the tombstoned-account 410 path), and `LoginRequest` carried no
+//! (the tombstoned-account 410 path), and `LoginRequest` carried no
 //! validation attributes.
 //!
 //! Two signatures differ from the copy they replace, which matters to whoever
@@ -31,7 +31,7 @@ mod tests {
     use super::*;
     use uuid::Uuid;
 
-    /// MAPPS-536 guard, in the shape of `src/modules/contacts/mod.rs`: these
+    /// Guard, in the shape of `src/modules/contacts/mod.rs`: these
     /// names must resolve to the shared crate's types. Re-declaring any of them
     /// under this module breaks the identity conversions below at compile time,
     /// which is the whole point of the re-export.
@@ -49,7 +49,7 @@ mod tests {
 
     /// The drift this adoption closes: the hand-copied `AuthState` had no
     /// `deleted` flag, so the SPA could not tell a tombstoned account
-    /// (MAPPS-348, answered 410) from an expired session (401).
+    /// (answered 410) from an expired session (401).
     #[test]
     fn shared_auth_state_carries_the_deleted_flag() {
         let deleted = super::AuthState::deleted();
@@ -289,8 +289,8 @@ mod tests {
         assert_eq!(auth_state.require_tenant().unwrap(), tenant_id);
     }
 
-    // PMS-791 / MAPPS-462: is_org_tenant / is_personal_tenant now live on
+    // is_org_tenant / is_personal_tenant now live on
     // `AuthContext` in `hooks/auth.rs` (the actual signal readers), not on
-    // `AuthState` (which is `pub use mokosh_types::auth::*;` since MAPPS-536).
+    // `AuthState` (which is `pub use mokosh_types::auth::*;`).
     // The behavioural tests moved there.
 }

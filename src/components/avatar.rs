@@ -1,4 +1,4 @@
-//! A person's disc (MAPPS-742).
+//! A person's disc.
 //!
 //! The ticket journal drew a generic icon in a tinted ring for every entry,
 //! the profile page drew initials, and nothing rendered `avatar_url`. One

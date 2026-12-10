@@ -1,4 +1,4 @@
-//! MAPPS-368: standalone username/password login.
+//! Standalone username/password login.
 //!
 //! Shown by `Login` / `AuthGuard` only when no OIDC issuer is configured
 //! (`crate::modules::oidc::is_standalone()`) - a self-hosted deployment with no
@@ -9,16 +9,16 @@
 //!
 //! Second-step challenges share the endpoint and the re-POST shape: the MFA
 //! code (`mfa_required`) and the emailed sign-in approval code
-//! (`approval_required`, PMS-658 / MAPPS-397).
+//! (`approval_required`).
 //!
-//! MAPPS-492 (MAPPS-474 phase 3): email-only login. The tenant-slug input is
+//! Email-only login. The tenant-slug input is
 //! GONE; the SPA sends `{email, password}` and the server either auto-scopes
 //! (single membership), returns a `needs_selection` picker payload, or a
 //! `needs_setup` payload. The picker and the needs-setup screen render
 //! in-place in this component rather than as separate routes so the
 //! identity_token + memberships never need cross-page persistence.
 //!
-//! Deferred (follow-ups, called out in the PR): silent token refresh via
+//! Deferred: silent token refresh via
 //! `POST /api/v1/auth/refresh` (standalone sessions currently last the
 //! access-token TTL, ~1h); MFA anti-replay watermark at the identity level.
 
@@ -35,17 +35,17 @@ use crate::Route;
 /// Request body for `POST /api/v1/auth/login`, a subset of mokosh-server's
 /// `LoginRequest`.
 ///
-/// MAPPS-492 phase 3 dropped `tenant_slug` from the apex flow (the server
+/// Email-only login dropped `tenant_slug` from the apex flow (the server
 /// falls into `authenticate_identity_first` and picks tenant via the
-/// identity's memberships). MAPPS-553 puts it back for the portal-host
+/// identity's memberships). It is back for the portal-host
 /// flow: when the SPA is served from `<slug>.client.<suffix>` the tenant
 /// admin login is intentionally tenant-scoped, so the SPA derives the
 /// slug from the current host (via
 /// `crate::modules::runtime_config::tenant_slug_from_current_host`) and
 /// includes it here. That drives the server into `AuthService::login`,
 /// which verifies against `users.password_hash` for that specific
-/// (tenant_id, email) row - the credential set on that portal only
-/// (MAPPS-551). On the apex the field stays `None` so the identity-first
+/// (tenant_id, email) row - the credential set on that portal only.
+/// On the apex the field stays `None` so the identity-first
 /// picker path continues to run as before.
 #[derive(Serialize)]
 struct LoginBody {
@@ -62,9 +62,9 @@ struct LoginBody {
     tenant_slug: Option<String>,
 }
 
-/// MAPPS-821: stable per-browser device identifier for mokosh-server's
-/// suspicious-login device signal (`LoginRequest::device_id`, PMS-658 /
-/// MAPPS-373). Generated once with UUID v4 and persisted via
+/// Stable per-browser device identifier for mokosh-server's
+/// suspicious-login device signal (`LoginRequest::device_id`).
+/// Generated once with UUID v4 and persisted via
 /// `crate::utils::prefs` (`localStorage` in the browser, the per-user
 /// config file on desktop) so it survives reloads and future logins.
 // SPEC-6.3.1: generated once and persisted under this key; sent as device_id.
@@ -82,7 +82,7 @@ fn device_id() -> String {
     id
 }
 
-/// MAPPS-513 / MAPPS-520: sessionStorage key `/platform/login` (now
+/// The sessionStorage key `/platform/login` (now
 /// unified into `/login`) writes its bearer to. Kept in sync with
 /// `pages::platform_login::PLATFORM_TOKEN_KEY` and
 /// `components::layout::PLATFORM_TOKEN_KEY`.
@@ -90,7 +90,7 @@ fn device_id() -> String {
 #[cfg(target_arch = "wasm32")]
 const PLATFORM_TOKEN_KEY: &str = "mokosh:platform_token";
 
-/// MAPPS-549: default tenant id (00000000-0000-0000-0000-000000000001).
+/// Default tenant id (00000000-0000-0000-0000-000000000001).
 /// Used as a tiebreaker in `choose_membership` so the mokosh operator's
 /// canonical Default tenant wins when two same-role memberships come
 /// back.
@@ -101,7 +101,7 @@ const PLATFORM_TOKEN_KEY: &str = "mokosh:platform_token";
 #[cfg(feature = "app")]
 const DEFAULT_TENANT_ID: &str = "00000000-0000-0000-0000-000000000001";
 
-/// MAPPS-549: role-precedence weight for auto-pick. Higher wins.
+/// Role-precedence weight for auto-pick. Higher wins.
 #[cfg(feature = "app")]
 fn role_rank(role: &str) -> u8 {
     match role {
@@ -116,7 +116,7 @@ fn role_rank(role: &str) -> u8 {
     }
 }
 
-/// MAPPS-549: choose the membership the SPA auto-picks when
+/// Choose the membership the SPA auto-picks when
 /// `/auth/login` returns `needs_selection`. Prefers the highest role,
 /// ties broken by `DEFAULT_TENANT_ID` then iteration order. Returns
 /// `None` for an empty list (caller falls back to the picker route).
@@ -140,7 +140,7 @@ fn choose_membership(memberships: &[MembershipItem]) -> Option<&MembershipItem> 
     })
 }
 
-/// MAPPS-492 phase 3: one entry in the picker list.
+/// One entry in the picker list.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 struct MembershipItem {
     tenant_id: String,
@@ -169,7 +169,7 @@ struct LoginResp {
     mfa_required: bool,
     #[serde(default)]
     approval_required: bool,
-    // MAPPS-492 (MAPPS-474 phase 3):
+    // Email-only login outcomes.
     #[serde(default)]
     needs_selection: bool,
     #[serde(default)]
@@ -195,12 +195,12 @@ pub fn StandaloneLogin() -> Element {
     let mut approval_code = use_signal(String::new);
     let mut approval_needed = use_signal(|| false);
 
-    // MAPPS-497 item 6: picker + create-org steps live on dedicated
+    // The picker + create-org steps live on dedicated
     // routes (`/pick-tenant`, `/create-org`) that read from
     // `PENDING_LOGIN`. This page no longer holds their state locally;
     // it just navigates + populates the signal.
 
-    // MAPPS-492: installs the auth context + persists the standalone
+    // Installs the auth context + persists the standalone
     // session, then routes to Dashboard. Used only for the auto-scope
     // (single-membership) branch of /auth/login now that pick + create
     // moved to their own routes.
@@ -208,7 +208,7 @@ pub fn StandaloneLogin() -> Element {
                                     refresh_token: Option<String>,
                                     expires_at: chrono::DateTime<chrono::Utc>,
                                     user: CurrentUser| {
-        // MAPPS-630: cross-plane isolation. See auth_callback.rs
+        // Cross-plane isolation. See auth_callback.rs
         // for the OIDC-flow twin of this call.
         // SPEC-6.4.1: clear any contact session before installing a staff one.
         crate::hooks::fetch::api::on_staff_signin_clear_contact_side();
@@ -257,7 +257,7 @@ pub fn StandaloneLogin() -> Element {
             {
                 use crate::hooks::fetch::api::ApiError;
 
-                // MAPPS-553: on a tenant subdomain
+                // On a tenant subdomain
                 // (`<slug>.client.<suffix>`) the login is intentionally
                 // tenant-scoped: derive the slug from the current host
                 // and send it in the LoginBody. The server takes the
@@ -276,7 +276,7 @@ pub fn StandaloneLogin() -> Element {
                 let on_portal = false;
                 let host_slug: Option<String> = None;
 
-                // MAPPS-520: unified /login. Try the platform-admin
+                // Unified /login. Try the platform-admin
                 // plane FIRST (only when there is no MFA / approval
                 // code in the submission - both are tenant-plane
                 // challenges and would confuse a platform login). A
@@ -289,7 +289,7 @@ pub fn StandaloneLogin() -> Element {
                 // the tenant call will surface a more actionable
                 // message than a naked 500 on the platform endpoint.
                 //
-                // MAPPS-553: skip this branch entirely on portal
+                // Skip this branch entirely on portal
                 // hosts (see host_slug derivation above).
                 // SPEC-6.4.2: skip the platform-first attempt with an MFA/approval code or on a tenant subdomain.
                 let can_try_platform = !on_portal && mfa.is_none() && approval.is_none();
@@ -318,7 +318,7 @@ pub fn StandaloneLogin() -> Element {
                                 resp.admin.mfa_enabled,
                             );
 
-                            // MAPPS-520 walkthrough: chain a tenant
+                            // Chain a tenant
                             // login attempt with the same credentials
                             // so a super-admin lands with BOTH
                             // bearers - the platform bearer for
@@ -353,7 +353,7 @@ pub fn StandaloneLogin() -> Element {
                                 mfa_code: None,
                                 approval_code: None,
                                 device_id: Some(device_id()),
-                                // MAPPS-553: apex-only path (the
+                                // Apex-only path (the
                                 // outer `!on_portal` guard prevents
                                 // reaching here on a subdomain), so
                                 // no tenant hint - the server takes
@@ -369,7 +369,7 @@ pub fn StandaloneLogin() -> Element {
                                 )
                                 .await
                             {
-                                // MAPPS-549: run the same auto-pick
+                                // Run the same auto-pick
                                 // step here so a chained login that
                                 // returns `needs_selection` still
                                 // lands a tenant admin session
@@ -460,7 +460,7 @@ pub fn StandaloneLogin() -> Element {
                     mfa_code: mfa.clone(),
                     approval_code: approval.clone(),
                     device_id: Some(device_id()),
-                    // MAPPS-553: `Some(slug)` on the tenant subdomain
+                    // `Some(slug)` on the tenant subdomain
                     // (drives `AuthService::login` -> tenant-scoped
                     // verify against `users.password_hash`);
                     // `None` on the apex (drives
@@ -471,7 +471,7 @@ pub fn StandaloneLogin() -> Element {
                 match crate::hooks::fetch::api::post_typed::<LoginResp, _>("/auth/login", &body)
                     .await
                 {
-                    // MAPPS-397: approval-required challenge.
+                    // Approval-required challenge.
                     // SPEC-6.5.1: approval-required message.
                     Ok(resp) if resp.approval_required => {
                         approval_needed.set(true);
@@ -485,8 +485,7 @@ pub fn StandaloneLogin() -> Element {
                         error
                             .set("Enter the 6-digit code from your authenticator app.".to_string());
                     }
-                    // MAPPS-492 / MAPPS-497 item 6 / MAPPS-549:
-                    // identity resolved but the login response asks
+                    // Identity resolved but the login response asks
                     // for a picker step (multiple active
                     // memberships). Rather than presenting the picker
                     // by default, auto-pick the highest-role
@@ -496,7 +495,7 @@ pub fn StandaloneLogin() -> Element {
                     // Dashboard exactly as the auto-scope branch
                     // does. On failure (no memberships, missing
                     // identity_token, or the select-tenant call
-                    // itself fails) fall back to the pre-549
+                    // itself fails) fall back to the older
                     // behavior: populate `PENDING_LOGIN` and
                     // navigate to `/pick-tenant` so the manual UX
                     // stays as a last-resort path for the small set
@@ -552,10 +551,10 @@ pub fn StandaloneLogin() -> Element {
                             nav.push(Route::PickTenant {});
                         }
                     }
-                    // MAPPS-492 / MAPPS-497 item 6: identity resolved
+                    // Identity resolved
                     // but holds zero memberships. Navigate to the
-                    // dedicated `/create-org` route (was inline
-                    // before item 6).
+                    // dedicated `/create-org` route (it used to
+                    // be inline).
                     Ok(resp) if resp.needs_setup => {
                         *crate::hooks::pending_login::PENDING_LOGIN.write() =
                             crate::hooks::pending_login::PendingLogin {
@@ -604,7 +603,7 @@ pub fn StandaloneLogin() -> Element {
         });
     };
 
-    // MAPPS-497 item 6: `submit_new_org` and `pick_tenant` moved to
+    // `submit_new_org` and `pick_tenant` moved to
     // `pages/create_org.rs` and `pages/pick_tenant.rs` respectively.
     // The login page's sole job is now email+password submit; the
     // response handler above navigates to those routes after
@@ -698,7 +697,7 @@ pub fn StandaloneLogin() -> Element {
                     }
                 }
             }
-            // MAPPS-615 (prompt 014): cross-plane switch. A visitor who
+            // Cross-plane switch. A visitor who
             // meant to sign into a client portal but landed on staff
             // /login can jump without browser-back-buttoning. Sits
             // below the primary form so the staff sign-in stays
@@ -718,7 +717,7 @@ pub fn StandaloneLogin() -> Element {
 mod tests {
     use super::*;
 
-    /// MAPPS-397 recurrence gate: exhaustive destructuring of the server's wire
+    /// Recurrence gate: exhaustive destructuring of the server's wire
     /// types. A field added to `mokosh_types::auth::LoginResponse` /
     /// `LoginRequest` fails this build instead of being silently dropped by
     /// serde, the way `approval_required` was.
@@ -782,16 +781,16 @@ mod tests {
             remember_me,
             mfa_code,
             approval_code,
-            // MAPPS-821: SPA now DOES send device_id (a stable
+            // SPA now DOES send device_id (a stable
             // per-browser id persisted via `crate::utils::prefs`).
             device_id,
-            // MAPPS-553: SPA now DOES send tenant_slug when running
+            // SPA now DOES send tenant_slug when running
             // on a tenant subdomain. The apex flow still sends
             // `None` here, but the field is on the wire so the
             // destructuring test carries it back through.
             tenant_slug,
         };
-        // Deliberately not sent by the standalone form. MAPPS-492 phase 3
+        // Deliberately not sent by the standalone form. Email-only login
         // dropped tenant_id, and recovery_code has no UI path yet.
         let _ = (recovery_code, tenant_id);
     }
@@ -818,7 +817,7 @@ mod tests {
         assert!(!resp.approval_required);
     }
 
-    /// MAPPS-492 phase 3: needs_selection payload decodes with the
+    /// needs_selection payload decodes with the
     /// picker list and identity_token, tokens empty, user absent.
     #[test]
     fn decodes_needs_selection() {

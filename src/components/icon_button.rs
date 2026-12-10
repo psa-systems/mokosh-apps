@@ -1,4 +1,4 @@
-//! Accessible icon-only button primitive (MAPPS-261).
+//! Accessible icon-only button primitive.
 //!
 //! Icon-only controls (edit / delete / close / nav toggles) render no visible
 //! text, so screen-reader and keyboard users have nothing to read and there is

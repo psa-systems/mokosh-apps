@@ -1,4 +1,4 @@
-//! MAPPS-510: standalone password-reset page.
+//! Standalone password-reset page.
 //!
 //! Renders locally when the SPA is running in standalone mode (no
 //! OIDC issuer configured, i.e. self-hosted deploy with no bunyip

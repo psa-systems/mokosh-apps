@@ -1,4 +1,4 @@
-//! MAPPS-321: shared "you are scoped to {entity}" banner shown above
+//! Shared "you are scoped to {entity}" banner shown above
 //! the filter card on a list page.
 //!
 //! Background. Resource cards on CompanyDetail (Tickets, Assets,
@@ -17,7 +17,7 @@
 //! same list without the query string. When the param is absent the
 //! component renders nothing. When the name cannot be resolved (still
 //! loading, the lookup failed, or the name is blank) it still renders,
-//! saying "the selected company" with the id in a tooltip (MAPPS-1243):
+//! saying "the selected company" with the id in a tooltip:
 //! the list is scoped either way, and a scoped list that looks unscoped is
 //! the state this component exists to prevent.
 
@@ -119,7 +119,7 @@ pub fn ContextFilterBanner(props: ContextFilterBannerProps) -> Element {
         }
     });
 
-    // MAPPS-377: `use_navigator` must run on every render, so read it here
+    // `use_navigator` must run on every render, so read it here
     // (before the two early returns below) instead of just above the final
     // rsx. It takes no post-return state and only reads router context.
     let nav = use_navigator();
@@ -142,7 +142,7 @@ pub fn ContextFilterBanner(props: ContextFilterBannerProps) -> Element {
         div { class: "mb-4 flex items-center gap-3 rounded-md border border-line bg-surface-2/50 px-3 py-2",
             Badge { variant: BadgeVariant::Blue, "Scope" }
             span { class: "text-sm text-content", title: "{tooltip}",
-                // MAPPS-1243: an unresolved name still says the list is
+                // An unresolved name still says the list is
                 // scoped; it used to render nothing while the filter applied.
                 if let Some(name) = name {
                     "Showing only " strong { "{name}" } "'s {label}."
@@ -165,7 +165,7 @@ pub fn ContextFilterBanner(props: ContextFilterBannerProps) -> Element {
     }
 }
 
-/// MAPPS-1243: an unresolved company name still renders the banner.
+/// An unresolved company name still renders the banner.
 #[cfg(test)]
 mod tests {
     use super::{resolved_company_name, unresolved_scope_sentence};

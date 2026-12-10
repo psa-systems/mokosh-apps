@@ -1,4 +1,4 @@
-//! Curated accent catalog (MAPPS-259).
+//! Curated accent catalog.
 //!
 //! A wide-gamut but bounded set of accents spanning the color wheel.
 //! Each accent ships a canonical 50..950 ramp (used for accent tints:
@@ -285,7 +285,7 @@ pub fn default_accent() -> &'static Accent {
 /// unknown or removed id (matches the spec's error handling).
 // SPEC-3.22.7
 ///
-/// MAPPS-1236: the substitution is logged at warn, so a stored preference
+/// The substitution is logged at warn, so a stored preference
 /// that no longer exists does not revert to the default without a trace.
 pub fn resolve(id: &str) -> &'static Accent {
     by_id(id).unwrap_or_else(|| {
@@ -304,7 +304,7 @@ mod tests {
     use super::*;
 
     // SPEC-3.22.4
-    /// MAPPS-1236: the fallback stays (spec 3.25.7), and now says so.
+    /// The fallback stays (spec 3.25.7), and now says so.
     /// Pinned in source: the crate has no tracing subscriber under test.
     #[test]
     fn an_unknown_accent_is_logged_when_replaced() {

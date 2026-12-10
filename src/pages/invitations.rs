@@ -1,9 +1,9 @@
-//! Team & invitations management (PMS-247).
+//! Team & invitations management.
 //!
 //! Admin-only surface to grow an organization: invite people by email + role,
 //! see pending invitations, and revoke them. Wires to mokosh-server's
 //! invitations API (`POST`/`GET`/`DELETE /api/v1/invitations`). Acceptance is
-//! login-driven on the server (PMS-244): an invitee joins on their next sign-in.
+//! login-driven on the server: an invitee joins on their next sign-in.
 
 use dioxus::prelude::*;
 
@@ -26,7 +26,7 @@ struct RemoteInvitation {
     expires_at: chrono::DateTime<chrono::Utc>,
 }
 
-/// PMS-1161: just what the team-picker needs off the `Team` shape. Kept as a
+/// Just what the team-picker needs off the `Team` shape. Kept as a
 /// slim projection so we do not pull the whole `RemoteTeam` from
 /// `src/pages/teams.rs` into this module.
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -43,7 +43,7 @@ struct PaginatedInvitations {
     meta: PaginationMeta,
 }
 
-/// MAPPS-838: server-side paginated envelope's meta block
+/// Server-side paginated envelope's meta block
 /// (`PaginatedResponse::meta`). Only `total` is read here.
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 struct PaginationMeta {
@@ -51,7 +51,7 @@ struct PaginationMeta {
     total: u64,
 }
 
-/// MAPPS-838: matches the `per_page` sent server-side, so the requested
+/// Matches the `per_page` sent server-side, so the requested
 /// page size and the `DataTable`'s pager math agree.
 // SPEC-6.3.3: page the server list at this size.
 const PER_PAGE: usize = 25;
@@ -60,13 +60,13 @@ const PER_PAGE: usize = 25;
 // pending list with per-row revoke for an admin.
 #[component]
 pub fn InvitationsPage() -> Element {
-    // MAPPS-939: resolve once for the whole row list, not once per row's
+    // Resolve once for the whole row list, not once per row's
     // "Expires" cell.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     use_page_title("Invitations");
     let auth = use_auth();
-    // MAPPS-518: the platform super-admin persona lives in
+    // The platform super-admin persona lives in
     // `platform_admins`, not on the tenant `users` row, so
     // `has_role(SuperAdmin)` here was checking a role that no longer
     // grants any privilege (and, post migration 133, no users row
@@ -76,7 +76,7 @@ pub fn InvitationsPage() -> Element {
 
     let mut email = use_signal(String::new);
     let mut role = use_signal(|| "technician".to_string());
-    // PMS-1161: optional team the invitee joins on accept. `""` = no team,
+    // Optional team the invitee joins on accept. `""` = no team,
     // which is what the server treats as `team_id: None`. Gated on
     // `is_org_tenant()` because a personal tenant has no teams to pick.
     let mut team_id = use_signal(String::new);
@@ -85,19 +85,19 @@ pub fn InvitationsPage() -> Element {
     let mut error = use_signal(String::new);
     // Non-fatal: invite saved but the mail dispatch failed.
     let mut warning = use_signal(String::new);
-    // PMS-518: per-field inline error slot for the email field, fed by the
+    // Per-field inline error slot for the email field, fed by the
     // FormGuard in handle_invite. The form-level `error` banner is kept for the
     // server send failure, which has no single field to attach to.
     let mut email_error = use_signal(String::new);
 
-    // MAPPS-838: paging state for the roster. Read inside the resource
+    // Paging state for the roster. Read inside the resource
     // closure below (not captured by value) so a page change actually
-    // subscribes the resource and re-fetches, matching the fix MAPPS-148
+    // subscribes the resource and re-fetches, matching the fix
     // applied to `contacts.rs`.
     let mut page = use_signal(|| 1usize);
 
     // Pending invitations for the active tenant. Re-fetches on tenant switch.
-    // MAPPS-357: this is the page's primary resource. It keeps a hand-rolled
+    // This is the page's primary resource. It keeps a hand-rolled
     // `use_resource` (rather than `use_remote_resource`) because the invite /
     // revoke flows call `invites.restart()`, and it subscribes to reachability
     // so the roster auto-refetches on reconnect. The fetcher keeps `.ok()`
@@ -127,13 +127,13 @@ pub fn InvitationsPage() -> Element {
         }
     });
 
-    // PMS-1162 (2026-09-11): PMS-513's ROLE_ASSIGNMENT_ENABLED gate is
+    // The old ROLE_ASSIGNMENT_ENABLED gate is
     // removed alongside the reconciliation that settled the team member
     // role vs. app-level role model (`docs/dev-docs/teams.md` in
     // mokosh-server). The picker is live again with its full app-role
-    // taxonomy; the server's PMS-503 privilege ceiling still refuses a
+    // taxonomy; the server's privilege ceiling still refuses a
     // caller granting a role above their own rank.
-    // PMS-588: `admin` renders as "Owner". The server identifier is unchanged
+    // `admin` renders as "Owner". The server identifier is unchanged
     // (`SelectOption::new("admin", ...)` is still the value sent on invite).
     let role_options = vec![
         SelectOption::new("technician", "Technician"),
@@ -144,7 +144,7 @@ pub fn InvitationsPage() -> Element {
         SelectOption::new("finance", "Finance"),
     ];
 
-    // PMS-1161: team picker for the invite. Personal tenants have no teams,
+    // Team picker for the invite. Personal tenants have no teams,
     // so the resource fetches nothing there and the picker renders as an
     // empty state. On an org tenant the picker offers "No team" plus each
     // active team; the id round-trips as `team_id` in the request body when
@@ -190,7 +190,7 @@ pub fn InvitationsPage() -> Element {
         e.prevent_default();
         let email_v = email.read().trim().to_string();
 
-        // PMS-518: validate the required Email through the shared FormGuard so
+        // Validate the required Email through the shared FormGuard so
         // the failure surfaces in the field's own inline slot and is focused.
         let mut guard = FormGuard::new();
         email_error.set(guard.field("email", &email_v, "Email", &[Rule::Required, Rule::Email]));
@@ -198,8 +198,8 @@ pub fn InvitationsPage() -> Element {
             return;
         }
         let role_v = role.read().clone();
-        // PMS-1161: parse the picked team as a Uuid; empty stays as None
-        // so the server sees the pre-PMS-1161 shape and skips the enrolment.
+        // Parse the picked team as a Uuid; empty stays as None
+        // so the server sees the old request shape and skips the enrolment.
         let team_v: Option<uuid::Uuid> = team_id.read().trim().parse::<uuid::Uuid>().ok();
         is_submitting.set(true);
         error.set(String::new());
@@ -236,7 +236,7 @@ pub fn InvitationsPage() -> Element {
         });
     };
 
-    // MAPPS-377: every hook must run before the admin / outage early returns
+    // Every hook must run before the admin / outage early returns
     // below, so hoist the reachability reads and the revoke-dialog signals to
     // the top. None of them depend on post-return state.
     let reachable = crate::hooks::use_server_reachable();
@@ -267,7 +267,7 @@ pub fn InvitationsPage() -> Element {
     };
     let current_page = (*page.read()).max(1);
 
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty roster - render the honest unavailable state (which keeps
     // the nav + banner) instead of an empty invitations table. A fetch that
     // fails while still reachable (a 4xx) keeps the normal empty-state below.
@@ -280,14 +280,14 @@ pub fn InvitationsPage() -> Element {
         };
     }
 
-    // PMS-369: the Revoke button used to fire DELETE /invitations/{id}
+    // The Revoke button used to fire DELETE /invitations/{id}
     // on first click with no confirmation, so a misclick on the row
     // immediately destroyed a pending invite. The Revoke button below
     // now stages the target id and email into `pending_revoke`, which
     // opens a ConfirmDialog; only the explicit Revoke press inside the
     // dialog fires the DELETE. Cancel and the X both clear the signal.
 
-    // MAPPS-482: what the invite form already holds. The accept link and the
+    // What the invite form already holds. The accept link and the
     // expiry are the server's to fill at send time.
     let preview_context = move || {
         serde_json::json!({
@@ -333,7 +333,7 @@ pub fn InvitationsPage() -> Element {
                         value: role.read().clone(),
                         onchange: move |e: FormEvent| role.set(e.value()),
                     }
-                    // PMS-1161: team picker, org tenants only. A personal
+                    // Team picker, org tenants only. A personal
                     // tenant has no teams to pick from and the server would
                     // refuse a `team_id` on such a tenant with a 422 -
                     // hiding the picker keeps the operator from ever
@@ -352,7 +352,7 @@ pub fn InvitationsPage() -> Element {
                             variant: ButtonVariant::Primary,
                             r#type: "submit".to_string(),
                             loading: is_submitting(),
-                            // MAPPS-357: block invites while the server is down.
+                            // Block invites while the server is down.
                             disabled: is_submitting() || !can_mutate,
                             title: (!can_mutate).then(|| "Can't send an invite while the server is unreachable".to_string()),
                             MailIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -367,7 +367,7 @@ pub fn InvitationsPage() -> Element {
             }
         }
 
-        // PMS-369: Revoke confirmation. `pending_revoke` carries the
+        // Revoke confirmation. `pending_revoke` carries the
         // (id, email) of the row whose Revoke button was clicked; the
         // dialog renders with the email inlined so the user can see
         // which invite they are about to revoke. `revoking` gates the
@@ -470,7 +470,7 @@ pub fn InvitationsPage() -> Element {
                                 TableRow { key: "{inv.id}",
                                     TableCell { "{inv.email}" }
                                     TableCell {
-                                        // PMS-588: role string routes through
+                                        // Role string routes through
                                         // the shared helper so `admin` reads
                                         // as "Owner".
                                         Badge {
@@ -487,7 +487,7 @@ pub fn InvitationsPage() -> Element {
                                     TableCell {
                                         Button {
                                             variant: ButtonVariant::Secondary,
-                                            // MAPPS-357: block revoke while the server is down.
+                                            // Block revoke while the server is down.
                                             disabled: !can_mutate,
                                             title: (!can_mutate).then(|| "Can't revoke while the server is unreachable".to_string()),
                                             onclick: move |_| {

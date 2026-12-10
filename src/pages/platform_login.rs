@@ -1,4 +1,4 @@
-//! MAPPS-513 stage A client side: platform super-admin login.
+//! Platform super-admin login (client side).
 //!
 //! Distinct URL (`/platform/login`), distinct credential store on the
 //! server (`platform_admins`), distinct JWT typ (`"platform"`). Nothing
@@ -35,7 +35,7 @@ pub(crate) struct PlatformAdminProfile {
     pub(crate) email: String,
     pub(crate) first_name: String,
     pub(crate) last_name: String,
-    /// MAPPS-946: whether the admin already has TOTP enrolled. Mirrors
+    /// Whether the admin already has TOTP enrolled. Mirrors
     /// mokosh-server's `PlatformAdminProfile::mfa_enabled`; there is no
     /// `GET /platform/me` among the platform-settings routes to re-fetch
     /// this later, so it is cached at login (see
@@ -67,7 +67,7 @@ pub fn PlatformLoginPage() -> Element {
         saving.set(true);
         error.set(String::new());
         // SPEC-6.5.2: clear any prior success banner on every new submit attempt.
-        // MAPPS-518 walkthrough fix: clear the success greeting on every
+        // Walkthrough fix: clear the success greeting on every
         // submit too. Without this a failed re-attempt renders the stale
         // "Signed in as ..." banner from a previous success alongside
         // the new "Invalid email or password." error, and the operator
