@@ -81,6 +81,19 @@ when an area does not apply:
   shipped.
 - **Retention and cleanup**: what is kept, what is discarded, and when.
 
+## Adopted profiles
+
+This repository adopts:
+
+- `common/docs/profile-standards.md`, chapter 1, "Repository profile"
+- `common/docs/profile-standards.md`, chapter 2, "Develop branch flow"
+
+It deviates from them as follows:
+
+- **common PSTD-1.3.1**: `build-oci-image.yml` carries its own `paths` filter
+  on its push trigger (SPEC-1.10.10), so that a merge which changes nothing the
+  container image is built from does not rebuild and republish it.
+
 ## 1. Foundation, build and deployment
 
 Scope: the application's entry points and router layout
@@ -194,13 +207,11 @@ format owned by this scope is the operator-facing configuration catalog:
 - **SPEC-1.3.11**: `oci-build/compose.example.yml` must document every
   operator-facing variable inline, including its fallback behavior, as the
   self-hosting reference compose file.
-- **SPEC-1.3.12**: `renovate.json` must extend the organization's shared
-  default preset, enable exactly the `cargo`, `npm`, `docker-compose`,
-  `dockerfile` and `github-actions` managers, enable OSV vulnerability
-  alerts, group the Rust toolchain (`rust`, `rustc`) into its own
-  `rust toolchain` update group and the `mokosh-*` crates into their own
-  `mokosh crates` group, and must restrict `getrandom` to versions below
-  `0.5` until `rand_core` 0.10 leaves the dependency tree.
+- **SPEC-1.3.12**: `renovate.json` must group the `mokosh-*` crates into their
+  own `mokosh crates` update group, and must restrict `getrandom` to versions
+  below `0.5` until `rand_core` 0.10 leaves the dependency tree. The rest of
+  the file is governed by common PSTD-1.5.1 to PSTD-1.5.3 and PSTD-1.7.1 to
+  PSTD-1.7.4.
 - **SPEC-1.3.14**: `src/branding.rs` must be the only reader of the
   `brand_name`, `brand_logo_url` and `brand_hero_url` runtime configuration
   fields, trimming a configured value and falling back to the built-in
@@ -253,12 +264,11 @@ format owned by this scope is the operator-facing configuration catalog:
   against a pull request must pass untrusted PR-derived strings (PR number,
   title, branch name) through environment variables, never interpolated
   directly into a shell script.
-- **SPEC-1.4.13**: Every push and pull request run of the check workflow must
-  include a `secrets` job that scans the full git history for committed
-  secrets, independent of the diff classification (see SPEC-1.10.3); a
-  finding must fail that job unless it is listed in the job's
-  by-finding-id exclusion input or matches a pattern in
-  `.noseyparker-ignore.txt` (see SPEC-1.11.4).
+- **SPEC-1.4.13**: Every push to `main` and every pull request must run a
+  `secrets` job that scans the full git history for committed secrets,
+  independent of the diff classification, except a run that common PSTD-1.1.14
+  limits to `check-specification`. A finding must fail that job unless it is
+  excluded as common PSTD-1.8.1 and PSTD-1.8.2 allow.
 
 ### 1.5 Error handling and observability
 
@@ -365,17 +375,17 @@ format owned by this scope is the operator-facing configuration catalog:
   run the dev server with the `web` feature on container start.
 - **SPEC-1.8.6**: The container image checks and builds must run from the
   repository root using the build tool's multi-platform builder.
-- **SPEC-1.8.7**: The check workflow must run, at minimum, a formatting check,
-  a lint check with warnings treated as errors on both the host and the
-  WASM target, a desktop-feature compilation check, the library test suite,
-  and the dependency audit (all in its `cargo` job, gated per SPEC-1.10.4),
-  in addition to the repository's own guard scripts (in its `guards` job).
-- **SPEC-1.8.8**: The `cargo` job of the check workflow must produce a
+- **SPEC-1.8.7**: A pull request into `main` must run, at minimum, a
+  formatting check, a lint check with warnings treated as errors on both the
+  host and the WASM target, a desktop-feature compilation check, the library
+  test suite, the dependency audit and the repository's own guard scripts. A
+  pull request into `develop` runs no compile step (common PSTD-1.3.10).
+- **SPEC-1.8.8**: Every CI job that compiles the client must produce a
   placeholder stylesheet (`assets/styles.css`) before any compile step runs,
-  because the generated stylesheet is excluded from version control and this
-  job does not render it for real; the `guards` job creates no placeholder,
-  so every guard it runs must treat an absent stylesheet as not a failure
-  (see SPEC-2.5.23).
+  because the generated stylesheet is excluded from version control and the job
+  does not render it for real; the `guards` job creates no placeholder, so
+  every guard it runs must treat an absent stylesheet as not a failure (see
+  SPEC-2.5.23).
 - **SPEC-1.8.9**: The container image publish workflow must resolve exactly
   one of its publish modes (a tagged release, a rolling "latest" update, a
   branch build, or a dry run) from the triggering event, and must tag the
@@ -418,34 +428,21 @@ format owned by this scope is the operator-facing configuration catalog:
 
 ### 1.10 CI job structure and cancellation
 
-- **SPEC-1.10.1**: The check workflow must trigger on a push to the default
-  branch and on a pull request targeting it, and must skip a run only when
-  every changed path is one of `LICENSE`, `.gitignore`, `.editorconfig`,
-  `renovate.json` or `CHANGELOG.md`; a change to any other path, including
-  documentation files, must run the full workflow.
-- **SPEC-1.10.2**: A newer run of the check workflow for the same workflow
-  and ref must cancel an older in-progress run.
-- **SPEC-1.10.3**: The check workflow must consist of four jobs: `classify`,
-  `cargo` (which needs `classify`), `guards`, and `secrets`; the `guards` and
-  `secrets` jobs must run on every triggering event regardless of the
-  `classify` result.
-- **SPEC-1.10.4**: In the `cargo` job, the formatting check must run unless
-  the `classify` result is `non-code`, and the host lint, WASM lint, desktop
-  compile check, and library test steps must run only when the result is
-  `code`; the dependency audit and cache steps are not gated on it.
-- **SPEC-1.10.5**: The `cargo` job must install `cargo-audit` from a pinned
-  release archive and verify its SHA-256 digest before extracting it, and a
-  digest mismatch or a failed download must fail the job rather than fall
+- **SPEC-1.10.1**: Superseded by SPEC-1.12.3.
+- **SPEC-1.10.2**: Superseded by SPEC-1.12.5.
+- **SPEC-1.10.3**: Superseded by common PSTD-1.3.1.
+- **SPEC-1.10.4**: Superseded by common PSTD-1.3.1.
+- **SPEC-1.10.5**: The `dependency-scan` job must install `cargo-audit` from a
+  pinned release archive and verify its SHA-256 digest before extracting it,
+  and a digest mismatch or a failed download must fail the job rather than fall
   back to compiling the tool.
-- **SPEC-1.10.6**: The `cargo` job's Rust build cache must use the shared key
-  `check`, so a push to the default branch primes the cache that later pull
-  request runs read.
+- **SPEC-1.10.6**: Superseded by common PSTD-1.3.1.
 - **SPEC-1.10.7**: The `guards` job must fetch release tags with a shallow,
   submodule-free `git fetch --tags` before any guard runs, because
   `config-docs.nu` reads the `v*` tag list and the shallow checkout carries
   no tags, and the job must be bounded by a 15-minute timeout.
-- **SPEC-1.10.8**: The `cargo` job must request the heavy runner label and the
-  `classify`, `guards` and `secrets` jobs the medium one (see SPEC-2.5.4).
+- **SPEC-1.10.8**: A job of the check workflow that compiles Rust must request
+  the heavy runner label and every other job the medium one (see SPEC-2.5.4).
 - **SPEC-1.10.9**: The container image publish workflow must cancel an
   in-progress run in favor of a newer run for the same ref only when that ref
   is not a release tag; a run for a release tag must never be cancelled by
@@ -482,71 +479,40 @@ format owned by this scope is the operator-facing configuration catalog:
 - **SPEC-1.11.3**: `package.json`'s `dev` script must run the Tailwind watcher
   and `dx serve` concurrently, and its `build` script must run `build:css` and
   only then `dx build --release`.
-- **SPEC-1.11.4**: `.noseyparker-ignore.txt` must hold gitignore-style path
-  patterns matched against blob paths in history and the working tree, which
-  the shared secrets scan reads by that default file name; a path may be
-  added only after every finding in it was reviewed as not a real credential,
-  and each entry must carry a comment saying why. Its one entry is the
-  retired path `src/pages/portal_reset_password.rs`.
+- **SPEC-1.11.4**: The one entry of `.noseyparker-ignore.txt` (common
+  PSTD-1.8.1) is the retired path `src/pages/portal_reset_password.rs`.
 - **SPEC-1.11.5**: `.gitmodules` must declare exactly one submodule, named
   `common` and placed at path `common`, which provides the
   `common/common.just` file that `justfile` imports; a clone without it
   initialized must fail the `justfile` import rather than run with the shared
   recipes missing.
-- **SPEC-1.11.6**: `renovate.json` must set a distinct bot author identity for
-  its commits, and every `packageRules` entry must carry a `description`
-  stating why the package is grouped or restricted.
+- **SPEC-1.11.6**: Superseded by common PSTD-1.7.1.
 
 ### 1.12 Develop branch model
 
-Mokosh-apps adopts the develop branch model (mirrors storefront SF-1046, bunyip
-SPEC-3.40 and mokosh-server SPEC-10.49): every change merges into `develop` by
-pull request, a person merges `develop` into `main` on their own cadence, and
-CI splits by trigger and by PR target. A PR into `develop` runs only the fast
-minimal gate (`check` fmt + clippy, `classify`, `guards`, `secrets`) plus
-`dependency-scan`, so merging to develop stays quick. A PR into `main` (the
-develop-to-main promotion PR) adds `check-full` on top of the same jobs, so
-the full compile + test matrix blocks the merge pre-emptively. Push events
-run nothing heavy: `push` to `develop` and `push` to `main` fire only the
-workflow-level lightweight jobs (`classify`, `guards`, `secrets`,
-`publish-docs`). A `push` to `main` additionally fires `build-oci-image.yml`,
-which publishes `mokosh-apps:latest`: the OCI image is cut from `main`, not
-`develop`. `develop` gates code quickly; the develop-to-main PR gates heavy
-code; `main` owns the image. Tag pushes `v*` publish `:vX.Y.Z` unchanged.
+The branch flow is that of the adopted profile (common PSTD-2.1.1 to
+PSTD-2.2.4), and compile and test checks come from `common`'s shared workflows
+and actions (common PSTD-1.3.1). A pull request into `develop` compiles
+nothing. A pull request into `main` runs the full compile and test matrix, so
+it blocks the merge. A push to `main` publishes the docs and, when the image
+inputs changed, the container image. Tag pushes `v*` publish `:vX.Y.Z`.
 
-MAPPS-452 keeps `check.yml` as a private workflow (not calling common's
-reusable `check.yml`), so the split stays inline: the composite action's
-`fmt_and_clippy_only` input is not used here.
-
-SPEC-1.12 supersedes the trigger-list text of SPEC-1.10.1 and the four-job list
-of SPEC-1.10.3. Implementing sites carry both the older SPEC-1.10.x citation
-and the new SPEC-1.12.x citation.
-
-- **SPEC-1.12.1**: The `check` job must run only on `pull_request`. It must
-  run fmt check and clippy inline for the host target and for the wasm32
-  target; it must not compile the desktop feature set, run tests, or build the
-  docker image.
-- **SPEC-1.12.2**: The `check-full` job must run only on a pull request
-  whose base branch is `main`
-  (`if: github.event_name == 'pull_request' && github.base_ref == 'main'`).
-  It must run every step the pre-split `cargo` job ran: fmt, host clippy,
-  wasm clippy, the desktop feature-set compile, and unit tests. A PR into
-  `develop` must NOT run this job, so merging to develop stays quick; the
-  develop-to-main promotion PR is where the full suite blocks the merge
-  pre-emptively. Push events must not run this job at all (MAPPS-1313).
+- **SPEC-1.12.1**: Every pull request into `develop` or `main` must run the
+  formatting check. A pull request into `develop` must not compile the client,
+  run tests or build the container image (common PSTD-1.3.10).
+- **SPEC-1.12.2**: A pull request into `main` must run host clippy, wasm32
+  clippy, the desktop feature-set compile and the unit tests. A push event must
+  not run them.
 - **SPEC-1.12.3**: The check workflow's `push:` trigger must list exactly
-  `develop` and `main`. The existing `paths-ignore` list (`LICENSE`,
-  `.gitignore`, `.editorconfig`, `renovate.json`, `CHANGELOG.md`) is preserved
-  for push, since these files cannot affect any guard, compile or audit the
-  workflow runs.
+  `main` (common PSTD-2.2.4) and must not carry a `paths-ignore` list (common
+  PSTD-1.3.1).
 - **SPEC-1.12.4**: The check workflow's `pull_request:` trigger must list
-  exactly `develop` and `main` and must NOT carry a `paths-ignore` list
-  (STD-3.1), so the required-check report reaches the PR for every diff. The
-  `classify-diff` step inside the `check` job skips the heavy compile legs
-  when the diff is non-code.
-- **SPEC-1.12.5**: The check workflow's `concurrency` must cancel only on
-  `pull_request`. A push to `develop` or `main` must never be cancelled by
-  another concurrent push.
+  exactly `develop` and `main` and must not carry a `paths-ignore` list (common
+  PSTD-1.3.1), so the required-check report reaches the pull request for every
+  diff.
+- **SPEC-1.12.5**: The check workflow's `concurrency` must cancel an older
+  in-progress run only on `pull_request`. A push to `main` must never be
+  cancelled by another concurrent push.
 - **SPEC-1.12.6**: The check workflow must declare a `dependency-scan` job
   that runs on every pull request
   (`if: github.event_name == 'pull_request'`), on
@@ -554,24 +520,19 @@ and the new SPEC-1.12.x citation.
   Cargo.lock` against a pinned-SHA cargo-audit binary. A known vulnerability
   must block the merge regardless of target branch. A later advisory against
   an unchanged lock is caught by a separate scheduled audit.
-- **SPEC-1.12.7**: `build-oci-image.yml` must trigger on `push` to `main`
-  (not `develop`, MAPPS-1313 inversion), on `tags: v*`, and on
-  `workflow_dispatch`, plus any secondary branch listed in the MAPPS-421
-  publish allow-list. It must resolve the publish mode as:
+- **SPEC-1.12.7**: `build-oci-image.yml` must trigger on `push` to `main`, on
+  `tags: v*`, and on `workflow_dispatch`, plus any secondary branch listed in
+  the branch publish allow-list. It must resolve the publish mode as:
   `workflow_dispatch` is `dry-run`, a `tag` push is `release`, a push to
-  `main` is `latest`, a push to an allow-listed branch is `branch`.
-  `dry_run` is true only when a dispatch opts in. A push to `develop` must
-  not trigger this workflow at all: the develop push gates code only, and
-  the image moves on the develop-to-main merge. A `workflow_dispatch` with
-  `dry_run: false` is allowed only on `main` or a `v*` tag, because it
-  would otherwise publish `:latest` from unmerged code.
-- **SPEC-1.12.8**: `publish-docs.yml` must trigger on `push` to `develop` and
-  `main`. Both branches publish to the same docs target in this section's
-  intended state; routing `develop` to a separate staging docs target is
-  deferred.
-- **SPEC-1.12.9**: `types-pin-drift.yml` must trigger on `develop` and `main`
-  wherever it triggers on `main` today. Scheduled or `workflow_dispatch`
-  triggers are unchanged.
+  `main` is `latest`, a push to an allow-listed branch is `branch`. `dry_run`
+  is true only when a dispatch opts in. A push to `develop` must not trigger
+  this workflow. A `workflow_dispatch` with `dry_run: false` is allowed only on
+  `main` or a `v*` tag, because it would otherwise publish `:latest` from
+  unmerged code.
+- **SPEC-1.12.8**: `publish-docs.yml` must publish on every push to `main`,
+  independent of any release, and must not publish from `develop`.
+- **SPEC-1.12.9**: `types-pin-drift.yml` must trigger only on its schedule and
+  on `workflow_dispatch`.
 - **SPEC-1.12.10**: `scripts/check-develop-model.nu` must read the workflow
   files above and fail when the trigger set, the PR vs push split, the
   concurrency rule or the image-publisher mode table drifts from SPEC-1.12.
@@ -666,11 +627,12 @@ those files' own behavior belongs to the sections that own them.
   other column and every other part of the file untouched.
 - **SPEC-2.2.3**: `check-ci-parity.sh` must treat `justfile`'s `check:`
   recipe's `check-*`-named dependencies as the authoritative set of checks
-  that must run in `.forgejo/workflows/check.yml`, resolving each
-  dependency's command lines from the root justfile or, failing that, from
-  one level of its `import '...'` files, and falling back to a synthetic
-  `just <recipe>` line when a recipe's body is a shebang script or contains
-  `{{` interpolation it cannot statically resolve.
+  that must run in CI, either in `.forgejo/workflows/check.yml` or in a
+  `common` shared workflow or action it calls, resolving each dependency's
+  command lines from the root justfile or, failing that, from one level of its
+  `import '...'` files, and falling back to a synthetic `just <recipe>` line
+  when a recipe's body is a shebang script or contains `{{` interpolation it
+  cannot statically resolve.
 - **SPEC-2.2.4**: `check-loading-recipe.sh` must treat its hardcoded
   per-file baseline table as the ceiling on pre-existing `"Loading` string
   literals for the files it lists, and zero for every other file, and
@@ -781,11 +743,10 @@ those files' own behavior belongs to the sections that own them.
   occur rather than stopping at the first.
 - **SPEC-2.5.4**: `check-runner-labels.sh` must independently check, and
   report every failing one of, two conditions on `.forgejo/workflows/*.yml`:
-  the Rust-build job in `check.yml` (the job named `cargo`) requesting the
-  heavy runner label in its own `runs-on`, not merely the label appearing
-  somewhere in the file; and `check.yml` not installing OS packages at run
-  time. A missing `check.yml`, or no `cargo` job with a `runs-on`, must exit
-  2 (SPEC-2.5.1).
+  every job in `check.yml` that compiles Rust requesting the heavy runner label
+  in its own `runs-on`, not merely the label appearing somewhere in the file;
+  and `check.yml` not installing OS packages at run time. A missing
+  `check.yml`, or no compiling job with a `runs-on`, must exit 2 (SPEC-2.5.1).
 - **SPEC-2.5.5**: `check-cancel-routes.sh` must fail if the sorted set of
   `Link`-rendered Cancel destinations across `src/pages/*.rs` differs at all
   from its pinned expected set, printing a diff of expected versus actual so
@@ -903,12 +864,12 @@ those files' own behavior belongs to the sections that own them.
   still shows the old values or leaves more than one copy of the metadata
   marker comment in the served HTML.
 - **SPEC-2.5.22**: `check-ci-parity.sh` must fail if any command line
-  belonging to a `check:`-recipe dependency in `justfile` does not appear
-  verbatim anywhere in `.forgejo/workflows/check.yml`, naming the missing
-  recipe and command; it must fail with exit 2, not 1, if it cannot even
-  parse the justfile's `check:` dependency line or a named recipe's
-  commands, since that is the guard's own precondition failing, not the
-  invariant it is checking.
+  belonging to a `check:`-recipe dependency in `justfile` neither appears
+  verbatim in `.forgejo/workflows/check.yml` nor is run by a `common` shared
+  workflow or action that file calls, naming the missing recipe and command; it
+  must fail with exit 2, not 1, if it cannot even parse the justfile's `check:`
+  dependency line or a named recipe's commands, since that is the guard's own
+  precondition failing, not the invariant it is checking.
 - **SPEC-2.5.23**: `check-scrollbars.sh` must fail `input.css` (and, when
   it is non-empty, the built `assets/styles.css`) if it sets
   `scrollbar-width: none` or hides a `::-webkit-scrollbar*` rule anywhere,
@@ -1026,11 +987,11 @@ those files' own behavior belongs to the sections that own them.
   dependency being unavailable must surface as `unknown` (see SPEC-2.4.7),
   not as a crash.
 - **SPEC-2.7.4**: `check-ci-parity.sh` integrates `justfile` with
-  `.forgejo/workflows/check.yml`, requiring the latter to run, verbatim,
-  every command line the former's `check:` recipe depends on (see
-  SPEC-2.5.22); this is the one script in this section whose subject is the
-  relationship between two other files in this repository rather than
-  between source code and a rendered or served artifact.
+  `.forgejo/workflows/check.yml`, requiring CI to run every command line the
+  former's `check:` recipe depends on (see SPEC-2.5.22); this is the one script
+  in this section whose subject is the relationship between two other files in
+  this repository rather than between source code and a rendered or served
+  artifact.
 - **SPEC-2.7.5**: `config-docs.nu` integrates `config/variables.toml`,
   `oci-build/entrypoint.sh`, and `docs/configuration.md` with each other
   (see SPEC-2.2.1, SPEC-2.5.27) and with this repository's git tags (`vX.Y.Z`
@@ -1045,9 +1006,10 @@ those files' own behavior belongs to the sections that own them.
   `--self-test` mode with `--self-test` before running it for real in the
   same recipe, so a guard whose own detection logic has been neutered fails
   the recipe before the real scan would have passed falsely.
-- **SPEC-2.8.2**: `.forgejo/workflows/check.yml` must run every command
-  that `justfile`'s `check:` recipe's dependencies run, enforced
-  mechanically by `check-ci-parity.sh` (SPEC-2.5.22, SPEC-2.7.4).
+- **SPEC-2.8.2**: CI must run every command that `justfile`'s `check:`
+  recipe's dependencies run, in `.forgejo/workflows/check.yml` or in a `common`
+  shared workflow or action it calls, enforced mechanically by
+  `check-ci-parity.sh` (SPEC-2.5.22, SPEC-2.7.4).
 - **SPEC-2.8.3**: `check-types-pin.sh`'s plain invocation (no `--compare`)
   must run `cargo update --package mokosh-types` only inside a temporary
   copy of the repository's `Cargo.lock`, and must restore the working
