@@ -2383,8 +2383,7 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
                 match raw.parse::<Decimal>() {
                     Ok(d) if !d.is_sign_negative() => Some(Some(d)),
                     Ok(_) => {
-                        max_rollover_err
-                            .set("Max rollover hours cannot be negative.".to_string());
+                        max_rollover_err.set("Max rollover hours cannot be negative.".to_string());
                         ok = false;
                         None
                     }
@@ -4063,7 +4062,10 @@ mod tests {
         );
     }
 
-    fn mock_item(rollover_enabled: bool, max_rollover_hours: Option<Decimal>) -> ContractItemResponse {
+    fn mock_item(
+        rollover_enabled: bool,
+        max_rollover_hours: Option<Decimal>,
+    ) -> ContractItemResponse {
         ContractItemResponse {
             id: Uuid::new_v4(),
             contract_id: Uuid::new_v4(),

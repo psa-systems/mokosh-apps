@@ -875,10 +875,7 @@ mod tests {
         // to pick a route, and that is the contract rather than a list of
         // providers or capabilities.
         assert!(head.contains("\"payment_gateway\"") && head.contains("\"contact_sync\""));
-        assert!(
-            !head.contains("json!("),
-            "request bodies are typed"
-        );
+        assert!(!head.contains("json!("), "request bodies are typed");
     }
 }
 
