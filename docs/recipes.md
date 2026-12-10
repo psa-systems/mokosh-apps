@@ -86,6 +86,7 @@ here instead:
 | `check-confirm-destructive.sh` | A destructive mutation never fires straight from a button `onclick`. |
 | `check-csp-host-derived-origin.sh` | The served Content-Security-Policy header names the same host-derived origin the app derives itself. |
 | `check-defined-colors.sh` | No class references a Tailwind colour token nobody defined. |
+| `check-develop-model` | Shape guard for the develop branch model: `check.yml`, `build-oci-image.yml`, `publish-docs.yml` and `types-pin-drift.yml` match SPEC-1.12's trigger sets, job split, concurrency rule and image-publisher mode table. |
 | `check-delete-result.sh` | A delete's `Result` is never discarded; a server refusal reaches the user. |
 | `check-dev-sso-scheme.sh` | The dev-SSO overlay bakes in `https://` URLs only, never `http://`. |
 | `check-doc-links.sh` | Every relative Markdown link under `docs/` resolves to a path that exists. |
