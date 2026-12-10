@@ -1,6 +1,6 @@
 //! A Markdown source field with its toolbar, shortcuts and mention completion.
 //!
-//! The KB editor grew all of this piecewise, and
+//! The KB editor grew all of this incrementally, and
 //! it stayed welded into that one page. Every other place the app takes
 //! Markdown, notably the ticket description, was a bare `<textarea>`: the same
 //! syntax, rendered by the same component afterwards, with none of the help
@@ -14,15 +14,15 @@
 //!   modal that has nowhere to put a second pane. Left out on the reporter's
 //!   own instruction.
 //! - **Uploading.** `on_file` is passed through to the toolbar and is wired
-//!   for the KB editor and, now, for the ticket description,
+//!   for the KB editor and, since a later change, for the ticket description,
 //!   note, and note-correction editors too, all posting through
 //!   `start_inline_image_upload` (tickets.rs:2549) to
 //!   `/tickets/{ticket_id}/attachments/inline`. It is `None` only where there
 //!   is no saved entity yet to attach a file to, such as the ticket create
 //!   form. The toolbar's Image dialog stays URL-only when it is absent.
 //!
-//! The field is still a plain `<textarea>` holding Markdown source. That
-//! decision has not changed: the source is the single source
+//! The field is still a plain `<textarea>` holding Markdown source. That is the
+//! original decision and it has not changed: the source is the single source
 //! of truth and every control edits it.
 
 use dioxus::html::HasFileData;
@@ -120,9 +120,9 @@ impl ViewMode {
 /// caret and the textarea's scroll offset.
 ///
 /// The pane is on the page or it is not, with no `lg:` in either
-/// branch. An earlier revision hid the split control below `lg` on the grounds
-/// that a stacked "side by side" is the same page twice. That was right while
-/// Split was an extra on top of the tabs; it is wrong now that it is one of three
+/// branch. An earlier pass hid the split control below `lg` on the grounds that a
+/// stacked "side by side" is the same page twice. That was right while Split
+/// was an extra on top of the tabs; it is wrong now that it is one of three
 /// segments, because a segment that does nothing at that width is exactly the
 /// dead control this pass is about. Below `lg`, Split stacks the two panes
 /// instead, which is what the mode promises.
@@ -255,7 +255,7 @@ pub struct MarkdownEditorProps {
     pub panel_class: String,
 }
 
-/// Preview box's id, derived from the field's.
+/// The preview box's id, derived from the field's.
 ///
 /// `name` is already required to be unique on the page (the toolbar and the
 /// mention list both address the field by it), so deriving from it keeps the
@@ -271,7 +271,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
     // to the toolbar, so the request travels as a flag the toolbar consumes.
     let mut link_shortcut = use_signal(|| false);
 
-    // Mention list's keyboard contract, same as every other
+    // The mention list's keyboard contract, same as every other
     // typeahead (`docs/form-conventions.md`). It lives here, not inside
     // `MentionAutocomplete`, because the field's `onkeydown` is what has to
     // call `handle_keydown` and decide whether Down/Enter/Escape belong to
@@ -373,7 +373,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                 }
             }
             // The switcher, between the label and the panes it
-            // governs. It was built in the KB page; it lives here now so
+            // governs. An earlier pass built it in the KB page; it lives here now so
             // the description and the note editors get the same one rather
             // than a copy each.
             // SPEC-5.38.2: switcher only when views is on
@@ -532,8 +532,8 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                         let mime = file.content_type().unwrap_or_default();
                         match file.read_bytes().await {
                             Ok(bytes) => sink.call((name, mime, bytes.to_vec())),
-                            // A dropped image that cannot be read used to
-                            // insert nothing and say nothing.
+                            // A dropped image that cannot be read
+                            // inserted nothing and said nothing.
                             Err(e) => crate::components::markdown_toolbar::report_unreadable_file(
                                 &name,
                                 &e.to_string(),
@@ -594,7 +594,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                     let people = props.people.clone();
                     let mut nav = nav;
                     move |e: KeyboardEvent| {
-                        // Mention list gets first look. Down/Up
+                        // The mention list gets first look. Down/Up
                         // move its active row instead of the caret, Enter/Tab
                         // accept the highlighted mention instead of inserting
                         // a newline, and Escape closes it - all without
@@ -672,7 +672,7 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                     // a second identity for one caller is how it starts serving
                     // a page.
                     //
-                    // The box was once built even while `body_pane_class`
+                    // The box was built even while `body_pane_class`
                     // hid it with `display: none`, so `Markdown` still ran a
                     // full parse and sanitize pass on every keystroke with
                     // nobody looking at the result. Gated behind the same
@@ -693,8 +693,8 @@ pub fn MarkdownEditor(props: MarkdownEditorProps) -> Element {
                             crate::components::Markdown {
                                 // No floor of its own: the panel sets the height and
                                 // the row stretches both columns to it. Two competing
-                                // minimums is what once made the tab swap shrink
-                                // the document.
+                                // minimums is what made the tab swap shrink the
+                                // document.
                                 content: props.value.clone(),
                             }
                         }
@@ -766,7 +766,7 @@ mod tests {
     }
 
     /// The host owns the source. A component that kept its own copy would drift
-    /// from the value the host is about to save, which is the same defect
+    /// from the value the host is about to save, which is the child-vs-attribute defect
     /// in a different place.
     #[test]
     fn the_value_is_the_hosts() {
@@ -810,7 +810,7 @@ mod tests {
         assert!(code.contains("Textarea {"), "the shared component");
         assert!(
             !code.contains("textarea {"),
-            "never a raw element: a prior regression showed what that costs"
+            "never a raw element: the child-vs-attribute defect is what that costs"
         );
     }
 
@@ -942,7 +942,7 @@ mod view_switcher_tests {
     }
 
     /// Split has to work at every width now that it is a segment. Hiding it
-    /// below `lg`, as the old toggle once did, would leave a
+    /// below `lg`, which is what an earlier pass did to the old toggle, would leave a
     /// segment that does nothing - the exact defect this pass is about.
     #[test]
     fn split_stacks_below_lg_rather_than_being_unavailable() {
@@ -1043,7 +1043,7 @@ mod view_switcher_tests {
     /// of it. A Dioxus effect subscribes to what it reads while it runs, so an
     /// effect that reads nothing runs once at mount and never again, and
     /// switching into Split later never installs the scroll listener. This was
-    /// live through an entire move: the KB page it moved from read `view()`
+    /// live for the whole of the move: the KB page it moved from read `view()`
     /// inside the closure, and the move quietly replaced that with the plain
     /// `ViewMode` computed above the effect.
     #[test]
@@ -1084,7 +1084,7 @@ mod view_switcher_tests {
         );
     }
 
-    /// The preview box was once built on every render, hidden only with
+    /// The preview box was built on every render, hidden only with
     /// `display: none`, which still ran a full Markdown parse and sanitize
     /// pass on each keystroke while nobody could see the result. The box's
     /// construction has to sit behind the same `shows_preview` check that
