@@ -81,6 +81,25 @@ when an area does not apply:
   shipped.
 - **Retention and cleanup**: what is kept, what is discarded, and when.
 
+## Adopted profiles
+
+This repository adopts:
+
+- `common/docs/profile-standards.md`, chapter 1, "Repository profile"
+- `common/docs/profile-standards.md`, chapter 2, "Develop branch flow"
+
+It deviates from them as follows:
+
+- **common PSTD-1.3.1**: `build-oci-image.yml` carries its own `paths` filter
+  on its push trigger (SPEC-1.10.10), so that a merge which changes nothing the
+  container image is built from does not rebuild and republish it.
+- **common PSTD-1.3.10**: `types-pin-drift.yml` compiles on its weekly
+  schedule and on manual dispatch (SPEC-1.12.9), because drift in a shared
+  dependency appears without any pull request to compile it.
+- **common PSTD-1.3.10**: `build-oci-image.yml` compiles on a `v*` tag push and
+  on manual dispatch (SPEC-1.12.7), because a release image is built from its
+  tag and a dispatch exercises the publish path without a merge.
+
 ## 1. Foundation, build and deployment
 
 Scope: the application's entry points and router layout
@@ -194,13 +213,11 @@ format owned by this scope is the operator-facing configuration catalog:
 - **SPEC-1.3.11**: `oci-build/compose.example.yml` must document every
   operator-facing variable inline, including its fallback behavior, as the
   self-hosting reference compose file.
-- **SPEC-1.3.12**: `renovate.json` must extend the organization's shared
-  default preset, enable exactly the `cargo`, `npm`, `docker-compose`,
-  `dockerfile` and `github-actions` managers, enable OSV vulnerability
-  alerts, group the Rust toolchain (`rust`, `rustc`) into its own
-  `rust toolchain` update group and the `mokosh-*` crates into their own
-  `mokosh crates` group, and must restrict `getrandom` to versions below
-  `0.5` until `rand_core` 0.10 leaves the dependency tree.
+- **SPEC-1.3.12**: `renovate.json` must group the `mokosh-*` crates into their
+  own `mokosh crates` update group, and must restrict `getrandom` to versions
+  below `0.5` until `rand_core` 0.10 leaves the dependency tree. The rest of
+  the file is governed by common PSTD-1.5.1 to PSTD-1.5.3 and PSTD-1.7.1 to
+  PSTD-1.7.4.
 - **SPEC-1.3.14**: `src/branding.rs` must be the only reader of the
   `brand_name`, `brand_logo_url` and `brand_hero_url` runtime configuration
   fields, trimming a configured value and falling back to the built-in
@@ -253,12 +270,11 @@ format owned by this scope is the operator-facing configuration catalog:
   against a pull request must pass untrusted PR-derived strings (PR number,
   title, branch name) through environment variables, never interpolated
   directly into a shell script.
-- **SPEC-1.4.13**: Every push and pull request run of the check workflow must
-  include a `secrets` job that scans the full git history for committed
-  secrets, independent of the diff classification (see SPEC-1.10.3); a
-  finding must fail that job unless it is listed in the job's
-  by-finding-id exclusion input or matches a pattern in
-  `.noseyparker-ignore.txt` (see SPEC-1.11.4).
+- **SPEC-1.4.13**: Every push to `main` and every pull request must run a
+  `secrets` job that scans the full git history for committed secrets,
+  independent of the diff classification, except a run that common PSTD-1.1.14
+  limits to `check-specification`. A finding must fail that job unless it is
+  excluded as common PSTD-1.8.1 and PSTD-1.8.2 allow.
 
 ### 1.5 Error handling and observability
 
@@ -365,17 +381,17 @@ format owned by this scope is the operator-facing configuration catalog:
   run the dev server with the `web` feature on container start.
 - **SPEC-1.8.6**: The container image checks and builds must run from the
   repository root using the build tool's multi-platform builder.
-- **SPEC-1.8.7**: The check workflow must run, at minimum, a formatting check,
-  a lint check with warnings treated as errors on both the host and the
-  WASM target, a desktop-feature compilation check, the library test suite,
-  and the dependency audit (all in its `cargo` job, gated per SPEC-1.10.4),
-  in addition to the repository's own guard scripts (in its `guards` job).
-- **SPEC-1.8.8**: The `cargo` job of the check workflow must produce a
+- **SPEC-1.8.7**: A pull request into `main` must run, at minimum, a
+  formatting check, a lint check with warnings treated as errors on both the
+  host and the WASM target, a desktop-feature compilation check, the library
+  test suite, the dependency audit and the repository's own guard scripts. A
+  pull request into `develop` runs no compile step (common PSTD-1.3.10).
+- **SPEC-1.8.8**: Every CI job that compiles the client must produce a
   placeholder stylesheet (`assets/styles.css`) before any compile step runs,
-  because the generated stylesheet is excluded from version control and this
-  job does not render it for real; the `guards` job creates no placeholder,
-  so every guard it runs must treat an absent stylesheet as not a failure
-  (see SPEC-2.5.23).
+  because the generated stylesheet is excluded from version control and the job
+  does not render it for real; the `guards` job creates no placeholder, so
+  every guard it runs must treat an absent stylesheet as not a failure (see
+  SPEC-2.5.23).
 - **SPEC-1.8.9**: The container image publish workflow must resolve exactly
   one of its publish modes (a tagged release, a rolling "latest" update, a
   branch build, or a dry run) from the triggering event, and must tag the
@@ -418,34 +434,21 @@ format owned by this scope is the operator-facing configuration catalog:
 
 ### 1.10 CI job structure and cancellation
 
-- **SPEC-1.10.1**: The check workflow must trigger on a push to the default
-  branch and on a pull request targeting it, and must skip a run only when
-  every changed path is one of `LICENSE`, `.gitignore`, `.editorconfig`,
-  `renovate.json` or `CHANGELOG.md`; a change to any other path, including
-  documentation files, must run the full workflow.
-- **SPEC-1.10.2**: A newer run of the check workflow for the same workflow
-  and ref must cancel an older in-progress run.
-- **SPEC-1.10.3**: The check workflow must consist of four jobs: `classify`,
-  `cargo` (which needs `classify`), `guards`, and `secrets`; the `guards` and
-  `secrets` jobs must run on every triggering event regardless of the
-  `classify` result.
-- **SPEC-1.10.4**: In the `cargo` job, the formatting check must run unless
-  the `classify` result is `non-code`, and the host lint, WASM lint, desktop
-  compile check, and library test steps must run only when the result is
-  `code`; the dependency audit and cache steps are not gated on it.
-- **SPEC-1.10.5**: The `cargo` job must install `cargo-audit` from a pinned
-  release archive and verify its SHA-256 digest before extracting it, and a
-  digest mismatch or a failed download must fail the job rather than fall
+- **SPEC-1.10.1**: Superseded by SPEC-1.12.3.
+- **SPEC-1.10.2**: Superseded by SPEC-1.12.5.
+- **SPEC-1.10.3**: Superseded by common PSTD-1.3.1.
+- **SPEC-1.10.4**: Superseded by common PSTD-1.3.1.
+- **SPEC-1.10.5**: The `dependency-scan` job must install `cargo-audit` from a
+  pinned release archive and verify its SHA-256 digest before extracting it,
+  and a digest mismatch or a failed download must fail the job rather than fall
   back to compiling the tool.
-- **SPEC-1.10.6**: The `cargo` job's Rust build cache must use the shared key
-  `check`, so a push to the default branch primes the cache that later pull
-  request runs read.
+- **SPEC-1.10.6**: Superseded by common PSTD-1.3.1.
 - **SPEC-1.10.7**: The `guards` job must fetch release tags with a shallow,
   submodule-free `git fetch --tags` before any guard runs, because
   `config-docs.nu` reads the `v*` tag list and the shallow checkout carries
   no tags, and the job must be bounded by a 15-minute timeout.
-- **SPEC-1.10.8**: The `cargo` job must request the heavy runner label and the
-  `classify`, `guards` and `secrets` jobs the medium one (see SPEC-2.5.4).
+- **SPEC-1.10.8**: A job of the check workflow that compiles Rust must request
+  the heavy runner label and every other job the medium one (see SPEC-2.5.4).
 - **SPEC-1.10.9**: The container image publish workflow must cancel an
   in-progress run in favor of a newer run for the same ref only when that ref
   is not a release tag; a run for a release tag must never be cancelled by
@@ -482,71 +485,40 @@ format owned by this scope is the operator-facing configuration catalog:
 - **SPEC-1.11.3**: `package.json`'s `dev` script must run the Tailwind watcher
   and `dx serve` concurrently, and its `build` script must run `build:css` and
   only then `dx build --release`.
-- **SPEC-1.11.4**: `.noseyparker-ignore.txt` must hold gitignore-style path
-  patterns matched against blob paths in history and the working tree, which
-  the shared secrets scan reads by that default file name; a path may be
-  added only after every finding in it was reviewed as not a real credential,
-  and each entry must carry a comment saying why. Its one entry is the
-  retired path `src/pages/portal_reset_password.rs`.
+- **SPEC-1.11.4**: The one entry of `.noseyparker-ignore.txt` (common
+  PSTD-1.8.1) is the retired path `src/pages/portal_reset_password.rs`.
 - **SPEC-1.11.5**: `.gitmodules` must declare exactly one submodule, named
   `common` and placed at path `common`, which provides the
   `common/common.just` file that `justfile` imports; a clone without it
   initialized must fail the `justfile` import rather than run with the shared
   recipes missing.
-- **SPEC-1.11.6**: `renovate.json` must set a distinct bot author identity for
-  its commits, and every `packageRules` entry must carry a `description`
-  stating why the package is grouped or restricted.
+- **SPEC-1.11.6**: Superseded by common PSTD-1.7.1.
 
 ### 1.12 Develop branch model
 
-Mokosh-apps adopts the develop branch model (mirrors storefront, bunyip
-SPEC-3.40 and mokosh-server SPEC-10.49): every change merges into `develop` by
-pull request, a person merges `develop` into `main` on their own cadence, and
-CI splits by trigger and by PR target. A PR into `develop` runs only the fast
-minimal gate (`check` fmt + clippy, `classify`, `guards`, `secrets`) plus
-`dependency-scan`, so merging to develop stays quick. A PR into `main` (the
-develop-to-main promotion PR) adds `check-full` on top of the same jobs, so
-the full compile + test matrix blocks the merge pre-emptively. Push events
-run nothing heavy: `push` to `develop` and `push` to `main` fire only the
-workflow-level lightweight jobs (`classify`, `guards`, `secrets`,
-`publish-docs`). A `push` to `main` additionally fires `build-oci-image.yml`,
-which publishes `mokosh-apps:latest`: the OCI image is cut from `main`, not
-`develop`. `develop` gates code quickly; the develop-to-main PR gates heavy
-code; `main` owns the image. Tag pushes `v*` publish `:vX.Y.Z` unchanged.
+The branch flow is that of the adopted profile (common PSTD-2.1.1 to
+PSTD-2.2.4), and compile and test checks come from `common`'s shared workflows
+and actions (common PSTD-1.3.1). A pull request into `develop` compiles
+nothing. A pull request into `main` runs the full compile and test matrix, so
+it blocks the merge. A push to `main` publishes the docs and, when the image
+inputs changed, the container image. Tag pushes `v*` publish `:vX.Y.Z`.
 
-The repo-local check keeps `check.yml` as a private workflow (not calling common's
-reusable `check.yml`), so the split stays inline: the composite action's
-`fmt_and_clippy_only` input is not used here.
-
-SPEC-1.12 supersedes the trigger-list text of SPEC-1.10.1 and the four-job list
-of SPEC-1.10.3. Implementing sites carry both the older SPEC-1.10.x citation
-and the new SPEC-1.12.x citation.
-
-- **SPEC-1.12.1**: The `check` job must run only on `pull_request`. It must
-  run fmt check and clippy inline for the host target and for the wasm32
-  target; it must not compile the desktop feature set, run tests, or build the
-  docker image.
-- **SPEC-1.12.2**: The `check-full` job must run only on a pull request
-  whose base branch is `main`
-  (`if: github.event_name == 'pull_request' && github.base_ref == 'main'`).
-  It must run every step the pre-split `cargo` job ran: fmt, host clippy,
-  wasm clippy, the desktop feature-set compile, and unit tests. A PR into
-  `develop` must NOT run this job, so merging to develop stays quick; the
-  develop-to-main promotion PR is where the full suite blocks the merge
-  pre-emptively. Push events must not run this job at all.
+- **SPEC-1.12.1**: Every pull request into `develop` or `main` must run the
+  formatting check. A pull request into `develop` must not compile the client,
+  run tests or build the container image (common PSTD-1.3.10).
+- **SPEC-1.12.2**: A pull request into `main` must run host clippy, wasm32
+  clippy, the desktop feature-set compile and the unit tests. A push event must
+  not run them.
 - **SPEC-1.12.3**: The check workflow's `push:` trigger must list exactly
-  `develop` and `main`. The existing `paths-ignore` list (`LICENSE`,
-  `.gitignore`, `.editorconfig`, `renovate.json`, `CHANGELOG.md`) is preserved
-  for push, since these files cannot affect any guard, compile or audit the
-  workflow runs.
+  `main` (common PSTD-2.2.4) and must not carry a `paths-ignore` list (common
+  PSTD-1.3.1).
 - **SPEC-1.12.4**: The check workflow's `pull_request:` trigger must list
-  exactly `develop` and `main` and must NOT carry a `paths-ignore` list
-  (PSTD-1.3.1), so the required-check report reaches the PR for every diff. The
-  `classify-diff` step inside the `check` job skips the heavy compile legs
-  when the diff is non-code.
-- **SPEC-1.12.5**: The check workflow's `concurrency` must cancel only on
-  `pull_request`. A push to `develop` or `main` must never be cancelled by
-  another concurrent push.
+  exactly `develop` and `main` and must not carry a `paths-ignore` list (common
+  PSTD-1.3.1), so the required-check report reaches the pull request for every
+  diff.
+- **SPEC-1.12.5**: The check workflow's `concurrency` must cancel an older
+  in-progress run only on `pull_request`. A push to `main` must never be
+  cancelled by another concurrent push.
 - **SPEC-1.12.6**: The check workflow must declare a `dependency-scan` job
   that runs on every pull request
   (`if: github.event_name == 'pull_request'`), on
@@ -554,24 +526,19 @@ and the new SPEC-1.12.x citation.
   Cargo.lock` against a pinned-SHA cargo-audit binary. A known vulnerability
   must block the merge regardless of target branch. A later advisory against
   an unchanged lock is caught by a separate scheduled audit.
-- **SPEC-1.12.7**: `build-oci-image.yml` must trigger on `push` to `main`
-  (not `develop`; per the develop-main inversion), on `tags: v*`, and on
-  `workflow_dispatch`, plus any secondary branch listed in the branch
-  publish allow-list. It must resolve the publish mode as:
+- **SPEC-1.12.7**: `build-oci-image.yml` must trigger on `push` to `main`, on
+  `tags: v*`, and on `workflow_dispatch`, plus any secondary branch listed in
+  the branch publish allow-list. It must resolve the publish mode as:
   `workflow_dispatch` is `dry-run`, a `tag` push is `release`, a push to
-  `main` is `latest`, a push to an allow-listed branch is `branch`.
-  `dry_run` is true only when a dispatch opts in. A push to `develop` must
-  not trigger this workflow at all: the develop push gates code only, and
-  the image moves on the develop-to-main merge. A `workflow_dispatch` with
-  `dry_run: false` is allowed only on `main` or a `v*` tag, because it
-  would otherwise publish `:latest` from unmerged code.
-- **SPEC-1.12.8**: `publish-docs.yml` must trigger on `push` to `develop` and
-  `main`. Both branches publish to the same docs target in this section's
-  intended state; routing `develop` to a separate staging docs target is
-  deferred.
-- **SPEC-1.12.9**: `types-pin-drift.yml` must trigger on `develop` and `main`
-  wherever it triggers on `main` today. Scheduled or `workflow_dispatch`
-  triggers are unchanged.
+  `main` is `latest`, a push to an allow-listed branch is `branch`. `dry_run`
+  is true only when a dispatch opts in. A push to `develop` must not trigger
+  this workflow. A `workflow_dispatch` with `dry_run: false` is allowed only on
+  `main` or a `v*` tag, because it would otherwise publish `:latest` from
+  unmerged code.
+- **SPEC-1.12.8**: `publish-docs.yml` must publish on every push to `main`,
+  independent of any release, and must not publish from `develop`.
+- **SPEC-1.12.9**: `types-pin-drift.yml` must trigger only on its schedule and
+  on `workflow_dispatch`.
 - **SPEC-1.12.10**: `scripts/check-develop-model.nu` must read the workflow
   files above and fail when the trigger set, the PR vs push split, the
   concurrency rule or the image-publisher mode table drifts from SPEC-1.12.
@@ -656,21 +623,22 @@ those files' own behavior belongs to the sections that own them.
   (release, group, variable) combination, each carrying whether the
   variable was required as of that release and a breaking level of `""`,
   `"wont-start"`, or `"feature-off"`.
-- **SPEC-2.2.2**: `config-docs.nu generate` must maintain exactly two
-  generated regions of `docs/configuration.md`: the block between the
-  literal marker lines `<!-- BEGIN GENERATED: recently-added (just
-  config-docs) -->` and `<!-- END GENERATED: recently-added -->` under the
+- **SPEC-2.2.2**: ``config-docs.nu generate`` must maintain exactly two
+  generated regions of ``docs/configuration.md``: the block between the
+  literal marker lines ``<!-- BEGIN GENERATED: recently-added (just
+  config-docs) -->`` and ``<!-- END GENERATED: recently-added -->`` under the
   "Recently added" heading, and the Required/Added-in columns of every row
-  under the `## All variables` heading matching `| <a
-  id="..."></a>\`VAR\` | Required | Added in | ...`; it must leave every
+  under the ``## All variables`` heading matching ``| <a
+  id="..."></a>\``VAR\` | Required | Added in | ...`; it must leave every
   other column and every other part of the file untouched.
 - **SPEC-2.2.3**: `check-ci-parity.sh` must treat `justfile`'s `check:`
   recipe's `check-*`-named dependencies as the authoritative set of checks
-  that must run in `.forgejo/workflows/check.yml`, resolving each
-  dependency's command lines from the root justfile or, failing that, from
-  one level of its `import '...'` files, and falling back to a synthetic
-  `just <recipe>` line when a recipe's body is a shebang script or contains
-  `{{` interpolation it cannot statically resolve.
+  that must run in CI, either in `.forgejo/workflows/check.yml` or in a
+  `common` shared workflow or action it calls, resolving each dependency's
+  command lines from the root justfile or, failing that, from one level of its
+  `import '...'` files, and falling back to a synthetic `just <recipe>` line
+  when a recipe's body is a shebang script or contains `{{` interpolation it
+  cannot statically resolve.
 - **SPEC-2.2.4**: `check-loading-recipe.sh` must treat its hardcoded
   per-file baseline table as the ceiling on pre-existing `"Loading` string
   literals for the files it lists, and zero for every other file, and
@@ -781,11 +749,10 @@ those files' own behavior belongs to the sections that own them.
   occur rather than stopping at the first.
 - **SPEC-2.5.4**: `check-runner-labels.sh` must independently check, and
   report every failing one of, two conditions on `.forgejo/workflows/*.yml`:
-  the Rust-build job in `check.yml` (the job named `cargo`) requesting the
-  heavy runner label in its own `runs-on`, not merely the label appearing
-  somewhere in the file; and `check.yml` not installing OS packages at run
-  time. A missing `check.yml`, or no `cargo` job with a `runs-on`, must exit
-  2 (SPEC-2.5.1).
+  every job in `check.yml` that compiles Rust requesting the heavy runner label
+  in its own `runs-on`, not merely the label appearing somewhere in the file;
+  and `check.yml` not installing OS packages at run time. A missing
+  `check.yml`, or no compiling job with a `runs-on`, must exit 2 (SPEC-2.5.1).
 - **SPEC-2.5.5**: `check-cancel-routes.sh` must fail if the sorted set of
   `Link`-rendered Cancel destinations across `src/pages/*.rs` differs at all
   from its pinned expected set, printing a diff of expected versus actual so
@@ -903,12 +870,12 @@ those files' own behavior belongs to the sections that own them.
   still shows the old values or leaves more than one copy of the metadata
   marker comment in the served HTML.
 - **SPEC-2.5.22**: `check-ci-parity.sh` must fail if any command line
-  belonging to a `check:`-recipe dependency in `justfile` does not appear
-  verbatim anywhere in `.forgejo/workflows/check.yml`, naming the missing
-  recipe and command; it must fail with exit 2, not 1, if it cannot even
-  parse the justfile's `check:` dependency line or a named recipe's
-  commands, since that is the guard's own precondition failing, not the
-  invariant it is checking.
+  belonging to a `check:`-recipe dependency in `justfile` neither appears
+  verbatim in `.forgejo/workflows/check.yml` nor is run by a `common` shared
+  workflow or action that file calls, naming the missing recipe and command; it
+  must fail with exit 2, not 1, if it cannot even parse the justfile's `check:`
+  dependency line or a named recipe's commands, since that is the guard's own
+  precondition failing, not the invariant it is checking.
 - **SPEC-2.5.23**: `check-scrollbars.sh` must fail `input.css` (and, when
   it is non-empty, the built `assets/styles.css`) if it sets
   `scrollbar-width: none` or hides a `::-webkit-scrollbar*` rule anywhere,
@@ -1026,11 +993,11 @@ those files' own behavior belongs to the sections that own them.
   dependency being unavailable must surface as `unknown` (see SPEC-2.4.7),
   not as a crash.
 - **SPEC-2.7.4**: `check-ci-parity.sh` integrates `justfile` with
-  `.forgejo/workflows/check.yml`, requiring the latter to run, verbatim,
-  every command line the former's `check:` recipe depends on (see
-  SPEC-2.5.22); this is the one script in this section whose subject is the
-  relationship between two other files in this repository rather than
-  between source code and a rendered or served artifact.
+  `.forgejo/workflows/check.yml`, requiring CI to run every command line the
+  former's `check:` recipe depends on (see SPEC-2.5.22); this is the one script
+  in this section whose subject is the relationship between two other files in
+  this repository rather than between source code and a rendered or served
+  artifact.
 - **SPEC-2.7.5**: `config-docs.nu` integrates `config/variables.toml`,
   `oci-build/entrypoint.sh`, and `docs/configuration.md` with each other
   (see SPEC-2.2.1, SPEC-2.5.27) and with this repository's git tags (`vX.Y.Z`
@@ -1045,9 +1012,10 @@ those files' own behavior belongs to the sections that own them.
   `--self-test` mode with `--self-test` before running it for real in the
   same recipe, so a guard whose own detection logic has been neutered fails
   the recipe before the real scan would have passed falsely.
-- **SPEC-2.8.2**: `.forgejo/workflows/check.yml` must run every command
-  that `justfile`'s `check:` recipe's dependencies run, enforced
-  mechanically by `check-ci-parity.sh` (SPEC-2.5.22, SPEC-2.7.4).
+- **SPEC-2.8.2**: CI must run every command that `justfile`'s `check:`
+  recipe's dependencies run, in `.forgejo/workflows/check.yml` or in a `common`
+  shared workflow or action it calls, enforced mechanically by
+  `check-ci-parity.sh` (SPEC-2.5.22, SPEC-2.7.4).
 - **SPEC-2.8.3**: `check-types-pin.sh`'s plain invocation (no `--compare`)
   must run `cargo update --package mokosh-types` only inside a temporary
   copy of the repository's `Cargo.lock`, and must restore the working
@@ -1144,6 +1112,7 @@ those files' own behavior belongs to the sections that own them.
 ## 3. Modules and platform layer
 
 ### 3.1 Audit log entry DTO
+
 - **SPEC-3.1.1**: The audit row type (`AuditLogEntry`, decoded from each element of the audit log read endpoint `GET /api/v1/audit-log`) must require `id`, `tenant_id` and `timestamp`; a row missing any of the three must fail decoding instead of receiving a default value.
 - **SPEC-3.1.2**: The audit row type must decode an absent `user_id`, `user_name`, `entity_id`, `entity_name`, `old_values`, `new_values`, `ip_address` or `user_agent` key to `None`, and an absent `action` or `entity_type` key to the empty string, so one sparse row does not fail the whole response.
 - **SPEC-3.1.3**: The audit row type must ignore keys it does not declare, so the server can add columns without breaking decoding.
@@ -1151,6 +1120,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.1.5**: The audit row type must carry `user_name` and `entity_name` exactly as the server resolved them (`None` when the server sent none, such as a system-issued row or a deleted entity), so the audit page can tell "no name" apart from an empty or substituted name and choose its own fallback.
 
 ### 3.2 Entity change-history formatting
+
 - **SPEC-3.2.1**: `action_label` must map the action codes `create` and `created` to "Created", `update` and `updated` to "Updated", and `delete` and `deleted` to "Deleted".
 - **SPEC-3.2.2**: `action_label` must render any other action code by replacing every `_` with a space and upper-casing the first ASCII letter (for example `credential_revealed` becomes "Credential revealed", `status_changed` becomes "Status changed"); it must not collapse an unknown code to a generic label such as "Changed".
 - **SPEC-3.2.3**: `title_field` must strip one trailing `_id` from a field name before sentence-casing it, so a foreign-key column such as `project_manager_id` reads "Project manager", without a per-column allow-list.
@@ -1167,6 +1137,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.2.14**: `action_label`, `title_field`, `fields_label`, `fmt_change_value`, `looks_like_uuid` and the history date formatter must be defined only in the shared audit formatting module, and the project, asset and ticket pages must not define a function with any of those names, so all four change-history panes render an audit row identically.
 
 ### 3.3 Advisory IP enrichment display
+
 - **SPEC-3.3.1**: The enrichment type (`IpEnrichment`, decoded from `GET /api/v1/ip-enrichment?ip=`) must decode every absent field to its default (empty string for `ip`, `category` and `vpn`; `false` for `is_anonymizing` and `advisory`; `None` for `asn`, `organization`, `isp`, `proxy_type`, `provider` and `threat`) instead of failing the lookup.
 - **SPEC-3.3.2**: A JSON `null` response body must decode as `Option<IpEnrichment>` of `None` and must be presented as "nothing to report for this address", not as a failed lookup.
 - **SPEC-3.3.3**: `humanize_label` must trim the label, replace every `-` and `_` with a space, and upper-case the first character, leaving the rest unchanged (`data-center` becomes "Data center"); an empty label must yield the empty string, and a label value this build has never seen must still render as words instead of "Unknown".
@@ -1179,6 +1150,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.3.10**: `enrichment_rows` must not read `is_anonymizing`, `advisory` or `ip`: flipping `is_anonymizing` must not change the rows, and no row, wording or severity may state a verdict such as suspicious, blocked, malicious, denied or risk, because a VPN signal is context for a human reviewer and never an automatic classification.
 
 ### 3.4 Authentication DTOs and role predicates
+
 - **SPEC-3.4.1**: The authentication wire types (`AuthState`, `CurrentUser`, `User`, `UserResponse`, `UserRole`, `UserStatus`, `LoginRequest`, `RefreshTokenRequest`) must be the shared types crate's definitions re-exported from the auth module, and the module must not redeclare any of them; a redeclaration must fail the build.
 - **SPEC-3.4.2**: `UserRole::is_admin` must be true only for `SuperAdmin` and `Admin`; `can_manage_users` only for `SuperAdmin`, `Admin` and `Manager`; `can_view_financials` only for `SuperAdmin`, `Admin`, `Manager` and `Finance`; `can_manage_billing` only for `SuperAdmin`, `Admin` and `Finance`.
 - **SPEC-3.4.3**: `UserRole::as_str`, `Display` and `from_str` must use the snake_case wire names (for example `super_admin`, `admin`, `technician`, `manager`), and `from_str` must return `None` for an unknown name; `UserStatus::from_str` must accept `active`, `inactive` and `pending` and return `None` otherwise.
@@ -1188,6 +1160,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.4.7**: `CurrentUser::full_name` must be the first name, one space and the last name, and `initials` must be the upper-cased first characters of the first and last names (for example "JD").
 
 ### 3.5 Sign-out sequences
+
 - **SPEC-3.5.1**: Sign-out must navigate to the URL from `logout_redirect_url`: when an OIDC issuer is configured, `<issuer without trailing slash>/v1/auth/logout?url=<percent-encoded target>`; when no issuer is configured, the target itself, never an origin-relative `/v1/auth/logout` URL.
 - **SPEC-3.5.2**: The sign-out target must be this application's origin followed by `/` (trailing slashes on the origin collapsed to one), or the hub root URL when no origin is available.
 - **SPEC-3.5.3**: `sign_out` must perform, in this order and awaiting each: revoke the application session, revoke the identity provider refresh token, clear the stored authentication bundle (including any standalone session), drop the in-memory access token, and only then navigate to the logout URL.
@@ -1203,6 +1176,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.5.13**: Every component that ends an agent session must call `modules::auth::sign_out::sign_out` and must not build the provider logout URL itself, so no sign-out path skips the application-session revoke.
 
 ### 3.6 OIDC configuration
+
 - **SPEC-3.6.1**: The compile-time configuration (`OidcConfig::from_env`) must read `MOKOSH_OIDC_ISSUER` (default empty string), `MOKOSH_OIDC_CLIENT_ID` (default none, with no placeholder value), `MOKOSH_OIDC_REDIRECT_URI` (default none), `MOKOSH_OIDC_SCOPES` (default `openid email offline_access`), `MOKOSH_HUB_BASE_URL` (default `http://localhost:4400`) and `MOKOSH_DOCS_BASE_URL` (default empty string).
 - **SPEC-3.6.2**: `OidcConfig::for_current_origin` must resolve the configuration once per session and return the memoized result on every later call.
 - **SPEC-3.6.3**: Each field must resolve in this priority: a non-empty runtime configuration value (`oidc_issuer`, `oidc_client_id`, `oidc_redirect_uri`, `hub_base_url`, `docs_base_url`, `oidc_scopes`), then host derivation, then the compile-time value; host derivation applies only to the issuer, hub and docs fields.
@@ -1216,6 +1190,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.6.11**: `log_auth_error` must write the message to the platform error log, because no tracing subscriber is wired in the browser build and the console is the only place an operator can read an authentication failure the user is not shown.
 
 ### 3.7 Runtime configuration and feature flags
+
 - **SPEC-3.7.1**: `runtime_config::get(field)` must return the field's value or `None` when it is absent or empty; in the browser it reads `window.__MOKOSH_CONFIG__.<field>`, and on the desktop it reads the environment variable `MOKOSH_<FIELD upper-cased>` first and the per-user `config.json` second.
 - **SPEC-3.7.2**: `runtime_config::flag_enabled(field)` must be true only when the value is present and equals `true` (case-insensitive) or `1`, and false in every other case including absence.
 - **SPEC-3.7.3**: `kb_attachment_max_bytes` must return the `kb_attachment_max_bytes` value parsed as a byte count, or `None` when it is absent, empty or not a non-negative integer, so the caller applies its compile-time default.
@@ -1226,6 +1201,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.7.8**: The container entrypoint must not write the retired `team_enabled` configuration key, and the self-hosting document must not document `MOKOSH_TEAM_ENABLED`, because nothing reads them.
 
 ### 3.8 OIDC login start
+
 - **SPEC-3.8.1**: The login flow must be the authorization code flow with PKCE using the S256 method and no client secret.
 - **SPEC-3.8.2**: `generate_code_verifier` must return 32 cryptographically random bytes encoded base64url without padding (43 characters), and `s256_challenge` must return the base64url, unpadded encoding of the SHA-256 digest of the verifier's ASCII bytes.
 - **SPEC-3.8.3**: `random_opaque` must return a fresh 32-byte random value encoded base64url without padding, and `state` and `nonce` must each come from a separate call.
@@ -1243,6 +1219,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.8.15**: The authorization response read by `complete_login` must be, in order: the desktop's captured response when present, the boot-time snapshot when non-empty, the live window query string, else the empty string.
 
 ### 3.9 OIDC callback completion and recovery
+
 - **SPEC-3.9.1**: `complete_login` must first check the callback query for `error` and, when present, return `FlowError::TokenEndpoint` with that error and its `error_description` (empty when absent), before looking for `code`, because an error redirect carries no code.
 - **SPEC-3.9.2**: `complete_login` must return `FlowError::MissingCallbackParam("code")` when `code` is absent and `MissingCallbackParam("state")` when `state` is absent, checking `code` first.
 - **SPEC-3.9.3**: `complete_login` must take the pending flow exactly once (a failure returned as `FlowError::Storage`) and return `FlowError::StateMismatch` when the callback `state` differs from the pending flow's `state`.
@@ -1257,6 +1234,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.9.12**: `classify_return_to` must return `Restore` (hard navigation to the exact path) only for a same-origin absolute path that begins with a single `/`, is not exactly `/dashboard`, and is not empty, `/` or an authentication route; it must return `Dashboard` (soft push) for the empty string, `/`, `/dashboard`, a protocol-relative `//host` value, a cross-origin URL or a scheme such as `javascript:`.
 
 ### 3.10 OIDC token refresh, revoke and claims
+
 - **SPEC-3.10.1**: `refresh_tokens` must `POST` `<issuer>/oauth2/token` form-encoded with `grant_type=refresh_token`, `refresh_token` and `client_id`, map failures exactly as SPEC-3.9.4 and SPEC-3.9.5 do (including `FlowError::Config` when no client id is configured), and return tokens whose `refresh_token` is the one in the response (none when the response omits it).
 - **SPEC-3.10.2**: `refresh_tokens` must keep the previously issued ID token when the response carries none, take `expires_at` as now plus `expires_in` seconds (negative counted as 0), and set `scope` to the response value or the empty string.
 - **SPEC-3.10.3**: `revoke_refresh_token` must `POST` `<issuer>/oauth2/revoke` form-encoded with `token`, `token_type_hint=refresh_token` and `client_id`, return `FlowError::Config` when no client id is configured and `FlowError::Network` when the request cannot be sent, and otherwise return success.
@@ -1267,6 +1245,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.10.8**: `IdTokenClaims::parse_unverified` must split the compact token on `.`, require a header and a payload segment, base64url-decode the payload without padding and parse it as JSON, returning the errors "malformed jwt: missing header", "malformed jwt: missing payload", "payload base64: <cause>" or "payload json: <cause>"; it must not verify the signature.
 
 ### 3.11 OIDC session storage
+
 - **SPEC-3.11.1**: Authentication state must be stored only in the tab-scoped session store (browser `sessionStorage`, in-process map on the desktop) and never in `localStorage`, under the keys `mokosh_oidc_flow_v1` (pending flow), `mokosh_auth_bundle_v1` (token bundle), `mokosh_standalone_session_v1` (standalone session) and `mokosh_oidc_callback_retry_v1` (restart counter).
 - **SPEC-3.11.2**: The stored token bundle (`StoredTokens`) must hold `access_token`, `id_token`, an optional `refresh_token`, `expires_at` and `scope`, and a rehydrated bundle must be treated as an unconfirmed cache that the identity provider confirms before the signed-in shell renders.
 - **SPEC-3.11.3**: `save_auth` must write the bundle as JSON and update the in-process cache; `load_auth` must return the cached value (including a cached "nothing persisted") and read and parse the store only on a cache miss, returning `None` when the entry is absent or does not parse.
@@ -1280,6 +1259,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.11.11**: `MAX_CALLBACK_RETRIES` must be 2, and `clear_callback_retry` must remove the counter after a successful token exchange, returning "sessionStorage delete failed" on failure.
 
 ### 3.12 Calendar and scheduling DTOs
+
 - **SPEC-3.12.1**: `AppointmentResponse` must require `id`, `title`, `assigned_to_id`, `start_time` and `end_time` (instants in UTC) and default every other field when absent (empty string for `appointment_type`, `timezone` and `status`, `false` for `all_day`, `None` for the optional links, description, location, recurrence fields and timestamps).
 - **SPEC-3.12.2**: `AppointmentResponse::is_recurring_instance` must be true exactly when `recurrence_parent_id` is set, and the calendar must not offer edit or delete on such an expanded occurrence because mutating endpoints are keyed to the series master.
 - **SPEC-3.12.3**: `CreateAppointmentRequest` must always serialize `title`, `appointment_type`, `assigned_to_id`, `start_time`, `end_time`, `all_day` and `timezone`, and must omit `description`, `ticket_id`, `task_id`, `site_id`, `project_id`, `company_id`, `contact_id`, `location` and `recurrence_rule` when they are `None`.
@@ -1293,6 +1273,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.12.11**: Every calendar DTO must ignore unknown keys, and every response DTO must derive equality because it crosses component property boundaries.
 
 ### 3.13 Contract and rate card DTOs
+
 - **SPEC-3.13.1**: Money, quantity, hour and rate fields in contract DTOs must be decimals that decode losslessly from the JSON strings the server sends and serialize back as strings, never as floating-point numbers.
 - **SPEC-3.13.2**: `ContractResponse` must require `id`, `name`, `company_id`, `start_date`, `created_at` and `updated_at`, and default `contract_type`, `status` and `billing_cycle` to the empty string, `auto_renew` to false, and every other field to `None`.
 - **SPEC-3.13.3**: `CreateContractRequest` must always serialize `name`, `company_id`, `contract_type`, `status`, `start_date`, `auto_renew` and `billing_cycle`, and omit `contract_number`, `end_date`, `billing_amount`, `sla_id`, `signed_date`, `signed_by_contact_id` and `notes` when `None`.
@@ -1304,6 +1285,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.13.9**: `RateCardItemResponse` must require `id`, `rate_card_id`, `work_type_id` and `hourly_rate`, and default `work_type_name`, `after_hours_rate` and `emergency_rate` to `None`; `UpsertRateCardItemRequest` must always serialize `work_type_id` and `hourly_rate` and omit the other two rates when `None`.
 
 ### 3.14 Request form DTOs and presentation
+
 - **SPEC-3.14.1**: The form wire types must be the shared types crate's definitions, with `UpsertFormField`, `FormDefinition`, `FormField` and `RequestLink` as aliases of the shared create-field request, definition response, field response and request-link response, never separate copies.
 - **SPEC-3.14.2**: `FieldTypeExt::ALL` must list exactly `Text`, `Textarea`, `Email`, `Date`, `Select`, `Boolean`, in that order, and must not list `Unknown`, because the server refuses it on write.
 - **SPEC-3.14.3**: `FieldType::label` must return "Short text", "Long text", "Email address", "Date", "Choice list" and "Yes / no" for the six pickable types, and "Unsupported type" for `Unknown`, which the builder renders read-only.
@@ -1313,6 +1295,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.14.7**: `RequestLinkExt::progress` must return `None` when `people` is 1 or fewer, and otherwise "<people minus submissions_remaining> of <people> submitted".
 
 ### 3.15 Knowledge base DTOs
+
 - **SPEC-3.15.1**: `KbTemplateVariable` must require `name` and `label`, default `allowed_values` to an empty list and `default` to `None`; a variable with a non-empty `allowed_values` is picked from a dropdown and otherwise typed as free text, and `default` seeds the value.
 - **SPEC-3.15.2**: `RenderKbArticleRequest` must serialize as an object with one key `values` mapping variable names to strings in sorted key order (an empty map serializes as an empty object), and `RenderKbArticleResponse` must require `id` and default `content` to the empty string.
 - **SPEC-3.15.3**: `KbCategory` must require `id` and `name` and default `slug` and `visibility` to the empty string, `sort_order` to 0 and `description` and `parent_id` to `None`.
@@ -1334,6 +1317,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.15.19**: `ArticleMeasuredDuration` must require `from` and `to` (the window the figure covers) and decode `ticket_count`, `total_minutes` and `average_minutes` as optional values that are all `None` together when no tracked time exists; `None` must be presented as "no data yet" and never as zero minutes.
 
 ### 3.16 Quote DTOs and status rules
+
 - **SPEC-3.16.1**: Quote monetary fields (`subtotal`, `tax_amount`, `total`, line `unit_price` and `total`) must decode from JSON strings into decimals, and request quantities, unit prices and `tax_amount` must be sent as strings so no precision is lost.
 - **SPEC-3.16.2**: `QuoteLineResponse` must require `id`, `quantity`, `unit_price` and `total` and default `line_type` and `description` to the empty string and `sort_order` to 0.
 - **SPEC-3.16.3**: `QuoteResponse` must require `id`, `company_id`, `subtotal`, `tax_amount`, `total`, `created_at` and `updated_at`, default `title` and `status` to the empty string, and decode every other field as optional (`None` when absent); `lines` is `Some` on a single-quote read and `None` on list rollups.
@@ -1345,6 +1329,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-3.16.9**: The client must not offer a quote action in a status where its predicate is false, because the server would answer 409 for that transition.
 
 ### 3.17 Module surface for client DTOs
+
 - **SPEC-3.17.1**: The modules tree must expose `audit`, `auth`, `calendar`, `contacts`, `contracts`, `feature_flags`, `forms`, `kb`, `oidc`, `quotes`, `runtime_config`, `sla`, `system`, `tenant_settings`, `tenants`, `theme`, `tickets` and `time_tracking` as public modules, and the DTO modules must carry client-side shapes only, with the server owning routes and services.
 - **SPEC-3.17.2**: The contacts module must re-export the shared types crate's `Company`, `Contact`, `Site`, `Address` and `CompanyType` rather than hand copies, and `CompanyType::Internal` must round-trip as the text `internal`.
 - **SPEC-3.17.3**: The audit, calendar, contracts, kb, quotes and sla modules must re-export their model types so callers import them from the module path.
@@ -3366,7 +3351,7 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-5.54.5**: While the request is pending the panel must show `Searching` followed by the ellipsis character (U+2026).
 - **SPEC-5.54.6**: When the request succeeds with no rows, the panel must show `No active products in the price list yet.` when the trimmed live query is empty, and `No matches.` otherwise.
 - **SPEC-5.54.7**: Each row must be an `li` with `role="option"` holding a `button` with `tabindex="-1"` showing the product name and a detail text.
-- **SPEC-5.54.8**: The detail text must be the SKU (only when it is non-blank after trimming) followed by the middle dot character (U+00B7) with spaces around it, then the unit price formatted as money, followed by ` / ` and the trimmed unit only when the unit is non-blank.
+- **SPEC-5.54.8**: The detail text must be the SKU (only when it is non-blank after trimming) followed by the middle dot character (U+00B7) with spaces around it, then the unit price formatted as money, followed by `/` and the trimmed unit only when the unit is non-blank.
 - **SPEC-5.54.9**: The search field wrapper must have `role="combobox"` with expanded, controls and active-descendant attributes from the navigation state, must open the panel on focus and on click, and must open it fresh and update the query on each input.
 - **SPEC-5.54.10**: Keyboard handling must use the shared dropdown navigation with Enter taking the first row when no row is highlighted, so a typed name is accepted without arrowing to it.
 - **SPEC-5.54.11**: While the panel is open, a full-viewport backdrop (`fixed inset-0 z-10`) must close the panel and leave edit mode on click.
@@ -4415,6 +4400,7 @@ DTOs these pages exchange with the API server.
   submit handlers must ignore a second submit while a previous submit
   from the same form is still in flight (`saving`/`can_mutate` guard),
   consistent with SPEC-6.6.1.
+
 ### 7.7 Integrations
 
 - **SPEC-7.7.1**: The company pages in this scope must call
@@ -5763,6 +5749,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.15.6**: The client's request-body types must stay field-for-field in step with the shared create and update request types, so a field added, removed, renamed or retyped there fails the build here.
 
 ### 9.16 Ticket detail: Details row and phrase layout
+
 - **SPEC-9.16.1**: The Details row component (`DetailItem`) must render a label (`dt`, small muted text that does not shrink) and a value (`dd`) side by side in one flex row with a 0.75rem gap, top-aligned (`items-start`), so a multi-line value stays aligned to the label's first line.
 - **SPEC-9.16.2**: The Details value cell must grow to fill the rest of the row (`flex-1 min-w-0`), right-aligned, so a wide child such as the asset chip fills the cell and truncates inside it instead of overflowing onto the next row.
 - **SPEC-9.16.3**: The Details value cell must not carry `whitespace-nowrap`; a value made of several phrases must wrap between phrases, never clip at the card edge.
@@ -5771,6 +5758,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.16.6**: The Created row and every SLA row on the Details card must render their text through `Phrases`, one part per timestamp, so a timestamp is never split across lines.
 
 ### 9.17 Ticket detail: journal entry header
+
 - **SPEC-9.17.1**: Each journal entry (`TimelineItem`) must render as one list item whose leading avatar shows the initials of the actor name.
 - **SPEC-9.17.2**: An entry that is not the last one shown must draw a vertical connector line below its avatar; the last shown entry must not.
 - **SPEC-9.17.3**: The actor name must render in the entry headline with its hover title set to the supplied tooltip text, which is the empty string when the actor is resolved or is the system placeholder.
@@ -5783,6 +5771,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.17.10**: Clicking "Edit" must load the draft with the note's current content (the empty string when it has none), clear any earlier edit error, and switch that entry into edit mode.
 
 ### 9.18 Ticket detail: journal entry body and metadata
+
 - **SPEC-9.18.1**: Outside edit mode, an entry with content must render the content through the shared Markdown renderer, inside a rounded surface box, passing the staff directory so an `@handle` resolves to a mention; the content must not be shown as raw pre-wrapped text.
 - **SPEC-9.18.2**: An entry with no content must render no body box.
 - **SPEC-9.18.3**: Outside edit mode, an entry with a non-empty structured list must render a definition list under the body with one row per item, in the supplied order, each row showing "<label>:" in the medium-weight content style followed by the value.
@@ -5791,6 +5780,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.18.6**: Edit state (editing flag, draft, error, saving flag, image upload state) must be owned by each entry component, so two notes open for editing at once never share a draft.
 
 ### 9.19 Ticket detail: inline note editing
+
 - **SPEC-9.19.1**: Edit mode must replace the body with an inline Markdown editor in the journal (not a modal), labelled "Edit note", 4 rows, with write/preview views, remembered through the storage key `ticket_note_view_mode`, and required.
 - **SPEC-9.19.2**: The editor field name must be `edit-note-<note id>`, unique per entry, so the toolbar of one inline editor never addresses another entry's field.
 - **SPEC-9.19.3**: The editor must be given the staff directory prop so `@` completes against the same list the renderer resolves with; the directory is fetched once by the detail page and handed down, not fetched per entry.
@@ -5805,6 +5795,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.19.12**: "Cancel" must restore the draft to the original content, clear the edit error, and leave edit mode without sending a request and without a confirmation.
 
 ### 9.20 Approvals section: load and list states
+
 - **SPEC-9.20.1**: The Approvals section (`ApprovalsSection`) must take an entity id, an optional URL segment (default `tickets`) and an optional noun (default `ticket`), so the same section serves any entity whose approvals hang off `/{segment}/{id}/approvals`.
 - **SPEC-9.20.2**: The section must load the list with `GET /{segment}/{id}/approvals` on the staff bearer, decoded as a list of approval rows, and must reload when the active tenant generation changes or after a request is created.
 - **SPEC-9.20.3**: A failed list load must log an error line naming the segment, entity id and cause ("approval load failed for {segment}/{id}: {cause}") and the section must show the error banner "Could not load approvals for this {noun}." in place of the list.
@@ -5815,6 +5806,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.20.8**: The section must resolve the user's timezone and date-format preference once per render and use them for every row timestamp, formatted as `%b %-d, %Y %H:%M %Z` unless the preference overrides it.
 
 ### 9.21 Approvals section: row content
+
 - **SPEC-9.21.1**: Each approval row must render as a bordered list item keyed by the approval id.
 - **SPEC-9.21.2**: The row must show a badge whose text is the row's state string verbatim; state `approved` must be green, `rejected` red, and every other value (including an unknown one) yellow.
 - **SPEC-9.21.3**: The approver text next to the badge must come from the shared approver-label function of the My Approvals page, taking the approver user name, role and contact name, so both pages print the same label.
@@ -5826,6 +5818,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.21.9**: An approval row decoded from the server must treat every field except `id` as optional: an absent `state` decodes as the empty string and every name, role, decision, note and timestamp field decodes as absent.
 
 ### 9.22 Approvals section: request modal
+
 - **SPEC-9.22.1**: Clicking "Request approval" must open a medium modal titled "Request approval"; the close control and "Cancel" must close it without clearing the entered values.
 - **SPEC-9.22.2**: The modal body must show the hint "Pick a specific approver OR enter a role. The server requires exactly one.", a select "Approver", a text input "Approver role (optional)" with placeholder "e.g. manager, finance", and a 3-row textarea "Notes (optional)".
 - **SPEC-9.22.3**: The approver select must list a first, empty-valued option "- Pick approver -" followed by one option per roster user, labelled with the user's display name, or the user id when the user has none.
@@ -5837,6 +5830,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.22.9**: On failure the modal must stay open with its entered values and show the banner "Could not create approval: {cause}" inside the modal, and the submitting state must end.
 
 ### 9.23 Ticket detail: journal composition
+
 - **SPEC-9.23.1**: The journal builder must merge notes, the ticket's change history and its time entries into one list ordered newest first by event time, with entries of equal time keeping the order notes, history, time entries.
 - **SPEC-9.23.2**: A source that returns nothing must contribute no entries; a ticket with no notes, history or time must yield an empty journal and not an error.
 - **SPEC-9.23.3**: A note entry's action must read "added an internal note" for `internal`, "added a resolution note (internal)" for `resolution`, "added a public note and emailed the client" for a `public` note whose email was sent, "added a public note (not emailed)" for any other `public` note, and "added a note" for any other type; a non-public note must never be described as public.
@@ -5851,6 +5845,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.23.12**: Only a note entry may carry an editable note id, and only when the viewer may edit that note; history lines and time entries must never carry one.
 
 ### 9.24 Ticket detail: note editability and note composer options
+
 - **SPEC-9.24.1**: When the server sends `can_edit` for a note, that answer must decide whether the Edit control is offered, over any local rule.
 - **SPEC-9.24.2**: Without a server answer, a note of an unrecognised type must offer no Edit control.
 - **SPEC-9.24.3**: Without a server answer, the Edit control must be offered only when the viewer is an admin or the note's author, and the note's state allows editing; an emailed public note, a note authored by a portal contact, and a `time_entry` note must never offer it, even to an admin.
@@ -5860,17 +5855,20 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.24.7**: Changing the type to anything but `public` must clear the email flag, and the submit must send `send_email` true only when the type is `public` and the flag is set.
 
 ### 9.25 Ticket detail: structured note lines
+
 - **SPEC-9.25.1**: A note's structured lines must appear in the order "Time", "Work summary", "Parts used", "Follow-up", each only when the note carries it; a note carrying none must yield no lines.
 - **SPEC-9.25.2**: The "Time" line must read "{n} min"; the "Work summary" line must appear only when not blank; the "Parts used" line must appear only when the list is non-empty and must join the parts with ", ".
 - **SPEC-9.25.3**: A follow-up with a boolean `needed` must read "Needed" or "Not needed", followed by " - {description}" when a string description is present and by " (target {target_date})" when a string target date is present; "Not needed" must still render.
 - **SPEC-9.25.4**: A follow-up whose `needed` is absent or not a boolean must render "Invalid follow-up data" and log a warning naming the note id and the raw value; it must not render as "Needed" or "Not needed".
 
 ### 9.26 Ticket detail: delete button gate
+
 - **SPEC-9.26.1**: The delete gate must return disabled when a delete is in flight or the write gate is closed; the reason text must be "Can't delete while the server is unreachable" only when the write gate is closed, and absent while a delete is merely in flight.
 - **SPEC-9.26.2**: With the write gate open and no delete in flight, the delete gate must return disabled with the reason "Only a manager or above can delete a ticket" unless the viewer holds manager rights.
 - **SPEC-9.26.3**: A manager-or-above viewer, online and idle, must get an enabled delete button with no reason.
 
 ### 9.27 Ticket detail: SLA presentation
+
 - **SPEC-9.27.1**: An SLA leg with no target time must produce no leg and print nothing, even when an actual time exists.
 - **SPEC-9.27.2**: A leg with a target and no actual time must be pending and render "Due {time}" followed by "({hint})"; a leg with a target and an actual time must be reached, met when the actual is at or before the target and missed otherwise.
 - **SPEC-9.27.3**: A reached leg must render the actual time, then "(met, due" or "(missed, due", then "{due time})", each time as its own timestamp phrase.
@@ -5880,6 +5878,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.27.7**: The SLA legs must be fetched with `GET /tickets/{id}/sla` on whichever bearer the session holds (staff or contact), and the body must decode with null timestamps and snake_case status values, a ticket with no policy decoding with every timestamp absent and status `not_applicable`.
 
 ### 9.28 Ticket detail: wire bodies and decode tolerance
+
 - **SPEC-9.28.1**: The create-ticket body must serialise every key, nulls included, in the order title, description, company_id, contact_id, priority_id, asset_id, type_id, category_id, assigned_to_id, scheduled_end, source_kb_article_id, team_id.
 - **SPEC-9.28.2**: Each inline ticket edit must send a body holding only its own field; unset fields must be omitted from the JSON.
 - **SPEC-9.28.3**: Clearing a clearable field (assignee, asset, type, category, contact, site, team, contract, SLA) must send the key with a JSON null, never omit it.
@@ -5889,6 +5888,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.28.7**: The note type must decode as a string, so an unknown type reads as a plain note instead of failing the whole journal; a note without `can_edit` or `updated_at`, and a time entry without `created_at`, must still decode.
 
 ### 9.29 Ticket page: structural invariants
+
 - **SPEC-9.29.1**: Every Markdown field on the ticket pages must use the shared Markdown editor: exactly four editors exist (create form, in-page description edit, note composer, inline note edit), and no bare textarea named `description`, `edit-description` or `content` may exist.
 - **SPEC-9.29.2**: A note must render through the shared Markdown renderer, never as raw text in a pre-wrapped box.
 - **SPEC-9.29.3**: The staff mention directory must be fetched once by the list page's create form and once by the detail page; the detail page must resolve one people list for the whole journal and the editor.
@@ -5903,12 +5903,14 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.29.12**: A child ticket of a multi-person request must show "Part of the request {number}" linking to the parent; a parent must list its children under "People on this request"; both must come from the `parent_ticket_id` filter, a child must not ask for children of its own, and an ordinary ticket with an empty children list must render no card.
 
 ### 9.30 Ticket page: inline images and URL prefill
+
 - **SPEC-9.30.1**: The path inserted for an uploaded inline image must be the server-supplied `url` when it is non-blank, otherwise `/api/v1/public/tickets/attachments/{attachment id}`.
 - **SPEC-9.30.2**: Inline image uploads on the detail page must be sent to `/tickets/{ticket id}/attachments/inline`, and the picker help text must state that anyone holding the link can view the image.
 - **SPEC-9.30.3**: The New Ticket company prefill must be taken from the query parameters `company_id` and `company_name` only when `company_id` parses as a UUID; otherwise both id and name must be empty. The name must be percent-decoded.
 - **SPEC-9.30.4**: The New Ticket article prefill must be taken from `from_kb_article`, `from_kb_title` and `from_kb_url` only when `from_kb_article` parses as a UUID; otherwise id, title and url must be empty.
 
 ### 9.31 Ticket list: filter and saved-view structure
+
 - **SPEC-9.31.1**: The Queue filter select must sit between the Status and Priority selects on the list filter card.
 - **SPEC-9.31.2**: The list fetch must append `&queue_id={id}` only when a queue filter is chosen, never an empty `queue_id=`.
 - **SPEC-9.31.3**: "Clear filters" must clear the queue filter along with the others, and the filters-active state that picks the empty-state message and shows "Clear filters" must count a queue-only filter.
@@ -5917,6 +5919,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-9.31.6**: Choosing "No view" must clear the selected view id.
 
 ### 9.32 Ticket page: reopen, contact edit, attachment cap and routes
+
 - **SPEC-9.32.1**: The Reopen button must show only when the session holds the reopen capability and the status name, compared case-insensitively, contains "closed" or "resolved".
 - **SPEC-9.32.2**: A contact must see the Description Edit button only when it holds `tickets:edit_own` and the ticket's `contact_id` equals the contact's own id; when either id is absent the button must be hidden.
 - **SPEC-9.32.3**: The client-side ticket attachment size cap must be 5 MiB (5 * 1024 * 1024 bytes).
@@ -6446,6 +6449,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.13.6**: A successful payment deletion must reload the list.
 
 ### 10.14 Payment row actions
+
 - **SPEC-10.14.1**: The payment row in the Payments table must render, in order, the cells Date, Company, Invoice, Method, Reference, Amount and Actions, and the Date, Company and Reference cells must show a muted "-" when their value is empty.
 - **SPEC-10.14.2**: The Invoice cell of a payment row must show a muted "Unapplied" when the payment has no invoice id, and otherwise a link to the invoice detail route of that id whose text is the invoice number, or "View invoice" when the number is empty.
 - **SPEC-10.14.3**: The Amount cell of a payment row must be right-aligned and rendered in the green success colour.
@@ -6456,6 +6460,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.14.8**: When `DELETE /payments/{id}` fails, the payment row must show "Could not delete payment: {error}" in small red text beneath the action buttons, and in both the success and failure case the in-flight state must clear and the confirmation dialog must close.
 
 ### 10.15 Record and edit payment: form layout and seeding
+
 - **SPEC-10.15.1**: The payment modal must be in create mode when its payment id prop is empty (title "Record Payment", primary button "Record Payment") and in edit mode otherwise (title "Edit Payment", primary button "Save Changes"), and it must open at the large modal size.
 - **SPEC-10.15.2**: The payment modal must seed its company id, invoice id, payment date, amount, method, reference number and notes from its props, and the payment method must default to "check" when the seeded method is empty.
 - **SPEC-10.15.3**: The Method select (name `payment_method`) must offer exactly these value/label pairs in this order: check/"Check", credit_card/"Credit Card", ach/"ACH Transfer", wire/"Wire Transfer", cash/"Cash", other/"Other".
@@ -6469,6 +6474,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.15.11**: Editing the Invoice select, the Amount input or the Payment Date field must clear that field's own inline error.
 
 ### 10.16 Record and edit payment: validation and submit
+
 - **SPEC-10.16.1**: Pressing save while a save is in flight must do nothing. Otherwise it must first clear the banner and the amount, invoice and payment-date inline errors.
 - **SPEC-10.16.2**: The save must collect every validation failure before stopping, show each in its own slot, and focus the first invalid field (`payment_date`, `payment_amount` or `payment_invoice_id`). No request may be sent while any failure is present.
 - **SPEC-10.16.3**: When the company id (trimmed) is not a valid UUID, the save must show the banner "A valid company ID (UUID) is required." and block the submit.
@@ -6483,6 +6489,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.16.12**: On failure the modal must show the banner "Could not record payment: {error}" in create mode or "Could not save payment: {error}" in edit mode, keep the modal open with the entered values, and clear the saving state.
 
 ### 10.17 Invoice edit modal: header fields
+
 - **SPEC-10.17.1**: The invoice edit modal must open at the large size titled "Edit Invoice", with a Cancel button and a "Save" primary button that shows a loading state while saving and is disabled while the server is unreachable with the title "Can't save while the server is unreachable".
 - **SPEC-10.17.2**: The modal must seed its company, billing contact, invoice date, due date, payment term, PO number, notes, lines, tax rate, tax override and discount from its props.
 - **SPEC-10.17.3**: The company field must be the required company picker. Selecting a different company must clear the billing contact id and name, clear the company error and store the new id and name. Clearing the picker must clear the company and the billing contact.
@@ -6495,6 +6502,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.17.10**: Editing the Invoice Date or Due Date must clear that field's own inline error, and editing the Due Date must additionally mark the due date as touched.
 
 ### 10.18 Invoice edit modal: line items
+
 - **SPEC-10.18.1**: The editable lines must be seeded from the invoice lines keeping description, quantity, unit price, product id and taxable flag as strings or values received, with an empty line type replaced by "service".
 - **SPEC-10.18.2**: The "Add line" button must append an empty line of type "service" that is taxable.
 - **SPEC-10.18.3**: The price-list picker (label "Add from the price list", placeholder "Search the price list to add a line" followed by an ellipsis character) must, on selection, append a line of type "product" whose description is the product name, quantity is "1", unit price is the product's price, product id is the product's id and taxable flag is the product's, and the picker must clear itself after selection.
@@ -6505,6 +6513,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.18.8**: Editing a line's Description, Qty or Unit Price must clear that line's own inline error for that field. Each line must carry its own three error messages so they stay aligned with the line through additions and removals.
 
 ### 10.19 Invoice edit modal: tax, discount and due date
+
 - **SPEC-10.19.1**: The Tax Rate select (name `tax_rate_id`) must list first an empty-valued option labelled by the tenant's active default rate ("Default: {name} ({rate}%)") or "No tax" when none, then each active rate as "{name} ({rate}%)", from the shared tax-rates cache.
 - **SPEC-10.19.2**: Choosing a tax rate must store its id and discard any tax override.
 - **SPEC-10.19.3**: The modal must seed the tax rate id from the invoice, and must seed the tax override with the invoice's tax amount only when the invoice has no tax rate id; otherwise the override is unset.
@@ -6515,6 +6524,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.19.8**: The save body must send `due_date` only when the operator edited the Due Date field in this session, as the trimmed value or null when blank. When the field was not edited it must send null so the server keeps or re-derives the date.
 
 ### 10.20 Invoice edit modal: validation and save
+
 - **SPEC-10.20.1**: Pressing Save while a save is in flight must do nothing. Otherwise it must clear the banner, collect every validation failure, show each failure in its own slot and focus the first invalid field.
 - **SPEC-10.20.2**: The Invoice Date must be required, shown inline with the label "Invoice date".
 - **SPEC-10.20.3**: An invoice with no lines must show the banner "An invoice must have at least one line item." and block the save.
@@ -6525,10 +6535,12 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.20.8**: On success the modal must call its saved handler. On failure it must show the banner "Could not save invoice: {error}", keep the entered values and clear the saving state.
 
 ### 10.21 Due date derivation hint
+
 - **SPEC-10.21.1**: The derived due date must be the invoice date plus the payment term's day count, formatted `YYYY-MM-DD`, and must use 30 days when the term names no day count.
 - **SPEC-10.21.2**: The derived due date must be absent when the invoice date (trimmed) is not a valid `YYYY-MM-DD` date or the addition overflows.
 
 ### 10.22 Tax rates page
+
 - **SPEC-10.22.1**: The tax rates page must set the page title "Tax Rates" and must render the no-finance-permission state titled "Tax Rates" instead of the list for any user whose role cannot manage billing.
 - **SPEC-10.22.2**: For permitted users the page must load `GET /tax-rates?page={page}&per_page=25` with the current access token, reload when the active tenant changes or the server becomes reachable again, and treat a missing access token as a failed load that is logged.
 - **SPEC-10.22.3**: A failed tax rate load must be logged as an error "tax rate list load failed: {error}".
@@ -6540,6 +6552,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.22.9**: The table must page at 25 rows per page, and changing page must reload the list. On the modal's saved event the modal must close and the list must reload.
 
 ### 10.23 Tax rate form modal
+
 - **SPEC-10.23.1**: The tax rate modal must be titled "Edit Tax Rate" for an existing rate and "New Tax Rate" otherwise, at the medium size, and a new rate must start with an empty name, an empty rate, Default off and Active on.
 - **SPEC-10.23.2**: The Name input (name `tax_rate_name`) must be required, limited to 100 characters, with the placeholder "e.g. US-CA or Standard VAT".
 - **SPEC-10.23.3**: The Rate (%) input (name `tax_rate_rate`) must be required and a number from 0 to 100 inclusive with at most 2 decimal places, with step "0.01", min "0", max "100" and the placeholder "e.g. 8.25".
@@ -6553,6 +6566,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.23.11**: The primary button must read "Save Changes" for an existing rate and "Create Tax Rate" for a new one, show a loading state while saving and be disabled while unreachable with the title "Can't save while the server is unreachable".
 
 ### 10.24 Payment gateways page
+
 - **SPEC-10.24.1**: The payment gateways page must set the page title "Payment Gateways" and must render the no-finance-permission state titled "Payment Gateways" for any user whose role cannot manage billing.
 - **SPEC-10.24.2**: For permitted users the page must load every page of `GET /payment-gateways` with the current access token, reload when the active tenant changes or the server becomes reachable again, and treat a missing access token as a failed load that is logged.
 - **SPEC-10.24.3**: A failed gateway load must be logged as an error "payment gateway list load failed: {error}".
@@ -6565,6 +6579,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.24.10**: A new gateway form must start with provider "stripe", Active off, Test mode on, not configured, an empty button label and no stored credentials. A form for an existing gateway must seed provider, Active, Test mode, configured, button label (empty when unset) and stored credentials from the row and must lock the provider.
 
 ### 10.25 Gateway credential rules
+
 - **SPEC-10.25.1**: The configurable providers must be exactly "stripe" (Stripe) and "paypal" (PayPal), in that order; `authorize_net` must not be offered for configuration.
 - **SPEC-10.25.2**: The credential fields for "stripe" must be `secret_key` ("Secret key") and `webhook_secret` ("Webhook signing secret"), in that order.
 - **SPEC-10.25.3**: The credential fields for "paypal" must be `client_id` ("Client ID"), `client_secret` ("Client secret") and `webhook_id` ("Webhook ID"), in that order.
@@ -6577,6 +6592,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.25.10**: The provider display name must be "Stripe", "Authorize.Net" and "PayPal" for those three provider ids and the raw string for any other.
 
 ### 10.26 Gateway form: layout and save
+
 - **SPEC-10.26.1**: The gateway modal must be titled "Edit Gateway" for an existing gateway and "Configure Gateway" otherwise, at the large size, and the Provider select (name `gateway_provider`) must be disabled for an existing gateway.
 - **SPEC-10.26.2**: The modal must show an "Active" checkbox and a "Test mode" checkbox (help "Use the provider's sandbox credentials.").
 - **SPEC-10.26.3**: The modal must show a "Credentials" heading with a green "Configured" or gray "Not configured" badge reflecting whether credentials are stored.
@@ -6590,6 +6606,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.26.11**: Editing a credential input must clear that field's error and store the typed value under its credential key, so that switching provider on a new gateway never carries a value into another provider's field.
 
 ### 10.27 Gateway form: stored credentials and configuration check
+
 - **SPEC-10.27.1**: Under each credential input the modal must show a note derived from the server's stored-credential state for that key: nothing when the server sent no state for the key, "Not stored." when it is not present, "Stored: {value}" for a present non-secret field with a value, "Stored, ending {tail}" for a present secret field with a value, and "Stored." when present with no value.
 - **SPEC-10.27.2**: The modal must display the server-provided value as sent and must not derive a masked tail itself; a value that is blank after trimming must be treated as no value.
 - **SPEC-10.27.3**: The "Check this configuration" panel with a "Run check" button must appear only for a gateway that is configured and whose provider is locked (an existing gateway).
@@ -6601,6 +6618,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.27.9**: The summary must read "This gateway reported no checks." for an empty result; "{names joined by ' and '} did not pass." when any check failed; "Everything that can be checked from here passed." when none failed and at least one is `not_checkable`; and "Everything passed." otherwise.
 
 ### 10.28 Gateway form: webhook endpoint and provider setup guidance
+
 - **SPEC-10.28.1**: The modal must request `GET /payment-gateways/webhook-endpoints` once per open, reloading when the active tenant changes. A failure must be logged as a warning "webhook endpoint lookup failed: {error}" and must not remove the credential fields.
 - **SPEC-10.28.2**: The "Webhook endpoint" block must be shown only for a selected provider that has webhook events, and must be absent for any other provider.
 - **SPEC-10.28.3**: The endpoint for the selected provider must be classified as known when the server listed a non-blank URL for it, as having no public base when the server listed the provider with an absent or blank URL, and as unknown when the provider is not listed or the lookup failed.
@@ -6613,6 +6631,7 @@ pattern cited at SPEC-6.3.6 and restated as SPEC-8.3.6 for this scope.
 - **SPEC-10.28.10**: The guidance block must show the location text, the warning when non-empty and a link "{provider name}'s setup guide" that opens in a new tab with `rel="noopener noreferrer"`. The guidance text must not quote a provider button label.
 
 ### 10.29 Gateway removal and button label
+
 - **SPEC-10.29.1**: The "Remove" button must appear only for an existing gateway, must be disabled while unreachable with the title "Can't remove while the server is unreachable", and must do nothing while a save or removal is in flight; otherwise it must open the confirmation dialog titled "Remove gateway" reading "Remove this gateway configuration?".
 - **SPEC-10.29.2**: Confirming the removal must clear the banner and send `DELETE /payment-gateways/{provider}` once for the provider the gateway was opened with; further confirmations while in flight must be ignored.
 - **SPEC-10.29.3**: On removal success the modal must call its saved handler. On failure it must show the banner "Could not remove gateway: {error}". In both cases the dialog must close and the in-flight state clear. Cancel must close the dialog unless a removal is in flight.
@@ -9258,7 +9277,7 @@ constants, not operator-facing settings.
   reachable keeps the inline error banner and treats the result as an
   empty list.
 - **SPEC-14.2.26**: A re-entrant submit is blocked until the in-flight
-  request resolves; a save failure shows "Could not save appointment: 
+  request resolves; a save failure shows "Could not save appointment:
   <server message>" and a delete failure shows "Could not delete
   appointment: <server message>" (the scheduling-template delete failure
   mirrors the same pattern without an inline `saving` guard message).

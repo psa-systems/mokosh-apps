@@ -12,13 +12,13 @@ action; set the variant explicitly.
 
 ## Variants
 
-| Variant | Looks | Use it for |
-| --- | --- | --- |
-| `Primary` | Blue fill, white text | The page's single main action: every **"New &lt;thing&gt;"** / create / submit button. |
-| `Secondary` | Gray fill | Neutral companion next to a Primary: **Cancel, Close, Filter, Back**. |
-| `Danger` | Red fill | Destructive confirmation: **Delete, Revoke, Remove** (usually inside a confirm dialog). |
-| `Ghost` | Transparent, hover tint | Low-emphasis inline / toolbar action where a filled button is too heavy: **Edit** on a row. |
-| `Link` | Blue text, no fill | Inline action that reads as a hyperlink: **"View all"**, "Change". |
+| Variant     | Looks                   | Use it for                                                                                  |
+| ----------- | ----------------------- | ------------------------------------------------------------------------------------------- |
+| `Primary`   | Blue fill, white text   | The page's single main action: every **"New &lt;thing&gt;"** / create / submit button.      |
+| `Secondary` | Gray fill               | Neutral companion next to a Primary: **Cancel, Close, Filter, Back**.                       |
+| `Danger`    | Red fill                | Destructive confirmation: **Delete, Revoke, Remove** (usually inside a confirm dialog).     |
+| `Ghost`     | Transparent, hover tint | Low-emphasis inline / toolbar action where a filled button is too heavy: **Edit** on a row. |
+| `Link`      | Blue text, no fill      | Inline action that reads as a hyperlink: **"View all"**, "Change".                          |
 
 ## Sizes
 

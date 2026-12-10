@@ -30,9 +30,9 @@ A settings-style page whose destructive action sits among ordinary cards marks t
 
 ## Simple confirm vs type-to-confirm
 
-| Action shape | Pattern |
-| --- | --- |
-| Non-cascading delete (one row, no downstream effect): ticket, contact, project, asset, contract, line item, time entry, invitation revoke, ... | plain `ConfirmDialog` (one click on the red button) |
+| Action shape                                                                                                                                                                                  | Pattern                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Non-cascading delete (one row, no downstream effect): ticket, contact, project, asset, contract, line item, time entry, invitation revoke, ...                                                | plain `ConfirmDialog` (one click on the red button)                                                                          |
 | **Cascading / catastrophic** delete that takes downstream entities with it: **delete company** (removes its sites, unlinks its contacts); deleting a tenant if/when the SPA gains that action | `ConfirmDialog` with `confirm_phrase` set - the destructive button stays disabled until the user **types the entity's name** |
 
 `confirm_phrase` (default empty = no gate): set it to the entity's display name
@@ -56,7 +56,7 @@ A confirmed delete has three outcomes, and all three must reach the user.
   appointments or sub-companies. Both carry an actionable message
   already; the client's job is to show it, not to invent one.
 - **Never discarded**. `delete_authed` returns `Result<(), String>` and that
-  `String` *is* the server's message; `delete_authed_typed` returns an
+  `String` _is_ the server's message; `delete_authed_typed` returns an
   `ApiError` whose `user_message()` is. Reducing either to `.is_ok()` throws the
   reason away, and the user sees a dialog close with nothing changed, which is
   indistinguishable from a dead button. A prior incident proved this: the reason

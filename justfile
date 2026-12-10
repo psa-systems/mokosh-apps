@@ -49,6 +49,9 @@ em_dash_en_dash := "true"
 secrets_noseyparker_findings_exclude := "a4f4429ad1c35f49f04e4ba50cf9a189e14d9742"
 
 # SPEC-1.8.13: shared recipes from the common submodule.
+# Same pin as the check-spelling step in check.yml.
+cspell_version := "10.5.2"
+
 import 'common/common.just'
 
 # List available recipes. Keep FIRST: just picks the default recipe by source order.

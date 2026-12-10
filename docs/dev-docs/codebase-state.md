@@ -35,16 +35,16 @@ offer.
 
 ## What the walk found, on 2026-05-06
 
-| Metric | Value on the day of the audit |
-| --- | --- |
-| Total routes in router | **54** |
-| Pages walked in browser | **54 / 54** |
-| Fully working (no broken interactions) | 6 |
-| Partial (renders, some interactions no-op) | **45** - the dominant category |
-| Placeholder pages ("form would go here" stubs) | 5 |
-| Broken (page errors / blank) | 0 |
-| Critical bugs (data-loss / break-the-app) | **1** (the `/portal/tickets/new` GET-leak) |
-| Sections with rich UI but zero backend | **14 of 18** |
+| Metric                                         | Value on the day of the audit              |
+| ---------------------------------------------- | ------------------------------------------ |
+| Total routes in router                         | **54**                                     |
+| Pages walked in browser                        | **54 / 54**                                |
+| Fully working (no broken interactions)         | 6                                          |
+| Partial (renders, some interactions no-op)     | **45** - the dominant category             |
+| Placeholder pages ("form would go here" stubs) | 5                                          |
+| Broken (page errors / blank)                   | 0                                          |
+| Critical bugs (data-loss / break-the-app)      | **1** (the `/portal/tickets/new` GET-leak) |
+| Sections with rich UI but zero backend         | **14 of 18**                               |
 
 On that day the client rendered mock data on every page: the Chrome
 network panel showed no `/api/*` requests during normal navigation
@@ -118,7 +118,7 @@ since been fixed; the list is not maintained.
    ("Submit Ticket" + "Submit a Ticket", "Invoices" + "Invoices",
    "Knowledge Base" + "Knowledge Base", "My Tickets" + "My Tickets"
    - visible in `/portal/tickets`, `/portal/tickets/new`,
-   `/portal/invoices`, `/portal/invoices/:id`, `/portal/kb`).
+     `/portal/invoices`, `/portal/invoices/:id`, `/portal/kb`).
 9. **HTML `<title>` is duplicated** ("Mokosh PlatformMokosh
    Platform") on every page. Likely caused by both the
    `Dioxus.toml` static title and the `AppLayout` / `PortalLayout`
@@ -159,9 +159,9 @@ facing and should be fixed before any v1 ship; P2 / P3 are polish.
    Users click expecting navigation; nothing happens.
 3. **`TableRow { clickable: true }` without `onclick` everywhere**
    - on ~12 list pages plus dashboard + asset detail sub-tables.
-   Cursor turns to pointer on hover, but the row body is dead. Fix:
-   either F1 (component-level patch suppressing `clickable` styling
-   when no `onclick` provided) or wire navigation per-page.
+     Cursor turns to pointer on hover, but the row body is dead. Fix:
+     either F1 (component-level patch suppressing `clickable` styling
+     when no `onclick` provided) or wire navigation per-page.
 4. **Stub-submit forms get stuck loading or do nothing visible.**
    `/tickets/new`, `/time/new`, `/projects/new`, `/companies/new`,
    `/contacts/new` all set `is_submitting=true` (some with a 1s
@@ -248,63 +248,63 @@ Every route in [`src/lib.rs`](../../src/lib.rs) was walked. The status
 column tracks whether a typical user can productively use the page
 end-to-end.
 
-| Route | Component | File | Status |
-| --- | --- | --- | --- |
-| `/` | HomePage | `pages/home.rs` | partial (3 footer dead links) |
-| `/login` | LoginPage | `pages/auth.rs` | working (always redirects under bypass) |
-| `/forgot-password` | ForgotPasswordPage | `pages/auth.rs` | working (mock submit) |
-| `/reset-password/:token` | ResetPasswordPage | `pages/auth.rs` | working (validation only, mock submit) |
-| `/dashboard` | DashboardPage | `pages/dashboard.rs` | partial (5 dead row clicks; sidebar nav works) |
-| `/tickets` | TicketListPage | `pages/tickets.rs` | partial (filters bind but don't filter; row click is `\|_\| {}`) |
-| `/tickets/new` | TicketNewPage | `pages/tickets.rs` | partial (mock submit, no nav) |
-| `/tickets/:id` | TicketDetailPage | `pages/tickets.rs` | partial (Add Note opens modal; submit + inputs unwired) |
-| `/time` | TimeEntryListPage | `pages/time.rs` | partial (dead row clicks) |
-| `/time/new` | TimeEntryNewPage | `pages/time.rs` | partial (stub submit; button stuck loading) |
-| `/timesheets` | TimesheetsPage | `pages/time.rs` | partial (Submit Timesheet + week-prev/next dead) |
-| `/projects` | ProjectListPage | `pages/projects.rs` | working (whole-card Links navigate) |
-| `/projects/new` | ProjectNewPage | `pages/projects.rs` | partial (stub submit) |
-| `/projects/:id` | ProjectDetailPage | `pages/projects.rs-...` | partial (header buttons dead) |
-| `/projects/:id/tasks` | ProjectTasksPage | `pages/projects.rs:...` | partial (Add Task dead) |
-| `/companies` | CompanyListPage | `pages/contacts.rs` | partial (dead row clicks) |
-| `/companies/new` | CompanyNewPage | `pages/contacts.rs` | partial (stub submit) |
-| `/companies/:id` | CompanyDetailPage | `pages/contacts.rs` | partial (fake-link "5" stat; sub-table rows dead) |
-| `/contacts` | ContactListPage | `pages/contacts.rs` | partial (dead row clicks) |
-| `/contacts/new` | ContactNewPage | `pages/contacts.rs-...` | partial (stub submit) |
-| `/contacts/:id` | ContactDetailPage | `pages/contacts.rs` | partial (header buttons dead) |
-| `/calendar` | CalendarPage | `pages/calendar.rs` | partial (Week toggle, next-month chevron, day-cell click all dead) |
-| `/dispatch` | DispatchBoardPage | `pages/calendar.rs` | partial (appointments not rendered in grid - F14) |
-| `/contracts` | ContractListPage | `pages/contracts.rs` | partial (dead row clicks) |
-| `/contracts/new` | ContractNewPage | `pages/contracts.rs` | placeholder ("Contract creation form would go here") |
-| `/contracts/:id` | ContractDetailPage | `pages/contracts.rs` | partial (Edit / Renew dead; PDF / SLA links dead) |
-| `/invoices` | InvoiceListPage | `pages/billing.rs` | partial (dead row clicks) |
-| `/invoices/new` | InvoiceNewPage | `pages/billing.rs` | placeholder |
-| `/invoices/:id` | InvoiceDetailPage | `pages/billing.rs` | partial (Download PDF / Send / Record Payment dead) |
-| `/payments` | PaymentListPage | `pages/billing.rs` | partial (rows fully inert - F17) |
-| `/assets` | AssetListPage | `pages/assets.rs` | partial (dead row clicks) |
-| `/assets/new` | AssetNewPage | `pages/assets.rs` | placeholder |
-| `/assets/:id` | AssetDetailPage | `pages/assets.rs` | partial (sub-table dead; "Remote Connect" / "Open in RMM" dead) |
-| `/kb` | KBHomePage | `pages/knowledge_base.rs` | partial (CategoryCards `cursor-pointer` but no Link - F13) |
-| `/kb/articles` | KBArticleListPage | `pages/knowledge_base.rs` | partial (dead row clicks) |
-| `/kb/articles/new` | KBArticleNewPage | `pages/knowledge_base.rs` | placeholder |
-| `/kb/articles/:id` | KBArticleDetailPage | `pages/knowledge_base.rs` | partial (related articles dead) |
-| `/reports` | ReportsPage | `pages/reports.rs` | partial (report tile clicks navigate) |
-| `/reports/:report_type` | ReportDetailPage | `pages/reports.rs` | partial (Date Range / Group By selects render blank - F11) |
-| `/settings` | SettingsPage | `pages/settings.rs` | working (sub-page navigation works) |
-| `/settings/users` | UserManagementPage | `pages/settings.rs` | partial (Add User dead) |
-| `/settings/teams` | TeamManagementPage | `pages/settings.rs` | partial (Add Team dead) |
-| `/settings/notifications` | NotificationSettingsPage | `pages/settings.rs` | partial (5 email-template dead links) |
-| `/settings/integrations` | IntegrationSettingsPage | `pages/settings.rs` | partial (Connect / Configure all dead) |
-| `/settings/billing` | BillingSettingsPage | `pages/settings.rs` | partial (Manage Subscription dead) |
-| `/admin/team` | TeamPage | `pages/team.rs` | working (invite + revoke wired). Role picker hidden behind `ROLE_ASSIGNMENT_ENABLED=false` until full RBAC lands - invites go out as Technician |
-| `/admin/tenants` | TenantManagementPage (since removed) | `pages/admin.rs` (since deleted) | retired: the route left the router with the Clients tab (`mokosh-contact-login` prompt 001) and a later change deleted the page and `pages/admin.rs`. At the walk it was partial (dead row clicks) |
-| `/portal` | PortalHomePage | `pages/portal.rs` | working |
-| `/portal/tickets` | PortalTicketListPage | `pages/portal.rs` | partial (rows fully inert - no inner Link either) |
-| `/portal/tickets/new` | PortalTicketNewPage | `pages/portal.rs` | **broken (P0 GET-leak)** |
-| `/portal/tickets/:id` | PortalTicketDetailPage | `pages/portal.rs` | partial (header buttons dead) |
-| `/portal/invoices` | PortalInvoiceListPage | `pages/portal.rs` | partial (dead row clicks) |
-| `/portal/invoices/:id` | PortalInvoiceDetailPage | `pages/portal.rs` | placeholder |
-| `/portal/kb` | PortalKBPage | `pages/portal.rs-...` | partial (article items dead) |
-| `/:..route` | NotFoundPage | `pages/not_found.rs` | working |
+| Route                     | Component                            | File                             | Status                                                                                                                                                                                             |
+| ------------------------- | ------------------------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                       | HomePage                             | `pages/home.rs`                  | partial (3 footer dead links)                                                                                                                                                                      |
+| `/login`                  | LoginPage                            | `pages/auth.rs`                  | working (always redirects under bypass)                                                                                                                                                            |
+| `/forgot-password`        | ForgotPasswordPage                   | `pages/auth.rs`                  | working (mock submit)                                                                                                                                                                              |
+| `/reset-password/:token`  | ResetPasswordPage                    | `pages/auth.rs`                  | working (validation only, mock submit)                                                                                                                                                             |
+| `/dashboard`              | DashboardPage                        | `pages/dashboard.rs`             | partial (5 dead row clicks; sidebar nav works)                                                                                                                                                     |
+| `/tickets`                | TicketListPage                       | `pages/tickets.rs`               | partial (filters bind but don't filter; row click is `\|_\| {}`)                                                                                                                                   |
+| `/tickets/new`            | TicketNewPage                        | `pages/tickets.rs`               | partial (mock submit, no nav)                                                                                                                                                                      |
+| `/tickets/:id`            | TicketDetailPage                     | `pages/tickets.rs`               | partial (Add Note opens modal; submit + inputs unwired)                                                                                                                                            |
+| `/time`                   | TimeEntryListPage                    | `pages/time.rs`                  | partial (dead row clicks)                                                                                                                                                                          |
+| `/time/new`               | TimeEntryNewPage                     | `pages/time.rs`                  | partial (stub submit; button stuck loading)                                                                                                                                                        |
+| `/timesheets`             | TimesheetsPage                       | `pages/time.rs`                  | partial (Submit Timesheet + week-prev/next dead)                                                                                                                                                   |
+| `/projects`               | ProjectListPage                      | `pages/projects.rs`              | working (whole-card Links navigate)                                                                                                                                                                |
+| `/projects/new`           | ProjectNewPage                       | `pages/projects.rs`              | partial (stub submit)                                                                                                                                                                              |
+| `/projects/:id`           | ProjectDetailPage                    | `pages/projects.rs-...`          | partial (header buttons dead)                                                                                                                                                                      |
+| `/projects/:id/tasks`     | ProjectTasksPage                     | `pages/projects.rs:...`          | partial (Add Task dead)                                                                                                                                                                            |
+| `/companies`              | CompanyListPage                      | `pages/contacts.rs`              | partial (dead row clicks)                                                                                                                                                                          |
+| `/companies/new`          | CompanyNewPage                       | `pages/contacts.rs`              | partial (stub submit)                                                                                                                                                                              |
+| `/companies/:id`          | CompanyDetailPage                    | `pages/contacts.rs`              | partial (fake-link "5" stat; sub-table rows dead)                                                                                                                                                  |
+| `/contacts`               | ContactListPage                      | `pages/contacts.rs`              | partial (dead row clicks)                                                                                                                                                                          |
+| `/contacts/new`           | ContactNewPage                       | `pages/contacts.rs-...`          | partial (stub submit)                                                                                                                                                                              |
+| `/contacts/:id`           | ContactDetailPage                    | `pages/contacts.rs`              | partial (header buttons dead)                                                                                                                                                                      |
+| `/calendar`               | CalendarPage                         | `pages/calendar.rs`              | partial (Week toggle, next-month chevron, day-cell click all dead)                                                                                                                                 |
+| `/dispatch`               | DispatchBoardPage                    | `pages/calendar.rs`              | partial (appointments not rendered in grid - F14)                                                                                                                                                  |
+| `/contracts`              | ContractListPage                     | `pages/contracts.rs`             | partial (dead row clicks)                                                                                                                                                                          |
+| `/contracts/new`          | ContractNewPage                      | `pages/contracts.rs`             | placeholder ("Contract creation form would go here")                                                                                                                                               |
+| `/contracts/:id`          | ContractDetailPage                   | `pages/contracts.rs`             | partial (Edit / Renew dead; PDF / SLA links dead)                                                                                                                                                  |
+| `/invoices`               | InvoiceListPage                      | `pages/billing.rs`               | partial (dead row clicks)                                                                                                                                                                          |
+| `/invoices/new`           | InvoiceNewPage                       | `pages/billing.rs`               | placeholder                                                                                                                                                                                        |
+| `/invoices/:id`           | InvoiceDetailPage                    | `pages/billing.rs`               | partial (Download PDF / Send / Record Payment dead)                                                                                                                                                |
+| `/payments`               | PaymentListPage                      | `pages/billing.rs`               | partial (rows fully inert - F17)                                                                                                                                                                   |
+| `/assets`                 | AssetListPage                        | `pages/assets.rs`                | partial (dead row clicks)                                                                                                                                                                          |
+| `/assets/new`             | AssetNewPage                         | `pages/assets.rs`                | placeholder                                                                                                                                                                                        |
+| `/assets/:id`             | AssetDetailPage                      | `pages/assets.rs`                | partial (sub-table dead; "Remote Connect" / "Open in RMM" dead)                                                                                                                                    |
+| `/kb`                     | KBHomePage                           | `pages/knowledge_base.rs`        | partial (CategoryCards `cursor-pointer` but no Link - F13)                                                                                                                                         |
+| `/kb/articles`            | KBArticleListPage                    | `pages/knowledge_base.rs`        | partial (dead row clicks)                                                                                                                                                                          |
+| `/kb/articles/new`        | KBArticleNewPage                     | `pages/knowledge_base.rs`        | placeholder                                                                                                                                                                                        |
+| `/kb/articles/:id`        | KBArticleDetailPage                  | `pages/knowledge_base.rs`        | partial (related articles dead)                                                                                                                                                                    |
+| `/reports`                | ReportsPage                          | `pages/reports.rs`               | partial (report tile clicks navigate)                                                                                                                                                              |
+| `/reports/:report_type`   | ReportDetailPage                     | `pages/reports.rs`               | partial (Date Range / Group By selects render blank - F11)                                                                                                                                         |
+| `/settings`               | SettingsPage                         | `pages/settings.rs`              | working (sub-page navigation works)                                                                                                                                                                |
+| `/settings/users`         | UserManagementPage                   | `pages/settings.rs`              | partial (Add User dead)                                                                                                                                                                            |
+| `/settings/teams`         | TeamManagementPage                   | `pages/settings.rs`              | partial (Add Team dead)                                                                                                                                                                            |
+| `/settings/notifications` | NotificationSettingsPage             | `pages/settings.rs`              | partial (5 email-template dead links)                                                                                                                                                              |
+| `/settings/integrations`  | IntegrationSettingsPage              | `pages/settings.rs`              | partial (Connect / Configure all dead)                                                                                                                                                             |
+| `/settings/billing`       | BillingSettingsPage                  | `pages/settings.rs`              | partial (Manage Subscription dead)                                                                                                                                                                 |
+| `/admin/team`             | TeamPage                             | `pages/team.rs`                  | working (invite + revoke wired). Role picker hidden behind `ROLE_ASSIGNMENT_ENABLED=false` until full RBAC lands - invites go out as Technician                                                    |
+| `/admin/tenants`          | TenantManagementPage (since removed) | `pages/admin.rs` (since deleted) | retired: the route left the router with the Clients tab (`mokosh-contact-login` prompt 001) and a later change deleted the page and `pages/admin.rs`. At the walk it was partial (dead row clicks) |
+| `/portal`                 | PortalHomePage                       | `pages/portal.rs`                | working                                                                                                                                                                                            |
+| `/portal/tickets`         | PortalTicketListPage                 | `pages/portal.rs`                | partial (rows fully inert - no inner Link either)                                                                                                                                                  |
+| `/portal/tickets/new`     | PortalTicketNewPage                  | `pages/portal.rs`                | **broken (P0 GET-leak)**                                                                                                                                                                           |
+| `/portal/tickets/:id`     | PortalTicketDetailPage               | `pages/portal.rs`                | partial (header buttons dead)                                                                                                                                                                      |
+| `/portal/invoices`        | PortalInvoiceListPage                | `pages/portal.rs`                | partial (dead row clicks)                                                                                                                                                                          |
+| `/portal/invoices/:id`    | PortalInvoiceDetailPage              | `pages/portal.rs`                | placeholder                                                                                                                                                                                        |
+| `/portal/kb`              | PortalKBPage                         | `pages/portal.rs-...`            | partial (article items dead)                                                                                                                                                                       |
+| `/:..route`               | NotFoundPage                         | `pages/not_found.rs`             | working                                                                                                                                                                                            |
 
 ## Proposed fixes
 
@@ -549,6 +549,7 @@ alone fixes the data-loss bug.
 ### F9. Stub-submit pages get stuck loading
 
 **Files:**
+
 - [`src/pages/time.rs`](../../src/pages/time.rs) (TimeEntryNewPage)
 - [`src/pages/projects.rs`](../../src/pages/projects.rs) (ProjectNewPage)
 - [`src/pages/contacts.rs`](../../src/pages/contacts.rs) (CompanyNewPage)

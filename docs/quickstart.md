@@ -90,9 +90,9 @@ environment. `just dev-sso` fails when it is unset.
 
 ## Ports
 
-| Port | Where | What |
-| --- | --- | --- |
-| 4301 | [`Dioxus.toml`](../Dioxus.toml) | The `[server]` port in the `dx` runtime server config. |
+| Port | Where                           | What                                                                          |
+| ---- | ------------------------------- | ----------------------------------------------------------------------------- |
+| 4301 | [`Dioxus.toml`](../Dioxus.toml) | The `[server]` port in the `dx` runtime server config.                        |
 | 4301 | [`compose.yml`](../compose.yml) | The `dx serve` dev port, published as `${HOST_IP}:4301` and `127.0.0.1:4301`. |
 
 `Dioxus.toml` also proxies `/api/*` to `http://server:8080/api/`, the
