@@ -1,10 +1,10 @@
-//! Reading a pasted image out of the clipboard (MAPPS-588).
+//! Reading a pasted image out of the clipboard.
 //!
 //! This exists because dioxus cannot do it. `DragData` implements
 //! `HasFileData`, so a drop hands over files through an ordinary handler with
 //! no `web_sys` anywhere; `ClipboardData` carries only the event, so a paste
 //! has to be read from a real `paste` listener over `clipboardData.items`.
-//! Under MAPPS-504 that listener belongs here rather than in a page.
+//! In this layering that listener belongs here rather than in a page.
 //!
 //! Two rules govern everything below, and both were learned the hard way.
 //!
@@ -13,7 +13,7 @@
 //! dioxus scope on the stack; anything that touches runtime state from one
 //! panics inside `Runtime::current_scope_id`, and because release builds are
 //! `panic = "abort"` that panic leaks a borrow and kills every later render in
-//! the page. That is MAPPS-586, and it was a bare closure in exactly this
+//! the page. That happened once, and it was a bare closure in exactly this
 //! position. `EventHandler::call` pushes its origin scope first.
 //!
 //! A paste that is not an image is left completely alone. `preventDefault` is
@@ -148,7 +148,7 @@ struct PastedImage {
 }
 
 /// What the injected script posts for one paste: the image, or the reason
-/// `FileReader` could not read it. MAPPS-1236: the failure used to stop at
+/// `FileReader` could not read it. The failure used to stop at
 /// `console.error` inside the webview, where nobody looks, so the author saw
 /// a paste that did nothing; it now reaches the same toast the browser
 /// build shows.
@@ -161,14 +161,14 @@ enum PasteMessage {
 }
 
 /// The desktop renderer runs the UI in a webview, so there is no clipboard to
-/// read from in this address space. MAPPS-699: the script attaches the listener
+/// read from in this address space. The script attaches the listener
 /// from inside the webview instead and `dioxus.send`s each image back over the
-/// `eval` channel, exactly as MAPPS-511 does for the markdown checkboxes; the
+/// `eval` channel, exactly as is done for the markdown checkboxes; the
 /// task below decodes it and calls the same handler the browser calls.
 ///
 /// Both rules in the module header hold here too, in JavaScript. The callback
 /// is still an [`EventHandler`], which is what pushes a dioxus scope before the
-/// app's code runs (MAPPS-586), and `preventDefault` is called only once an
+/// app's code runs, and `preventDefault` is called only once an
 /// image has been found, so pasting text is left to the webview.
 ///
 /// The install-once marker is the same `data-paste-listener` attribute, read
@@ -241,13 +241,13 @@ pub fn on_paste_image(id: &str, on_file: dioxus::prelude::EventHandler<(String, 
     });
 }
 
-/// MAPPS-588: the three decisions in this module that no host test can drive.
+/// The three decisions in this module that no host test can drive.
 ///
 /// The listener only exists under `wasm32` with a real DOM, so what is pinned
 /// is the shape of the code rather than its behaviour. Each assertion quotes
 /// the pattern it looks for, so the scan stops at this module or it would match
 /// itself and pass with the feature removed.
-/// MAPPS-1236: the desktop read failure reaches Rust, and both shapes the
+/// The desktop read failure reaches Rust, and both shapes the
 /// script posts decode to the right variant.
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod desktop_paste_tests {
@@ -303,7 +303,7 @@ mod tests {
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// The MAPPS-586 rule, in the one place it is easiest to get wrong again.
+    /// The scoped-callback rule, in the one place it is easiest to get wrong again.
     ///
     /// A raw DOM listener has no dioxus scope. A bare closure that touches
     /// runtime state from one panics inside `Runtime::current_scope_id`, and
@@ -320,12 +320,12 @@ mod tests {
         // The one boxed closure here is the wasm-bindgen `Closure` wrapper,
         // which is how a listener is registered at all. What must not appear is
         // a SECOND one carrying the callback out to the app: that is the shape
-        // that crashed in MAPPS-586.
+        // that crashed the page.
         assert_eq!(
             code.matches("Box<dyn").count(),
             1,
             "the only boxed closure is the listener wrapper; a boxed callback \
-             out to the app is the MAPPS-586 crash"
+             out to the app is the missing-scope crash"
         );
         assert!(
             code.contains("Box<dyn FnMut(web_sys::Event)>"),
@@ -380,7 +380,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-699: the desktop half, pinned in source the way
+    /// The desktop half, pinned in source the way
     /// `platform::dom::desktop_wiring_tests` pins the rest of the channel.
     ///
     /// It needs a webview to evaluate JavaScript in, so no host test can drive
@@ -406,7 +406,7 @@ mod tests {
         );
         assert!(
             code.contains("eval.recv::<PasteMessage>().await"),
-            "a spawned task loops on the channel, the MAPPS-511 shape"
+            "a spawned task loops on the channel, the eval channel shape"
         );
         assert!(
             code.contains("STANDARD.decode(&image.data)"),

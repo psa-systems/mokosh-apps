@@ -1,14 +1,14 @@
 //! Server-accepted `?sort=` keys, and the query fragments built from them.
 //!
-//! PMS-897: these come from `mokosh_types::sort` now. They used to be a hand
+//! These come from `mokosh_types::sort` now. They used to be a hand
 //! copy of allow-lists that lived as locals inside the server's service
 //! functions, and this file said so - and the copy went stale within a day of
-//! being written. PMS-894 added five sort keys to the ticket list, MAPPS-546
+//! being written. The server added five sort keys to the ticket list, the SPA
 //! started sending all five, and nothing obliged the mirror to follow, so it
 //! still claimed the two ticket listers shared one list.
 //!
 //! Re-exports rather than a second name, so the tests below and in the pages
-//! keep asserting against the server's own definition. MAPPS-533 also made the
+//! keep asserting against the server's own definition. A later change made the
 //! server answer 422 for a key it does not accept, so a drift that survives
 //! this file now fails a request rather than quietly reordering a page.
 
@@ -22,13 +22,13 @@ pub use mokosh_types::sort::CONTACTS as CONTACT_SORT_KEYS;
 /// `GET /api/v1/tickets`, the joined lister the ticket list page consumes.
 ///
 /// This is the one the stale mirror got wrong: it listed `priority_id`, which
-/// only the lower-level lister accepts, and none of the five columns PMS-894
-/// added.
+/// only the lower-level lister accepts, and none of the five columns added
+/// later.
 pub use mokosh_types::sort::TICKETS as TICKET_SORT_KEYS;
 
 /// Query fragment for the "most recently updated first" ticket lists.
 /// The old `sort=-updated_at` was not allow-listed, so the server discarded it
-/// and returned `created_at DESC` instead (MAPPS-527). Since MAPPS-533 it would
+/// and returned `created_at DESC` instead. Today it would
 /// be a 422.
 // SPEC-4.81.2, SPEC-4.81.3
 pub const TICKETS_RECENT_SORT: &str = "sort=updated_at&sort_dir=desc";
@@ -66,7 +66,7 @@ mod tests {
         );
     }
 
-    /// The shape MAPPS-527 removes: a leading `-` was never a direction the
+    /// The removed shape: a leading `-` was never a direction the
     /// server understood, so such a key must not reappear in a query literal.
     #[test]
     fn direction_prefixed_keys_are_not_accepted() {

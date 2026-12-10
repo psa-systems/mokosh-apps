@@ -113,7 +113,7 @@ fn pf(s: &str) -> f64 {
     s.parse().unwrap_or(0.0)
 }
 
-// --- Custom report builder (PMS-180) ----------------------------------------
+// --- Custom report builder ----------------------------------------
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct FieldSchema {
@@ -162,7 +162,7 @@ struct CustomResult {
 }
 
 /// Which backend report a `report_type` maps to. The reports landing page
-/// lists more report types than the backend (PMS-93) implements; the
+/// lists more report types than the backend implements; the
 /// unmapped ones render an honest "not available yet" state.
 #[derive(Clone, Copy, PartialEq)]
 enum ReportKind {
@@ -188,7 +188,7 @@ fn report_kind(report_type: &str) -> ReportKind {
     }
 }
 
-/// MAPPS-641: the server report an export downloads, by kind. The sixteen
+/// The server report an export downloads, by kind. The sixteen
 /// report pages here read five server reports between them, so an export is
 /// the server's report rather than the page's slice of it; the button says
 /// which. `None` for a kind the server does not serve.
@@ -219,7 +219,7 @@ struct ReportView {
 #[component]
 pub fn ReportsPage() -> Element {
     use_page_title("Reports");
-    // MAPPS-357: N/A - this landing page is not data-driven. It renders a
+    // N/A - this landing page is not data-driven. It renders a
     // static, hard-coded catalog of report categories with no fetch, so there
     // is no primary resource that can fail and no write control to gate.
     rsx! {
@@ -347,7 +347,7 @@ pub fn ReportDetailPage(props: ReportDetailPageProps) -> Element {
     };
     use_page_title(report_title);
 
-    // MAPPS-357: the normalised report view is this page's PRIMARY resource.
+    // The normalised report view is this page's PRIMARY resource.
     // It flows through `use_remote_resource`, which preserves a failed fetch
     // (instead of the old `.unwrap_or_default()` that made an outage look like
     // an empty report) and auto-refetches on reconnect. `build_view` returns a
@@ -357,7 +357,7 @@ pub fn ReportDetailPage(props: ReportDetailPageProps) -> Element {
     // `active_tenant_generation` internally, so the explicit subscription the
     // old hand-rolled resource carried is no longer needed here.
     //
-    // MAPPS-377: call this hook BEFORE the report-builder early return below so
+    // Call this hook BEFORE the report-builder early return below so
     // hook order stays stable when the route param flips this instance between
     // the builder and a fixed report. `build_view` is a pure no-op
     // (ReportKind::Unsupported -> default) for the builder type, so hoisting it
@@ -392,7 +392,7 @@ pub fn ReportDetailPage(props: ReportDetailPageProps) -> Element {
     }
     let view = view_data.value_or_default();
 
-    // PMS-1339: the trail this screen never had.
+    // The trail this screen never had.
     let crumbs = vec![
         crate::components::BreadcrumbItem {
             label: "Reports".to_string(),
@@ -411,8 +411,8 @@ pub fn ReportDetailPage(props: ReportDetailPageProps) -> Element {
                 crate::components::Breadcrumbs { items: crumbs }
             },
             actions: rsx! {
-                // MAPPS-641: CSV and PDF of the server report this page reads
-                // (PMS-876). Both carry the report's own gate server-side, so
+                // CSV and PDF of the server report this page reads.
+                // Both carry the report's own gate server-side, so
                 // a finance-only report answers a technician's click with the
                 // role message rather than a file.
                 // SPEC-14.5.4: export buttons shown only for a supported kind.
@@ -438,7 +438,7 @@ pub fn ReportDetailPage(props: ReportDetailPageProps) -> Element {
         }
 
         if is_loading {
-            crate::components::DetailSkeleton {} // PMS-353
+            crate::components::DetailSkeleton {}
         } else if !view.supported {
             // SPEC-14.5.13: unsupported report_type renders this exact message.
             Card {
@@ -460,7 +460,7 @@ pub fn ReportDetailPage(props: ReportDetailPageProps) -> Element {
             }
 
             if !view.breakdown.is_empty() {
-                // MAPPS-297: render a chart alongside the table
+                // Render a chart alongside the table
                 // whenever the breakdown values parse as numbers.
                 // Currency strings (`$1,234.56`) and bare integers
                 // both parse via `parse_chartable_value`; rows that
@@ -505,7 +505,7 @@ pub fn ReportDetailPage(props: ReportDetailPageProps) -> Element {
                 }
             }
 
-            // MAPPS-297: every report ships at least one chart.
+            // Every report ships at least one chart.
             // When the breakdown is empty (Time / others) but the
             // summary card has numeric metrics, render those as a
             // bar chart so the AC holds for every report type.
@@ -561,7 +561,7 @@ fn chart_data_from_breakdown(rows: &[(String, String)]) -> Vec<BarChartDatum> {
         .collect()
 }
 
-/// MAPPS-357: fetch a report payload for `build_view`, degrading a failure
+/// Fetch a report payload for `build_view`, degrading a failure
 /// that happened while the server is still reachable (a role-gated 403, a
 /// one-off decode error) to the type default - exactly the prior best-effort
 /// `.unwrap_or_default()` behavior - while propagating a failure caused by an
@@ -583,7 +583,7 @@ where
 }
 
 /// Fetch the backend report a `report_type` maps to and normalise it into a
-/// `ReportView`. MAPPS-357: returns `Err` only when the PRIMARY fetch fails
+/// `ReportView`. Returns `Err` only when the PRIMARY fetch fails
 /// while the server is unreachable, so the page can surface an outage; a
 /// failure while the server is still reachable degrades to the type default
 /// via `fetch_or_default`. Billing requires a manager role, so a
@@ -716,10 +716,10 @@ async fn build_view(report_type: &str) -> Result<ReportView, String> {
 /// Interactive custom report builder. Fetches the whitelisted catalog from
 /// the backend, lets the user pick a source + dimensions + measures (+ an
 /// optional date range), then POSTs the spec and renders the returned
-/// columns / rows / totals table. No raw SQL is ever exposed (PMS-180).
+/// columns / rows / totals table. No raw SQL is ever exposed.
 #[component]
 fn CustomReportBuilder() -> Element {
-    // MAPPS-357: N/A for the ContentUnavailable retrofit. This is a private
+    // N/A for the ContentUnavailable retrofit. This is a private
     // helper component (not a routed `*Page`), and it already surfaces an
     // explicit failure state: the `load_err` branch below renders "Could not
     // load the report catalog. The reports service may be unavailable." when
@@ -802,7 +802,7 @@ fn CustomReportBuilder() -> Element {
                 }
             }
         } else if loading {
-            crate::components::DetailSkeleton {} // PMS-353
+            crate::components::DetailSkeleton {}
         } else {
             div { class: "grid grid-cols-1 @5xl:grid-cols-3 gap-6",
                 // Builder controls
@@ -897,7 +897,7 @@ fn CustomReportBuilder() -> Element {
                             // Optional date range
                             if cur.has_date_range {
                                 div { class: "grid grid-cols-1 sm:grid-cols-2 gap-3",
-                                    // MAPPS-204: shared DateField so the report
+                                    // Shared DateField so the report
                                     // range filters match every other date input.
                                     crate::components::DateField {
                                         name: "report-from",

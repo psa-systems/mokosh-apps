@@ -22,7 +22,7 @@
 //!   - `DELETE /api/v1/portal-roles/{id}`
 //!   - `GET  /api/v1/portal-roles/capabilities`  -> `ListCapabilitiesResponse`
 //!
-//! Both pages are admin only (MAPPS-1211). The server's own admin check on
+//! Both pages are admin only. The server's own admin check on
 //! `/portal-roles` is the authorization boundary; the in-page gate is what
 //! keeps a non-admin who reaches either URL directly from being shown an
 //! editor they cannot save from, and it is what every sibling settings page
@@ -55,9 +55,9 @@ const CAPABILITY_LIST_TRUNCATE: usize = 60;
 /// is_builtin`; a missing field falls through to `None` and the list
 /// renders "-" instead of a count.
 ///
-/// MAPPS-590 (prompt 012): `company_id` distinguishes tenant-wide rows
+/// `company_id` distinguishes tenant-wide rows
 /// (`None`) from Company-scoped rows (`Some(<uuid>)`). Absent from
-/// pre-PMS-929 server responses; `#[serde(default)]` keeps decoding
+/// older server responses; `#[serde(default)]` keeps decoding
 /// safe. Settings > Contact Roles renders only tenant-wide rows in
 /// practice, but the field is carried so the same struct can back the
 /// Company detail page's scoped-roles table.
@@ -151,13 +151,13 @@ fn truncate_capability_list(caps: &[String]) -> String {
 
 /// `/settings/contact-roles` - list every portal role in the tenant.
 ///
-/// MAPPS-1211: admin only in the page, not only in the Settings hub. The
+/// Admin only in the page, not only in the Settings hub. The
 /// surface registration's `StaffAdmin` visibility hides the tile; it cannot
 /// stop a bookmark, a back button or a pasted link, and this page's own
 /// module doc has always described an MSP-admin editor.
 ///
-/// Split into a gate and a body for the reason every sibling page is
-/// (MAPPS-602): the early return has to sit where the hook count cannot
+/// Split into a gate and a body for the reason every sibling page is:
+/// the early return has to sit where the hook count cannot
 /// change across renders. `use_is_admin` reads the auth context, so it
 /// answers false until `/me` resolves and true after. With the body's hooks
 /// in the same component, the render before `/me` lands would run four hooks
@@ -306,7 +306,7 @@ fn ContactRoleRow(props: ContactRoleRowProps) -> Element {
     let id_str = row.id.to_string();
 
     let mut deleting = use_signal(|| false);
-    // MAPPS-436: destructive-confirm guard requires the DELETE to fire
+    // The destructive-confirm guard requires the DELETE to fire
     // from a ConfirmDialog's `onconfirm`, never from a bare `onclick`.
     let mut confirming = use_signal(|| false);
     let mut delete_error = use_signal(String::new);
@@ -477,7 +477,7 @@ enum RoleLoad {
 /// portal role. Loads the capability descriptor list on mount so the
 /// checkboxes carry human-friendly labels + tooltips grouped by domain.
 ///
-/// MAPPS-1211: admin only, the same gate and the same split as the list page.
+/// Admin only, the same gate and the same split as the list page.
 /// The deep link this one answers is the more reachable of the two: an edit
 /// URL carries a role id, so it is the one that lands in a browser history
 /// and in a pasted link.
@@ -969,7 +969,7 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
 // Tests
 // ============================================================================
 
-/// MAPPS-1211: both pages refuse a non-admin before they render anything.
+/// Both pages refuse a non-admin before they render anything.
 ///
 /// `scripts/check-admin-gate.sh` covers the list page, because that one has a
 /// `SETTINGS_SURFACES` entry for the script to start from. The edit page has
@@ -983,7 +983,7 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
 /// test that mounted the gated page would prove only that the gate answers,
 /// not that nothing ran ahead of it.
 #[cfg(test)]
-mod mapps1211_admin_gate_tests {
+mod admin_gate_tests {
     /// The body of `fn <name>(` in this file, by brace depth.
     fn body_of<'a>(src: &'a str, name: &str) -> &'a str {
         let at = src
@@ -1008,7 +1008,9 @@ mod mapps1211_admin_gate_tests {
 
     fn head() -> &'static str {
         let src = include_str!("settings_contact_roles.rs");
-        &src[..src.find("/// MAPPS-1211: both pages").expect("this module")]
+        &src[..src
+            .find("/// Both pages refuse a non-admin")
+            .expect("this module")]
     }
 
     /// The refusal sits above the body, in both pages.

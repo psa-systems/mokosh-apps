@@ -1,4 +1,4 @@
-//! MAPPS-620 (mokosh-branding prompt 004): contact-plane portal
+//! Contact-plane portal
 //! branding editor.
 //!
 //! Mounted at `/settings/portal-branding` under the contact plane.
@@ -26,7 +26,7 @@ const CAP: &str = "settings:manage_company_branding";
 
 #[component]
 pub fn ContactPortalBrandingPage() -> Element {
-    // MAPPS-602: every hook fires BEFORE the no-cap early return so
+    // Every hook fires BEFORE the no-cap early return so
     // the render that takes the exit does not leave the component a
     // hook short.
     let has_cap = crate::hooks::capabilities::use_capability(CAP);
@@ -94,7 +94,7 @@ pub fn ContactPortalBrandingPage() -> Element {
                     // brand immediately, before the next `/refresh`
                     // tick would land it.
                     crate::hooks::branding::set_effective_branding(fresh.effective.clone());
-                    // MAPPS-635 G: shared toast infra.
+                    // Shared toast infra.
                     crate::hooks::toast::push_toast(
                         crate::components::AlertType::Success,
                         "Branding saved.".to_string(),
@@ -120,7 +120,7 @@ pub fn ContactPortalBrandingPage() -> Element {
 
     rsx! {
         div { class: "max-w-4xl mx-auto space-y-6 p-6",
-            // PMS-1338: the same missing exit as the staff page next door. Not
+            // The same missing exit as the staff page next door. Not
             // the settings breadcrumb, which walks a group landing a contact
             // cannot open (`/settings/group/*` is staff-only): the hub itself is
             // on the contact allowlist, so that is where back goes.
@@ -207,7 +207,7 @@ fn NoAccessPanel() -> Element {
                                 }
                             }
                             if let Some(phone) = support_phone {
-                                // MAPPS-635 D3: tel: link.
+                                // The `tel:` link.
                                 div {
                                     a {
                                         href: "tel:{phone}",

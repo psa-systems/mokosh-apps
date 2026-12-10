@@ -36,7 +36,7 @@ RUN mkdir src \
 
 EXPOSE 4301
 
-# PMS-884: `--features web` for the same reason the release image passes it -
+# `--features web` for the same reason the release image passes it -
 # dx substitutes its own feature list for this crate's defaults, so the
 # renderer is named here rather than left to dx's platform-name heuristic.
 # SPEC-1.8.5: dev image runs dx serve with the web feature explicit on container start.

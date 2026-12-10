@@ -1,4 +1,4 @@
-// MAPPS-356: FOUC-prevention theme applier. Runs synchronously in <head>
+// FOUC-prevention theme applier. Runs synchronously in <head>
 // before the WASM app boots so a dark-mode user does not see a light-mode
 // flash on first paint. Same logic as the previous inline <script> block
 // in index.html; extracted to an external same-origin file so it satisfies
@@ -10,7 +10,7 @@
 // `use_theme_sync`; this block only decides the initial state so the very
 // first frame paints in the user's preferred mode.
 (function () {
-  // MAPPS-659: must equal THEME_KEY in src/hooks/theme.rs, which is where the
+  // Must equal THEME_KEY in src/hooks/theme.rs, which is where the
   // preference is actually written. This read used `localStorage.theme`, a key
   // nothing writes, so the guard always fell through to the OS match and an
   // explicit choice that disagreed with the OS painted the wrong first frame.

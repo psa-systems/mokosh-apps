@@ -1,4 +1,4 @@
-//! Free-text input with suggestions (PMS-583, PMS-582).
+//! Free-text input with suggestions.
 //!
 //! Unlike [`CompanyPicker`](super::CompanyPicker), this never forces a
 //! selection. The field stays free text; the dropdown only offers suggestions.
@@ -6,10 +6,10 @@
 //!
 //! Two suggestion sources, picked by which prop is set:
 //! - `field`: server-sourced from the tenant's own past entries via
-//!   `GET /contacts/field-values?field=<field>` (Title / Department, PMS-583).
+//!   `GET /contacts/field-values?field=<field>` (Title / Department).
 //!   Good for open-ended fields where the past data IS the vocabulary.
 //! - `suggestions`: a curated static list, filtered client-side as you type
-//!   (Company Industry, PMS-582). Good for a finite taxonomy where the point
+//!   (Company Industry). Good for a finite taxonomy where the point
 //!   is to standardize toward clean canonical values, not echo existing
 //!   (possibly inconsistent) data, while still allowing a free-text long tail.
 //!
@@ -48,20 +48,20 @@ pub struct SuggestInputProps {
 
 #[component]
 pub fn SuggestInput(props: SuggestInputProps) -> Element {
-    // MAPPS-503: open / highlight state and the shared keyboard contract.
-    // MAPPS-653: deliberately WITHOUT `enter_takes_first_match`. This field's
+    // Open / highlight state and the shared keyboard contract.
+    // Deliberately WITHOUT `enter_takes_first_match`. This field's
     // value is whatever was typed and a suggestion is optional, so Enter taking
     // an unhighlighted suggestion would overwrite the user's own text.
     // SPEC-5.60.9: no first-match Enter; only a highlighted row is taken.
     let mut nav = use_dropdown_nav("suggest-input");
     // Mirror the current text for the server fetch. Read INSIDE the resource
     // closure so Dioxus subscribes the resource to keystrokes (CompanyPicker
-    // PMS-371). Unused in the curated-list path, harmless there.
+    // does the same). Unused in the curated-list path, harmless there.
     let mut query = use_signal(|| props.value.clone());
     // SPEC-5.60.2: a non-empty curated list wins over the server source.
     let static_mode = !props.suggestions.is_empty();
     let field = props.field.clone();
-    // MAPPS-855: debounce the resource's dependency so a burst of keystrokes
+    // Debounce the resource's dependency so a burst of keystrokes
     // fires one request per pause in typing rather than one per keystroke.
     let query_debounced = crate::hooks::use_debounced_signal(query, 300);
 
@@ -80,7 +80,7 @@ pub fn SuggestInput(props: SuggestInputProps) -> Element {
                 urlencoding_minimal(&field),
                 urlencoding_minimal(&q),
             );
-            // MAPPS-503: keep the failure. `.ok().unwrap_or_default()` here
+            // Keep the failure. `.ok().unwrap_or_default()` here
             // made a failed lookup indistinguishable from "no suggestions",
             // with nothing logged.
             crate::hooks::fetch::api::get_authed::<Vec<String>>(&path)
@@ -94,7 +94,7 @@ pub fn SuggestInput(props: SuggestInputProps) -> Element {
     // Drop a suggestion equal to the current text: nothing to pick.
     let current = props.value.trim().to_string();
     let snap = results.read_unchecked();
-    // MAPPS-503: a failed lookup is its own panel state, so it is not read as
+    // A failed lookup is its own panel state, so it is not read as
     // "this field has no suggestions".
     let failed = !static_mode && matches!(&*snap, Some(Err(_)));
     let suggestions: Vec<String> = if static_mode {
@@ -121,8 +121,8 @@ pub fn SuggestInput(props: SuggestInputProps) -> Element {
     let suggestions_for_keys = suggestions.clone();
     rsx! {
         div { class: "relative space-y-1",
-            // MAPPS-503: combobox seam. The handlers live on this wrapper
-            // rather than on the shared `Input` (MAPPS-347), where keydown
+            // Combobox seam. The handlers live on this wrapper
+            // rather than on the shared `Input`, where keydown
             // from the focused input bubbles up to them.
             div {
                 // SPEC-5.60.8: combobox wrapper opening on focus, click and input.
@@ -171,12 +171,12 @@ pub fn SuggestInput(props: SuggestInputProps) -> Element {
                     role: "listbox",
                     class: "dropdown-panel absolute z-20 left-0 right-0 mt-1 max-h-60 overflow-y-auto",
                     if failed {
-                        // MAPPS-444: the shared banner (paired hues,
+                        // The shared banner (paired hues,
                         // role="alert"); `m-1` keeps its border off the
                         // dropdown's own edge.
                         ErrorBanner { class: "m-1", "Could not search. Try again." }
                     } else {
-                        // MAPPS-503: `role="none"` so the rows stay the
+                        // `role="none"` so the rows stay the
                         // listbox panel's own options.
                         ul { class: "py-1", role: "none",
                             for (index , s) in suggestions.iter().enumerate() {
@@ -192,7 +192,7 @@ pub fn SuggestInput(props: SuggestInputProps) -> Element {
                                             aria_selected: nav.row_selected(index),
                                             button {
                                                 r#type: "button",
-                                                // MAPPS-503: out of the tab order, so Tab
+                                                // Out of the tab order, so Tab
                                                 // commits and moves to the next field
                                                 // instead of walking into the list.
                                                 // SPEC-5.60.10: rows stay out of the tab order.

@@ -18,7 +18,7 @@ ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
 RUN echo "build parallelism: CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}"
 
 # Pre-stage wasm-opt so `dx build --release` never downloads it from a GitHub
-# release: that download has failed CI with "connection reset", and in MAPPS-381
+# release: that download has failed CI with "connection reset", and once
 # it silently unpacked nothing and dx died with "Failed to run wasm-opt".
 #
 # dx 0.7.7's `wasm_opt::get_binary_path` returns early when
@@ -29,7 +29,7 @@ RUN echo "build parallelism: CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}"
 #
 # DX_BINARYEN_VERSION mirrors dx's BINARYEN_VERSION constant. The `dx doctor`
 # assertion fails this cheap layer when a dx bump moves that path, instead of
-# silently reverting to the flaky download (MAPPS-381: dx 0.7.7 moved it from
+# silently reverting to the flaky download (dx 0.7.7 moved it from
 # `<DX_HOME>/binaryen/bin` and the stale symlink went unnoticed).
 ENV DX_HOME=/opt/dx-cache
 ARG DX_BINARYEN_VERSION=129
@@ -71,7 +71,7 @@ RUN bun x @tailwindcss/cli --input input.css --output assets/styles.css --minify
 
 # Build fullstack client (WASM bundle + static assets)
 #
-# PMS-884: `--features web` is not optional. `dx` does not build with this
+# `--features web` is not optional. `dx` does not build with this
 # crate's default features; it substitutes a list of its own, picking the crate
 # feature whose name matches the target platform. When the feature it picked
 # enabled no renderer, a plain `dx build --release` compiled and shipped a
@@ -116,8 +116,8 @@ COPY assets/favicon.svg assets/favicon.ico assets/apple-touch-icon.png \
 # does not emit it into web/public. Without this copy the file 404s and Caddy's
 # `try_files` serves index.html for it as text/html, which the browser rejects
 # with "Uncaught SyntaxError: Unexpected token '<'". Copy it into the web root's
-# /assets so file_server serves it as JS before the SPA fallback (PMS-687).
-# scrollbar-autohide.js (MAPPS-970) is the same kind of raw index.html script, so it is copied the same way.
+# /assets so file_server serves it as JS before the SPA fallback.
+# scrollbar-autohide.js is the same kind of raw index.html script, so it is copied the same way.
 COPY assets/theme-init.js assets/scrollbar-autohide.js /usr/share/caddy/assets/
 
 # Pre-create /etc/caddy with the default 0755 mode. The Caddyfile
@@ -139,19 +139,19 @@ COPY --chmod=0644 oci-build/Caddyfile /etc/caddy/Caddyfile
 # --chmod=0755 here is safe (no implicit parent dir creation).
 COPY --chmod=0755 oci-build/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# Shared gosu entrypoint (MAPPS-1110), byte-identical across every
+# Shared gosu entrypoint, byte-identical across every
 # first-party image. Never edit this file here; it is copied verbatim.
 COPY --chmod=0755 oci-build/gosu-entrypoint.sh /usr/local/bin/gosu-entrypoint.sh
 
-# MAPPS-963: the image no longer owns /usr/share/caddy as a specific
+# The image no longer owns /usr/share/caddy as a specific
 # uid. entrypoint.sh writes the runtime-config shim and the patched
 # index.html into $MOKOSH_RUNTIME_DIR (default /tmp/mokosh-runtime),
 # which is world-writable, so the container runs cleanly as the
 # default `appuser` (uid 1001) OR as a host-side account like
-# DEV-271's 10000:10000 override.
+# a 10000:10000 `--user` override.
 #
 # gosu, shadow (usermod/groupmod) and the appuser account support the
-# shared gosu-entrypoint.sh below (MAPPS-1110). appuser is created
+# shared gosu-entrypoint.sh below. appuser is created
 # with a fixed 1001:1001 so the image has a stable default; the
 # entrypoint remaps both at start when PUID/PGID or a data dir's
 # ownership says otherwise.

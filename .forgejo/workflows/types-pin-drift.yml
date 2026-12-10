@@ -1,16 +1,16 @@
 ---
 
-# MAPPS-537 backstop.
+# Backstop for the narrowed per-PR pin guard.
 #
 # check.yml's pin guard now passes a catch-up-only move, because failing every
 # mokosh-apps PR whenever mokosh-server merged anything made a reviewed, green
 # PR go red for reasons in another repository, and taught reviewers to approve
 # lock bumps without reading them.
 #
-# What that gives up is the thing MAPPS-525 was filed for: with nothing
+# What that gives up is the reason the guard exists: with nothing
 # obliging anyone to bump, the pin drifted 92, then 138, then 214 commits
 # behind across three parity audits while every check stayed green. This run is
-# what keeps that visible. It applies the pre-MAPPS-537 rule once a week and is
+# what keeps that visible. It applies the strict any-move rule once a week and is
 # allowed to be red: it gates no pull request, so a catch-up bump is scheduled
 # work rather than a toll on whoever happened to open a PR that morning.
 #

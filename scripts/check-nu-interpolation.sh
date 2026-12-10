@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# MAPPS-680 Nushell interpolation guard: inside a `$"..."` string, every `(`
+# Nushell interpolation guard: inside a `$"..."` string, every `(`
 # opens a subexpression. A literal parenthesis in prose must be escaped `\(`.
 #
-# `print $"... public registry (MAPPS-421)."` in build-oci-image.yml made the
-# publish job run `MAPPS-421` as an external command and die - after the image
+# `print $"... public registry (NOTE-421)."` in build-oci-image.yml made the
+# publish job run `NOTE-421` as an external command and die - after the image
 # had already been built and pushed. Nothing could catch it: `nu --ide-check`
 # parses the line clean, because an unknown external command is a RUN-time
 # error, and the branch that reaches it only runs on a branch push.
@@ -119,10 +119,10 @@ if [ "${1:-}" = "--self-test" ]; then
   trap 'rm -rf "$fixtures"' EXIT
   status=0
 
-  printf 'print $"pushed ($image) but not mirrored (MAPPS-421)."\n' > "$fixtures/bad.nu"
-  printf -- '---\njobs:\n  a:\n    steps:\n      - name: s\n        shell: nu {0}\n        run: |\n          print $"note (MAPPS-421)."\n' > "$fixtures/bad.yml"
+  printf 'print $"pushed ($image) but not mirrored (NOTE-421)."\n' > "$fixtures/bad.nu"
+  printf -- '---\njobs:\n  a:\n    steps:\n      - name: s\n        shell: nu {0}\n        run: |\n          print $"note (NOTE-421)."\n' > "$fixtures/bad.yml"
   # Same step with the keys the other way round: the block must still be scanned.
-  printf -- '---\njobs:\n  a:\n    steps:\n      - name: s\n        run: |\n          print $"note (MAPPS-421)."\n        shell: nu {0}\n' > "$fixtures/bad-reordered.yml"
+  printf -- '---\njobs:\n  a:\n    steps:\n      - name: s\n        run: |\n          print $"note (NOTE-421)."\n        shell: nu {0}\n' > "$fixtures/bad-reordered.yml"
   for bad in bad.nu bad.yml bad-reordered.yml; do
     out=$("$0" "$fixtures/$bad" 2>&1) && rc=0 || rc=$?
     if [ "$rc" -eq 0 ]; then
@@ -136,16 +136,16 @@ if [ "${1:-}" = "--self-test" ]; then
   rm -f "$fixtures/bad.nu" "$fixtures/bad.yml" "$fixtures/bad-reordered.yml"
 
   {
-    printf 'print $"pushed ($image):($tag) not mirrored \\(MAPPS-421\\)."\n'
+    printf 'print $"pushed ($image):($tag) not mirrored \\(NOTE-421\\)."\n'
     printf 'let x = $"($env.A)/($env.B)"\n'
-    printf '# a comment mentioning $"(MAPPS-421)" is prose, not nu code\n'
+    printf '# a comment mentioning $"(NOTE-421)" is prose, not nu code\n'
     printf 'let s = "a plain (parenthesised) string is not interpolated"\n'
     printf "let re = '(^v[0-9]+)'\n"
-    printf 'print $"allowed (MAPPS-421)" # nu-interp-guard-allow\n'
+    printf 'print $"allowed (NOTE-421)" # nu-interp-guard-allow\n'
   } > "$fixtures/clean.nu"
   # A bash step is not nu and is not scanned, including the one right after a
   # nu step: the step boundary must end the nu block.
-  printf -- '---\njobs:\n  a:\n    steps:\n      - name: nu step\n        shell: nu {0}\n        run: |\n          print $"ok ($tag) \\(MAPPS-421\\)"\n      - name: bash step\n        run: |\n          echo "note (MAPPS-421)."\n' > "$fixtures/clean.yml"
+  printf -- '---\njobs:\n  a:\n    steps:\n      - name: nu step\n        shell: nu {0}\n        run: |\n          print $"ok ($tag) \\(NOTE-421\\)"\n      - name: bash step\n        run: |\n          echo "note (NOTE-421)."\n' > "$fixtures/clean.yml"
   out=$("$0" "$fixtures" 2>&1) && rc=0 || rc=$?
   if [ "$rc" -ne 0 ]; then
     echo "self-test: FAIL (an escaped paren, a subexpression, a comment, a plain string, the allow marker or a bash step were rejected)"
@@ -186,7 +186,7 @@ hits=$(scan "${files[@]}") || {
 if [ -n "$hits" ]; then
   echo "nu-interpolation guard: FAIL (literal parenthesis inside a Nushell interpolated string)"
   echo "Nushell runs it as a subexpression. Escape it, as the justfile already does:"
-  echo '  $"... registry (MAPPS-421)."  ->  $"... registry \(MAPPS-421\)."'
+  echo '  $"... registry (NOTE-421)."  ->  $"... registry \(NOTE-421\)."'
   printf '%s\n' "$hits"
   exit 1
 fi

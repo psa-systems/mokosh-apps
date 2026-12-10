@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-423 guards: Cancel destinations, and the global pointer-cursor rule.
+# Guards: Cancel destinations, and the global pointer-cursor rule.
 #
 # 1. A create/edit form shared by both modes must send Cancel back to the
 #    record being edited (a mode-derived `cancel_route`), never to a fixed
@@ -7,7 +7,7 @@
 #    compliant set is pinned below: a new Cancel-in-Link site, or a shared
 #    form regressing to a literal route, fails this guard.
 #
-#    MAPPS-573 added a second shape. A Cancel that can discard unsaved work
+#    There is a second shape. A Cancel that can discard unsaved work
 #    confirms first, so it is a Button whose handler routes, not a Link with a
 #    `to:`. The destination rule is unchanged and still pinned; only the way it
 #    is expressed differs, so those files move to the second list below.
@@ -68,12 +68,12 @@ if [ "$actual" != "$(printf '%s\n' "$expected" | sort)" ]; then
   status=1
 fi
 
-# Cancel controls that confirm before discarding (MAPPS-573). These are a
+# Cancel controls that confirm before discarding. These are a
 # Button, not a Link, because they have to ask first, so the `to:` scan above
 # cannot see them. Same rule: the destination is the mode-derived
 # `cancel_route`, and an untouched form still leaves without a prompt.
 #
-# MAPPS-587 loosened the last pattern from `if dirty() {` to `if dirty()`: an
+# The last pattern was loosened from `if dirty() {` to `if dirty()`: an
 # image upload on a new article creates the article, so the gate is now
 # `dirty() || auto_created()`. What is being guarded is that SOMETHING gates the
 # prompt, not the exact expression - a form with nothing to lose still leaves at

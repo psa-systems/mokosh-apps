@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-438 guard: a page renders only rows the backend returned. A failed
+# Guard: a page renders only rows the backend returned. A failed
 # fetch renders ErrorBanner over the table's empty state, never seeded rows.
 #
 # Tickets and Tenants each carried a `*Source { Backend, Demo }` enum whose
@@ -7,7 +7,7 @@
 # "Acme Corp", live links into /tickets/{1..5} that resolve to nothing) under
 # an amber "showing demo rows" banner. Both spellings compile and the demo
 # path only appears when a fetch fails, so nothing about it shows up in review
-# or in a normal run. MAPPS-403/414 removed the same pattern from the portal.
+# or in a normal run. The same pattern was removed from the portal earlier.
 #
 # What fails, on a non-comment line: a standalone `Demo` token (the enum arm or
 # a `Source::Demo` match), or rendered copy admitting the rows are demo rows.
@@ -69,7 +69,7 @@ EOF
   check_rejects "a banner admitting fabricated rows" "$fixtures/banner.rs"
 
   cat > "$fixtures/clean.rs" <<'EOF'
-    // The page used to fall back to demo rows here; MAPPS-438 removed them.
+    // The page used to fall back to demo rows here; they were removed.
     let fetch_failed = matches!(*resource_snapshot, Some(None));
 
         if fetch_failed {

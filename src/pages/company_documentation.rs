@@ -40,7 +40,7 @@ pub struct CompanyDocumentation {
     /// Server-reported total asset count. The server caps `assets` at
     /// `PER_LIST_LIMIT = 100`; when this exceeds `assets.len()` the SPA
     /// renders a "Showing N of M" line pointing at the full list.
-    /// `#[serde(default)]` keeps a pre-PMS-1664 server (which does not
+    /// `#[serde(default)]` keeps an older server (which does not
     /// emit totals) rendering exactly as today - 0 never trips the gate.
     #[serde(default)]
     pub total_assets: u64,
@@ -313,7 +313,7 @@ mod tests {
     use super::*;
 
     /// Server shape: the three parallel lists arrive on one
-    /// envelope, with the PMS-1664 `total_assets` and `total_articles`
+    /// envelope, with the `total_assets` and `total_articles`
     /// totals that back the SPA's "Showing N of M" affordance. Every
     /// encrypted field (password, secret_data, username,
     /// notes_encrypted, password_encrypted) is deliberately absent from
@@ -346,7 +346,7 @@ mod tests {
         // carry one. Compile check only; nothing to assert at runtime.
     }
 
-    /// A pre-PMS-1664 server (no `total_*` fields) still deserialises
+    /// An older server (no `total_*` fields) still deserialises
     /// and renders exactly as today: the totals default to 0, so the
     /// `total > list.len()` gate never trips.
     #[test]

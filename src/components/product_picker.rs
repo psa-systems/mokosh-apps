@@ -1,4 +1,4 @@
-//! Reusable product picker (MAPPS-640).
+//! Reusable product picker.
 //!
 //! Mirror of [`crate::components::AssetPicker`]: hits
 //! `GET /products?is_active=true&q=...&per_page=20` on each keystroke, renders
@@ -13,7 +13,7 @@
 //!
 //! What a pick hands back is the product's price AT THE MOMENT OF PICKING. The
 //! caller writes it onto the line, and that copy is what the document keeps:
-//! a price is never read through the product reference again (PMS-955), so
+//! a price is never read through the product reference again, so
 //! editing the catalog later cannot re-price anything already sold.
 
 use dioxus::prelude::*;
@@ -37,7 +37,7 @@ struct PickerProduct {
     unit_price: String,
     #[serde(default)]
     unit: String,
-    /// MAPPS-712: whether the catalog taxes it. Defaulted for an older
+    /// Whether the catalog taxes it. Defaulted for an older
     /// server; a line from such a server is taxable, the server's own default.
     #[serde(default = "default_true")]
     is_taxable: bool,
@@ -63,7 +63,7 @@ pub struct PickedProduct {
     /// Decimal string, as the server sends it and as a price field holds it.
     pub unit_price: String,
     pub unit: String,
-    /// MAPPS-712: the product's own taxable flag. The server copies it onto
+    /// The product's own taxable flag. The server copies it onto
     /// a product line and ignores the request's, so a form shows it read-only.
     pub is_taxable: bool,
 }
@@ -128,16 +128,16 @@ pub struct ProductPickerProps {
 #[component]
 pub fn ProductPicker(props: ProductPickerProps) -> Element {
     let mut query = use_signal(String::new);
-    // MAPPS-503: open / highlight state and the shared keyboard contract.
-    // MAPPS-653: the field has to end up holding a product, so Enter takes the
+    // Open / highlight state and the shared keyboard contract.
+    // The field has to end up holding a product, so Enter takes the
     // first match when the user has not arrowed onto one.
     // SPEC-5.54.10: Enter takes the first row when none is highlighted.
     let mut nav = use_dropdown_nav("product-picker").enter_takes_first_match();
     let mut editing = use_signal(|| false);
-    // PMS-371: read the query INSIDE the resource closure so the fetch
+    // Read the query INSIDE the resource closure so the fetch
     // subscribes to it.
     let query_text = query.read().trim().to_string();
-    // MAPPS-855: debounce the resource's dependency so a burst of keystrokes
+    // Debounce the resource's dependency so a burst of keystrokes
     // fires one request per pause in typing rather than one per keystroke.
     let query_debounced = crate::hooks::use_debounced_signal(query, 300);
     let results = use_resource(move || async move {
@@ -154,7 +154,7 @@ pub fn ProductPicker(props: ProductPickerProps) -> Element {
             )
         };
         // SPEC-5.54.4: the failure is logged here and shown as its own panel state.
-        // MAPPS-503: keep the failure, so a failed search is its own state.
+        // Keep the failure, so a failed search is its own state.
         crate::hooks::fetch::api::get_authed::<PickerPage>(&path)
             .await
             .map(|p| p.data)

@@ -1,4 +1,4 @@
-//! Credit notes (MAPPS-638): the correction path PMS-953 added to the server,
+//! Credit notes: the server's correction path,
 //! given a UI.
 //!
 //! An issued invoice cannot be edited, because the customer holds a copy. A
@@ -19,10 +19,10 @@
 //! [`credit_note_math`] holds the arithmetic as pure functions, because the
 //! host-side `cargo test --lib` has no browser to drive the form with.
 //!
-//! MAPPS-1179: the create form also collects a `product_id` per line, but
+//! The create form also collects a `product_id` per line, but
 //! only when the invoice is delegated to QuickBooks (`requires_product_id`),
 //! because that provider's dispatch resolves each credited line to an
-//! `ItemRef` it refuses the call without (PMS-1546). Every other credit
+//! `ItemRef` it refuses the call without. Every other credit
 //! note's form is unchanged.
 
 use dioxus::prelude::*;
@@ -51,8 +51,8 @@ pub(crate) struct RemoteCreditNote {
     pub(crate) id: uuid::Uuid,
     #[serde(default)]
     pub(crate) credit_note_number: String,
-    /// MAPPS-1180: the provider that issued this credit note, when the
-    /// tenant delegated invoicing (MAPPS-1099), mirroring
+    /// The provider that issued this credit note, when the
+    /// tenant delegated invoicing, mirroring
     /// `InvoiceDetail::external_provider`. `None` is "Mokosh issued it".
     #[serde(default)]
     pub(crate) external_provider: Option<String>,
@@ -101,9 +101,9 @@ pub(crate) struct RemoteCreditNoteLine {
     pub(crate) unit_price: String,
     #[serde(default)]
     pub(crate) total: String,
-    /// MAPPS-1179: the catalog product this line credits, when one named
-    /// it. Required by the server only on the QuickBooks-delegated path
-    /// (PMS-1546); `None` on every other credit note.
+    /// The catalog product this line credits, when one named
+    /// it. Required by the server only on the QuickBooks-delegated path;
+    /// `None` on every other credit note.
     #[serde(default)]
     pub(crate) product_id: Option<uuid::Uuid>,
 }
@@ -128,7 +128,7 @@ struct RemoteInvoiceBalance {
 
 // SPEC-10.36.6
 /// Fetch the credit notes raised against one invoice, or `None` when the read
-/// failed. MAPPS-1230: an empty list on error let the invoice page say "No
+/// failed. An empty list on error let the invoice page say "No
 /// credit notes" about an invoice whose notes it never read; the caller now
 /// renders the failure.
 pub(crate) async fn load_invoice_credit_notes(invoice_id: &str) -> Option<Vec<RemoteCreditNote>> {
@@ -266,11 +266,11 @@ fn CreditNoteListBody() -> Element {
         let status = status_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the list auto-refetches
+            // Subscribe to reachability so the list auto-refetches
             // the instant the server comes back.
             let _reachable = crate::hooks::use_server_reachable();
             // SPEC-10.35.2: a missing token returns None here with no log.
-            // MAPPS-1230: a missing token is a load failure with a log line,
+            // A missing token is a load failure with a log line,
             // like every other one in this list.
             let Some(token) = crate::hooks::fetch::api::current_access_token() else {
                 tracing::error!("credit note list load failed: no access token");
@@ -296,7 +296,7 @@ fn CreditNoteListBody() -> Element {
     };
 
     // SPEC-10.35.9
-    // MAPPS-357: a failed load while the server is flagged down is an outage,
+    // A failed load while the server is flagged down is an outage,
     // not an empty list.
     let reachable = crate::hooks::use_server_reachable();
     if fetch_failed && !reachable {
@@ -465,7 +465,7 @@ fn format_voided_at(raw: &str) -> String {
     }
 }
 
-/// Customer-facing copy constants for the credit-note surface (PMS-1335).
+/// Customer-facing copy constants for the credit-note surface.
 /// Lifted out of their rsx! sites so `copy_style_tests` can pin the single-
 /// statement MSP-voice shape without a Dioxus render. Each is one statement;
 /// no "stays on record and cannot be reinstated" assertion restates the
@@ -489,9 +489,9 @@ fn one_line(text: &str, max: usize) -> String {
         return first.to_string();
     }
     let cut: String = first.chars().take(max).collect();
-    // PMS-1335: this cut-off reason is truncated data, ended with three
+    // This cut-off reason is truncated data, ended with three
     // ASCII dots. It is not a rule for UI copy, which uses the U+2026 glyph
-    // the ellipsis guard enforces (MAPPS-445).
+    // the ellipsis guard enforces.
     format!("{}...", cut.trim_end())
 }
 
@@ -590,7 +590,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
         None => "Credit Note".to_string(),
     };
     use_page_title(&header_title);
-    // MAPPS-1180: issued by a provider rather than by Mokosh, same
+    // Issued by a provider rather than by Mokosh, same
     // convention as the invoice detail page.
     let delegated_by = note
         .as_ref()
@@ -602,7 +602,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
         .filter(|n| !n.trim().is_empty());
 
     let status = note.as_ref().map(|n| n.status.clone()).unwrap_or_default();
-    // MAPPS-936: parse against the shared `CreditNoteStatus` vocabulary; an
+    // Parse against the shared `CreditNoteStatus` vocabulary; an
     // unknown value falls to "not issued", so a mismatched client / server
     // version does not flip "void" into "issued".
     // SPEC-10.37.5
@@ -654,7 +654,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
 
     let act_err = action_error.read().clone();
     let invoice_snap = invoice_resource.read_unchecked();
-    // MAPPS-1230: with an invoice to load, `Some(None)` is a failed read; it
+    // With an invoice to load, `Some(None)` is a failed read; it
     // used to read "Loading the invoice" for good.
     let invoice_failed = matches!(&*invoice_snap, Some(None));
     let invoice = match &*invoice_snap {
@@ -667,7 +667,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
             open: confirming_void(),
             // SPEC-10.37.7
             title: "Void credit note".to_string(),
-            // PMS-1335: one short question. The side-effect ("balance due
+            // One short question. The side-effect ("balance due
             // goes back up") is the point and stays; the "kept on record
             // and cannot be reinstated" assertion is the restatement the
             // style doc removes. See docs/copy-style.md.
@@ -692,7 +692,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
                 }
             },
             actions: rsx! {
-                // MAPPS-641: the shared download control. A credit note is
+                // The shared download control. A credit note is
                 // stored at creation and never changes, so this is always the
                 // document as issued.
                 if let Some(n) = note.as_ref() {
@@ -708,7 +708,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
                     Button {
                         variant: ButtonVariant::Danger,
                         loading: *busy.read(),
-                        // MAPPS-357: block voiding while the server is down.
+                        // Block voiding while the server is down.
                         disabled: !can_mutate,
                         title: if can_mutate {
                             VOID_BUTTON_TOOLTIP.to_string()
@@ -732,7 +732,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
             div {
                 class: "mb-3 text-xs text-muted bg-surface-2 border border-line rounded-md px-3 py-2",
                 // SPEC-10.37.6
-                // PMS-1335: one statement per state in the MSP's voice.
+                // One statement per state in the MSP's voice.
                 // "Kept on record" and "cannot be reinstated" are
                 // explanatory assertions the style doc removes; the
                 // badge handles the status itself.
@@ -984,7 +984,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
 /// Whether every line of the credit note being created must name a
 /// product: true only when the invoice is delegated to QuickBooks, which
 /// resolves each credited line to an `ItemRef` it refuses the call
-/// without (PMS-1546, `invoice_issuer_dispatch.rs`'s
+/// without (`invoice_issuer_dispatch.rs`'s
 /// `issue_credit_note_in_provider`). A Mokosh-local or Xero-delegated
 /// invoice needs none, so its form stays exactly as it was.
 fn requires_product_id(invoice_provider: &str) -> bool {
@@ -1019,9 +1019,9 @@ struct CreditLine {
     description: String,
     quantity: String,
     unit_price: String,
-    /// MAPPS-1179: the catalog product this line credits, and its name
+    /// The catalog product this line credits, and its name
     /// for the picker's chip. Collected only when `requires_product_id`
-    /// says the invoice is QuickBooks-delegated (PMS-1546); `None`
+    /// says the invoice is QuickBooks-delegated; `None`
     /// otherwise, same as every other credit note's lines.
     product_id: Option<String>,
     product_name: String,
@@ -1039,10 +1039,10 @@ pub struct CreditNoteFormModalProps {
     /// The invoice's decimal strings, as the server sent them.
     pub invoice_total: String,
     pub amount_credited: String,
-    /// MAPPS-1179: the invoice's `external_provider` ("quickbooks",
+    /// The invoice's `external_provider` ("quickbooks",
     /// "xero", or empty for Mokosh-issued). Gates the product picker: a
-    /// QuickBooks-delegated invoice's lines must each name a product
-    /// (PMS-1546); every other invoice's form is unchanged.
+    /// QuickBooks-delegated invoice's lines must each name a product;
+    /// every other invoice's form is unchanged.
     #[props(default)]
     pub invoice_provider: String,
     pub onclose: EventHandler<()>,
@@ -1087,8 +1087,8 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
         .map(crate::utils::money::format_money)
         .unwrap_or_else(|| "unknown".to_string());
     let over_cap = remaining.map(|r| live_total > r).unwrap_or(false);
-    // MAPPS-1179: gates the product picker and its required-ness. Mirrors
-    // the server's own conditional requirement (PMS-1546) so a
+    // Gates the product picker and its required-ness. Mirrors
+    // the server's own conditional requirement so a
     // Mokosh-local or Xero-delegated invoice's form is unchanged.
     let requires_product = requires_product_id(&props.invoice_provider);
 
@@ -1153,8 +1153,8 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
                 "Unit price",
             );
             let product_id = line.product_id.clone();
-            // MAPPS-1179: only a QuickBooks-delegated invoice refuses a
-            // line with no product (PMS-1546); every other line is
+            // Only a QuickBooks-delegated invoice refuses a
+            // line with no product; every other line is
             // unchanged. `note_invalid(None)` because the picker has no
             // per-index DOM id to focus, same as the empty-lines check
             // below.
@@ -1259,7 +1259,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // MAPPS-357: block the save while the server is unreachable.
+            // Block the save while the server is unreachable.
             disabled: !can_mutate,
             title: (!can_mutate).then(|| "Can't issue a credit note while the server is unreachable".to_string()),
             onclick: handle_save,
@@ -1280,7 +1280,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
                     ErrorBanner { "{error.read()}" }
                 }
                 p { class: "text-sm text-muted",
-                    // PMS-1335: one statement. The Create button already
+                    // One statement. The Create button already
                     // names the issuance step and the amount field already
                     // says it reduces what the customer owes; the
                     // whole-balance side-effect stays because it is not
@@ -1316,9 +1316,9 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
                     p { class: "mb-3 text-xs text-subtle",
                         "Enter the amount to credit as a positive number."
                     }
-                    // MAPPS-1179: QuickBooks resolves each credited line to
+                    // QuickBooks resolves each credited line to
                     // the item it sold, so this is the only path that needs
-                    // a product on every line (PMS-1546).
+                    // a product on every line.
                     if requires_product {
                         p { class: "mb-3 text-xs text-subtle",
                             "This invoice is issued through QuickBooks, so every line must name the product it credits."
@@ -1600,13 +1600,13 @@ mod tests {
         assert_eq!(one_line("first line\nsecond", 80), "first line");
         let long = "a".repeat(100);
         let cut = one_line(&long, 80);
-        // PMS-1335: 80 chars of body + "..." suffix = 83.
+        // 80 chars of body + "..." suffix = 83.
         assert_eq!(cut.chars().count(), 83);
         assert!(cut.ends_with("..."));
     }
 
-    /// MAPPS-1179: only the QuickBooks-delegated path needs a product per
-    /// line (PMS-1546); a Mokosh-local or Xero-delegated invoice does not.
+    /// Only the QuickBooks-delegated path needs a product per
+    /// line; a Mokosh-local or Xero-delegated invoice does not.
     #[test]
     fn only_quickbooks_requires_a_product_per_line() {
         assert!(requires_product_id("quickbooks"));
@@ -1614,7 +1614,7 @@ mod tests {
         assert!(!requires_product_id(""));
     }
 
-    /// MAPPS-1179: the line-building path the QuickBooks dispatch depends
+    /// The line-building path the QuickBooks dispatch depends
     /// on. A picked product's id reaches the request body under
     /// `product_id`, the way `bills.rs`'s `category_id` tests assert its
     /// field.
@@ -1643,7 +1643,7 @@ mod tests {
 #[cfg(test)]
 mod copy_style_tests {
     //! The credit-note copy was rewritten in the MSP's voice, one statement
-    //! per line (PMS-1335). These pin the shape against the four strings
+    //! per line. These pin the shape against the four strings
     //! lifted out of their rsx! sites as module constants, so a future edit
     //! that reintroduces a "cannot be reinstated" assertion or an em-dash
     //! fails fast rather than regressing the admin screen. See
@@ -1717,14 +1717,12 @@ mod copy_style_tests {
     }
 }
 
-/// MAPPS-1230: the credit-note findings from the specification pass.
+/// The credit-note findings from the specification pass.
 #[cfg(test)]
-mod mapps1230_credit_note_tests {
+mod credit_note_tests {
     fn head() -> &'static str {
         let src = include_str!("credit_notes.rs");
-        &src[..src
-            .find("mod mapps1230_credit_note_tests")
-            .expect("this module")]
+        &src[..src.find("mod credit_note_tests").expect("this module")]
     }
 
     #[test]
@@ -1735,7 +1733,7 @@ mod mapps1230_credit_note_tests {
     }
 
     /// Finding 6 is not a defect: UI copy uses the U+2026 glyph repo-wide
-    /// (MAPPS-445's guard). What contradicted it was a comment that stated
+    /// (the ellipsis guard). What contradicted it was a comment that stated
     /// the excerpt's three-dot suffix as a rule for all customer copy.
     #[test]
     fn the_excerpt_comment_does_not_claim_a_copy_rule() {

@@ -499,7 +499,7 @@ format owned by this scope is the operator-facing configuration catalog:
 
 ### 1.12 Develop branch model
 
-Mokosh-apps adopts the develop branch model (mirrors storefront SF-1046, bunyip
+Mokosh-apps adopts the develop branch model (mirrors storefront, bunyip
 SPEC-3.40 and mokosh-server SPEC-10.49): every change merges into `develop` by
 pull request, a person merges `develop` into `main` on their own cadence, and
 CI splits by trigger and by PR target. A PR into `develop` runs only the fast
@@ -583,7 +583,7 @@ and the new SPEC-1.12.x citation.
 Scope: every file under `scripts/`: the 37 `check-*.sh` lint/invariant scripts
 and `config-docs.nu`, the configuration-documentation generator. Each
 `check-*.sh` script is a standalone, repeatable guard against one named
-regression (most carry an issue id in their header comment); each is invoked
+regression (described in its header comment); each is invoked
 from `justfile` and, for the ones `just check` depends on, from
 `.forgejo/workflows/check.yml`. This section does not cover the files these
 scripts read as fixtures or targets (`src/**`, `input.css`, `justfile`,
@@ -646,11 +646,11 @@ those files' own behavior belongs to the sections that own them.
 - **SPEC-2.2.1**: `config-docs.nu` must read three kinds of fact records
   from `config/variables.toml`: `[[variable]]` (`name`, `since`, `required`
   defaulting to false, optional `required_since`, optional `deprecated =
-  { release, replacement, issue }`), `[[removed]]` (`name`, `since`,
-  `removed`, `issue`, optional `action` defaulting to empty, optional
+  { release, replacement }`), `[[removed]]` (`name`, `since`,
+  `removed`, optional `action` defaulting to empty, optional
   `breaking` defaulting to empty), and `[[change]]` (`release`, `group` one
-  of Added/Changed/Deprecated/Removed, `variables`, optional `issue`
-  defaulting to empty, optional `action` defaulting to empty, optional
+  of Added/Changed/Deprecated/Removed, `variables`, optional `action`
+  defaulting to empty, optional
   `breaking` defaulting to empty, optional `feature` defaulting to empty),
   and must derive from them a flat list of changelog entries, one per
   (release, group, variable) combination, each carrying whether the
@@ -956,13 +956,13 @@ those files' own behavior belongs to the sections that own them.
   `required` or not later than `since`; a `[[change]]` record naming an
   unknown group, an unrecognized `breaking` level, a variable not in the
   catalog, or (for a non-`Changed` group) one with no matching derived
-  fact; a breaking entry missing its required action text, issue id, or (for
+  fact; a breaking entry missing its required action text or (for
   `feature-off`) its feature name; a name read by the entrypoint but absent
   from the catalog, or a catalog name the entrypoint no longer reads; a
   malformed, missing, duplicated, or extra "All variables" table row, or one
   whose anchor, Required, or Added-in column disagrees with the facts; and a
   malformed "Recently added" entry, one naming a change the facts do not
-  record, one whose Required/Breaking-mark/issue/feature/anchor text
+  record, one whose Required/Breaking-mark/feature/anchor text
   disagrees with the facts, or a fact inside the current release window with
   no matching entry in that block.
 - **SPEC-2.5.28**: `config-docs.nu generate` must fail (stderr, exit 1)
@@ -4364,7 +4364,7 @@ DTOs these pages exchange with the API server.
 - **SPEC-7.5.6**: No awaited fetch result in the shipping portion of
   `contacts.rs` may be discarded via `.ok()` without first being logged
   through `.inspect_err(...)`; a `#[cfg(test)]` source scan
-  (`contacts.rs:11300`, module `mapps692_fetch_error_logging_tests`)
+  (`contacts.rs:11300`, module `fetch_error_logging_tests`)
   enforces this over the whole file.
 - **SPEC-7.5.7**: `assign_portal_roles_no_roles_configured`
   (`contacts.rs:8712`) must return `false` while the role list is still

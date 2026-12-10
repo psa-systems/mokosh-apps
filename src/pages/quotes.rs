@@ -1,5 +1,5 @@
-//! Quote pages, wired to the mokosh-server `/quotes` endpoints
-//! (PMS-671 through PMS-674). Patterns (resource +
+//! Quote pages, wired to the mokosh-server `/quotes` endpoints.
+//! Patterns (resource +
 //! `active_tenant_generation`, loading / empty / error states,
 //! `serde`-typed request bodies, the minimal query-string encoder)
 //! mirror `src/pages/contracts.rs`.
@@ -133,14 +133,14 @@ fn permission_required() -> Element {
 #[component]
 pub fn QuoteListPage() -> Element {
     use_page_title("Quotes");
-    // MAPPS-604: a contact with `quotes:read` reaches the list too.
+    // A contact with `quotes:read` reaches the list too.
     // `use_capability` returns true for staff and platform sessions
     // unconditionally, so the pre-pivot behaviour is preserved: only
     // roles WITHOUT `quotes:read` (a non-finance staff role, no contact
     // cap) still land on the `PermissionRequired` splash.
     let contact_can_read = crate::hooks::capabilities::use_capability("quotes:read");
     if !use_can_manage_billing() && !contact_can_read {
-        // MAPPS-775: a customer is refused for a different reason than a
+        // A customer is refused for a different reason than a
         // technician and needs different words. The staff copy tells them to
         // ask an administrator about finance roles; a customer has neither,
         // and the person who can change this is the MSP they hired.
@@ -155,7 +155,7 @@ pub fn QuoteListPage() -> Element {
         return permission_required();
     }
 
-    // MAPPS-377: mount the data body only past the permission gate so its
+    // Mount the data body only past the permission gate so its
     // fetch hooks run unconditionally within it (and never fire for a
     // non-finance role, preserving the pre-fix behaviour).
     rsx! { QuoteListBody {} }
@@ -163,23 +163,23 @@ pub fn QuoteListPage() -> Element {
 
 #[component]
 fn QuoteListBody() -> Element {
-    // MAPPS-939: resolve once for the whole row list, not once per row's
+    // Resolve once for the whole row list, not once per row's
     // "created" cell.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     // mokosh-contact-login prompt 006: the "New Quote" CTA is
-    // staff-only. Contact-facing accept/decline lives on the quote page
-    // (`CustomerQuoteView`, MAPPS-779), not this list.
+    // Staff-only. Contact-facing accept/decline lives on the quote page
+    // (`CustomerQuoteView`), not this list.
     let staff_only =
         crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
     let mut company_filter =
         use_signal(|| crate::utils::url::current_query_param("company_id").unwrap_or_default());
     let mut status_filter = use_signal(String::new);
-    // MAPPS-1112: free-text search; the server accepts `q` on `QuoteFilter`,
-    // matching quote number and company name. Same shape as MAPPS-1111 for
-    // invoices.
+    // Free-text search; the server accepts `q` on `QuoteFilter`,
+    // matching quote number and company name. Same shape as the
+    // invoice search.
     let mut search = use_signal(|| crate::utils::url::current_query_param("q").unwrap_or_default());
-    // MAPPS-855: debounce the search dependency so a burst of keystrokes
+    // Debounce the search dependency so a burst of keystrokes
     // fires one full-page refetch per pause in typing rather than one per
     // keystroke, matching the pattern on every other list page (e.g.
     // `tickets.rs`).
@@ -203,7 +203,7 @@ fn QuoteListBody() -> Element {
         SelectOption::new("cancelled", "Cancelled"),
     ];
 
-    // MAPPS-575: NOT narrowed to active. This is the quotes LIST filter; an
+    // NOT narrowed to active. This is the quotes LIST filter; an
     // archived company's quotes still exist, and being able to look at them is
     // what archiving-instead-of-deleting is for.
     // SPEC-13.6.3: read inside the async closure so a tenant switch
@@ -261,7 +261,7 @@ fn QuoteListBody() -> Element {
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
             let _reachable = crate::hooks::use_server_reachable();
-            // MAPPS-604: allow either staff or contact bearer; server
+            // Allow either staff or contact bearer; server
             // scopes to `contact.company_id` for the contact plane.
             if crate::hooks::fetch::api::current_access_token().is_none()
                 && !crate::hooks::fetch::api::has_contact_session()
@@ -490,7 +490,7 @@ fn QuoteRow(props: QuoteRowProps) -> Element {
                 navigator.push(Route::QuoteDetail { id: id.clone() });
             },
             TableCell {
-                // MAPPS-569: the row's `onclick` is on the `tr`, which is not
+                // The row's `onclick` is on the `tr`, which is not
                 // focusable, so this Link is the keyboard path to the quote.
                 // Every other list row that navigates already had one; this was
                 // the only one that did not.
@@ -522,7 +522,7 @@ fn QuoteRow(props: QuoteRowProps) -> Element {
 // Detail
 // ============================================================================
 
-/// MAPPS-779: the quote page serves three callers, and before this it served
+/// The quote page serves three callers, and before this it served
 /// one.
 ///
 /// Staff with billing access get the lifecycle page, unchanged. A portal
@@ -546,7 +546,7 @@ pub fn QuoteDetailPage(id: String) -> Element {
     let staff_billing = use_can_manage_billing();
     let contact_can_read = crate::hooks::capabilities::use_capability("quotes:read");
     if staff_billing && !crate::hooks::fetch::api::has_contact_session() {
-        // MAPPS-377: mount the data body only past the permission gate so its
+        // Mount the data body only past the permission gate so its
         // fetch hooks run unconditionally within it.
         return rsx! { QuoteDetailBody { id } };
     }
@@ -564,7 +564,7 @@ pub fn QuoteDetailPage(id: String) -> Element {
     permission_required()
 }
 
-/// MAPPS-779: `POST /quotes/{id}/accept` and `/decline`. The server's
+/// `POST /quotes/{id}/accept` and `/decline`. The server's
 /// `QuoteDecisionBody` takes an optional note for either; typed rather than a
 /// `json!` literal so the field name agrees with the server by construction.
 #[derive(Debug, serde::Serialize)]
@@ -573,7 +573,7 @@ struct QuoteDecisionBody {
     notes: Option<String>,
 }
 
-/// MAPPS-779: what the confirm step says before a decision is sent.
+/// What the confirm step says before a decision is sent.
 ///
 /// A decision is final from the customer's side - the server records it and
 /// the quote leaves `sent` - so the sentence says what they are agreeing to,
@@ -587,12 +587,12 @@ pub(crate) fn customer_decision_prompt(accept: bool, number: &str, total: &str) 
     }
 }
 
-/// MAPPS-1031 (PMS-1462): the Details row for how a quote reached the
+/// The Details row for how a quote reached the
 /// customer, covering the three delivery methods plus the no-record case.
 /// `None` on a draft (no `sent_at`); `Some("Delivery not recorded")` on a
-/// sent quote from before PMS-1462 tracked the method. Mirrors
-/// `crate::pages::billing::sent_line` exactly, on the same four fields
-/// MAPPS-1014 named.
+/// sent quote from before the method was tracked. Mirrors
+/// `crate::pages::billing::sent_line` exactly, on the same four
+/// fields.
 pub(crate) fn sent_line(
     delivery_method: Option<&str>,
     delivery_note: Option<&str>,
@@ -602,12 +602,12 @@ pub(crate) fn sent_line(
     crate::pages::billing::sent_line(delivery_method, delivery_note, delivered_by_name, sent_at)
 }
 
-/// MAPPS-1031 (PMS-1462): one method's slot in the Send dialog, from `GET
+/// One method's slot in the Send dialog, from `GET
 /// /quotes/{id}/delivery-options`. Mirrors `crate::pages::billing`'s own
 /// `DeliveryOption` / `find_delivery_option`.
 pub(crate) use crate::pages::billing::{find_delivery_option, DeliveryOptionsResponse};
 
-/// MAPPS-779: the line under the title, which tells the customer whether the
+/// The line under the title, which tells the customer whether the
 /// next move is theirs.
 pub(crate) fn customer_quote_status_line(status: &str, valid_until: Option<&str>) -> String {
     match (status, valid_until) {
@@ -621,7 +621,7 @@ pub(crate) fn customer_quote_status_line(status: &str, valid_until: Option<&str>
     }
 }
 
-/// MAPPS-779: the customer's view of one quote.
+/// The customer's view of one quote.
 #[component]
 fn CustomerQuoteView(id: String) -> Element {
     let can_decide = crate::hooks::capabilities::use_capability("quotes:accept");
@@ -832,18 +832,18 @@ fn CustomerQuoteView(id: String) -> Element {
 
 #[component]
 fn QuoteDetailBody(id: String) -> Element {
-    // MAPPS-939: resolve once for the whole render pass (Sent + Client
+    // Resolve once for the whole render pass (Sent + Client
     // decided below), not once per timestamp.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     // mokosh-contact-login prompt 006: all quote lifecycle controls
     // on this detail (Submit/Approve/Reject/Send/Convert/Cancel/Edit)
     // are staff-only. The customer's Accept/Decline is
-    // `CustomerQuoteView` (MAPPS-779), which `QuoteDetailPage` routes a
+    // `CustomerQuoteView`, which `QuoteDetailPage` routes a
     // contact session to instead of this body.
     let staff_only =
         crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
-    // MAPPS-607: PMS-936 exposes `GET /quotes/{id}/pdf` behind the
+    // The server exposes `GET /quotes/{id}/pdf` behind the
     // `quotes:download_pdf` cap. Staff / platform bypass unconditionally
     // through `use_capability`.
     // SPEC-13.1.13, SPEC-13.4.8: gates the PDF preview/download action,
@@ -855,10 +855,10 @@ fn QuoteDetailBody(id: String) -> Element {
     let action_error = use_signal(String::new);
     let busy = use_signal(|| false);
     let mut show_convert = use_signal(|| false);
-    // MAPPS-436: Cancel quote is destructive and has no undo, so the button
+    // Cancel quote is destructive and has no undo, so the button
     // only opens the dialog and the DELETE fires from `onconfirm`.
     let mut confirming_cancel = use_signal(|| false);
-    // MAPPS-1014 (PMS-1462): the Send dialog's local state. `send_method`
+    // The Send dialog's local state. `send_method`
     // defaults to `email`; `send_note` is required when `send_method` ==
     // `other`. The confirm button is disabled until the state is valid.
     let mut confirming_send = use_signal(|| false);
@@ -881,7 +881,7 @@ fn QuoteDetailBody(id: String) -> Element {
         }
     });
 
-    // MAPPS-1031 (PMS-1462): the Send dialog's per-method availability,
+    // The Send dialog's per-method availability,
     // recipient and refusal reason, mirroring the invoice page. Reads
     // `quote_resource` so a restart of the quote restarts this too.
     let id_for_delivery = id.clone();
@@ -910,7 +910,7 @@ fn QuoteDetailBody(id: String) -> Element {
     };
     let fetch_failed = matches!(*snapshot, Some(None));
 
-    // MAPPS-377: read this before the outage early return so every hook in
+    // Read this before the outage early return so every hook in
     // this component runs unconditionally; it only reads a global signal.
     let can_mutate = use_can_mutate();
 
@@ -933,7 +933,7 @@ fn QuoteDetailBody(id: String) -> Element {
                 // SPEC-13.1.14: content editing is offered only while the
                 // status is one `status::allows_content_edit` accepts.
                 let can_edit = status::allows_content_edit(&st) && can_mutate;
-                // MAPPS-1005: a quote still open for content edits renders
+                // A quote still open for content edits renders
                 // live, like a draft invoice, so its PDF previews rather
                 // than downloads (`status::allows_content_edit` alone, not
                 // gated on `can_mutate`: a read-only mirror still shows a
@@ -944,7 +944,7 @@ fn QuoteDetailBody(id: String) -> Element {
                     PageHeader {
                         title: header_title.clone(),
                         subtitle: q.title.clone(),
-                        // PMS-746: a route back to the list, matching
+                        // A route back to the list, matching
                         // ContractDetailPage. This replaces the "Back to Quotes"
                         // button that used to sit in the action cluster: the
                         // crumb is the same destination in the place every other
@@ -981,7 +981,7 @@ fn QuoteDetailBody(id: String) -> Element {
 
                     // Split on main's container width, not the viewport: `lg:` ignores the
                     // sidebar rail, so a wide viewport with the sidebar expanded can still
-                    // leave the 2/3 column too narrow for the line-items table (MAPPS-1013).
+                    // leave the 2/3 column too narrow for the line-items table.
                     div { class: "grid grid-cols-1 @5xl:grid-cols-3 gap-6",
                         div { class: "@5xl:col-span-2 space-y-6",
                             Card { title: "Scope",
@@ -1174,7 +1174,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                             MailIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "Send to client"
                                         }
-                                        // MAPPS-482: the context this page already holds. The
+                                        // The context this page already holds. The
                                         // sign-off link is minted at send time, so it comes back
                                         // in `unresolved`.
                                         crate::components::EmailPreview {
@@ -1199,12 +1199,12 @@ fn QuoteDetailBody(id: String) -> Element {
                                         p { class: "text-xs text-subtle",
                                             "Sending gives your customer the quote to accept or decline."
                                         }
-                                        // MAPPS-1014 (PMS-1462): Send dialog with
+                                        // Send dialog with
                                         // the method choice. Mirrors the invoice side.
                                         {
                                             let method = send_method.read().clone();
                                             let note = send_note.read().trim().to_string();
-                                            // MAPPS-1031 (PMS-1462): `None` (fetch
+                                            // `None` (fetch
                                             // failed or has not loaded) leaves Email
                                             // selectable with no tooltip.
                                             let delivery_options = (*delivery_options_resource.read_unchecked())
@@ -1217,10 +1217,10 @@ fn QuoteDetailBody(id: String) -> Element {
                                                 email_option.as_ref().is_some_and(|o| !o.available);
                                             let email_reason =
                                                 email_option.as_ref().and_then(|o| o.reason.clone());
-                                            // MAPPS-1041: name the real recipient when the server
+                                            // Name the real recipient when the server
                                             // sent one. A failed fetch / absent field keeps the
-                                            // existing generic sentence, same fallback MAPPS-1014
-                                            // commits to.
+                                            // existing generic sentence, same fallback the
+                                            // invoice page uses.
                                             let email_recipient = email_option
                                                 .as_ref()
                                                 .and_then(|o| o.recipient.clone())
@@ -1371,7 +1371,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                             onclick: move |_| confirming_cancel.set(true),
                                             "Cancel quote"
                                         }
-                                        // MAPPS-436: the DELETE fires from `onconfirm` only.
+                                        // The DELETE fires from `onconfirm` only.
                                         // SPEC-13.9.3: states that the customer can no
                                         // longer accept the quote and that cancelling
                                         // cannot be undone.
@@ -1469,7 +1469,7 @@ fn send_quote(
     busy.set(true);
     action_error.set(String::new());
     spawn(async move {
-        // PMS-1462: the server reads `{ method, note }`. `note` is only
+        // The server reads `{ method, note }`. `note` is only
         // meaningful on `other`, where the client already required it.
         let body = match (method.as_str(), note.as_deref()) {
             ("other", Some(n)) => {
@@ -1691,7 +1691,7 @@ impl DraftLine {
 
     /// A line the user has started (quantity or unit price filled) but left
     /// without a description is a required-field miss, not the untouched
-    /// placeholder row MAPPS-1017 exempts. Both the submit guard and the
+    /// placeholder row, which is exempt. Both the submit guard and the
     /// payload filter below key off this, so they cannot diverge again.
     fn needs_description(&self) -> bool {
         self.description.trim().is_empty()
@@ -1725,7 +1725,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
     let navigator = use_navigator();
     let editing = props.quote_id.clone();
     let is_edit = editing.is_some();
-    // MAPPS-423: Cancel returns to what the user was editing, not to the list.
+    // Cancel returns to what the user was editing, not to the list.
     let cancel_route = match &editing {
         Some(id) => Route::QuoteDetail { id: id.clone() },
         None => Route::QuoteList {},
@@ -1743,7 +1743,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
     let mut lines = use_signal(|| vec![DraftLine::new()]);
     let mut error = use_signal(String::new);
     let mut company_error = use_signal(String::new);
-    // MAPPS-1017: field-level error signals so the submit guard can mark
+    // Field-level error signals so the submit guard can mark
     // each failing input inline instead of overwriting one shared banner.
     // `line_errors` is kept in lockstep with `lines` at every add/remove so
     // the index-to-slot mapping cannot drift.
@@ -1796,7 +1796,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
                 })
                 .collect();
             if !seeded.is_empty() {
-                // MAPPS-1017: resize `line_errors` to match the seeded
+                // Resize `line_errors` to match the seeded
                 // lines so the submit guard's per-line write by index
                 // stays within bounds on edit.
                 line_errors.set(vec![String::new(); seeded.len()]);
@@ -1829,7 +1829,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
         let draft_lines = lines.read().clone();
 
         let mut guard = FormGuard::new();
-        // MAPPS-1017: clear every error slot so a resubmit starts from a
+        // Clear every error slot so a resubmit starts from a
         // clean canvas, then collect each miss as both an inline per-field
         // error AND a label in the top-of-form banner. The old shape set
         // one shared `error` string per failing check, which meant two
@@ -1954,7 +1954,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
         });
     };
 
-    // PMS-1339: the trail this screen never had. `cancel_route` above already
+    // The trail this screen never had. `cancel_route` above already
     // knew where "up" is - the quote being edited, else the list - which is
     // exactly what the middle crumb needs, so the two cannot disagree about
     // where this screen came from.
@@ -2040,7 +2040,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
                 name: "title",
                 label: "Title",
                 value: title.read().clone(),
-                // MAPPS-1017: `required: true` is what paints the `*` on
+                // `required: true` is what paints the `*` on
                 // the label; `rules` continues to drive the per-field
                 // blur-time validator the Input component already owns.
                 required: true,
@@ -2083,7 +2083,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
                                 name: "description-{idx}",
                                 label: "Description",
                                 value: line.description.clone(),
-                                // MAPPS-1017: a line is required to have a
+                                // A line is required to have a
                                 // description once any other field on that
                                 // line carries a value (the submit guard
                                 // enforces this, so the `*` matches). The
@@ -2172,7 +2172,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
                                     if current.len() > 1 {
                                         current.remove(idx);
                                         lines.set(current);
-                                        // MAPPS-1017: keep the per-line
+                                        // Keep the per-line
                                         // error vector sized to the
                                         // lines vector so the submit
                                         // guard can index straight in.
@@ -2198,7 +2198,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
                         let mut current = lines.read().clone();
                         current.push(DraftLine::new());
                         lines.set(current);
-                        // MAPPS-1017: match the new line with an empty
+                        // Match the new line with an empty
                         // error slot so an inline error later indexes
                         // against a slot that exists.
                         // SPEC-13.6.9: resize `line_errors` in lockstep
@@ -2300,7 +2300,7 @@ mod tests {
         assert_eq!(l.preview_total(), Decimal::ZERO);
     }
 
-    /// MAPPS-1018: a line with only `unit_price` filled must be flagged as
+    /// A line with only `unit_price` filled must be flagged as
     /// missing its description, the same as a line with only `quantity`
     /// filled. Before this fix, only the quantity-filled case was caught by
     /// the submit guard, so a price-only line fell through the guard and
@@ -2346,7 +2346,7 @@ mod tests {
         assert_eq!(l.preview_total(), Decimal::from(-25));
     }
 
-    /// MAPPS-1049: the quote PDF action goes through the shared
+    /// The quote PDF action goes through the shared
     /// `DownloadButton` (the same component the invoice detail page uses),
     /// not a hand-rolled fetch/preview/save flow, and its `preview` prop and
     /// label both read the same `previewable` flag so they cannot regress to
@@ -2380,7 +2380,7 @@ mod tests {
     }
 }
 
-/// MAPPS-779: what a customer reads on their own quote.
+/// What a customer reads on their own quote.
 #[cfg(test)]
 mod customer_quote_tests {
     use super::{customer_decision_prompt, customer_quote_status_line};
@@ -2438,9 +2438,9 @@ mod customer_quote_tests {
 mod quote_sent_line_tests {
     use super::sent_line;
 
-    /// MAPPS-1031 + MAPPS-1041: the quote page's Sent row covers the same four
+    /// The quote page's Sent row covers the same four
     /// cases as the invoice page's, because it delegates to the same function.
-    /// The date arrives pre-formatted (MAPPS-1041); the shared tests under
+    /// The date arrives pre-formatted; the shared tests under
     /// `crate::pages::billing::sent_line_tests` cover the formatter itself,
     /// including the late-UTC-evening timezone shift.
     #[test]

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# MAPPS-584 guard: the Markdown corrections must outrank the plugin they correct.
+# Guard: the Markdown corrections must outrank the plugin they correct.
 #
 # `@tailwindcss/typography` emits every `.prose` rule into `@layer utilities`.
-# The MAPPS-573 corrections were written into `@layer components`, and a cascade
+# Our corrections were first written into `@layer components`, and a cascade
 # layer beats specificity and source order both, so for every declaration the
 # two of them shared the plugin won and the correction did nothing. Inline code
 # kept the plugin's literal backticks and its 600 weight; fenced blocks kept the
 # plugin's background. The whole block shipped inert and no test noticed,
-# because the tests that shipped with MAPPS-573 test the Rust renderer and the
+# because the tests that shipped with them test the Rust renderer and the
 # stylesheet had none.
 #
 # What makes it hard to see by eye is that the declarations the two did NOT

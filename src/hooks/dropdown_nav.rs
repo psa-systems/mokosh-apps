@@ -1,4 +1,4 @@
-//! MAPPS-503: the one keyboard contract every typeahead dropdown follows.
+//! The one keyboard contract every typeahead dropdown follows.
 //!
 //! The app's five comboboxes (`CompanyPicker`, `ContactPicker`,
 //! `AssetPicker`, `SuggestInput`, `GlobalSearch`) used to open only from
@@ -13,7 +13,7 @@
 //! (or the first one) and moves to the next field, Escape closes without
 //! committing.
 //!
-//! MAPPS-653: a picker that has to end up holding a record (company, contact,
+//! A picker that has to end up holding a record (company, contact,
 //! asset, product) opts into [`DropdownNav::enter_takes_first_match`], so
 //! Enter takes the first row when nothing is highlighted rather than falling
 //! through to the form. A free-text field with optional suggestions
@@ -23,8 +23,8 @@
 //! [`SuggestInput`]: crate::components::SuggestInput
 //!
 //! Handlers go on the field's wrapper `div`, never on the shared [`Input`]:
-//! keydown bubbles up from the focused input, and MAPPS-347 already moved a
-//! handler off `Input` because handlers there interfered with inline-error
+//! keydown bubbles up from the focused input, and a handler was already moved
+//! off `Input` because handlers there interfered with inline-error
 //! rendering on the ticket-create form.
 //!
 //! [`Input`]: crate::components::Input
@@ -84,8 +84,7 @@ pub fn commit_index(active: Option<usize>, len: usize) -> Option<usize> {
 /// The navigable row set of a picker whose result rows are followed by an
 /// optional inline "+ Create" action. Owned here because the create action's
 /// index is what makes the no-match path work: with nothing matching the typed
-/// text, the create action is row 0 and Enter therefore starts a new record
-/// (MAPPS-653).
+/// text, the create action is row 0 and Enter therefore starts a new record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NavRows {
     /// Every navigable row, the create action included.
@@ -110,7 +109,7 @@ impl NavRows {
 /// commit differently. In a picker Tab commits the highlighted row and
 /// moves on to the next field; in a menu there is no field to move on to
 /// and every row is a real `<button>` whose Enter is the browser's own,
-/// so Tab and Enter must not commit through the hook (MAPPS-508).
+/// so Tab and Enter must not commit through the hook.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NavMode {
     /// Field of values, with Tab-commits-and-moves-on and Enter-commits.
@@ -138,12 +137,12 @@ pub fn decide(
         // SPEC-4.16.4: arrows open and move in both modes.
         Key::Named(NamedKey::ArrowDown) => NavAction::Open(step_index(active, len, true)),
         Key::Named(NamedKey::ArrowUp) => NavAction::Open(step_index(active, len, false)),
-        // MAPPS-653: in a record picker Enter takes the first row when nothing
+        // In a record picker Enter takes the first row when nothing
         // is highlighted, so a typed name is accepted without arrowing to it
         // first. Everywhere else it only ever takes a row the user actually
         // highlighted, and otherwise stays the form's key.
         //
-        // MAPPS-508: in a menu Enter stays the browser's key so a focused
+        // In a menu Enter stays the browser's key so a focused
         // menu button fires its own onclick; the hook owns highlight only.
         // SPEC-4.16.5: Enter commits only in an open combobox; menu Enter is the browser's.
         Key::Named(NamedKey::Enter) if open && mode == NavMode::Combobox => {
@@ -161,7 +160,7 @@ pub fn decide(
             }
         }
         // Shift+Tab backs out of the field, so committing on the way out
-        // would be a surprise. MAPPS-508: a menu has no field to move on
+        // would be a surprise. A menu has no field to move on
         // to, so Tab is always Ignore in menu mode - the browser walks the
         // rows on its own.
         // SPEC-4.16.6: Tab commits without prevent_default; SPEC-4.16.7: otherwise ignored.
@@ -175,7 +174,7 @@ pub fn decide(
             }
         }
         // Closed already is fine: Escape stays available for the call site's
-        // own teardown (GlobalSearch collapses its entry, MAPPS-347).
+        // own teardown (GlobalSearch collapses its entry).
         // SPEC-4.16.8: Escape always closes; every other key is ignored below.
         Key::Named(NamedKey::Escape) => NavAction::Close,
         _ => NavAction::Ignore,
@@ -217,7 +216,7 @@ pub fn use_dropdown_nav(id_base: &'static str) -> DropdownNav {
 }
 
 impl DropdownNav {
-    /// MAPPS-653: opt Enter into taking the first row when nothing is
+    /// Opt Enter into taking the first row when nothing is
     /// highlighted, for a picker whose field has to end up holding a record.
     /// Chain it onto [`use_dropdown_nav`]; it changes no state, so calling it
     /// on every render is free.
@@ -230,7 +229,7 @@ impl DropdownNav {
         self
     }
 
-    /// MAPPS-508: opt this instance into menu semantics (Tab and Enter fall
+    /// Opt this instance into menu semantics (Tab and Enter fall
     /// through to the browser, so Tab keeps walking the rows and Enter
     /// fires the focused button's own onclick). Chain it onto
     /// [`use_dropdown_nav`] for a floating panel of actions rather than a
@@ -252,7 +251,7 @@ impl DropdownNav {
     }
 
     /// The read to use inside `use_effect` / `use_memo`: a tracked read there
-    /// subscribes the effect to this dropdown's own state (MAPPS-964).
+    /// subscribes the effect to this dropdown's own state.
     // SPEC-4.17.7: untracked read for effects.
     pub fn is_open_untracked(&self) -> bool {
         *self.open.peek()
@@ -350,7 +349,7 @@ impl DropdownNav {
     /// current navigable row count and `commit` takes a row index. Returns
     /// what it did so a call site can add its own teardown on `Close`.
     ///
-    /// Menu callers (MAPPS-508) pass a no-op `commit` because [`NavMode::Menu`]
+    /// Menu callers pass a no-op `commit` because [`NavMode::Menu`]
     /// never returns `NavAction::Commit`; they can also call
     /// [`keydown_menu`](Self::keydown_menu) instead, which needs no closure.
     pub fn keydown<F: FnOnce(usize)>(
@@ -399,7 +398,7 @@ impl DropdownNav {
         action
     }
 
-    /// MAPPS-508: the menu-mode keydown handler. Same shape as
+    /// The menu-mode keydown handler. Same shape as
     /// [`keydown`](Self::keydown) but takes no `commit` closure, because
     /// [`NavMode::Menu`] never returns `NavAction::Commit` - Enter and Tab
     /// are the browser's keys, so the menu row's own onclick fires on
@@ -413,7 +412,7 @@ impl DropdownNav {
     fn scroll_row_into_view(&self, index: usize, align_top: bool) {
         #[cfg(feature = "app")]
         {
-            // MAPPS-504: through the platform boundary, not `web_sys`
+            // Through the platform boundary, not `web_sys`
             // directly. `feature = "app"` is the app-runtime gate and is
             // on for the desktop build too, so a direct browser call here
             // would not compile against the wasm-only bindings.
@@ -469,11 +468,11 @@ mod tests {
     }
 
     /// The two Enter contracts, so a call site's arguments read as the picker
-    /// they belong to. A record picker opts in (MAPPS-653); a free-text field
+    /// they belong to. A record picker opts in; a free-text field
     /// with suggestions does not.
     const RECORD: bool = true;
     const FREE_TEXT: bool = false;
-    /// The mode the pre-MAPPS-508 tests all ran under; kept as a name so
+    /// The mode the tests written before menu mode all ran under; kept as a name so
     /// the picker suite reads the same after threading the mode arg in.
     const PICKER: NavMode = NavMode::Combobox;
     const MENU: NavMode = NavMode::Menu;
@@ -552,7 +551,7 @@ mod tests {
         }
     }
 
-    /// MAPPS-653: the reported symptom. Typing a company name and pressing
+    /// The reported symptom. Typing a company name and pressing
     /// Enter left the field empty, because nothing was highlighted and Enter
     /// fell through to the form.
     #[test]
@@ -768,7 +767,7 @@ mod tests {
         );
     }
 
-    // ---- MAPPS-508: menu mode -------------------------------------------
+    // ---- menu mode ------------------------------------------------------
 
     /// Escape and arrows keep working in menu mode - they are the two
     /// keys the ticket asks the six panels to gain.
@@ -873,7 +872,7 @@ mod tests {
         );
     }
 
-    // ---- MAPPS-964: effects read the open state untracked ---------------
+    // ---- effects read the open state untracked --------------------------
 
     /// `src` with comments and string / char literals blanked (newlines kept),
     /// so the scan sees code only and its line numbers still line up.
@@ -986,7 +985,7 @@ mod tests {
             .collect()
     }
 
-    /// The guard's own proof: it catches the MAPPS-964 shape, and passes the
+    /// The guard's own proof: it catches the tracked-read shape, and passes the
     /// fixed one even beside a comment, an unbalanced `"("` and a later handler.
     #[test]
     fn the_effect_scan_catches_a_tracked_open_read_and_nothing_else() {
@@ -1013,7 +1012,7 @@ mod tests {
         assert!(tracked_open_reads(&effect_calls(COMPLIANT)).is_empty());
     }
 
-    /// MAPPS-964: `is_open()` inside an effect subscribes it to the dropdown's
+    /// `is_open()` inside an effect subscribes it to the dropdown's
     /// own open state, so the user menu's close-on-navigation effect re-ran
     /// on every open and shut the menu in the same frame.
     #[test]
@@ -1044,7 +1043,7 @@ mod tests {
         assert!(
             offenders.is_empty(),
             "a `use_effect` reads `.is_open()`, which subscribes it to the dropdown's own \
-             open state, so opening the dropdown re-runs the effect (MAPPS-964: the user \
+             open state, so opening the dropdown re-runs the effect (the user \
              menu closed the instant it opened). Read it with `is_open_untracked()` \
              instead: {offenders:?}"
         );
@@ -1079,7 +1078,7 @@ mod tests {
             .collect()
     }
 
-    /// The guard's own proof: it catches the MAPPS-968 shape, split across
+    /// The guard's own proof: it catches the self-retriggering effect shape, split across
     /// lines as rustfmt writes it, and passes the `peek()` form and a
     /// read-only repaint effect.
     #[test]
@@ -1122,7 +1121,7 @@ mod tests {
         assert!(tracked_branding_reads(&effect_calls(COMPLIANT)).is_empty());
     }
 
-    /// MAPPS-968: the shell's branding effect read `EFFECTIVE_BRANDING` tracked
+    /// The shell's branding effect read `EFFECTIVE_BRANDING` tracked
     /// and wrote it, so a tenant with no display name refetched `/tenants/current`
     /// about 15 times a second for as long as a staff tab stayed open.
     #[test]
@@ -1150,7 +1149,7 @@ mod tests {
         assert!(
             offenders.is_empty(),
             "a `use_effect` that writes `EFFECTIVE_BRANDING` also reads it tracked, so \
-             its own write re-runs it (MAPPS-968: an endless `/tenants/current` \
+             its own write re-runs it (an endless `/tenants/current` \
              refetch). Read it with `.peek()` instead: {offenders:?}"
         );
     }

@@ -1,4 +1,4 @@
-//! Formatting an audit entry for the change-history panes (MAPPS-596).
+//! Formatting an audit entry for the change-history panes.
 //!
 //! Four surfaces render an entity's change history: the project and task
 //! panes (`pages/projects.rs`), the asset pane (`pages/assets.rs`) and the
@@ -14,7 +14,7 @@
 
 /// The point past which a value is cut when it is shown WHOLE.
 ///
-/// MAPPS-601 moved the cut off `fmt_change_value` and onto this, because
+/// The cut sits here rather than in `fmt_change_value`, because
 /// truncating each side independently is exactly what made a description edit
 /// unreadable: two 160-character strings, identical except somewhere in the
 /// middle, both ending mid-word. A pair that can be diffed is now shortened by
@@ -44,7 +44,7 @@ pub fn action_label(action: &str) -> String {
 
 /// `"warranty_expiry"` to `"Warranty expiry"` for a single field name.
 ///
-/// PMS-370: a foreign-key column is recorded under its raw name, which ends
+/// A foreign-key column is recorded under its raw name, which ends
 /// in `_id` (`project_manager_id`, `asset_type_id`, `status_id`). Without
 /// trimming the suffix the pane reads "Project manager id". Stripping it
 /// keeps future FK fields readable with no per-column allow-list.
@@ -89,12 +89,12 @@ pub fn looks_like_uuid(s: &str) -> bool {
 /// Render an audit value for display: `"(empty)"` for null or blank, the
 /// trimmed text for strings, a coarse marker for a reference or an object.
 ///
-/// MAPPS-601: NOT truncated. The word diff needs both values whole, or it
+/// NOT truncated. The word diff needs both values whole, or it
 /// diffs two strings that were already cut at 160 characters and reports the
 /// cut as a change. [`shorten`] is what applies the cap, at the point a value
 /// is about to be shown whole.
 ///
-/// PMS-317's date branch used to exist only in the projects copy, so an asset
+/// The date branch used to exist only in the projects copy, so an asset
 /// warranty date or a ticket due date rendered as the raw `2026-03-01` the
 /// audit log stores while a project's rendered as `Mar 1, 2026`. Sharing the
 /// function shares the branch.
@@ -193,7 +193,7 @@ mod tests {
         assert_eq!(fields_label(&fields), "Description, Status");
     }
 
-    /// PMS-317's branch, which only the projects copy had. Assets and tickets
+    /// The date branch, which only the projects copy had. Assets and tickets
     /// inherit it by sharing the function.
     #[test]
     fn a_date_renders_the_way_the_rest_of_the_app_writes_one() {
@@ -216,7 +216,7 @@ mod tests {
         assert_eq!(fmt_change_value(&Some(json!({"a": 1}))), "(updated)");
     }
 
-    /// MAPPS-601: the formatter hands back the whole value. Truncating here is
+    /// The formatter hands back the whole value. Truncating here is
     /// what made a description edit unreadable, because the diff then compared
     /// two strings that had already been cut at the same offset and reported
     /// the cut as unchanged text.
@@ -243,7 +243,7 @@ mod tests {
         assert_eq!(headline("create", &[]), "Created");
     }
 
-    /// MAPPS-596: these five lived in three pages at once. `title_field`,
+    /// These five lived in three pages at once. `title_field`,
     /// `looks_like_uuid` and `fmt_change_value` were byte-identical between
     /// assets and tickets, and the projects copy differed only by the date
     /// branch above, so a fix to one silently left the other two behind. That

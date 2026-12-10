@@ -1,11 +1,10 @@
-//! Where a contact came from, on the contact list and detail (MAPPS-811,
-//! PSA-70 C, H, I, J, K).
+//! Where a contact came from, on the contact list and detail.
 //!
 //! * [`ProvenanceBadge`] marks an imported contact on the list row and in the
-//!   detail header, from `ContactResponse.imported_from` (PMS-1260), so an
+//!   detail header, from `ContactResponse.imported_from`, so an
 //!   imported contact is told apart from a hand-entered one at a glance.
 //! * [`ImportCard`] is the detail page's account of the import, from
-//!   `GET /contacts/contacts/{id}/sync` (PMS-1214): which account, when it
+//!   `GET /contacts/contacts/{id}/sync`: which account, when it
 //!   last synced, whether Google still has it, every locked field with who
 //!   locked it and a per-field release, Unlink, and - for an admin - removal
 //!   of the person's imported data.
@@ -13,10 +12,10 @@
 //!   edit has locked, so the lock is visible where the value is.
 //!
 //! A deletion in Google is a STATE here ("Deleted in Google"), never a
-//! removal: the contact is kept (PSA-70 I).
+//! removal: the contact is kept.
 //!
-//! MAPPS-916: a contact can also come from an uploaded vCard file (PMS-1290,
-//! provider `vcard`). A file is imported once rather than synced, so its card
+//! A contact can also come from an uploaded vCard file (provider
+//! `vcard`). A file is imported once rather than synced, so its card
 //! says which file, who uploaded it and when, instead of an account and a last
 //! sync, and every sentence that used to say "Google" names the source it is
 //! about.
@@ -31,7 +30,7 @@ use crate::components::{
 };
 use crate::Route;
 
-/// `ContactResponse.imported_from` (PMS-1260).
+/// `ContactResponse.imported_from`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct ImportedFrom {
     pub provider: String,
@@ -42,7 +41,7 @@ pub struct ImportedFrom {
     pub deleted_in_source: bool,
 }
 
-/// `GET /contacts/contacts/{id}/sync` (PMS-1214).
+/// `GET /contacts/contacts/{id}/sync`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct Provenance {
     #[serde(default)]
@@ -69,7 +68,7 @@ pub struct ProvenanceLink {
     pub suggested_company_id: Option<Uuid>,
     #[serde(default)]
     pub suggested_company_name: Option<String>,
-    /// PMS-1290: the upload a `vcard` link came from.
+    /// The upload a `vcard` link came from.
     #[serde(default)]
     pub import_file_name: Option<String>,
     #[serde(default)]
@@ -108,7 +107,7 @@ pub fn provider_name(provider: &str) -> &str {
     }
 }
 
-/// An uploaded file rather than a synced directory (PMS-1290): imported once,
+/// An uploaded file rather than a synced directory: imported once,
 /// never synced, never "deleted there".
 pub fn is_file(provider: &str) -> bool {
     provider == "vcard"
@@ -253,7 +252,7 @@ pub fn ImportCard(
     on_change: EventHandler<()>,
 ) -> Element {
     let is_admin = crate::pages::settings::use_is_admin();
-    // MAPPS-989: the server's `release_lock` route is `RequireManager`
+    // The server's `release_lock` route is `RequireManager`
     // (super_admin/admin/manager), not `RequireAdmin`, so the Release
     // button's gate must match that floor rather than `is_admin`, which
     // would wrongly exclude `manager`.
@@ -445,7 +444,7 @@ pub fn ImportCard(
                                 {
                                     let field = lock.field.clone();
                                     let label = field_label(&lock.field).to_string();
-                                    // MAPPS-1063: a lock with no `locked_by_name` is still an
+                                    // A lock with no `locked_by_name` is still an
                                     // audit event with an unknown actor; log the substitution
                                     // through the shared helper so it is findable.
                                     let (who, who_title) = match lock
@@ -594,7 +593,7 @@ pub fn release_message(field: &str, provider: &str) -> String {
     )
 }
 
-/// MAPPS-989: mirrors the server's `RequireManager` floor on
+/// Mirrors the server's `RequireManager` floor on
 /// `DELETE /contacts/contacts/{id}/sync/locks/{field}`
 /// (`mokosh-server/src/modules/contact_sync/routes.rs`), which allows
 /// `super_admin`/`admin`/`manager`.
@@ -603,7 +602,7 @@ fn release_lock_disabled(busy: bool, can_mutate: bool, can_manage: bool) -> bool
     busy || !can_mutate || !can_manage
 }
 
-/// What removal will do, stated before it happens (PSA-70 K).
+/// What removal will do, stated before it happens.
 // SPEC-7.9.3: states the link/review-queue deletion, no re-import, the
 // audit-event-not-details retention, and tickets/invoices being untouched.
 pub fn remove_message(origin: Option<&str>, provider: &str) -> String {
@@ -692,7 +691,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-916: a file import is an import, not a sync, and every sentence
+    /// A file import is an import, not a sync, and every sentence
     /// names the source it is about rather than Google.
     #[test]
     fn a_vcard_link_reads_as_a_file_import() {
@@ -734,7 +733,7 @@ mod tests {
         assert!(!p.is_locked("email"));
     }
 
-    /// MAPPS-989: pins the Release button's disabled state at the server's
+    /// Pins the Release button's disabled state at the server's
     /// `RequireManager` floor, across a technician session (no access) and a
     /// manager session (full access).
     #[test]
@@ -765,9 +764,6 @@ mod tests {
         let head = &src[..src.find("mod tests").expect("this module")];
         assert!(head.contains("if is_admin {"));
         assert!(head.contains("if reason().trim().is_empty() {"));
-        assert!(
-            !head.contains("json!("),
-            "request bodies are typed (MAPPS-685)"
-        );
+        assert!(!head.contains("json!("), "request bodies are typed");
     }
 }

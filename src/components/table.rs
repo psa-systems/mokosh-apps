@@ -11,7 +11,7 @@ pub struct TableProps {
     children: Element,
     #[props(default)]
     class: String,
-    /// MAPPS-263: opt-in zebra striping for dense list tables. Tints odd body
+    /// Opt-in zebra striping for dense list tables. Tints odd body
     /// rows with the subtle `surface-2` token so long lists are easier to
     /// scan. Row hover (see `TableRow`) still applies on top.
     #[props(default = false)]
@@ -86,7 +86,7 @@ pub struct TableRowProps {
     /// Stable selector for browser-automation tests (PMC-111).
     #[props(default)]
     data_testid: Option<String>,
-    /// MAPPS-249: extra classes on the `tr` (e.g. `group` so per-row hover
+    /// Extra classes on the `tr` (e.g. `group` so per-row hover
     /// affordances can reveal themselves via `group-hover`).
     #[props(default)]
     class: String,
@@ -94,10 +94,10 @@ pub struct TableRowProps {
 
 #[component]
 pub fn TableRow(props: TableRowProps) -> Element {
-    // MAPPS-389: hover feedback is scoped to interactive (clickable) rows only.
+    // Hover feedback is scoped to interactive (clickable) rows only.
     // A non-clickable row gets no hover background, so moving the cursor over a
     // non-interactive row or the whitespace in its cells no longer lights up.
-    // This reverses MAPPS-263's "hover every row" (which Vas reported as the
+    // This reverses the earlier "hover every row" (which Vas reported as the
     // page reacting to hover over dead space); clickable rows still get the
     // hover + pointer affordance, softened by `transition-colors`.
     // SPEC-5.64.3: hover affordance only on clickable rows.
@@ -129,11 +129,11 @@ pub struct TableHeaderProps {
     sort_direction: Option<SortDirection>,
     #[props(default)]
     onsort: EventHandler<()>,
-    /// MAPPS-415: label alignment; drives both text-align and the inner flex
+    /// Label alignment; drives both text-align and the inner flex
     /// justification so a centered/right column is not left-packed.
     #[props(default)]
     align: TableAlign,
-    /// MAPPS-415: tighter padding (px-4 py-3) for narrow fixed-width columns.
+    /// Tighter padding (px-4 py-3) for narrow fixed-width columns.
     #[props(default = false)]
     compact: bool,
     #[props(default)]
@@ -147,7 +147,7 @@ pub enum SortDirection {
     Descending,
 }
 
-/// MAPPS-415: horizontal alignment for a table header or cell.
+/// Horizontal alignment for a table header or cell.
 #[derive(Clone, Copy, PartialEq, Default)]
 pub enum TableAlign {
     #[default]
@@ -193,7 +193,7 @@ pub fn TableHeader(props: TableHeaderProps) -> Element {
     let class = format!("{} {} {}", base_class, sortable_class, props.class);
     let justify = props.align.justify_class();
 
-    // MAPPS-569: `aria_sort` on the `th` is how a screen reader learns which
+    // `aria_sort` on the `th` is how a screen reader learns which
     // column is sorted and which way. Before this the only signal was the arrow
     // `svg` below, which is invisible to assistive technology, so a sorted table
     // announced the same as an unsorted one. `"none"` on the other sortable
@@ -212,7 +212,7 @@ pub fn TableHeader(props: TableHeaderProps) -> Element {
             scope: "col",
             class: "{class}",
             aria_sort,
-            // MAPPS-569: the trigger is a real `button` and the `th` no longer
+            // The trigger is a real `button` and the `th` no longer
             // has an `onclick`. A `th` is not focusable and gets no implicit key
             // activation, so sorting was mouse-only on every list in the app -
             // tickets, companies, contacts, assets, invoices, contracts, time
@@ -260,7 +260,7 @@ pub fn TableHeader(props: TableHeaderProps) -> Element {
                                     }
                                 }
                             },
-                            // MAPPS-263: faint but always-visible up/down
+                            // Faint but always-visible up/down
                             // chevron so sortability is discoverable without
                             // hover (the old `opacity-0 group-hover` trick was
                             // invisible on touch and never fired anyway since
@@ -296,14 +296,14 @@ pub fn TableHeader(props: TableHeaderProps) -> Element {
 #[derive(Props, Clone, PartialEq)]
 pub struct TableCellProps {
     children: Element,
-    /// MAPPS-415: span multiple columns (e.g. a full-width empty/loading/error
+    /// Span multiple columns (e.g. a full-width empty/loading/error
     /// row in a grid). Omit for a normal single-column cell.
     #[props(default)]
     colspan: Option<usize>,
-    /// MAPPS-415: tighter padding (px-4 py-3) for narrow fixed-width columns.
+    /// Tighter padding (px-4 py-3) for narrow fixed-width columns.
     #[props(default = false)]
     compact: bool,
-    /// MAPPS-569: makes this cell's contents the row's keyboard-reachable
+    /// Makes this cell's contents the row's keyboard-reachable
     /// trigger, by wrapping them in a real `button` that calls the handler.
     ///
     /// A clickable `TableRow` puts its `onclick` on the `tr`, which is not
@@ -323,7 +323,7 @@ pub struct TableCellProps {
 
 #[component]
 pub fn TableCell(props: TableCellProps) -> Element {
-    // MAPPS-152: use `break-words` instead of `whitespace-nowrap` so a long
+    // Use `break-words` instead of `whitespace-nowrap` so a long
     // value (e.g. a 255-char company name, including an unbroken single token)
     // wraps and lets its column shrink, rather than forcing the whole table to
     // overflow horizontally and push other columns off-screen. Callers that
@@ -346,7 +346,7 @@ pub fn TableCell(props: TableCellProps) -> Element {
                 // `text-left` and `w-full` so the button is the cell rather than
                 // a centred island inside it, and the row still reads as a row.
                 // No visual change: the styling that made this look clickable
-                // already lives on the `tr` (MAPPS-389's hover + pointer).
+                // already lives on the `tr` (the hover + pointer classes).
                 button {
                     r#type: "button",
                     class: "w-full text-left",
@@ -404,7 +404,7 @@ pub struct TableEmptyProps {
     /// sub-resource tables, error rows, filtered-out states with no CTA).
     #[props(default = "No data available".to_string())]
     message: String,
-    /// PMS-354: when set, the row renders the shared `EmptyState` (title +
+    /// When set, the row renders the shared `EmptyState` (title +
     /// next-action body + optional CTA) inside the table's `colspan` cell so
     /// every list's empty state follows the same helpful pattern.
     #[props(default)]
@@ -440,7 +440,7 @@ pub fn TableEmpty(props: TableEmptyProps) -> Element {
     }
 }
 
-/// Full-width empty-state row props (MAPPS-388).
+/// Full-width empty-state row props.
 #[derive(Props, Clone, PartialEq)]
 pub struct TableEmptyRowProps {
     /// Number of columns to span so the message centers across the whole
@@ -454,7 +454,7 @@ pub struct TableEmptyRowProps {
 }
 
 /// A single horizontally-centered empty-state row, for use INSIDE an existing
-/// `TableBody { if empty { .. } }` branch (MAPPS-388). Unlike [`TableEmpty`] it
+/// `TableBody { if empty { .. } }` branch. Unlike [`TableEmpty`] it
 /// does not wrap its own `TableBody`, so it drops into the empty branch without
 /// nesting one body inside another. The cell spans every column (`colspan`) and
 /// centers its text, fixing the left-aligned "No … yet." states on the list and
@@ -742,7 +742,7 @@ mod tests {
 
     #[test]
     fn hover_is_scoped_to_clickable_rows() {
-        // MAPPS-389 regression: hover feedback belongs only on interactive
+        // Regression: hover feedback belongs only on interactive
         // (clickable) rows. A non-clickable row must carry no hover class so the
         // cursor over non-interactive rows / whitespace does not light up.
         let mut dom = VirtualDom::new(ClickableRow);
@@ -764,7 +764,7 @@ mod tests {
 
     #[test]
     fn empty_row_spans_all_columns_and_centers() {
-        // MAPPS-388 regression: the shared empty-state row (used by the time,
+        // Regression: the shared empty-state row (used by the time,
         // dashboard, timesheet-approval, and assets tables) must span every
         // column and center its text rather than sit left-aligned in the first
         // cell. Render to HTML and assert the colspan + centering survive.
@@ -785,7 +785,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-569 recurrence guard: every clickable row has a keyboard path.
+    /// Recurrence guard: every clickable row has a keyboard path.
     ///
     /// `TableRow { clickable: true }` puts its `onclick` on the `tr`, which is
     /// not focusable and gets no implicit key activation, so the row's action is
@@ -801,7 +801,7 @@ mod tests {
     /// of 27 rows uncovered.
     ///
     /// Deliberately not a check on `tabindex`: putting one on a `tr` is the
-    /// MAPPS-443 anti-pattern, and this guard exists so nobody reaches for it.
+    /// known anti-pattern, and this guard exists so nobody reaches for it.
     #[test]
     fn every_clickable_table_row_can_be_reached_from_the_keyboard() {
         fn rows(src: &str) -> Vec<(usize, String)> {
@@ -875,7 +875,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-569: a sortable column is operable and reports its state.
+    /// A sortable column is operable and reports its state.
     ///
     /// The `th` had the `onclick` and no `aria_sort`, so on every sortable list
     /// in the app - tickets, companies, contacts, assets, invoices, contracts,

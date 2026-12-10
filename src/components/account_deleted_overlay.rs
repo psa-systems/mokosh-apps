@@ -1,10 +1,10 @@
-//! MAPPS-348: full-screen terminal overlay shown when the mokosh SPA
+//! Full-screen terminal overlay shown when the mokosh SPA
 //! discovers that the current user's Bunyip account has been deleted.
 //!
 //! Trigger: the shared fetch layer (`hooks::fetch::note_account_deleted`)
 //! flips the `ACCOUNT_DELETED` `GlobalSignal` when any request comes back
 //! as `410 Gone` with `error.code == "ACCOUNT_DELETED"`. The server-side
-//! contract lives on the mokosh-server MAPPS-348 branch: every auth
+//! contract lives in mokosh-server: every auth
 //! extractor (`RequireAuth`, `TenantScope`, `RequireRole`, `RequireModule
 //! Enabled`) now returns `AccountDeleted` (410) instead of the generic
 //! `Unauthorized` (401) once `users.deleted_at` is stamped.
@@ -20,7 +20,7 @@
 //!   `sessionStorage` only; the in-memory bearer survives, so the revoke
 //!   below still has a credential to present.
 //! - A 5s countdown, then `modules::auth::sign_out::sign_out()`, the
-//!   shared sequence the `UserMenu` entries run (MAPPS-522): revoke the
+//!   shared sequence the `UserMenu` entries run: revoke the
 //!   mokosh session, revoke the OP refresh-token family, clear local
 //!   storage, then redirect off this origin, signed out.
 //! - A "Sign out now" button runs the same sequence immediately, for
@@ -60,7 +60,7 @@ pub fn AccountDeletedOverlay() -> Element {
             return rsx! {};
         }
         // SPEC-5.2.2
-        // MAPPS-377: mount the terminal body as a child so its countdown and
+        // Mount the terminal body as a child so its countdown and
         // token-clearing hooks run unconditionally within it. Hoisting them
         // above the `!is_deleted` return would instead fire the logout redirect
         // and clear the OIDC tokens on every healthy render.
@@ -73,7 +73,7 @@ pub fn AccountDeletedOverlay() -> Element {
 }
 
 /// The terminal "your account has been deleted" body, mounted only once the
-/// `ACCOUNT_DELETED` signal has flipped (MAPPS-377). Split out of
+/// `ACCOUNT_DELETED` signal has flipped. Split out of
 /// `AccountDeletedOverlay` so its countdown / redirect hooks run
 /// unconditionally within it rather than after the parent's early return.
 #[cfg(feature = "app")]

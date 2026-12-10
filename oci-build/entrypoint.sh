@@ -10,7 +10,7 @@
 # the SPA reads it before falling through to its compile-time defaults
 # and the built-in `msp.<tld>` host-prefix derivation.
 #
-# MAPPS-812: the served CSP allows `WebAssembly.instantiate` only, not
+# The served CSP allows `WebAssembly.instantiate` only, not
 # `eval()`, so the SPA's update probe (`fetch_live_build_sha` in
 # `src/hooks/update_check.rs`) cannot re-evaluate `_mokosh_config.js`
 # as script to read the live `build_sha`. `_mokosh_config.json` is the
@@ -22,7 +22,7 @@
 # still served but contain an empty object, and the SPA falls through
 # to its existing behaviour.
 #
-# MAPPS-963: the generated config and the patched index.html land in
+# The generated config and the patched index.html land in
 # a per-run directory under /tmp so the image works as any non-root
 # uid rather than hard-coding ownership of /usr/share/caddy. The
 # Caddyfile is matched to serve those three paths from here before
@@ -40,7 +40,7 @@ INDEX="${RUNTIME_DIR}/index.html"
 INCLUDE_TAG='<script src="/_mokosh_config.js"></script>'
 
 # SPEC-1.5.5: fail the container start, not just log, when the runtime dir cannot be prepared.
-# MAPPS-963: prepare the runtime directory and refresh the index copy
+# Prepare the runtime directory and refresh the index copy
 # every start. The directory lives under /tmp so any uid can write
 # it; a failure here is fatal because the Caddyfile's matched root
 # below is this path and a missing file means the shim is unreachable.
@@ -69,7 +69,7 @@ export XDG_CONFIG_HOME="${RUNTIME_DIR}/.config"
 export XDG_DATA_HOME="${RUNTIME_DIR}/.local/share"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" 2>/dev/null || true
 
-# MAPPS-831: MOKOSH_DOCS_URL was renamed to MOKOSH_DOCS_BASE_URL to match the
+# MOKOSH_DOCS_URL was renamed to MOKOSH_DOCS_BASE_URL to match the
 # desktop build's env var for the same field. Still honoured as a fallback,
 # but warn so operators migrate.
 if [ -z "${MOKOSH_DOCS_BASE_URL:-}" ] && [ -n "${MOKOSH_DOCS_URL:-}" ]; then
@@ -103,7 +103,7 @@ emit_field() {
 }
 
 # SPEC-1.3.7: the full set of container runtime configuration fields written to the SPA.
-# The one list of runtime-config fields (MAPPS-812): every field the SPA
+# The one list of runtime-config fields: every field the SPA
 # can read at runtime, as "name<TAB>value" lines. `render_config_fields`
 # below is the only consumer, and it drives both `_mokosh_config.js` and
 # `_mokosh_config.json`, so the two files can never drift apart in which
@@ -112,15 +112,15 @@ build_config_fields() {
     printf 'api_base\t%s\n' "${MOKOSH_API_BASE:-}"
     printf 'oidc_issuer\t%s\n' "${MOKOSH_OIDC_ISSUER:-}"
     printf 'oidc_client_id\t%s\n' "${MOKOSH_OIDC_CLIENT_ID:-}"
-    # MAPPS-831: runtime lever for the redirect URI, matching every other
+    # Runtime lever for the redirect URI, matching every other
     # OIDC field above. Without this, a path-prefixed or otherwise
     # non-default deployment had no way to override redirect_uri short of
     # rebuilding the image with MOKOSH_OIDC_REDIRECT_URI baked in at
     # compile time.
     printf 'oidc_redirect_uri\t%s\n' "${MOKOSH_OIDC_REDIRECT_URI:-}"
     printf 'hub_base_url\t%s\n' "${MOKOSH_HUB_BASE_URL:-}"
-    # MAPPS-649: the single host the portal is served from (e.g.
-    # `portal.psa.systems`). The SPA reads this to (a) decide whether
+    # The single host the portal is served from (e.g.
+    # `portal.example.org`). The SPA reads this to (a) decide whether
     # the current host is the portal host (`on_portal_host()` in
     # `src/hooks/fetch.rs`) and (b) derive the API base when the SPA
     # is running there (same fn's `api_base()`). Empty (default) turns
@@ -128,42 +128,42 @@ build_config_fields() {
     # derivation. Retires the per-MSP `MOKOSH_PORTAL_HOST_SUFFIX` env;
     # see docs/dev-docs/portal-single-host-cutover.md in mokosh-server.
     printf 'portal_host\t%s\n' "${MOKOSH_PORTAL_HOST:-}"
-    # MAPPS-453: documentation subdomain base URL (e.g. https://docs.a8n.systems).
+    # Documentation subdomain base URL (e.g. https://docs.example.com).
     # Unset hides the Documentation menu entry and every contextual help link,
-    # unless the SPA can derive it from a `msp.<tld>` host (MAPPS-999).
-    # MAPPS-831: renamed from MOKOSH_DOCS_URL to MOKOSH_DOCS_BASE_URL to match
+    # unless the SPA can derive it from a `msp.<tld>` host.
+    # Renamed from MOKOSH_DOCS_URL to MOKOSH_DOCS_BASE_URL to match
     # the desktop build's env var for the same field (see
     # src/modules/runtime_config.rs, which derives MOKOSH_<FIELD> from the
     # runtime-config field name). MOKOSH_DOCS_URL is read as a deprecated
     # fallback for operators who have not migrated yet.
     printf 'docs_base_url\t%s\n' "${MOKOSH_DOCS_BASE_URL:-${MOKOSH_DOCS_URL:-}}"
-    # PMS-1337: organizations (the tenant switcher and the create-team action
+    # Organizations (the tenant switcher and the create-team action
     # beside it) are hidden unless this says 1, true or yes. The feature is not
     # built out and its charging model is unresolved, so the default is off and
     # turning it on is a deployment decision rather than a rebuild. Hidden rather
     # than greyed out because it is unbuilt rather than refused; see
     # src/modules/feature_flags.rs.
     printf 'organizations_enabled\t%s\n' "${MOKOSH_ORGANIZATIONS_ENABLED:-}"
-    # BUNYIP-142: requested scope string for /oauth2/authorize. Default
+    # Requested scope string for /oauth2/authorize. Default
     # compile-time value is "openid email offline_access"; operators
     # opting in to bunyip's profile/phone claim emission set this to
     # e.g. "openid email offline_access profile" without rebuilding the
     # SPA image.
     printf 'oidc_scopes\t%s\n' "${MOKOSH_OIDC_SCOPES:-}"
-    # PMS-1337: `team_enabled` (MAPPS-329) is gone from here. PMS-791 phase 2
+    # `team_enabled` is gone from here. A later change
     # made Teams core and retired the flag in the SPA, but this line and its row
     # in docs/public/self-hosting.md stayed, so an operator could set
     # MOKOSH_TEAM_ENABLED, see it land in `_mokosh_config.js`, and get no
     # behaviour at all - a knob that looks supported and reads nothing, which is
     # exactly what makes somebody reintroduce it.
-    # MAPPS-509: operator branding. Unset means the SPA keeps its built-in
+    # Operator branding. Unset means the SPA keeps its built-in
     # name and artwork, so a deployment that sets none of these renders
     # exactly as before. The logo and hero URLs must resolve on the SPA
     # origin (mount the file into /usr/share/caddy) or on the API origin:
     # the Caddyfile CSP is `img-src 'self' data: {API origin}`. Everything
     # outside /assets/* and /wasm/* is served no-cache, so a remounted
     # file propagates on the next load. See docs/public/branding.md.
-    # MAPPS-880: the server's KB attachment size cap
+    # The server's KB attachment size cap
     # (`KB_ATTACHMENT_MAX_BYTES`, operator-tunable there too). Unset means
     # the SPA keeps its compile-time 5 MiB default, so a deployment that
     # sets neither renders exactly as before. Set this to the SAME value
@@ -180,7 +180,7 @@ build_config_fields() {
     # without users having to Ctrl+Shift+R. Emitted even when other
     # config fields are empty (operator-overridable fields stay opt-in,
     # but the version field is always-on).
-    # MAPPS-813, SPEC-4.47.6: truncated to 12 characters to match build.rs:29's
+    # SPEC-4.47.6: truncated to 12 characters to match build.rs:29's
     # `.take(12)`, which is what the desktop build bakes as its baseline.
     # `fetch_live_build_sha` compares this value against that baseline
     # directly, so the two sides must carry the same-length sha or the
@@ -201,7 +201,7 @@ $(build_config_fields)
 EOF
 }
 
-# MAPPS-369: reduce a URL to its origin (scheme://host[:port]), dropping any
+# Reduce a URL to its origin (scheme://host[:port]), dropping any
 # path/query. The Caddy CSP connect-src must be origin-scoped: a source that
 # keeps a path (e.g. ".../api/v1") is an exact-path match and blocks every API
 # sub-path (/api/v1/auth/login, ...). A relative or empty value yields empty -
@@ -220,7 +220,7 @@ origin_of() {
     esac
 }
 
-# MAPPS-477: resolve a branding image URL to the ABSOLUTE form og:image and
+# Resolve a branding image URL to the ABSOLUTE form og:image and
 # twitter:image require. A link-preview crawler fetches the image from its own
 # servers, with no page to resolve a relative path against, so it drops a
 # root-relative value - and root-relative is exactly what
@@ -253,7 +253,7 @@ absolute_image_url() {
     echo '};'
 } > "$CONFIG_JS" || fail_runtime_dir "cannot write ${CONFIG_JS#$RUNTIME_DIR/} to"
 
-# MAPPS-812: the JSON sibling of `_mokosh_config.js`, same field set
+# The JSON sibling of `_mokosh_config.js`, same field set
 # (`render_config_fields`), read by `fetch_live_build_sha` in
 # `src/hooks/update_check.rs` since the served CSP forbids the `eval()`
 # that reading the JS shim's `build_sha` at runtime would require.
@@ -271,15 +271,15 @@ if ! sed -i "s|</head>|    ${INCLUDE_TAG}\\n</head>|" "$INDEX"; then
     fail_runtime_dir "cannot patch index.html in"
 fi
 
-# MAPPS-477: link-preview (OpenGraph / Twitter) metadata. A link-preview
+# Link-preview (OpenGraph / Twitter) metadata. A link-preview
 # crawler does not run the WASM app, so these tags must live in the served
 # HTML. They are stamped from the branding env here, at container start, the
 # same way _mokosh_config.js is; the SPA never sets them.
 #
-# MAPPS-963: the runtime index.html is fresh every start (see cp above),
+# The runtime index.html is fresh every start (see cp above),
 # so the strip-stale-tags dance the previous in-place patch needed is
 # gone - there are no stale tags to find.
-OG_MARKER='<!-- MAPPS-477 link-preview metadata -->'
+OG_MARKER='<!-- link-preview metadata -->'
 og_title="$(escape_html "${MOKOSH_BRAND_NAME:-Mokosh Platform}")"
 og_desc="$(escape_html "${MOKOSH_BRAND_DESCRIPTION:-Mokosh Platform - Professional Services Automation for MSPs}")"
 og_image_raw="$(absolute_image_url "${MOKOSH_BRAND_LOGO_URL:-}")"
@@ -317,11 +317,11 @@ fi
 mv "$og_tmp" "$INDEX"
 rm -f "$og_blockfile"
 
-# MAPPS-369: derive origin-scoped CSP sources from the operator-facing base
+# Derive origin-scoped CSP sources from the operator-facing base
 # URLs and export them so the Caddyfile's connect-src (read by the `caddy run`
 # exec'd below) allows the API / OIDC origins without their paths.
 #
-# MAPPS-814: with no MOKOSH_API_BASE / MOKOSH_OIDC_ISSUER, the SPA still
+# With no MOKOSH_API_BASE / MOKOSH_OIDC_ISSUER, the SPA still
 # derives an origin at runtime from the browser's `msp.<tld>` host
 # (`src/hooks/fetch.rs::api_base()`, `src/modules/oidc/config.rs::resolve()`),
 # but entrypoint.sh runs once at container start and does not know that host

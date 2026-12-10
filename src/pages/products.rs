@@ -1,5 +1,5 @@
-//! The product catalog (MAPPS-640): the price list PMS-955 added to the
-//! server, given a settings page.
+//! The product catalog: the server's price list,
+//! given a settings page.
 //!
 //! `products` is a tenant-scoped price list, not an inventory and not a
 //! second home for labour pricing (that is `rate_cards`, by work type and by
@@ -18,12 +18,12 @@
 //!   so editing the catalog cannot re-price anything already sold. The form
 //!   says so beside the price field.
 //! - **A sold product cannot be deleted**, only retired (`is_active = false`).
-//!   `ProductResponse.in_use` (PMS-1002) says whether anything names the
+//!   `ProductResponse.in_use` says whether anything names the
 //!   product, so the list shows "In use" and the modal withholds Delete where
-//!   the server would refuse it (MAPPS-684). The flag is advisory and the FK
+//!   the server would refuse it. The flag is advisory and the FK
 //!   is the guard: a product sold between the list read and the click is
 //!   still refused with a 409, and the form shows that message in the
-//!   confirm dialog rather than closing on nothing (MAPPS-574).
+//!   confirm dialog rather than closing on nothing.
 
 use dioxus::prelude::*;
 use serde::Deserialize;
@@ -62,7 +62,7 @@ struct RemoteProduct {
     is_taxable: bool,
     #[serde(default)]
     is_active: bool,
-    /// Whether any invoice line or contract item names it (PMS-1002).
+    /// Whether any invoice line or contract item names it.
     /// Defaulted so an older server reads false and the page behaves as it
     /// did before the flag: Delete offered, and the 409 shown on refusal.
     #[serde(default)]
@@ -144,9 +144,9 @@ fn ProductsSettingsBody() -> Element {
     let current_page = (*page.read()).max(1);
     let search_text = search.read().clone();
     let status_text = status.read().clone();
-    // MAPPS-931: debounce the search dependency so a burst of keystrokes
+    // Debounce the search dependency so a burst of keystrokes
     // fires one refetch per pause in typing rather than one per keystroke,
-    // matching the sibling call sites MAPPS-855 debounced.
+    // matching the sibling debounced call sites.
     // SPEC-10.50.3
     let search_debounced = crate::hooks::use_debounced_signal(search, 300);
     let mut resource = use_resource(move || {
@@ -162,7 +162,7 @@ fn ProductsSettingsBody() -> Element {
         );
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the list auto-refetches
+            // Subscribe to reachability so the list auto-refetches
             // the instant the server comes back.
             let _reachable = crate::hooks::use_server_reachable();
             crate::hooks::fetch::api::get_authed::<Paginated<RemoteProduct>>(&path)
@@ -207,7 +207,7 @@ fn ProductsSettingsBody() -> Element {
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-357: block creates while the server is unreachable.
+                    // Block creates while the server is unreachable.
                     // SPEC-10.50.10
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
@@ -289,7 +289,7 @@ fn ProductsSettingsBody() -> Element {
                             actions: rsx! {
                                 Button {
                                     variant: ButtonVariant::Primary,
-                                    // MAPPS-357: same unreachable guard as the header button.
+                                    // Same unreachable guard as the header button.
                                     disabled: !can_mutate,
                                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                     onclick: move |_| editing.set(Some(ProductFormState::new())),
@@ -319,7 +319,7 @@ fn ProductsSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row opens a modal, so this cell is
+                                            // The row opens a modal, so this cell is
                                             // the keyboard path. SPEC-10.50.11
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -489,7 +489,7 @@ fn ProductFormModal(props: ProductFormModalProps) -> Element {
         error.set(String::new());
 
         // SPEC-10.51.2
-        // PMS-518: every field reported at once, first invalid focused. The
+        // Every field reported at once, first invalid focused. The
         // caps mirror `UpsertProductRequest`.
         let mut guard = FormGuard::new();
         let sku_v = sku.read().trim().to_string();
@@ -571,7 +571,7 @@ fn ProductFormModal(props: ProductFormModalProps) -> Element {
     // Delete runs from the shared modal's own confirm dialog. The server
     // refuses a sold product with a 409 that names retiring as the
     // alternative; that message lands in `error`, so the dialog does not
-    // close on nothing (MAPPS-574).
+    // close on nothing.
     let delete_id = initial.id.clone();
     let handle_delete = move |_| {
         let Some(id) = delete_id.clone() else { return };
@@ -730,7 +730,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-847: `page`, `search` and `status` must be read inside the list
+    /// `page`, `search` and `status` must be read inside the list
     /// resource's own closure so Dioxus's dependency tracker attaches the
     /// resource's own subscription to them. This reproduces that shape with
     /// the real `list_path` helper the resource calls, standing in for the
@@ -744,7 +744,7 @@ mod tests {
     /// `check-web`'s wasm32 target rather than failing there for a crate it
     /// cannot see.
     #[cfg(not(target_arch = "wasm32"))]
-    mod mapps847_reactive_dependency_tests {
+    mod reactive_dependency_tests {
         use super::super::list_path;
         use dioxus::dioxus_core::NoOpMutations;
         use dioxus::prelude::*;

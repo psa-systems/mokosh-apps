@@ -5,7 +5,7 @@
 
 :{$PORT} {
     # SPEC-1.1.4: serves the runtime shim, the static bundle, and the SPA fallback at the root origin.
-    # MAPPS-963: `_mokosh_config.js`, `_mokosh_config.json` and the
+    # `_mokosh_config.js`, `_mokosh_config.json` and the
     # link-preview-patched `index.html` are rendered by entrypoint.sh
     # into `$MOKOSH_RUNTIME_DIR` (default /tmp/mokosh-runtime) so the
     # image works as any non-root uid rather than owning
@@ -34,7 +34,7 @@
             file_server
         }
 
-        # MAPPS-1125: the SPA fallback, which has to resolve against the
+        # The SPA fallback, which has to resolve against the
         # RUNTIME directory and not the bundle. `root` is evaluated long
         # before `try_files` rewrites the path, so the previous
         # `try_files {path} /index.html` sitting under `root * /usr/share/caddy`
@@ -52,7 +52,7 @@
         }
     }
 
-    # MAPPS-814: parity fallback for the `msp.<tld>` host-prefix derivation
+    # Parity fallback for the `msp.<tld>` host-prefix derivation
     # `src/hooks/fetch.rs::api_base()` and `src/modules/oidc/config.rs::resolve()`
     # do client-side when no MOKOSH_API_BASE/MOKOSH_OIDC_ISSUER is configured.
     # entrypoint.sh cannot know that hostname at container start (one image
@@ -80,12 +80,12 @@
         # index.html via `try_files`, i.e. a path with no file on disk)
         # must always revalidate. Caching a route response `immutable` is
         # what let a stale/corrupted /auth/callback page survive both a
-        # redeploy and a server restart (PMS-687): a browser cache cannot
+        # redeploy and a server restart: a browser cache cannot
         # be cleared by restarting the server. Content-addressed build
         # assets opt back into long-lived caching below.
         ?Cache-Control "no-cache, no-store, must-revalidate"
 
-        # Security hardening headers (MAPPS-308). Sent on every response.
+        # Security hardening headers. Sent on every response.
         # These four are safe to hardcode because they do not depend on the
         # runtime-configured OIDC/API origins:
         #   - frame-ancestors 'none' + X-Frame-Options DENY: block framing,
@@ -93,7 +93,7 @@
         #   - X-Content-Type-Options nosniff: stop MIME-type sniffing.
         #   - Referrer-Policy: do not leak full URLs (which may carry the
         #     return_to path / state) to cross-origin destinations.
-        # MAPPS-338 / MAPPS-369: full content CSP from runtime env. connect-src
+        # Full content CSP from runtime env. connect-src
         # must allow the API and OIDC ORIGINS (scheme://host[:port]) so every
         # sub-path matches; a source that carries a path (e.g. ".../api/v1") is
         # a CSP exact-path match and would block every real API call. So
@@ -107,11 +107,11 @@
         # MOKOSH_OIDC_ISSUER are unset, entrypoint.sh exports the
         # `{mokosh_*_origin_fallback}` map placeholders defined above instead
         # of an empty string, so a zero-config `msp.<tld>` deploy still gets
-        # the SPA's own derived origin here (MAPPS-814) rather than only
+        # the SPA's own derived origin here rather than only
         # 'self'.
         #
-        # PMS-758: `img-src` carries the same origin. The tenant logo
-        # (MAPPS-429) is served BY the API, and the browser blocked it on
+        # `img-src` carries the same origin. The tenant logo
+        # is served BY the API, and the browser blocked it on
         # `img-src 'self' data:` even once its URL was right, because the SPA
         # and the API are different origins by construction on every deployed
         # environment. `'wasm-unsafe-eval'` is required because Dioxus boots through
@@ -137,14 +137,14 @@
         file {path}
     }
     header @immutable Cache-Control "public, max-age=31536000, immutable"
-    # `theme-init.js` and `scrollbar-autohide.js` (MAPPS-970) are the
+    # `theme-init.js` and `scrollbar-autohide.js` are the
     # stable-named (non-hashed) scripts under /assets - raw <script src>
     # tags in index.html, not `asset!()` - so they must keep revalidating.
     # Excepted back to no-cache after the immutable block (a later
     # matching header directive wins).
     @stable-asset path /assets/theme-init.js /assets/scrollbar-autohide.js
     header @stable-asset Cache-Control "no-cache, no-store, must-revalidate"
-    # MAPPS-852: root-path icons (favicon.svg, apple-touch-icon.png, the PWA
+    # root-path icons (favicon.svg, apple-touch-icon.png, the PWA
     # manifest's icon-*.png set) are not content-hashed, so they cannot join
     # @immutable above - a future icon change needs to propagate. But they
     # are also not the SPA shell, so they do not need the no-store default's

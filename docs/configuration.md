@@ -23,7 +23,7 @@ Across the SPA's two deployment shapes:
 
 <!-- BEGIN GENERATED: recently-added (just config-docs) -->
 
-Configuration changes in the last 5 releases, newest first, rendered by `just config-docs` from `config/variables.toml` (edit that, not this section). **Breaking: won't start** marks a change after which the container refuses to start until the operator acts; apply it before restarting. **Breaking: feature off** marks a change after which the image runs but the named feature stops working or changes until the operator acts; review it before restarting. Both name the operator action and the issue that introduced them. An unmarked entry needs no action unless you relied on the old behavior. Upgrading across more releases than this? Run `just config-since <running version>`.
+Configuration changes in the last 5 releases, newest first, rendered by `just config-docs` from `config/variables.toml` (edit that, not this section). **Breaking: won't start** marks a change after which the container refuses to start until the operator acts; apply it before restarting. **Breaking: feature off** marks a change after which the image runs but the named feature stops working or changes until the operator acts; review it before restarting. Both name the operator action. An unmarked entry needs no action unless you relied on the old behavior. Upgrading across more releases than this? Run `just config-since <running version>`.
 
 <a id="release-v0-17-0"></a>
 

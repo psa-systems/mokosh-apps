@@ -841,7 +841,7 @@ fn parse_item_max_rollover_hours(raw: &str, row: usize) -> Result<Option<Decimal
     }
 }
 
-/// Read the product picker's id back out of it (MAPPS-640).
+/// Read the product picker's id back out of it.
 ///
 /// Blank is "no product". A value that is not a UUID should be unreachable,
 /// since the only way to set this is to pick a row the server issued, and there
@@ -2290,7 +2290,7 @@ fn ContractItemFormModal(props: ContractItemFormModalProps) -> Element {
     // Rollover controls, both add and edit paths.
     let mut rollover_enabled = use_signal(|| initial.rollover_enabled);
     let max_rollover_hours = use_signal(|| initial.max_rollover_hours.clone());
-    // MAPPS-640: the picked product, if any.
+    // The picked product, if any.
     let mut product_id = use_signal(|| initial.product_id.clone());
     let mut product_name = use_signal(|| initial.product_name.clone());
     let mut saving = use_signal(|| false);
@@ -4156,7 +4156,7 @@ mod tests {
         assert_eq!(off_body.max_rollover_hours, None);
     }
 
-    /// MAPPS-703: blank stays "no product", a picked id parses, and anything
+    /// Blank stays "no product", a picked id parses, and anything
     /// else still reads as "no product" but has been logged on the way through.
     #[test]
     fn picked_product_keeps_blank_as_none() {

@@ -299,7 +299,7 @@ pub fn UserPicker(props: UserPickerProps) -> Element {
 
 /// No blank names, and no silent defaults on the server's required fields.
 #[cfg(test)]
-mod mapps_1247_tests {
+mod picker_user_decode_tests {
     use super::{PickerUser, UNNAMED_USER};
 
     fn user(full: &str, first: &str, last: &str, email: &str) -> PickerUser {

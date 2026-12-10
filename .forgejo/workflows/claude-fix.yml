@@ -94,7 +94,7 @@ jobs:
       # Step 2: Check out the PR branch using the bot's PAT
       # We use the PAT (not GITHUB_TOKEN) so that when we push later,
       # CI will actually re-run on the fix.
-      # MAPPS-628: the root justfile imports 'common/common.just', so without
+      # The root justfile imports 'common/common.just', so without
       # the submodule every `just` command the agent runs fails on the
       # unresolved import instead of on the CI failure it was sent to fix.
       # ---------------------------------------------------------------------
@@ -243,7 +243,7 @@ jobs:
         run: |
           set -e
           git config user.name "claude-bot"
-          git config user.email "claude-bot@a8n.run"
+          git config user.email "claude-bot@example.com"
 
           if git diff --quiet && git diff --cached --quiet; then
             echo "Claude made no changes."

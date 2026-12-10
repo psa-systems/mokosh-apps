@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# MAPPS-574 guard: a destructive delete never discards the server's answer.
+# Guard: a destructive delete never discards the server's answer.
 #
 # `delete_authed` returns `Result<(), String>` and that `String` is the server's
-# own refusal ("Cannot delete company with existing tickets", the PMS-170
+# own refusal ("Cannot delete company with existing tickets", the
 # related-records list, ...). Five call sites ran `.is_ok()` on it and threw it
 # away, so a refused delete stopped the spinner, closed the dialog, and said
 # nothing. On the reported company that reason was only ever visible in

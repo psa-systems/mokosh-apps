@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# MAPPS-967 guard: a `Card`'s heading comes from its `title` prop, never from an
+# Guard: a `Card`'s heading comes from its `title` prop, never from an
 # `h2`/`h3` written inside the body.
 #
-# MAPPS-966 wrote the rule down in `docs/form-conventions.md` ("Card headings use
-# `title` / `subtitle`, never an inner `p-6`") and converted the profile page.
+# The rule is written down in `docs/form-conventions.md` ("Card headings use
+# `title` / `subtitle`, never an inner `p-6`"); the profile page was converted first.
 # The rest of the app kept 22 cards that wrote their own heading, which is how two
 # heading styles coexisted: one with the CardHeader rule and inset, one without,
-# differing in size and weight per page. MAPPS-967 converted them, and this is
+# differing in size and weight per page. They were converted, and this is
 # what stops the next one appearing.
 #
 # The rule it enforces: no `h2` or `h3` in the heading slot of a `Card {` block,

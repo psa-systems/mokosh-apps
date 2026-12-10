@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# MAPPS-970 guard: the auto-hiding scrollbar contract, ported from bunyip's
-# scripts/check-scrollbars.nu (BUNYIP-848) so the two apps cannot drift.
+# Guard: the auto-hiding scrollbar contract, ported from bunyip's
+# scripts/check-scrollbars.nu so the two apps cannot drift.
 #
-# Before MAPPS-970 a global `* { scrollbar-width: thin; scrollbar-color: ... }`
-# made Chromium 121+ ignore every `::-webkit-scrollbar*` rule (YOTUN-208), so
+# Previously a global `* { scrollbar-width: thin; scrollbar-color: ... }`
+# made Chromium 121+ ignore every `::-webkit-scrollbar*` rule, so
 # the styled pill never rendered, and the sidebar used `scrollbar-hide`, which
 # left it with no bar to grab at all.
 #
@@ -16,7 +16,7 @@
 #   - required: a 14px `::-webkit-scrollbar` (the grab zone, both axes), a
 #     transparent track, a thumb color carrying `var(--sb-alpha)`, the
 #     `@property --sb-alpha` registration that fails visible, the Firefox block
-#     with `thin` and an alpha thumb; `scrollbar-gutter: stable` is forbidden (MAPPS-981).
+#     with `thin` and an alpha thumb; `scrollbar-gutter: stable` is forbidden.
 # And in the behavior script: exactly one `SCROLLBAR_IDLE_MS`, within 5000-7000.
 #
 # SPEC-2.1.1: invocable with no arguments, scanning the default targets.
@@ -96,7 +96,7 @@ END {
       # SPEC-2.5.23: scrollbar-width/color declared outside the Firefox
       # @supports block.
       if (!rff[r] && decl ~ ("^scrollbar-(width|color)" S ":"))
-        report(rline[r], "\047" decl "\047 outside the `@supports not selector(::-webkit-scrollbar)` block - Chromium then drops the webkit styling (YOTUN-208).")
+        report(rline[r], "\047" decl "\047 outside the `@supports not selector(::-webkit-scrollbar)` block - Chromium then drops the webkit styling.")
       # SPEC-2.5.23: --sb-alpha referenced inside the Firefox block.
       if (rff[r] && decl ~ /--sb-alpha/)
         report(rline[r], "\047" decl "\047 - Firefox does not repaint `scrollbar-color` when only `--sb-alpha` changes; the Firefox block must switch the color literally.")
@@ -109,7 +109,7 @@ END {
       }
       # SPEC-2.5.23: scrollbar-gutter:stable.
       if (decl ~ ("^scrollbar-gutter" S ":" S "stable"))
-        report(rline[r], "\047" decl "\047 reserves an empty strip on containers that never scroll (MAPPS-981).")
+        report(rline[r], "\047" decl "\047 reserves an empty strip on containers that never scroll.")
       if (sel ~ ("::-webkit-scrollbar" S "(,|$)")) {
         if (decl ~ ("^width" S ":" S "14px$")) bar_w = 1
         if (decl ~ ("^height" S ":" S "14px$")) bar_h = 1
@@ -119,7 +119,7 @@ END {
       if (rff[r] && decl ~ ("^scrollbar-width" S ":" S "thin$")) ff_thin = 1
       if (rff[r] && sel !~ /data-scrollbar-active/ && decl ~ ("^scrollbar-color" S ":" S CLEAR "[[:space:]]+" CLEAR "$")) ff_rest = 1
       if (rff[r] && sel ~ /data-scrollbar-active/ && decl ~ ("^scrollbar-color" S ":" S "[^[:space:]]+[[:space:]]+" CLEAR "$") && decl !~ ("^scrollbar-color" S ":" S CLEAR "[[:space:]]+" CLEAR "$")) ff_active = 1
-      # MAPPS-990 (mirrors BUNYIP-867): the shell is the single scroll container, so `html` and
+      # Mirrors bunyip: the shell is the single scroll container, so `html` and
       # `body` give up their own scrolling - `main` (AppShell) is where `overflow-y: auto` lives.
       if (sel == "html" || sel == "body") {
         if (decl ~ ("^height" S ":" S "100%" S "$")) { if (sel == "html") shell_html_h = 1; else shell_body_h = 1 }
@@ -168,7 +168,7 @@ js_problems() {
   else
     ms=$((10#${decls//_/}))
     if [ "$ms" -lt "$IDLE_MS_MIN" ] || [ "$ms" -gt "$IDLE_MS_MAX" ]; then
-      echo "$1: \`SCROLLBAR_IDLE_MS = $ms\` is outside the agreed $IDLE_MS_MIN-${IDLE_MS_MAX}ms hold (MAPPS-970)."
+      echo "$1: \`SCROLLBAR_IDLE_MS = $ms\` is outside the agreed $IDLE_MS_MIN-${IDLE_MS_MAX}ms hold."
     fi
   fi
 }
@@ -183,7 +183,7 @@ self_test() {
   local p_bar=$'::-webkit-scrollbar {\n  width: 14px;\n  height: 14px;\n  background-color: transparent;\n}\n'
   local p_track=$'::-webkit-scrollbar-track,\n::-webkit-scrollbar-corner {\n  background-color: transparent;\n}\n'
   local p_thumb=$'::-webkit-scrollbar-thumb {\n  border: 4px solid transparent;\n  background-clip: padding-box;\n  background-color: '"$alpha"$';\n}\n'
-  # MAPPS-990 (mirrors BUNYIP-867): Firefox never repaints `scrollbar-color` off a `--sb-alpha`
+  # Mirrors bunyip: Firefox never repaints `scrollbar-color` off a `--sb-alpha`
   # change, so the value switches literally between the rest and `[data-scrollbar-active]` rules.
   local p_firefox=$'@supports not selector(::-webkit-scrollbar) {\n  html,\n  pre {\n    scrollbar-width: thin;\n    scrollbar-color: transparent transparent;\n  }\n  html[data-scrollbar-active],\n  pre[data-scrollbar-active] {\n    scrollbar-color: var(--line-strong) transparent;\n  }\n}\n'
   local p_shell=$'html {\n  height: 100%;\n  overflow: hidden;\n}\nbody {\n  height: 100%;\n  overflow: hidden;\n}\n'
@@ -216,7 +216,7 @@ self_test() {
   case_css hidden-thumb 1 "a hidden \`::-webkit-scrollbar-thumb\`" "$compliant"$'::-webkit-scrollbar-thumb{display:none}\n'
   case_css hidden-utility 1 "the old \`.scrollbar-hide\` utility" "$compliant"$'.scrollbar-hide::-webkit-scrollbar {\n  display: none;\n}\n'
   case_css hidden-firefox 1 "\`scrollbar-width: none\` inside the Firefox block" "${compliant/scrollbar-width: thin/scrollbar-width: none}"
-  case_css global-color 1 "a re-added global \`* { scrollbar-color }\` (YOTUN-208)" "$compliant"$'* {\n  scrollbar-color: var(--line-strong) transparent;\n}\n'
+  case_css global-color 1 "a re-added global \`* { scrollbar-color }\`" "$compliant"$'* {\n  scrollbar-color: var(--line-strong) transparent;\n}\n'
   case_css global-width 1 "a \`scrollbar-width\` outside the Firefox block" "$compliant"$'* {\n  scrollbar-width: auto;\n}\n'
   case_css thin-outside 1 "\`scrollbar-width: thin\` outside the Firefox block" "$compliant"$'.pane {\n  scrollbar-width: thin;\n}\n'
   case_css layered-color 1 "a \`scrollbar-color\` nested in \`@layer base\`" "$compliant"$'@layer base {\n  * {\n    scrollbar-color: var(--line-strong) transparent;\n  }\n}\n'
@@ -238,7 +238,7 @@ self_test() {
   case_css firefox-alpha 1 "a Firefox thumb color still keyed off \`--sb-alpha\`, which Firefox never repaints" "$p_property$p_bar$p_track$p_thumb"$'@supports not selector(::-webkit-scrollbar) {\n  html,\n  pre {\n    scrollbar-width: thin;\n    scrollbar-color: '"$alpha"$' transparent;\n  }\n}\n'"$p_shell"
   case_css firefox-no-rest 1 "a Firefox block with no \`transparent transparent\` rest state" "$p_property$p_bar$p_track$p_thumb"$'@supports not selector(::-webkit-scrollbar) {\n  html[data-scrollbar-active],\n  pre[data-scrollbar-active] {\n    scrollbar-width: thin;\n    scrollbar-color: var(--line-strong) transparent;\n  }\n}\n'"$p_shell"
   case_css firefox-no-active 1 "a Firefox block with no \`[data-scrollbar-active]\` thumb color" "$p_property$p_bar$p_track$p_thumb"$'@supports not selector(::-webkit-scrollbar) {\n  html,\n  pre {\n    scrollbar-width: thin;\n    scrollbar-color: transparent transparent;\n  }\n}\n'"$p_shell"
-  case_css gutter-stable 1 "a re-added \`scrollbar-gutter: stable\` (MAPPS-981)" "$compliant"$'html {\n  scrollbar-gutter: stable;\n}\n'
+  case_css gutter-stable 1 "a re-added \`scrollbar-gutter: stable\`" "$compliant"$'html {\n  scrollbar-gutter: stable;\n}\n'
   case_css no-shell-html 1 "no \`html { height: 100%; overflow: hidden }\`" "$p_property$p_bar$p_track$p_thumb$p_firefox"$'body {\n  height: 100%;\n  overflow: hidden;\n}\n'
   case_css no-shell-body 1 "no \`body { height: 100%; overflow: hidden }\`" "$p_property$p_bar$p_track$p_thumb$p_firefox"$'html {\n  height: 100%;\n  overflow: hidden;\n}\n'
   case_css unstyled 1 "a stylesheet with the scrollbar styling stripped out" $'body {\n  color: red;\n}\n'
@@ -324,7 +324,7 @@ if [ -n "$problems" ]; then
   echo "scrollbars guard: FAIL"
   printf '%s\n' "$problems" | sed 's/^/  /'
   echo "  Scrollbars are a 5px thumb with no painted track in a 14px grab zone, hidden at rest only"
-  echo "  once $JS_FILE tags <html>, and shown for SCROLLBAR_IDLE_MS (5-7 s) after use (MAPPS-970)."
+  echo "  once $JS_FILE tags <html>, and shown for SCROLLBAR_IDLE_MS (5-7 s) after use."
   echo "  \`scrollbar-width\` / \`scrollbar-color\` belong in the Firefox @supports block alone."
   exit 1
 fi

@@ -1,4 +1,4 @@
-//! Reaching into the rendered document (MAPPS-504).
+//! Reaching into the rendered document.
 //!
 //! Both hosts render the same HTML, but only the browser build runs its
 //! Rust in the same address space as the DOM. On the desktop the UI
@@ -16,7 +16,7 @@
 //! event handler. The browser answers from the document it is already
 //! in; the desktop asks the webview and waits for the answer.
 //!
-//! The same channel carries events the other way (MAPPS-511): the
+//! The same channel carries events the other way: the
 //! injected script attaches a listener and `dioxus.send`s each
 //! occurrence, and a spawned task loops on `recv()` and calls the
 //! handler ([`watch_task_toggles`], [`watch_system_theme`]). That is how
@@ -30,10 +30,10 @@
 
 /// Set the window/tab title.
 ///
-/// Direct `web_sys` write on the web target (PMS-892): `dioxus::document`'s
+/// Direct `web_sys` write on the web target: `dioxus::document`'s
 /// `set_title` runs through its `eval`-based `Document::eval`, which needs
 /// `'unsafe-eval'` in the CSP. This SPA's CSP deliberately omits it
-/// (`oci-build/Caddyfile`, MAPPS-308), so that call was blocked and, because
+/// (`oci-build/Caddyfile`), so that call was blocked and, because
 /// the wasm-bindgen glue behind it is not marked `catch`, the blocked call
 /// panicked the whole wasm instance on every title change - i.e. on most
 /// in-app navigation. The desktop renderer still goes through
@@ -65,10 +65,10 @@ pub fn set_title(title: &str) {
 /// for a reason that has nothing to do with it.
 ///
 /// Both callers (`set_title` and `eval`) are host-only, so the wasm build
-/// carried it as dead code and warned on every `just check-web` (MAPPS-629).
+/// carried it as dead code and warned on every `just check-web`.
 ///
 /// `pub(crate)` for the sibling modules that open their own channel
-/// rather than going through [`eval`] (MAPPS-699).
+/// rather than going through [`eval`].
 #[cfg(not(target_arch = "wasm32"))]
 // SPEC-3.28.1
 pub(crate) fn in_runtime() -> bool {
@@ -127,7 +127,7 @@ pub fn set_root_css_vars(vars: &[(&str, &str)]) {
 pub fn window_hidden() -> bool {
     match web_sys::window().and_then(|w| w.document()) {
         Some(d) => d.visibility_state() == web_sys::VisibilityState::Hidden,
-        // MAPPS-1236: answering "visible" is the safe side (the heartbeat
+        // Answering "visible" is the safe side (the heartbeat
         // keeps polling), but the reason belongs in the console.
         None => {
             tracing::warn!(
@@ -138,7 +138,7 @@ pub fn window_hidden() -> bool {
     }
 }
 
-// --- coming back to the foreground (MAPPS-645) ---------------------------
+// --- coming back to the foreground ---------------------------
 //
 // `window_hidden()` above is a poll, and the auth loops only ever asked it
 // once every 30 seconds. A tab suspended past its token's expiry therefore
@@ -288,7 +288,7 @@ pub fn system_prefers_dark() -> bool {
         .and_then(|w| w.match_media("(prefers-color-scheme: dark)").ok().flatten())
     {
         Some(m) => m.matches(),
-        // MAPPS-1236: a "system" theme then renders light, which looks like
+        // A "system" theme then renders light, which looks like
         // the setting being ignored; say why in the console.
         None => {
             tracing::warn!(
@@ -313,7 +313,7 @@ pub fn focus_by_id(id: &str) {
         return;
     };
     if let Ok(html) = el.dyn_into::<web_sys::HtmlElement>() {
-        // MAPPS-503: a dropped focus failure left the expanded global-search
+        // A dropped focus failure left the expanded global-search
         // entry unusable with no record of why. That call site now routes
         // through here, so the logging lives here and covers every caller.
         if let Err(e) = html.focus() {
@@ -332,7 +332,7 @@ pub fn focus_by_id(id: &str) {
 pub struct FocusToken(Option<web_sys::HtmlElement>);
 
 /// The desktop twin holds the key to an element parked in the webview,
-/// not the element itself (MAPPS-511).
+/// not the element itself.
 #[derive(Clone)]
 #[cfg(not(target_arch = "wasm32"))]
 pub struct FocusToken(u64);
@@ -368,7 +368,7 @@ impl FocusToken {
 
 /// Record the currently-focused element, in the webview.
 ///
-/// MAPPS-511: reading `document.activeElement` back out would be
+/// Reading `document.activeElement` back out would be
 /// asynchronous, and by the time the answer arrived the dialog that
 /// triggered this would already hold focus - the wrong element, read
 /// too late. So nothing is read: the script parks the element under a
@@ -411,7 +411,7 @@ impl FocusToken {
 #[cfg(not(target_arch = "wasm32"))]
 const FOCUS_STASH: &str = "__mokoshFocusStash";
 
-/// MAPPS-579: the selection on a `<textarea>`, in UTF-16 code units, or the
+/// The selection on a `<textarea>`, in UTF-16 code units, or the
 /// end of `fallback_end` when the element cannot be reached.
 ///
 /// UTF-16 because that is what `selectionStart` counts. The caller converts;
@@ -459,7 +459,7 @@ pub fn scroll_top(id: &str) -> Option<i32> {
         .map(|el| el.scroll_top())
 }
 
-/// MAPPS-511: the read as the shared call sites take it. The browser is
+/// The read as the shared call sites take it. The browser is
 /// already in the document, so this is [`scroll_top`] with an `await` in
 /// front of it; the desktop twin asks the webview and waits.
 #[cfg(target_arch = "wasm32")]
@@ -483,7 +483,7 @@ pub fn set_scroll_top(id: &str, top: i32) {
 /// Bring the element with this id into its scroll container's view.
 /// `align_top` picks the top of the element over the bottom.
 ///
-/// MAPPS-503 uses this to follow a keyboard highlight past the edge of a
+/// The dropdowns use this to follow a keyboard highlight past the edge of a
 /// dropdown's `max-h-*` scroll box.
 #[cfg(target_arch = "wasm32")]
 // SPEC-3.27.11
@@ -573,8 +573,8 @@ pub fn window_hidden() -> bool {
 
 #[cfg(not(target_arch = "wasm32"))]
 thread_local! {
-    /// What the webview last reported for `prefers-color-scheme`
-    /// (MAPPS-511). `None` until [`watch_system_theme`] has said
+    /// What the webview last reported for `prefers-color-scheme`.
+    /// `None` until [`watch_system_theme`] has said
     /// anything, which is why the window's own theme answers at boot.
     static WEBVIEW_PREFERS_DARK: std::cell::Cell<Option<bool>> =
         const { std::cell::Cell::new(None) };
@@ -615,7 +615,7 @@ fn window_theme_is_dark() -> bool {
 }
 
 /// Follow the OS light/dark preference for as long as the caller's
-/// scope lives, calling `on_change` each time it flips (MAPPS-511).
+/// scope lives, calling `on_change` each time it flips.
 ///
 /// The webview's `prefers-color-scheme` is the source, not tao's
 /// `WindowEvent::ThemeChanged`: tao 0.34 only emits that event on macOS
@@ -666,8 +666,7 @@ pub fn watch_system_theme(mut on_change: impl FnMut() + 'static) {
 }
 
 /// Report every click on an element carrying `data-ti` inside the
-/// container with this id, as the index that attribute holds
-/// (MAPPS-511).
+/// container with this id, as the index that attribute holds.
 ///
 /// Markdown task-list checkboxes are raw HTML injected with
 /// `dangerous_inner_html`, so they cannot carry a Dioxus handler. The
@@ -718,7 +717,7 @@ pub fn focus_by_id(id: &str) {
     ));
 }
 
-/// MAPPS-511: ask the webview for the element's scroll offset and wait
+/// Ask the webview for the element's scroll offset and wait
 /// for the answer. `None` when there is no such element, and when the
 /// round trip fails - the caller (the sidebar scroll memory in
 /// `components::layout`) reads that as "nothing to record".
@@ -794,7 +793,7 @@ pub fn set_scroll_top(id: &str, top: i32) {
 /// test build and not a desktop window (see [`in_runtime`]).
 ///
 /// `pub(crate)` for the two sibling modules that inject their own
-/// listeners (MAPPS-699): `platform::clipboard` and
+/// listeners: `platform::clipboard` and
 /// `platform::scroll_sync` write the same kind of script and must not
 /// each re-derive the runtime guard.
 #[cfg(not(target_arch = "wasm32"))]
@@ -820,14 +819,14 @@ pub(crate) fn js_string(s: &str) -> String {
 #[cfg(not(target_arch = "wasm32"))]
 thread_local! {
     /// What the webview last reported for each watched `<textarea>`'s
-    /// selection, in UTF-16 code units (MAPPS-699). Only ids that
+    /// selection, in UTF-16 code units. Only ids that
     /// [`watch_textarea_selection`] was called for ever appear here.
     static TEXTAREA_SELECTION: std::cell::RefCell<std::collections::HashMap<String, (u32, u32)>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
 }
 
 /// Report the selection in the `<textarea>` with this id back over the eval
-/// channel, so [`textarea_selection`] has an answer for it (MAPPS-699).
+/// channel, so [`textarea_selection`] has an answer for it.
 ///
 /// Pushed rather than pulled, and that is the whole point. A read is
 /// asynchronous here (see the module header), and the caller that needs this -
@@ -881,7 +880,7 @@ pub fn watch_textarea_selection(id: &str) {
 }
 
 /// Desktop: whatever [`watch_textarea_selection`] last heard from the webview,
-/// in UTF-16 code units (MAPPS-699).
+/// in UTF-16 code units.
 ///
 /// An element nobody is watching still answers "the caret is at the end", so a
 /// transform appends rather than guessing at a selection it cannot see; reading
@@ -905,7 +904,7 @@ pub fn set_textarea_selection(id: &str, start: u32, end: u32) {
     ));
 }
 
-/// MAPPS-741: the headings a table of contents follows, inside the article
+/// The headings a table of contents follows, inside the article
 /// body. Only headings carry an id in rendered Markdown (`utils::markdown`),
 /// so `[id]` is the whole filter.
 // SPEC-3.29.1
@@ -919,7 +918,7 @@ pub const HEADING_SELECTOR: &str = "h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]";
 const HEADING_BAND: &str = "0px 0px -70% 0px";
 
 /// Report which heading inside the container with this id is current, as
-/// its DOM id, every time that changes (MAPPS-741).
+/// its DOM id, every time that changes.
 ///
 /// One `IntersectionObserver` over the headings, with [`HEADING_BAND`] as
 /// its root margin; the current heading is the first in document order
@@ -929,7 +928,7 @@ const HEADING_BAND: &str = "0px 0px -70% 0px";
 /// two observers reporting.
 ///
 /// The callback runs from a raw DOM listener, so it goes through an
-/// `EventHandler` for the MAPPS-586 reason: nothing else may touch the
+/// `EventHandler`, because it has no dioxus scope: nothing else may touch the
 /// runtime from there.
 #[cfg(target_arch = "wasm32")]
 // SPEC-3.29.3, SPEC-3.29.4, SPEC-3.28.6
@@ -1017,7 +1016,7 @@ pub fn watch_active_heading(container_id: &str, on_active: dioxus::prelude::Even
     });
 }
 
-/// MAPPS-741, desktop: the injected script builds the same observer and
+/// Desktop: the injected script builds the same observer and
 /// posts each change back over the `eval` channel, the `watch_task_toggles`
 /// shape. A previous observer on the same container is disconnected first,
 /// parked on `window.__mokoshHeadingSpy`; its listener task then never
@@ -1067,7 +1066,7 @@ pub fn watch_active_heading(container_id: &str, on_active: dioxus::prelude::Even
     });
 }
 
-/// MAPPS-511, and the caret MAPPS-699 added: the desktop half of the
+/// The desktop wiring, including the caret: the desktop half of the
 /// behaviours that used to be inert here, pinned in source.
 ///
 /// A source scan, deliberately: every one of them needs a webview to
@@ -1089,7 +1088,7 @@ mod desktop_wiring_tests {
         SRC[..end].split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// MAPPS-1236: this module's own doc paragraph sat above
+    /// This module's own doc paragraph sat above
     /// `HEADING_SELECTOR`, where rustdoc glued it onto the constant.
     #[test]
     fn the_wiring_paragraph_documents_this_module_not_the_heading_selector() {
@@ -1103,7 +1102,7 @@ mod desktop_wiring_tests {
         );
     }
 
-    /// MAPPS-1236: the two browser reads that used to fall back silently.
+    /// The two browser reads that used to fall back silently.
     #[test]
     fn browser_reads_say_why_they_fell_back() {
         let code = code_only();
@@ -1179,7 +1178,7 @@ mod desktop_wiring_tests {
         );
     }
 
-    /// MAPPS-741: the current heading reaches Rust on both hosts, through
+    /// The current heading reaches Rust on both hosts, through
     /// the same selector and the same band.
     #[test]
     fn the_current_heading_comes_back_on_both_hosts() {
@@ -1199,7 +1198,7 @@ mod desktop_wiring_tests {
         );
     }
 
-    /// MAPPS-699: the caret reaches Rust, so "Sync to cursor" lands on the
+    /// The caret reaches Rust, so "Sync to cursor" lands on the
     /// block the author is in rather than on the first one.
     ///
     /// The desktop read is a push: `textarea_selection` must answer from what

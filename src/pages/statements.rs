@@ -1,5 +1,5 @@
-//! Statements (MAPPS-639): a company's account over a period, the read model
-//! PMS-954 added to the server, given a page.
+//! Statements: a company's account over a period, the server's read
+//! model, given a page.
 //!
 //! A statement is computed from the invoices, payments, refunds and credit
 //! notes dated inside the period, with an opening balance carried in from
@@ -49,7 +49,7 @@ struct RemoteStatement {
     refunds: Vec<RemoteStatementRefund>,
     #[serde(default)]
     credit_notes: Vec<RemoteStatementCredit>,
-    /// PMS-1036 (MAPPS-727): the write-offs dated in the period, taken out
+    /// The write-offs dated in the period, taken out
     /// of the closing balance; absent from an older server.
     // SPEC-10.47.9
     #[serde(default)]
@@ -68,7 +68,7 @@ struct RemoteStatement {
     closing_balance: String,
 }
 
-/// PMS-1036 (MAPPS-727): one write-off line, dated by the write-off and
+/// One write-off line, dated by the write-off and
 /// carrying the balance that was let go.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct RemoteStatementWriteOff {
@@ -277,7 +277,7 @@ fn StatementBody() -> Element {
             {
                 Ok(row) if !row.name.trim().is_empty() => company_name.set(row.name),
                 Ok(_) => tracing::warn!("statement company {id} has no name"),
-                // MAPPS-1231: the picker then shows no name for the chosen
+                // The picker then shows no name for the chosen
                 // company; the log says why.
                 Err(e) => tracing::warn!("statement company name lookup failed for {id}: {e}"),
             }
@@ -308,7 +308,7 @@ fn StatementBody() -> Element {
                 return None;
             }
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-357: subscribe to reachability so the statement refetches
+            // Subscribe to reachability so the statement refetches
             // the instant the server comes back.
             let _reachable = crate::hooks::use_server_reachable();
             Some(
@@ -334,7 +334,7 @@ fn StatementBody() -> Element {
         _ => None,
     };
 
-    // Every hook above every early return (MAPPS-602): the title hook sits
+    // Every hook above every early return: the title hook sits
     // here, before the outage exit below, so no render is a hook short.
     // SPEC-10.45.9
     let header_title = match &statement {
@@ -377,8 +377,8 @@ fn StatementBody() -> Element {
                     to: Route::InvoiceList {},
                     Button { variant: ButtonVariant::Secondary, "Invoices" }
                 }
-                // MAPPS-641: rendered now from current branding, because a
-                // statement is computed and stored nowhere (PMS-954). The
+                // Rendered now from current branding, because a
+                // statement is computed and stored nowhere. The
                 // artefact a client received is whatever PDF somebody sent.
                 // SPEC-10.45.10
                 if statement.is_some() {
@@ -540,7 +540,7 @@ fn StatementDocument(statement: RemoteStatement) -> Element {
                         dt { class: "text-muted", "- Credited" }
                         dd { "{credited}" }
                     }
-                    // PMS-1036: a written-off amount leaves the balance the
+                    // A written-off amount leaves the balance the
                     // customer is asked to settle; it is the MSP's loss.
                     div { class: "flex justify-between",
                         dt { class: "text-muted", "- Written off" }
@@ -688,7 +688,7 @@ fn StatementDocument(statement: RemoteStatement) -> Element {
                 }
             }
 
-            // PMS-1036 (MAPPS-727): what was let go in the period, as its
+            // What was let go in the period, as its
             // own section the way the PDF prints it.
             // SPEC-10.47.8
             Card { title: "Write-offs", class: "overflow-x-auto",
@@ -811,15 +811,13 @@ mod tests {
     }
 }
 
-/// MAPPS-1231: a failed company name lookup was dropped with no log.
+/// A failed company name lookup was dropped with no log.
 #[cfg(test)]
-mod mapps1231_statement_tests {
+mod statement_tests {
     #[test]
     fn a_failed_company_name_lookup_is_logged() {
         let src = include_str!("statements.rs");
-        let head = &src[..src
-            .find("mod mapps1231_statement_tests")
-            .expect("this module")];
+        let head = &src[..src.find("mod statement_tests").expect("this module")];
         assert!(head.contains(
             r#"Err(e) => tracing::warn!("statement company name lookup failed for {id}: {e}"),"#
         ));

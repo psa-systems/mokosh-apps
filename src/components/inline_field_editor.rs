@@ -16,8 +16,8 @@ use dioxus::prelude::*;
 use crate::hooks::fetch::api::ApiError;
 
 /// Last-mile sanitiser for a server-returned error message that reaches
-/// the inline hint beside the input. The server-side validator landed in
-/// PMS-1488 should always 422 with a field envelope for bad IP / MAC
+/// the inline hint beside the input. The server-side validator
+/// should always 422 with a field envelope for bad IP / MAC
 /// shapes, but if a future path leaks a raw Postgres cast error through
 /// the top-level `message` (e.g. `Database operation failed`,
 /// `invalid input syntax for type inet`), the operator sees a generic
@@ -56,7 +56,7 @@ fn clean_draft(raw: &str) -> String {
 #[derive(Clone, PartialEq, Debug)]
 pub enum InlineFieldKind {
     /// Single-line text. Validation: trimmed, non-empty unless the editor is
-    /// `optional`. MAPPS-1244: the `required` flag this variant carried was
+    /// `optional`. The `required` flag this variant carried was
     /// never read, so required-ness had two sources that could disagree; the
     /// `optional` prop is now the only one.
     Text {
@@ -176,7 +176,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
         if saving() {
             return;
         }
-        // MAPPS-1244: raised HERE, synchronously, before the task is spawned.
+        // Raised HERE, synchronously, before the task is spawned.
         // It used to be set inside the task, so Enter and the blur that
         // follows it in the same tick both passed the guard above and sent
         // two PATCHes.
@@ -187,7 +187,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
             err.set(String::new());
             // SPEC-5.30.15: not enforced here, see the tracked defect (draft is trimmed but invisible characters are not stripped).
             // SPEC-5.30.8: empty is rejected locally unless the field is optional.
-            // MAPPS-1244: invisible characters never reach the PATCH body,
+            // Invisible characters never reach the PATCH body,
             // the rule every text-entry surface in `form.rs` applies.
             let trimmed = clean_draft(&raw);
             if trimmed.is_empty() && !optional {
@@ -415,7 +415,7 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
     }
 }
 
-/// MAPPS-1054: `commit` is a `use_callback` shared by every keystroke/blur
+/// `commit` is a `use_callback` shared by every keystroke/blur
 /// handler, so a fast double-Enter (or Enter then blur) can fire it twice
 /// before the first `spawn`ed PATCH resolves. The regression is a re-entrant
 /// `commit` invocation issuing a second `patch_authed_typed` call while one is
@@ -423,14 +423,14 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
 ///
 /// Scanned as source rather than driven through a rendered `VirtualDom`,
 /// mirroring `toggle_capability_and_poll_save_toggle_the_same_busy_signal_connect_does`
-/// in `settings_integrations.rs` (MAPPS-1019): `saving` is a component-local
+/// in `settings_integrations.rs`: `saving` is a component-local
 /// signal with no handle exposed outside a full Dioxus render, and the real
 /// commit path is a network PATCH this test suite has no server to answer, so
 /// the guard that prevents the second call is checked where it lives instead.
-/// MAPPS-1244: one in-flight save, cleaned drafts, one source of
+/// One in-flight save, cleaned drafts, one source of
 /// required-ness.
 #[cfg(test)]
-mod mapps_1244_tests {
+mod draft_cleaning_tests {
     use super::clean_draft;
 
     #[test]
@@ -446,7 +446,7 @@ mod mapps_1244_tests {
 
     fn code() -> String {
         let src = include_str!("inline_field_editor.rs");
-        src[..src.find("mod mapps_1244_tests").unwrap()]
+        src[..src.find("mod draft_cleaning_tests").unwrap()]
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")
@@ -475,7 +475,7 @@ mod mapps_1244_tests {
 }
 
 #[cfg(test)]
-mod mapps1054_commit_guard_tests {
+mod commit_guard_tests {
     /// `needle` must end with the opening `{` of the block to capture, so the
     /// brace this starts counting from is unambiguous even when `needle`
     /// itself contains earlier, unrelated braces (as the `InlineFieldKind`
@@ -529,7 +529,7 @@ mod mapps1054_commit_guard_tests {
         );
     }
 
-    /// MAPPS-1105: the registry hand-off to another field (`InlineFieldEditor`'s
+    /// The registry hand-off to another field (`InlineFieldEditor`'s
     /// `onclick` setting `open_field` to the clicked field) is unconditional, so a
     /// field whose PATCH is still in flight when another field is clicked loses
     /// `is_editing_now` and renders read-only. If that PATCH then errors, the error

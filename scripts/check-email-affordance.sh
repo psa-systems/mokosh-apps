@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-482 guard: every action that makes the server email someone is marked
+# Guard: every action that makes the server email someone is marked
 # as one, and offers the operator a preview before they commit to it.
 #
 # docs/email-actions.md: a trigger whose click mails a client or a colleague
@@ -20,7 +20,7 @@
 # fails loudly rather than sitting in the list guarding nothing.
 #
 # What counts as present is the RENDERED element (`MailIcon {`), not the bare
-# name: until MAPPS-539 a bare `grep MailIcon` was satisfied by the import line,
+# name: previously a bare `grep MailIcon` was satisfied by the import line,
 # so a file could import the icon, render none, and pass.
 #
 # The granularity is the FILE, not the call site, and it is worth knowing what
@@ -50,7 +50,7 @@ cd "$(dirname "$0")/.." || exit 2
 # a call and not a route or a redirect target that happens to share the prefix
 # (`/invitations/accept?token=...` in src/lib.rs is the SPA's own route).
 #
-# MAPPS-539: an entry does not have to be a URL. The invoice send is
+# An entry does not have to be a URL. The invoice send is
 # `PUT /invoices/{id}` with `{"status": "sent"}`, a path shared with Edit, Void
 # and the invoice delete in src/pages/contacts.rs, none of which send anything -
 # so keying on the URL shape would demand these affordances of a file that has
@@ -64,7 +64,7 @@ EMAIL_PATHS=(
   '"/invitations"|POST /invitations (emails a colleague an invitation)'
   '"/quotes/\{[A-Za-z_]+\}/send"|POST /quotes/{id}/send (emails the billing contact a sign-off link)'
   'invoice_send_path\(|PUT /invoices/{id} status=sent (emails the billing contact a pay-now link)'
-  # MAPPS-517: conditional server-side, like the invoice send. The mail goes
+  # Conditional server-side, like the invoice send. The mail goes
   # out only for a PUBLIC note with `send_email` on, and only when the ticket's
   # contact has an address. The composer says so, and the journal records what
   # actually happened. The pattern carries the opening quote so the portal's
@@ -101,7 +101,7 @@ if [ "${1:-}" = "--self-test" ]; then
       printf '    MailIcon { size: IconSize::Small, class: "mr-2".to_string() }\n'
       printf '    EmailPreview { event_type: "quote.sent".to_string(), context: ctx }\n'
     } > "$fixtures/src/pages/quotes.rs"
-    # MAPPS-539. Two files, because the point of keying on the helper rather
+    # Two files, because the point of keying on the helper rather
     # than on `PUT /invoices/{id}` is that the OTHER user of that URL is left
     # alone: contacts.rs calls it to delete an invoice and must not be asked
     # for an email affordance.
@@ -113,7 +113,7 @@ if [ "${1:-}" = "--self-test" ]; then
     {
       printf '    let delete_path = format!("/invoices/{id}");\n'
     } > "$fixtures/src/pages/contacts.rs"
-    # MAPPS-517: the ticket-note send, plus the portal reply that shares the
+    # The ticket-note send, plus the portal reply that shares the
     # tail of its URL and mails nobody.
     {
       printf '    let path = format!("/tickets/{id}/notes");\n'
@@ -151,14 +151,13 @@ if [ "${1:-}" = "--self-test" ]; then
   rm -f "$fixtures/src/pages/request_links.rs"
   check_rejects "a listed path nothing calls any more"
 
-  # MAPPS-539: the invoice send is keyed on a helper, so it is guarded like any
+  # The invoice send is keyed on a helper, so it is guarded like any
   # other entry.
   build_clean
   grep -v 'MailIcon' "$fixtures/src/pages/billing.rs" > "$fixtures/billing.tmp"
   mv "$fixtures/billing.tmp" "$fixtures/src/pages/billing.rs"
   check_rejects "an invoice send with no MailIcon"
 
-  # MAPPS-517
   build_clean
   grep -v 'EmailPreview' "$fixtures/src/pages/tickets.rs" > "$fixtures/tickets.tmp"
   mv "$fixtures/tickets.tmp" "$fixtures/src/pages/tickets.rs"
@@ -174,7 +173,7 @@ if [ "${1:-}" = "--self-test" ]; then
     # The clean tree includes a contacts.rs that calls `PUT /invoices/{id}` to
     # DELETE an invoice and carries neither affordance. Passing proves the
     # invoice entry keys on the send helper and not on the URL, which is the
-    # whole reason the helper exists (MAPPS-539). MAPPS-517 adds the same case
+    # whole reason the helper exists. The same case applies
     # for the portal reply, whose URL ends in the ticket-note path.
     echo "self-test: a compliant tree passes, and the invoice URL's and note URL's other callers are left alone"
   fi
@@ -207,7 +206,7 @@ for entry in "${EMAIL_PATHS[@]}"; do
   # SPEC-2.5.18 (check 2 of 2): a calling file must render both MailIcon and
   # EmailPreview.
   for file in $callers; do
-    # MAPPS-539: match the RENDERED element, not the string. `grep -q MailIcon`
+    # Match the RENDERED element, not the string. `grep -q MailIcon`
     # was satisfied by the `use crate::components::{... MailIcon ...}` import
     # line, so a file could import the icon, render none, and pass.
     if ! grep -qE 'MailIcon[[:space:]]*\{' "$file"; then

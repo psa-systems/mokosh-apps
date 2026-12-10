@@ -8,11 +8,11 @@
 #
 # Fields:
 # - [[variable]] carries `name`, `since`, `required`, `summary`, `reader`,
-#   optional `deprecated = { release, replacement, issue }`
+#   optional `deprecated = { release, replacement }`
 # - [[removed]] documents variables the image no longer reads
-#   (`since`, `removed`, `issue`, `action`, optional `breaking`)
+#   (`since`, `removed`, `action`, optional `breaking`)
 # - [[change]] is authored changelog wording attached to the entry the
-#   facts imply (`release`, `group`, `variables`, `issue`, `action`,
+#   facts imply (`release`, `group`, `variables`, `action`,
 #   optional `breaking`, `feature`)
 #
 # The config-docs script will eventually move to psa-systems/common; until
@@ -65,7 +65,7 @@ reader = "oci-build/entrypoint.sh"
 name = "MOKOSH_PORTAL_HOST"
 since = "v0.14.0"
 required = false
-summary = "The single host the client portal is served from (e.g. `portal.psa.systems`). Empty turns the portal-host derivation off; set it alongside a cross-origin API host."
+summary = "The single host the client portal is served from (e.g. `portal.example.org`). Empty turns the portal-host derivation off; set it alongside a cross-origin API host."
 reader = "oci-build/entrypoint.sh"
 
 [[variable]]
@@ -79,7 +79,7 @@ reader = "oci-build/entrypoint.sh"
 name = "MOKOSH_DOCS_BASE_URL"
 since = "v0.14.0"
 required = false
-summary = "Documentation subdomain base URL (e.g. https://docs.a8n.systems). Unset hides the Documentation menu and every contextual help link, unless the SPA can derive it from a `msp.<tld>` host."
+summary = "Documentation subdomain base URL (e.g. https://docs.example.com). Unset hides the Documentation menu and every contextual help link, unless the SPA can derive it from a `msp.<tld>` host."
 reader = "oci-build/entrypoint.sh"
 
 [[variable]]
@@ -88,7 +88,7 @@ since = "v0.1.0"
 required = false
 summary = "Deprecated predecessor of MOKOSH_DOCS_BASE_URL. Still honoured as a fallback with a warning in the entrypoint log."
 reader = "oci-build/entrypoint.sh"
-deprecated = { release = "v0.14.0", replacement = "MOKOSH_DOCS_BASE_URL", issue = "MAPPS-831" }
+deprecated = { release = "v0.14.0", replacement = "MOKOSH_DOCS_BASE_URL" }
 
 [[variable]]
 name = "MOKOSH_ORGANIZATIONS_ENABLED"
@@ -139,14 +139,12 @@ reader = "oci-build/entrypoint.sh"
 name = "MOKOSH_PORTAL_HOST_SUFFIX"
 since = "v0.1.0"
 removed = "v0.14.0"
-issue = "MAPPS-649"
 action = "No action needed: the image ignores it. Delete it from the compose variables; replace with `MOKOSH_PORTAL_HOST` if the portal is served from a single host."
 
 [[removed]]
 name = "MOKOSH_TEAM_ENABLED"
 since = "v0.12.0"
 removed = "v0.14.0"
-issue = "PMS-1337"
 action = "No action needed: the image ignores it. Delete it from the compose variables; Teams is core and does not need a flag."
 
 [[variable]]
@@ -158,12 +156,11 @@ reader = "oci-build/entrypoint.sh"
 
 # Authored changelog wording, attached to the entry the facts imply.
 # `breaking = \"feature-off\"` or `\"wont-start\"` with a named `feature`
-# marks a change an operator must act on; both need `issue` and `action`.
+# marks a change an operator must act on; both need `action`.
 
 [[change]]
 release = "v0.16.0"
 group = "Changed"
 variables = ["MOKOSH_DOCS_BASE_URL"]
-issue = "MAPPS-999"
 action = "Unset on a `msp.<tld>` host now builds `https://docs.<tld>` instead of hiding the Documentation menu. If you want the menu hidden, set this to the empty string explicitly; if you want to override the derivation, set it to your docs URL as before."
 

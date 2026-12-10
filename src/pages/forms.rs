@@ -1,4 +1,4 @@
-//! PMS-731: `/admin/forms`, the request-form builder.
+//! `/admin/forms`, the request-form builder.
 //!
 //! An admin defines the forms clients fill in: the ordered field set, each
 //! field's type and validation, the cross-field rules, and the KB article that
@@ -29,7 +29,7 @@ use crate::modules::forms::{
     UpsertFormField,
 };
 use crate::modules::kb::KbArticle;
-// PMS-744: the preview renders through the client page's own component and
+// The preview renders through the client page's own component and
 // DTOs, so what an operator signs off on is what a client is served.
 use crate::pages::request_form::{PublicField, PublicForm, PublicRule, RequestFormBody};
 use crate::Route;
@@ -40,7 +40,7 @@ use crate::Route;
 /// stable across renders (rules of hooks), matching `audit_log.rs`. Every
 /// fetch lives in [`FormsBuilderContent`], which a non-admin never mounts.
 ///
-/// MAPPS-526: the page shipped without this gate (PMS-731) while the server
+/// The page shipped without this gate while the server
 /// has always required admin to author a definition, so a technician got a
 /// working editor whose every save 403s, including the draft autosave that
 /// exists so half-built work survives.
@@ -95,7 +95,7 @@ fn FormsBuilderContent() -> Element {
             .ok()
     });
 
-    // PMS-759: the caller's own drafts, so a half-built form is findable
+    // The caller's own drafts, so a half-built form is findable
     // rather than only ever stumbled on by reopening the right row. Loaded
     // here rather than inside the editor because both surfaces need it and the
     // restore decision has to be made once, at open time.
@@ -112,15 +112,15 @@ fn FormsBuilderContent() -> Element {
     });
 
     let mut editing = use_signal(|| None::<EditorState>);
-    // MAPPS-424: (definition id, name) of the form being sent, if any.
+    // (definition id, name) of the form being sent, if any.
     let mut sending = use_signal(|| None::<(String, String)>);
-    // PMS-764: bumped when a send completes, so the Recently sent panel picks
+    // Bumped when a send completes, so the Recently sent panel picks
     // up the link that was just issued. A counter rather than a handle on the
     // panel's resource, so the panel keeps owning its own fetch.
     let mut sent_reload = use_signal(|| 0u32);
-    // PMS-744: the client's view of a saved definition, opened from its row.
+    // The client's view of a saved definition, opened from its row.
     let mut previewing = use_signal(|| None::<PublicForm>);
-    // MAPPS-436: (draft id, label) of the draft the Discard dialog is asking
+    // (draft id, label) of the draft the Discard dialog is asking
     // about. Set by the row button; the DELETE fires from `onconfirm`.
     let mut pending_draft_discard = use_signal(|| None::<(String, String)>);
 
@@ -140,8 +140,8 @@ fn FormsBuilderContent() -> Element {
 
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
-    // PMS-748: the client's page names the MSP, so the preview of it has to
-    // name the same MSP. PMS-752: and it has to be the same VALUE the email
+    // The client's page names the MSP, so the preview of it has to
+    // name the same MSP. It also has to be the same VALUE the email
     // uses, which is mokosh's own `tenants.name`.
     let (tenant_name, tenant_logo) = use_org_identity();
     // SPEC-14.3.3: an unreachable server shows ContentUnavailable instead of the list/error banner.
@@ -155,7 +155,7 @@ fn FormsBuilderContent() -> Element {
 
     rsx! {
         PageHeader { title: "Request Forms".to_string(),
-            // MAPPS-424: the subtitle says what a definition is FOR, because
+            // The subtitle says what a definition is FOR, because
             // defining one is never the goal. Without it the page ends at Save
             // with no sign that a form reaches a client from somewhere else.
             subtitle: "Forms clients fill in to raise a request. Each one becomes a ticket carrying its knowledge base article. Define a form once here, then use Send to email a client a link to it.".to_string(),
@@ -170,7 +170,7 @@ fn FormsBuilderContent() -> Element {
             },
         }
 
-        // PMS-752: the name a client reads on every form and email this page
+        // The name a client reads on every form and email this page
         // sends. It was reachable only from Settings, three levels into a hub
         // nobody opens while building a form, so a tenant still called "My
         // workspace" emailed clients under that name indefinitely.
@@ -196,7 +196,7 @@ fn FormsBuilderContent() -> Element {
             ErrorBanner { class: "mb-3", "Could not load request forms. Refresh the page to retry." }
         }
 
-        // PMS-759: unfinished work, above the saved forms rather than beside
+        // Unfinished work, above the saved forms rather than beside
         // them. A draft is not a form: it cannot be sent, it is visible only to
         // the person who wrote it, and it is here to be finished or thrown
         // away. Hidden entirely when there are none, because an empty
@@ -259,7 +259,7 @@ fn FormsBuilderContent() -> Element {
                                         Button {
                                             variant: ButtonVariant::Link,
                                             disabled: !can_mutate,
-                                            // MAPPS-436: opens the dialog; the DELETE fires from
+                                            // Opens the dialog; the DELETE fires from
                                             // its `onconfirm` below.
                                             onclick: move |_| {
                                                 pending_draft_discard
@@ -276,7 +276,7 @@ fn FormsBuilderContent() -> Element {
             }
         }
 
-        // MAPPS-436: the DELETE fires from `onconfirm` only.
+        // The DELETE fires from `onconfirm` only.
         // SPEC-14.3.4: a destructive draft discard requires explicit confirmation.
         if let Some((discard_id, discard_label)) = pending_discard {
             crate::components::ConfirmDialog {
@@ -294,7 +294,7 @@ fn FormsBuilderContent() -> Element {
                             .await
                         {
                             Ok(()) => drafts.restart(),
-                            // MAPPS-436: a failed discard used to leave the row
+                            // A failed discard used to leave the row
                             // in place with no explanation.
                             // SPEC-14.3.5: a failed discard is reported by toast.
                             Err(err) => crate::hooks::push_toast(
@@ -344,7 +344,7 @@ fn FormsBuilderContent() -> Element {
                                 let sendable = is_sendable(&def);
                                 let send_id = def.id.to_string();
                                 let send_name = def.name.clone();
-                                // PMS-744: mapped once per row rather than in
+                                // Mapped once per row rather than in
                                 // the click handler, so the closure carries a
                                 // ready value instead of the whole definition.
                                 let for_preview = preview_from_definition(&def, &tenant_name, tenant_logo.as_deref());
@@ -372,7 +372,7 @@ fn FormsBuilderContent() -> Element {
                                                 onclick: move |_| editing.set(Some(EditorState::from_existing(&for_edit))),
                                                 "Edit"
                                             }
-                                            // PMS-744: also offered on the row,
+                                            // Also offered on the row,
                                             // not only inside the editor, so
                                             // "what does this one look like?"
                                             // does not require opening an edit
@@ -386,7 +386,7 @@ fn FormsBuilderContent() -> Element {
                                                 onclick: move |_| previewing.set(Some(for_preview.clone())),
                                                 "Preview"
                                             }
-                                            // MAPPS-424: the entry point into the
+                                            // The entry point into the
                                             // send flow from the side the user is
                                             // already on. Hidden, not disabled,
                                             // for a retired form: the server
@@ -411,7 +411,7 @@ fn FormsBuilderContent() -> Element {
             }
         }
 
-        // PMS-764: what became of the forms already sent. Until this, a sent
+        // What became of the forms already sent. Until this, a sent
         // link showed up in exactly one place, the company detail page, and
         // nothing here led there: you sent a form, got a toast, and this page
         // looked exactly as it had before.
@@ -452,7 +452,7 @@ fn FormsBuilderContent() -> Element {
                 onclose: move |_| { sending.set(None); },
                 onsent: move |_| {
                     sending.set(None);
-                    // PMS-764: the row appears in the panel below the moment it
+                    // The row appears in the panel below the moment it
                     // is created, which is when "where did that go?" is actually
                     // being asked.
                     sent_reload += 1;
@@ -474,7 +474,7 @@ fn FormsBuilderContent() -> Element {
 
 /// Whether a definition can be sent to a client right now.
 ///
-/// MAPPS-424: retired definitions are excluded because mokosh-server refuses
+/// Retired definitions are excluded because mokosh-server refuses
 /// submissions against one, so issuing a link for it would hand the client a
 /// page that rejects them. Mirrors the `?active_only=true` filter the send
 /// modal already applies to its own form picker.
@@ -502,7 +502,7 @@ struct FieldRow {
     /// then have to be stripped, and an option set is short by nature.
     options: String,
     date_not_in_past: bool,
-    /// PMS-747: whether the operator has taken the reference name over. Until
+    /// Whether the operator has taken the reference name over. Until
     /// they do it follows the label, the way the form's link name follows the
     /// form name. Set on an existing definition so a label typo fixed months
     /// later cannot silently rekey a live field.
@@ -546,7 +546,7 @@ struct EditorState {
     name: String,
     slug: String,
     description: String,
-    /// PMS-748: how a client reaches the MSP about this request.
+    /// How a client reaches the MSP about this request.
     contact_info: String,
     kb_article_id: String,
     is_active: bool,
@@ -652,7 +652,7 @@ fn slugify(name: &str) -> String {
 }
 
 // ============================================================================
-// PMS-754: DRAFTS
+// DRAFTS
 // ============================================================================
 
 /// Where a half-built definition is kept between visits.
@@ -664,7 +664,7 @@ fn slugify(name: &str) -> String {
 /// is not a row the server would accept, and making it one would mean a
 /// nullable-everything draft state and a decision about whose drafts other
 /// operators can see. That is a feature; this is a data-loss fix.
-/// PMS-759: how long typing has to stop before the draft is pushed to the
+/// How long typing has to stop before the draft is pushed to the
 /// server. Short enough that a tab closed mid-thought loses at most half a
 /// second of work on top of what the instant local write already holds, long
 /// enough that a sentence typed at speed is one request rather than forty.
@@ -796,7 +796,7 @@ impl DraftForm {
                     name: f.name,
                     label: f.label,
                     help_text: f.help_text,
-                    // MAPPS-535: the draft stores the wire value as a string;
+                    // The draft stores the wire value as a string;
                     // an unrecognised one falls back rather than dropping the
                     // row, since a draft is work in progress.
                     // SPEC-14.3.10: an unrecognised stored field_type falls back to Text.
@@ -822,7 +822,7 @@ impl DraftForm {
     }
 }
 
-/// PMS-759: the local draft plus when it was written, or `None`.
+/// The local draft plus when it was written, or `None`.
 ///
 /// The timestamp is what makes "the newer copy wins" decidable when the server
 /// also holds a draft for this form. A draft written by a build before this one
@@ -920,7 +920,7 @@ impl ServerDraft {
     }
 }
 
-/// PMS-759: the local envelope. The bare [`DraftForm`] is still what is stored
+/// The local envelope. The bare [`DraftForm`] is still what is stored
 /// inside it, so the shape that outlives a build is unchanged and only gains a
 /// timestamp around it.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -959,13 +959,13 @@ fn newest_draft(
 /// until it loads. Empty suppresses the attribution rather than previewing a
 /// form "sent to you by " nobody.
 ///
-/// PMS-752: read from mokosh, NOT from `active_org_name()`. When this was
+/// Read from mokosh, NOT from `active_org_name()`. When this was
 /// written the two were different values and the switcher's was the signed-in
 /// user's own email address, so the preview showed an operator "This form was
 /// sent to you by long@example.com" while the email said "Niceguy IT".
 /// `use_active_org_loader` records that history.
 ///
-/// MAPPS-541: that is no longer the difference. MAPPS-427 pointed the loader at
+/// That is no longer the difference. The loader now points at
 /// `/tenants/current` as well, so `active_org_name()` is now the same column the
 /// email is composed from, and a failed load leaves it unset instead of
 /// inventing a name. The fetch stays because this hook also needs
@@ -979,7 +979,7 @@ fn use_org_identity() -> (String, Option<String>) {
         branding: BrandingView,
     }
 
-    /// MAPPS-429: only the logo is read here; the rest of `TenantBranding` has
+    /// Only the logo is read here; the rest of `TenantBranding` has
     /// nothing to do with previewing a form.
     #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize)]
     struct BrandingView {
@@ -1001,10 +1001,10 @@ fn use_org_identity() -> (String, Option<String>) {
     }
 }
 
-/// PMS-747: derive a field's reference name from its label, so "Phone number"
+/// Derive a field's reference name from its label, so "Phone number"
 /// gives `phone_number` and the operator never has to invent a payload key.
 ///
-/// The form's own link name has followed the form name since PMS-731
+/// The form's own link name already follows the form name
 /// ([`slugify`]); fields were left typing theirs by hand. Same idea, different
 /// alphabet: a reference name is an identifier, so it separates with
 /// underscores rather than hyphens and must open with a letter.
@@ -1033,7 +1033,7 @@ fn field_name_from_label(label: &str) -> String {
     out
 }
 
-/// PMS-747: why the server would reject this reference name, if it would.
+/// Why the server would reject this reference name, if it would.
 ///
 /// Mirrors `validate_field_name` in mokosh-server (`src/modules/forms/models.rs`)
 /// rather than approximating it. Without this a hand-edited "Last Name" is only
@@ -1059,7 +1059,7 @@ fn field_name_problem(name: &str) -> Option<&'static str> {
 /// Blank is "no limit", which is what an untouched field has always meant.
 /// Anything else that is not an `i32` is reported on the row and logged: it
 /// used to become "no limit" too, so a typo silently published a field weaker
-/// than the limit the operator asked for (MAPPS-703).
+/// than the limit the operator asked for.
 // SPEC-14.3.13: blank is no limit; a non-integer is rejected with a message and logged, never silently dropped.
 fn parse_max_length(raw: &str) -> Result<Option<i32>, String> {
     let trimmed = raw.trim();
@@ -1075,13 +1075,13 @@ fn parse_max_length(raw: &str) -> Result<Option<i32>, String> {
     }
 }
 
-/// Read the procedure picker's article id back out of it (MAPPS-535).
+/// Read the procedure picker's article id back out of it.
 ///
 /// Blank is "no article". A value that is not a UUID should be unreachable,
 /// since every option comes from a server-issued id the picker listed, and
 /// there is no field a person could correct if it happened. It is logged
 /// rather than left silent because the substitution unlinks the form from its
-/// procedure and the log is the only witness (MAPPS-703).
+/// procedure and the log is the only witness.
 // SPEC-14.3.14: blank is no article; a non-UUID value falls back to no article and is logged.
 fn picked_article_id(raw: &str) -> Option<uuid::Uuid> {
     let trimmed = raw.trim();
@@ -1097,7 +1097,7 @@ fn picked_article_id(raw: &str) -> Option<uuid::Uuid> {
     }
 }
 
-/// PMS-747: what is wrong with one field row, in the slots that can show it.
+/// What is wrong with one field row, in the slots that can show it.
 ///
 /// Row problems used to exist only as a sentence in the form-level banner,
 /// which sits at the top of the one region the modal scrolls. Carrying them
@@ -1107,13 +1107,13 @@ struct FieldRowErrors {
     label: String,
     name: String,
     options: String,
-    /// MAPPS-703: lives behind the row's Advanced disclosure, so a row carrying
+    /// Lives behind the row's Advanced disclosure, so a row carrying
     /// one forces that disclosure open (see `advanced_open`).
     max_length: String,
 }
 
 impl FieldRowErrors {
-    /// Whether this row has anything wrong with it. PMS-760: a collapsed row
+    /// Whether this row has anything wrong with it. A collapsed row
     /// has no inputs on screen to carry a message, so the summary has to say
     /// that there is one.
     fn any(&self) -> bool {
@@ -1122,7 +1122,7 @@ impl FieldRowErrors {
 }
 
 // ============================================================================
-// PMS-760: SECTIONS
+// SECTIONS
 // ============================================================================
 
 /// Which part of the definition the editor is showing.
@@ -1163,7 +1163,7 @@ impl EditorSection {
 
 /// What the footer's Primary does from where the operator is standing.
 ///
-/// MAPPS-478: mid-build the Primary read as "continue" and submitted a
+/// A Primary on every section mid-build read as "continue" and submitted a
 /// half-built definition, so while creating it carries the operator forward
 /// and only the last section submits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1190,7 +1190,7 @@ fn primary_label(action: PrimaryAction, is_edit: bool) -> String {
 
 /// How many problems the last save attempt found, per section.
 ///
-/// PMS-747 put a count in the pinned footer because the footer is the only
+/// A count sits in the pinned footer because the footer is the only
 /// thing certain to be on screen when Create is pressed. With the sections
 /// split, a bare total would point at work the operator cannot see, so the
 /// count is kept per section: the tab bar shows where the problems are, and
@@ -1297,9 +1297,9 @@ fn expansion_after_move(expanded: &HashSet<usize>, from: usize, to: usize) -> Ha
 
 /// The set of expanded field rows after a new field is added.
 ///
-/// MAPPS-434: exactly the new row. Opening it is right, because it has nothing
+/// Exactly the new row. Opening it is right, because it has nothing
 /// to summarise yet and typing into it is the whole reason it was added, but
-/// leaving the previous one open behind it rebuilt the wall PMS-760 removed:
+/// leaving the previous one open behind it rebuilt a wall of open editors:
 /// five clicks of Add field left five editors on screen, each with its label,
 /// type, hint, required checkbox and Advanced disclosure.
 ///
@@ -1335,7 +1335,7 @@ fn field_summary_label(row: &FieldRow) -> String {
 #[component]
 fn FormEditorModal(
     state: EditorState,
-    /// PMS-759: the server's draft for this form, if it holds one. Passed in
+    /// The server's draft for this form, if it holds one. Passed in
     /// rather than fetched here: the page has already loaded the list for its
     /// own Drafts section, and a second request would race the restore
     /// decision, which has to be made once, at open time.
@@ -1347,7 +1347,7 @@ fn FormEditorModal(
     let save_id = state.id.clone();
     let draft_key = draft_key(state.id.as_deref());
 
-    // PMS-754: a draft left by an earlier visit, if it differs from what the
+    // A draft left by an earlier visit, if it differs from what the
     // server holds. Read once on mount; `use_hook` rather than a signal because
     // restoring is a decision made at open time, not a value that changes.
     let saved = use_hook({
@@ -1358,7 +1358,7 @@ fn FormEditorModal(
         let saved = saved.clone();
         let server_draft = server_draft.clone();
         move || {
-            // PMS-759: whichever tier is newer. On a second machine only the
+            // Whichever tier is newer. On a second machine only the
             // server has anything; on the machine that typed it, the local
             // copy is usually ahead because it is written on every change
             // rather than on a debounce.
@@ -1389,14 +1389,14 @@ fn FormEditorModal(
     let mut error = use_signal(String::new);
     let mut name_error = use_signal(String::new);
     let mut slug_error = use_signal(String::new);
-    // PMS-747: per-row problems, indexed alongside `fields`, plus the count the
+    // Per-row problems, indexed alongside `fields`, plus the count the
     // pinned footer reports. The footer is the only place guaranteed to be on
     // screen when Create is pressed.
     let mut field_errors = use_signal(Vec::<FieldRowErrors>::new);
-    // PMS-760: the same count, split by section so the tab bar can say where
+    // The same count, split by section so the tab bar can say where
     // the problems are rather than only how many there are.
     let mut problems = use_signal(ProblemCounts::default);
-    // PMS-760: which section is showing, and which field rows are open.
+    // Which section is showing, and which field rows are open.
     // Details first: it is where a new form starts, and where the two required
     // values live. A single-field form opens with that field expanded, because
     // collapsing the only row would show an operator nothing at all.
@@ -1408,14 +1408,14 @@ fn FormEditorModal(
             HashSet::new()
         }
     });
-    // PMS-760: the drag in progress. `drag_from` is the row that was picked up
+    // The drag in progress. `drag_from` is the row that was picked up
     // and `drag_over` the row it is currently above; both live here rather than
     // in the row, because a drag is a conversation between two of them.
     let drag_from = use_signal(|| None::<usize>);
     let drag_over = use_signal(|| None::<usize>);
-    // PMS-744: preview of the client's view, built from the live editor state.
+    // Preview of the client's view, built from the live editor state.
     let mut previewing = use_signal(|| false);
-    // PMS-754: asked before a close that would throw work away.
+    // Asked before a close that would throw work away.
     let mut confirming_discard = use_signal(|| false);
 
     // The editor as it stands, rebuilt from the signals. One value to compare
@@ -1435,10 +1435,10 @@ fn FormEditorModal(
     };
     let dirty = current != saved;
 
-    // PMS-754: autosave. Writing on every change rather than on an interval,
+    // Autosave. Writing on every change rather than on an interval,
     // because the failures this exists for (a closed tab, a route change, a
     // crash) do not wait for a timer.
-    // PMS-759: and the server half, debounced, so the draft survives this
+    // And the server half, debounced, so the draft survives this
     // machine as well as this tab. `server_draft_id` is what the discard path
     // deletes; it starts as whatever the page found and is replaced by each
     // successful write, because the first write on a new form is what creates
@@ -1449,7 +1449,7 @@ fn FormEditorModal(
     // share ONE constructed value per keystroke instead of deep-cloning
     // it three times. `None` while nothing has been written yet - the
     // supersede check inside the task treats an empty signal the same as
-    // a differing one, which is what the pre-MAPPS-873 default-`DraftForm`
+    // a differing one, which is what the earlier default-`DraftForm`
     // initial value did on the first render (both are "not us").
     let mut latest_snapshot = use_signal::<Option<Rc<DraftForm>>>(|| None);
     {
@@ -1462,8 +1462,8 @@ fn FormEditorModal(
         // just to compare them - and did so on EVERY render, which is
         // every keystroke, including the "back to saved" path where the
         // effect immediately bailed out anyway. `dirty` is already the
-        // faithful proxy for `snapshot != baseline` (see MAPPS-866 /
-        // MAPPS-873 analysis on ticket), so the two `from_state` calls
+        // faithful proxy for `snapshot != baseline`),
+        // so the two `from_state` calls
         // move inside the branch that actually uses their result.
         use_effect(move || {
             if !dirty {
@@ -1535,14 +1535,14 @@ fn FormEditorModal(
         });
     }
 
-    // MAPPS-292: the browser half. Covers closing the tab and reloading, which
+    // The browser half. Covers closing the tab and reloading, which
     // no in-app confirmation can reach. This page never opted in, which is why
     // a half-built definition died silently on a tab close.
     crate::hooks::use_unsaved_guard(use_memo(move || dirty).into());
     let draft_key_for_close = draft_key.clone();
     let draft_key_for_discard = draft_key.clone();
     let saved_for_discard = saved.clone();
-    // MAPPS-436: Discard draft throws away restored work and deletes the
+    // Discard draft throws away restored work and deletes the
     // server-side copy, so it opens the dialog and mutates only on confirm.
     let mut confirming_draft_discard = use_signal(|| false);
     let discard_restored_draft = move |_: ()| {
@@ -1561,7 +1561,7 @@ fn FormEditorModal(
         // SPEC-14.3.19: discarding a restored draft clears the local copy.
         crate::utils::prefs::clear(&draft_key_for_discard);
         draft_restored.set(false);
-        // PMS-759: and the server's copy, or the next open on any machine
+        // And the server's copy, or the next open on any machine
         // restores exactly what was just discarded.
         // SPEC-14.3.19: and the server-held copy, or the next open restores what was just discarded.
         if let Some(id) = server_draft_id() {
@@ -1581,12 +1581,12 @@ fn FormEditorModal(
             });
         }
     };
-    // PMS-748: see `FormsBuilderPage`; the preview must name the MSP the
+    // See `FormsBuilderPage`; the preview must name the MSP the
     // client's own page will name.
     let (tenant_name, tenant_logo) = use_org_identity();
 
     // Published articles for the procedure picker.
-    // MAPPS-528: every published article, paged. The picker is a plain
+    // Every published article, paged. The picker is a plain
     // `Select` per docs/form-conventions.md, and the old single
     // `per_page=200` ask was clamped to 100 by the server, so a tenant past
     // 100 articles could not pick the ones that fell off the page.
@@ -1617,7 +1617,7 @@ fn FormEditorModal(
         _ => Vec::new(),
     };
 
-    // PMS-756: a callback rather than a closure, because the close prompt
+    // A callback rather than a closure, because the close prompt
     // needs to run the SAME save the footer button runs. Two copies of this
     // logic is how the two paths would come to validate differently.
     let handle_save = use_callback(move |_: ()| {
@@ -1643,17 +1643,17 @@ fn FormEditorModal(
         }
 
         let rows = fields.read().clone();
-        // PMS-760: field problems and rule problems are collected apart, so
+        // Field problems and rule problems are collected apart, so
         // the tab bar can point at the section holding each. They are still
         // joined into one banner below, because the banner sits above the tabs
         // and is the only surface that can speak for a section you are not on.
         let mut row_problems: Vec<String> = Vec::new();
-        // PMS-747: every problem is written twice on purpose. Once into the row
+        // Every problem is written twice on purpose. Once into the row
         // it belongs to, so the input is marked where the operator is working,
         // and once into the banner, which is the only surface that can say
         // anything about a row scrolled out of view.
         let mut row_errors = vec![FieldRowErrors::default(); rows.len()];
-        // MAPPS-703: parsed here rather than while building the request, so a
+        // Parsed here rather than while building the request, so a
         // length limit that will not parse is reported on the row instead of
         // being sent as no limit at all.
         let mut row_max_lengths: Vec<Option<i32>> = vec![None; rows.len()];
@@ -1704,7 +1704,7 @@ fn FormEditorModal(
                 ));
             }
         }
-        // PMS-760: a collapsed row cannot show its own error, so every row
+        // A collapsed row cannot show its own error, so every row
         // that has one is opened. Added to what is already open rather than
         // replacing it: an operator who expanded a row to work on it should
         // find it still open after a failed save.
@@ -1753,7 +1753,7 @@ fn FormEditorModal(
             rules: rule_problems.len(),
         };
         problems.set(counts);
-        // PMS-760: and land on the section holding the first of them. Without
+        // And land on the section holding the first of them. Without
         // this the footer could report problems while the operator sits on a
         // tab where everything is fine.
         if let Some(target) = counts.first_section() {
@@ -1776,7 +1776,7 @@ fn FormEditorModal(
                 is_required: f.is_required,
                 min_length: None,
                 // Parsed in the validation pass above, which blocks the save
-                // on a value that will not read as a number (MAPPS-703).
+                // on a value that will not read as a number.
                 max_length: row_max_lengths[i],
                 options: f.field_type.needs_options().then(|| f.parsed_options()),
                 date_not_in_past: matches!(f.field_type, FieldType::Date) && f.date_not_in_past,
@@ -1825,7 +1825,7 @@ fn FormEditorModal(
                         .map(|_| ())
                     }
                     Some(id) => {
-                        // MAPPS-535: the shared PATCH DTO is optional per
+                        // The shared PATCH DTO is optional per
                         // field - absent leaves a value alone, and a present
                         // null clears it. The editor submits the whole form,
                         // so every field is `Some`; the inner `None`s are what
@@ -1851,16 +1851,16 @@ fn FormEditorModal(
                 };
                 match result {
                     Ok(()) => {
-                        // PMS-754: the work is on the server now, so the draft
+                        // The work is on the server now, so the draft
                         // has nothing left to protect and the next New Form
-                        // must start empty. PMS-759: only the LOCAL copy is
+                        // must start empty. Only the LOCAL copy is
                         // dropped here. The server retires its own on create
                         // and update, because a draft exists to survive the
                         // browser going away and so cannot depend on the
                         // browser to tidy up.
                         // SPEC-14.3.20: a successful save clears only the local draft; the server retires its own.
                         crate::utils::prefs::clear(&draft_key_for_save);
-                        // MAPPS-424: naming the next step here, because saving
+                        // Naming the next step here, because saving
                         // is the moment the user expects a link and does not
                         // get one. The form is defined; nothing has been sent.
                         crate::hooks::push_toast(
@@ -1884,7 +1884,7 @@ fn FormEditorModal(
         });
     });
 
-    // PMS-754: every way out of this modal lands here. `Modal` routes the X,
+    // Every way out of this modal lands here. `Modal` routes the X,
     // Esc and a backdrop click to one `onclose`, and the backdrop is the
     // largest click target on the screen, so it is the one that gets hit by
     // accident. An untouched form still closes immediately: a confirmation on
@@ -1900,13 +1900,13 @@ fn FormEditorModal(
 
     let can_mutate = crate::hooks::use_can_mutate();
     let footer = rsx! {
-        // PMS-747: the footer is pinned while the body scrolls, so this is the
+        // The footer is pinned while the body scrolls, so this is the
         // only place a failed Create is certain to be seen. Without it, pressing
         // Create at the bottom of a three-field form set an error banner several
         // hundred pixels above the viewport and looked like a dead button.
         if problems().total() > 0 {
             span {
-                // PMS-760: this named a danger colour token input.css never
+                // This named a danger colour token input.css never
                 // defined, so it emitted no CSS and read as ordinary text. The
                 // red/green/yellow state scale is what the theme guard allows.
                 class: "mr-auto self-center text-sm text-red-600 dark:text-red-400",
@@ -1918,7 +1918,7 @@ fn FormEditorModal(
                 }
             }
         }
-        // PMS-744: preview before committing. Sits with Cancel and Save
+        // Preview before committing. Sits with Cancel and Save
         // because that is the moment the question arises ("is this what they
         // will see?"), and it reads the CURRENT editor state, so it answers
         // for unsaved edits too.
@@ -1928,7 +1928,7 @@ fn FormEditorModal(
             "Preview"
         }
         Button { variant: ButtonVariant::Secondary, onclick: move |_| request_close.call(()), "Cancel" }
-        // MAPPS-478: while creating, the Primary moves to the next section.
+        // While creating, the Primary moves to the next section.
         // Moving between tabs is local, so it stays live while the server is
         // unreachable, and it does not validate: a Next that refused to move
         // would trap an operator who wants to fill Details last.
@@ -1968,7 +1968,7 @@ fn FormEditorModal(
         })
         .collect();
 
-    // PMS-760: the three parts of a definition, one at a time. PMS-763: handed
+    // The three parts of a definition, one at a time. They are handed
     // to the modal's pinned subheader rather than made sticky inside the body.
     // Sticky put it 16px down from the top of the scrollport, because a sticky
     // box is constrained by the scrollport inset by the scroll container's
@@ -2011,7 +2011,7 @@ fn FormEditorModal(
 
             div { class: "space-y-4",
 
-                // PMS-754: a restored draft says so. Silently repopulating a
+                // A restored draft says so. Silently repopulating a
                 // form is its own surprise, and on an existing definition the
                 // draft may be older than what the server now holds, so the
                 // operator is told and offered the saved version back.
@@ -2027,7 +2027,7 @@ fn FormEditorModal(
                         }
                     }
                 }
-                // MAPPS-436: the revert and the DELETE fire from `onconfirm` only.
+                // The revert and the DELETE fire from `onconfirm` only.
                 // SPEC-14.3.4: discarding a restored draft requires explicit confirmation.
                 crate::components::ConfirmDialog {
                     open: confirming_draft_discard(),
@@ -2051,7 +2051,7 @@ fn FormEditorModal(
                 // --- definition ------------------------------------------------
                 //
                 // The inactive sections are hidden rather than unmounted, so a
-                // half-typed field keeps its component-level state (PMS-516
+                // half-typed field keeps its component-level state (the form
                 // validates an input on blur, and remounting would reset that)
                 // and switching tabs costs no rebuild of the field list.
                 div {
@@ -2110,7 +2110,7 @@ fn FormEditorModal(
                         label: "Contact for questions",
                         value: contact_info(),
                         disabled: saving(),
-                        // PMS-748: optional because the MSP's NAME is shown to
+                        // Optional because the MSP's NAME is shown to
                         // the client either way. This is the channel, not the
                         // attribution.
                         help: "Optional. Shown to the client on the form and in the email that links to it, so they can ask before they answer. Free text, e.g. \"the service desk on 555-0100\".".to_string(),
@@ -2140,9 +2140,9 @@ fn FormEditorModal(
                 div {
                     class: if section() == EditorSection::Fields { "" } else { "hidden" },
                     role: "tabpanel",
-                    // PMS-750: a plain heading, not a header row. The control
+                    // A plain heading, not a header row. The control
                     // that adds a field lives under the last row; see below.
-                    // PMS-760: the heading itself is gone, because the tab is
+                    // The heading itself is gone, because the tab is
                     // the heading. What is left is the one thing the list does
                     // not show by itself. The reference-name sentence went with
                     // it: that control now lives behind Advanced, and carries
@@ -2167,11 +2167,11 @@ fn FormEditorModal(
                         }
                     }
 
-                    // PMS-747 put a control here because the section header is
+                    // A control sits here because the section header is
                     // inside the only region the modal scrolls, so from the
                     // third field on the header copy was off-screen and adding
                     // a fourth meant scrolling back up past everything just
-                    // typed. PMS-750: it is now the ONLY one. Two identical
+                    // typed. It is now the ONLY one. Two identical
                     // buttons asked the operator to choose between the same
                     // thing twice, and on a one-field form both were on screen
                     // at once.
@@ -2187,9 +2187,9 @@ fn FormEditorModal(
                         class: "w-full".to_string(),
                         disabled: saving(),
                         onclick: move |_| {
-                            // PMS-760: a new row opens, because it has nothing
+                            // A new row opens, because it has nothing
                             // to summarise yet and typing into it is the whole
-                            // reason it was added. MAPPS-434: and the row
+                            // reason it was added. The row
                             // before it closes, or building a form one field at
                             // a time ends with every editor open.
                             let at = fields.read().len();
@@ -2239,9 +2239,9 @@ fn FormEditorModal(
             }
         }
 
-        // PMS-754: the prompt for a close that would throw work away.
+        // The prompt for a close that would throw work away.
         //
-        // PMS-756: three actions, not two, so it is a plain `Modal` rather than
+        // Three actions, not two, so it is a plain `Modal` rather than
         // the shared `ConfirmDialog`, which is confirm-or-cancel by
         // construction. Written inline because this is the only three-way
         // prompt in the product; widening the shared component for one caller
@@ -2284,8 +2284,8 @@ fn FormEditorModal(
                             // validation as the footer button, and an abandoned
                             // half-built form is exactly the shape that fails
                             // it. Those errors land inline on the offending
-                            // rows and as a count in the pinned footer
-                            // (PMS-747), and this dialog is sitting on top of
+                            // rows and as a count in the pinned footer,
+                            // and this dialog is sitting on top of
                             // all of it.
                             confirming_discard.set(false);
                             handle_save.call(());
@@ -2321,7 +2321,7 @@ fn FormEditorModal(
     }
 }
 
-/// PMS-744: a SAVED definition as the client would receive it.
+/// A SAVED definition as the client would receive it.
 ///
 /// The sibling of [`preview_form`], for the list row, where there is no editor
 /// state to read. Both feed the same modal and the same client component, so
@@ -2345,7 +2345,7 @@ fn preview_from_definition(
 
     PublicForm {
         name: def.name.clone(),
-        // MAPPS-934: a preview is one form, not a multi-person link. It shows
+        // A preview is one form, not a multi-person link. It shows
         // the single-person shape, the one the definition pane can render
         // honestly; a multi-person link renders per recipient at issue time
         // from the same server response.
@@ -2356,7 +2356,7 @@ fn preview_from_definition(
             .clone()
             .map(|d| d.trim().to_string())
             .filter(|d| !d.is_empty()),
-        // PMS-748: the attribution the client is served. The operator IS the
+        // The attribution the client is served. The operator IS the
         // tenant here, so it comes from the active org rather than from a
         // fetch the client-facing page makes with a token this page has not
         // got.
@@ -2408,7 +2408,7 @@ fn preview_from_definition(
     }
 }
 
-/// PMS-744: the editor state as the client would receive it.
+/// The editor state as the client would receive it.
 ///
 /// Deliberately built from the SIGNALS, not from the saved definition, so the
 /// preview answers for what is on screen right now. That is the question being
@@ -2438,11 +2438,11 @@ fn preview_form(
         } else {
             name.to_string()
         },
-        // MAPPS-934: a preview is one form, not a multi-person link.
+        // A preview is one form, not a multi-person link.
         people: 1,
         person_number: 1,
         description: (!description.is_empty()).then(|| description.to_string()),
-        // PMS-748: previewed from the live editor state too, so an operator
+        // Previewed from the live editor state too, so an operator
         // adding a contact line sees it land before saving.
         tenant_name: tenant_name.to_string(),
         logo_url: logo_url.map(str::to_string),
@@ -2479,7 +2479,7 @@ fn preview_form(
                 field_type: f.field_type,
                 is_required: f.is_required,
                 min_length: None,
-                // MAPPS-703: a preview has no slot of its own to report in, so
+                // A preview has no slot of its own to report in, so
                 // it shows the field unlimited. The save path refuses the same
                 // value on the row it belongs to, and `parse_max_length` has
                 // already logged the cause, so this is not where it goes quiet.
@@ -2560,7 +2560,7 @@ fn ClientPreviewModal(def: PublicForm, unsaved: bool, onclose: EventHandler<()>)
     }
 }
 
-/// PMS-760: one section of the editor, in the modal's tab bar.
+/// One section of the editor, in the modal's tab bar.
 ///
 /// Styled after the page-level tabs in `sla.rs` rather than inventing a second
 /// tab look. Carries its own item count, and its own problem count from the
@@ -2603,7 +2603,7 @@ fn EditorTabButton(
     }
 }
 
-/// One field, collapsed to a summary until it is being worked on (PMS-760).
+/// One field, collapsed to a summary until it is being worked on.
 ///
 /// Every control used to be on screen for every field: label, reference name,
 /// type, hint, choices, maximum characters, required, and three text links to
@@ -2618,12 +2618,12 @@ fn FieldRowEditor(
     total: usize,
     expanded: bool,
     disabled: bool,
-    /// MAPPS-581: the whole list, not this row's copy, so editing a control can
+    /// The whole list, not this row's copy, so editing a control can
     /// clear the message its own value invalidated.
     mut field_errors: Signal<Vec<FieldRowErrors>>,
     fields: Signal<Vec<FieldRow>>,
     expanded_fields: Signal<HashSet<usize>>,
-    /// PMS-760: the row currently being dragged, and the row it is over. Shared
+    /// The row currently being dragged, and the row it is over. Shared
     /// across every row in the list, because a drag has two ends.
     drag_from: Signal<Option<usize>>,
     drag_over: Signal<Option<usize>>,
@@ -2636,7 +2636,7 @@ fn FieldRowEditor(
         }
     };
 
-    // MAPPS-581: an inline error must not outlive the value that caused it.
+    // An inline error must not outlive the value that caused it.
     let mut clear_error = move |f: fn(&mut FieldRowErrors)| {
         if let Some(target) = field_errors.write().get_mut(index) {
             f(target);
@@ -2650,7 +2650,7 @@ fn FieldRowEditor(
 
     let mut show_advanced = use_signal(|| false);
     // Forced open when the reference name or the maximum length is what is
-    // wrong (MAPPS-703), so a problem can never be reported by a control the
+    // wrong, so a problem can never be reported by a control the
     // operator cannot see. Derived rather than stored, so it follows the error
     // rather than a stale copy of it.
     let advanced_open = show_advanced() || !errors.name.is_empty() || !errors.max_length.is_empty();
@@ -2659,7 +2659,7 @@ fn FieldRowEditor(
     let summary = field_summary_label(&row);
     let type_label = row.field_type.label();
 
-    // PMS-760: the row is the drag source, but only once the grip has been
+    // The row is the drag source, but only once the grip has been
     // pressed. A permanently draggable row swallows text selection inside its
     // own inputs (a drag beats a selection in every browser, and Firefox will
     // not let you select inside a draggable ancestor at all), so `draggable` is
@@ -2699,7 +2699,7 @@ fn FieldRowEditor(
 
     // A row with a problem is outlined in the state colour. This named a
     // border token input.css never defined, so rows drew no border at all
-    // before PMS-760: part of why the list read as one wall.
+    // before: part of why the list read as one wall.
     let border_class = if has_problem {
         "border-red-300 dark:border-red-600"
     } else if is_drop_target {
@@ -2798,7 +2798,7 @@ fn FieldRowEditor(
                     }
                 }
                 div { class: "flex shrink-0 items-center gap-1",
-                    // PMS-760 + MAPPS-367: one component owns the up/down
+                    // One component owns the up/down
                     // pair, using rounded-triangle icons that read as
                     // actuators rather than direction indicators. Edges are
                     // computed inside ReorderButtons from index + total so a
@@ -2857,7 +2857,7 @@ fn FieldRowEditor(
                                 clear_error(|e| e.label.clear());
                                 let v = e.value();
                                 update(Box::new(move |r| {
-                                    // PMS-747: the reference name follows the label
+                                    // The reference name follows the label
                                     // until the operator takes it over, so nobody has
                                     // to invent a payload key to define a field.
                                     if !r.name_touched {
@@ -2930,7 +2930,7 @@ fn FieldRowEditor(
                     //
                     // The controls that exist for a case rather than for a
                     // field. The reference name is filled in from the label
-                    // (PMS-747) and is only touched when answers have to arrive
+                    // and is only touched when answers have to arrive
                     // under a particular key; the rest are optional limits.
                     button {
                         r#type: "button",
@@ -3090,7 +3090,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-703: blank still means no limit, a number is the limit, and a
+    /// Blank still means no limit, a number is the limit, and a
     /// value that is neither is a message rather than a quietly dropped limit.
     #[test]
     fn max_length_reports_instead_of_dropping_the_limit() {
@@ -3102,7 +3102,7 @@ mod tests {
         assert!(parse_max_length("2147483648").is_err());
     }
 
-    /// MAPPS-703: blank stays "no article", a picked id parses, and anything
+    /// Blank stays "no article", a picked id parses, and anything
     /// else still reads as "no article" but has been logged on the way through.
     #[test]
     fn picked_article_keeps_blank_as_none() {
@@ -3113,7 +3113,7 @@ mod tests {
         assert_eq!(picked_article_id("the onboarding one"), None);
     }
 
-    /// PMS-747: the operator names the field; the payload key follows.
+    /// The operator names the field; the payload key follows.
     #[test]
     fn a_reference_name_is_derived_from_the_label() {
         assert_eq!(field_name_from_label("Phone number"), "phone_number");
@@ -3151,7 +3151,7 @@ mod tests {
         }
     }
 
-    /// PMS-747: a hand-edited name is checked here rather than by a 400 that
+    /// A hand-edited name is checked here rather than by a 400 that
     /// lands in a banner the operator has already scrolled past.
     #[test]
     fn a_hand_typed_reference_name_is_checked_before_the_request() {
@@ -3163,7 +3163,7 @@ mod tests {
         assert!(field_name_problem("double__bar").is_some(), "doubled _");
     }
 
-    /// PMS-754: a draft round-trips through storage without changing what the
+    /// A draft round-trips through storage without changing what the
     /// operator typed, including the per-field state that is not part of the
     /// server payload.
     /// This module's own source, minus the test module that names the strings
@@ -3176,7 +3176,7 @@ mod tests {
             .expect("this file has a test module")
     }
 
-    /// PMS-756 recurrence guard.
+    /// Close-prompt recurrence guard.
     ///
     /// The close prompt shipped with two ways out, neither of which saved, so
     /// the operator had to cancel out of it and find the footer button. The
@@ -3244,7 +3244,7 @@ mod tests {
         }
     }
 
-    /// PMS-759: the restore decision, which is the one place this feature can
+    /// The restore decision, which is the one place this feature can
     /// silently lose work. Neither tier is authoritative: the local copy is
     /// written on every change and so is usually ahead on the machine that
     /// typed it, and the server copy is the only thing that exists anywhere
@@ -3292,7 +3292,7 @@ mod tests {
         assert_eq!(picked.expect("a draft").name, "local");
     }
 
-    /// PMS-759 kept the stored shape and wrapped it, so a draft written by an
+    /// The stored shape was kept and wrapped, so a draft written by an
     /// earlier build still parses. It reads as arbitrarily old, which is the
     /// right way round: a bare draft predates server drafts entirely.
     #[test]
@@ -3346,7 +3346,7 @@ mod tests {
         assert_eq!(restored.name, "Typed while offline");
     }
 
-    /// PMS-754: two definitions edited in one browser must not share a draft,
+    /// Two definitions edited in one browser must not share a draft,
     /// and a new form needs a key of its own.
     #[test]
     fn each_definition_gets_its_own_draft_key() {
@@ -3355,7 +3355,7 @@ mod tests {
         assert!(draft_key(None).ends_with(".new"));
     }
 
-    /// PMS-748: the client's page names the MSP and, optionally, how to reach
+    /// The client's page names the MSP and, optionally, how to reach
     /// them. The preview is only worth having if it carries the same, so an
     /// operator signing one off sees what their client will read.
     #[test]
@@ -3379,7 +3379,7 @@ mod tests {
         assert_eq!(
             previewed.logo_url.as_deref(),
             Some("/api/v1/public/tenants/1/logo"),
-            "MAPPS-429: the client sees the logo, so the preview has to as well"
+            "the client sees the logo, so the preview has to as well"
         );
         assert_eq!(
             previewed.contact_info.as_deref(),
@@ -3604,11 +3604,11 @@ mod tests {
     }
 
     // ========================================================================
-    // PMS-760: density
+    // Density
     // ========================================================================
 
     /// A failed save must land on the section holding the problem. The footer
-    /// count is the only thing certain to be on screen (PMS-747), and a count
+    /// count is the only thing certain to be on screen, and a count
     /// that points at a tab the operator is not on is worse than no count.
     #[test]
     fn a_failed_save_lands_on_the_section_that_failed() {
@@ -3657,7 +3657,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-478: the Primary is the strongest affordance on the screen, so
+    /// The Primary is the strongest affordance on the screen, so
     /// while creating it must carry the operator through the sections and only
     /// submit on the last one.
     #[test]
@@ -3832,8 +3832,8 @@ mod tests {
         );
     }
 
-    /// MAPPS-434: adding a field opens it and closes the one before it, so a
-    /// form built one field at a time does not end as the wall PMS-760 removed.
+    /// Adding a field opens it and closes the one before it, so a
+    /// form built one field at a time does not end as a wall of open editors.
     #[test]
     fn adding_a_field_opens_only_the_new_one() {
         assert_eq!(
@@ -3848,7 +3848,7 @@ mod tests {
         );
     }
 
-    /// PMS-760: a row with a problem is opened by the failed save, and the
+    /// A row with a problem is opened by the failed save, and the
     /// summary marks it. Both of those hang off `any()`.
     #[test]
     fn a_row_with_a_problem_is_distinguishable_from_a_clean_one() {
@@ -3868,7 +3868,7 @@ mod tests {
 /// change that reintroduces any of them without needing a
 /// clone-counting wrapper around every field.
 #[cfg(test)]
-mod mapps873_autosave_clone_accounting_tests {
+mod autosave_clone_accounting_tests {
     /// The dirty-path invariants: (1) snapshot construction happens
     /// exactly once (`Rc::new(DraftForm::from_state(&current))`);
     /// (2) `store_local_draft` reads through a borrow (`&snapshot`);
@@ -3879,16 +3879,16 @@ mod mapps873_autosave_clone_accounting_tests {
         let src = include_str!("forms.rs");
         let start = src
             .find("let mut latest_snapshot = use_signal::<Option<Rc<DraftForm>>>")
-            .expect("MAPPS-873 signal shape stays");
+            .expect("the snapshot signal shape stays");
         let after = &src[start..];
         // The block ends at the closing `}` of the `use_effect` arm.
         let end = after
-            .find("// MAPPS-292: the browser half.")
-            .expect("the autosave block ends before MAPPS-292");
+            .find("// The browser half.")
+            .expect("the autosave block ends before the browser half");
         let body = &after[..end];
 
         // Exactly one `from_state` inside the effect - the paired
-        // `baseline = DraftForm::from_state(&saved)` from the pre-873
+        // `baseline = DraftForm::from_state(&saved)` from the earlier
         // shape is gone.
         assert_eq!(
             body.matches("DraftForm::from_state(").count(),
@@ -3917,7 +3917,7 @@ mod mapps873_autosave_clone_accounting_tests {
         );
         assert!(
             !body.contains("latest_snapshot() != snapshot"),
-            "the pre-873 deep-eq supersede check is gone"
+            "the earlier deep-eq supersede check is gone"
         );
     }
 
@@ -3935,8 +3935,8 @@ mod mapps873_autosave_clone_accounting_tests {
             .expect("the effect body opens with the dirty gate");
         let after = &src[start..];
         let end = after
-            .find("// MAPPS-292: the browser half.")
-            .expect("the autosave block ends before MAPPS-292");
+            .find("// The browser half.")
+            .expect("the autosave block ends before the browser half");
         let body = &after[..end];
 
         // The dirty gate returns BEFORE the snapshot is built.
@@ -3972,7 +3972,7 @@ mod mapps873_autosave_clone_accounting_tests {
             body.contains("struct StoredDraftBorrowed"),
             "the local write serialises through a borrowing wrapper"
         );
-        // The `.clone()` on the caller's form is gone: the pre-873 body
+        // The `.clone()` on the caller's form is gone: the earlier body
         // read `form: form.clone()`; the current body sets `form` from a
         // reference.
         let end = body.find("\nfn now_ms(").unwrap_or(body.len());

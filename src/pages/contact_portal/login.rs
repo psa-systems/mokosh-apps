@@ -12,7 +12,7 @@
 //! workspace routes render but subsequent fetches carry the contact
 //! JWT (`typ: "contact"`, minted by the server in prompt 004).
 //!
-//! MAPPS-589 (prompt 011): before painting the slug-based form, this
+//! Before painting the slug-based form, this
 //! page fires `GET /contact/portal/{slug}/resolve-to-portal-id` on
 //! mount. On 200 (`{ portal_id: N }`), `nav.replace` the visitor
 //! into the Portal-ID-scoped page so live invitation emails
@@ -28,8 +28,8 @@ use crate::components::{AuthLayout, Button, ButtonVariant, Input};
 use crate::Route;
 
 /// Server response shape for
-/// `GET /api/v1/contact/portal/{slug}/resolve-to-portal-id`
-/// (PMS-928). 200 with a numeric `portal_id` means the slug maps
+/// `GET /api/v1/contact/portal/{slug}/resolve-to-portal-id`.
+/// A 200 with a numeric `portal_id` means the slug maps
 /// to a Company that has been assigned a Company ID; 404 means the
 /// slug is unknown or has not been backfilled yet.
 #[derive(Deserialize, Clone, Debug)]
@@ -68,14 +68,14 @@ struct LoginResp {
 struct ContactSnippet {
     #[serde(default)]
     caps: Vec<String>,
-    /// MAPPS-604 (prompt 013): Company UUID this session is scoped to.
-    /// Optional so a pre-PMS-935 server that omits the field still
+    /// Company UUID this session is scoped to.
+    /// Optional so an older server that omits the field still
     /// deserialises; the store is left at `None` and pages fall back
     /// to their previous URL-derived path.
     #[serde(default)]
     company_id: Option<uuid::Uuid>,
-    /// MAPPS-609: the UUID of the Contact behind this session. Optional
-    /// so a pre-PMS-937 server that omits the field still deserialises;
+    /// The UUID of the Contact behind this session. Optional
+    /// so an older server that omits the field still deserialises;
     /// the store is left at `None` and ticket-detail ownership gates
     /// fall closed.
     #[serde(default)]
@@ -90,7 +90,7 @@ struct ContactSnippet {
 struct HostHint {
     #[serde(default)]
     company_name: String,
-    // MAPPS-616 dropped the "at {tenant_display_name}" heading suffix
+    // The "at {tenant_display_name}" heading suffix was dropped
     // here for parity with `portal_id_login.rs`. Field is kept on the
     // wire (accepted + ignored) so a future payload that ships it
     // does not fail deserialise.
@@ -99,7 +99,7 @@ struct HostHint {
     _tenant_display_name: String,
     #[serde(default)]
     tenant_status: String,
-    /// MAPPS-621 (mokosh-branding prompt 005): merged brand painted
+    /// Merged brand painted
     /// on the legacy slug login page too.
     #[serde(default)]
     effective_branding: crate::hooks::branding::EffectiveBranding,
@@ -107,7 +107,7 @@ struct HostHint {
 
 #[component]
 pub fn ContactLoginPage(slug: String) -> Element {
-    // MAPPS-761: a link that brought this customer here may name the page it
+    // A link that brought this customer here may name the page it
     // really wanted. Captured on arrival, because signing in replaces the URL
     // several times over and the query string does not survive the hops.
     use_hook(super::next_target::remember_from_query);
@@ -119,7 +119,7 @@ pub fn ContactLoginPage(slug: String) -> Element {
     let mut error = use_signal(String::new);
     let mut saving = use_signal(|| false);
 
-    // MAPPS-589 (prompt 011): resolve-and-redirect. Fire once on
+    // Resolve-and-redirect. Fire once on
     // mount; if the server maps this slug to a Company ID, hop the
     // visitor into the Portal-ID-scoped page. Any failure (404,
     // network, or 5xx) falls through to the slug form below - the
@@ -174,7 +174,7 @@ pub fn ContactLoginPage(slug: String) -> Element {
     });
 
     let host_snap = host_resource.read_unchecked();
-    // MAPPS-621: paint the merged brand into the global signal on
+    // Paint the merged brand into the global signal on
     // the legacy slug login page too, so a stale-URL visitor still
     // sees the branded shell.
     #[cfg(feature = "web")]
@@ -194,18 +194,18 @@ pub fn ContactLoginPage(slug: String) -> Element {
         .map(|h| h.tenant_status.trim().to_ascii_lowercase())
         .unwrap_or_default();
     let host_loaded = host.is_some();
-    // MAPPS-559 shape: hide the form entirely when the owning tenant
+    // Hide the form entirely when the owning tenant
     // is suspended / terminated. A missing host hint (network / 404)
     // falls through to the form so a bad slug still lets the visitor
     // see a coherent page (submit will 401 or fail closed).
     // SPEC-6.1.12: replace the form with the unavailable-portal notice when not active.
     let tenant_inactive = host_loaded && tenant_status != "active";
 
-    // MAPPS-616: drop the "at {tenant_display_name}" suffix here too
+    // Drop the "at {tenant_display_name}" suffix here too
     // for parity with the Portal-ID-scoped page.
-    // MAPPS-635 D2: prefer brand display_name over CRM company_name
+    // Prefer brand display_name over CRM company_name
     // so the heading matches the wordmark above the card. See the
-    // same-numbered note in `portal_id_login.rs` for the rationale.
+    // matching note in `portal_id_login.rs` for the rationale.
     let brand = crate::hooks::branding::EFFECTIVE_BRANDING.read();
     let heading_label = brand
         .display_name
@@ -269,7 +269,7 @@ pub fn ContactLoginPage(slug: String) -> Element {
                             .unwrap_or_default();
                         let company_id = resp.contact.as_ref().and_then(|c| c.company_id);
                         let contact_id = resp.contact.as_ref().and_then(|c| c.contact_id);
-                        // MAPPS-630: the two planes are mutually exclusive
+                        // The two planes are mutually exclusive
                         // within one browser origin. Clear any staff bearer
                         // + its sessionStorage bundle BEFORE we write the
                         // fresh contact session so the tab reads as a
@@ -281,14 +281,14 @@ pub fn ContactLoginPage(slug: String) -> Element {
                             resp.refresh_token,
                         ));
                         crate::hooks::fetch::api::set_contact_last_slug(&slug);
-                        // MAPPS-604: hydrate the session's Company scope.
+                        // Hydrate the session's Company scope.
                         crate::hooks::fetch::api::set_contact_company_id(company_id);
-                        // MAPPS-609: hydrate the session's Contact UUID
+                        // Hydrate the session's Contact UUID
                         // so the ticket-detail Edit button can gate on
                         // ownership.
                         crate::hooks::fetch::api::set_contact_id(contact_id);
                         crate::hooks::capabilities::set_contact_capabilities(Some(caps));
-                        // MAPPS-761: the page the link that brought them
+                        // The page the link that brought them
                         // named, else the dashboard, which is where this
                         // always went.
                         // SPEC-6.4.10: always navigate through the sanitized next-target.
@@ -309,7 +309,7 @@ pub fn ContactLoginPage(slug: String) -> Element {
         });
     };
 
-    // MAPPS-635 D5: `/portal/<bad-slug>/login` resolved as an
+    // `/portal/<bad-slug>/login` resolved as an
     // unbranded generic sign-in form + a submit that would always
     // 401. Detect the "host fetch resolved, no such portal" case
     // (Some(None), distinct from None which is still-loading) and
@@ -403,7 +403,7 @@ pub fn ContactLoginPage(slug: String) -> Element {
                             class: "w-full".to_string(),
                             "Sign in"
                         }
-                        // PMS-1343: the MSP owns the client relationship and
+                        // The MSP owns the client relationship and
                         // therefore owns the reset. This was a button to a
                         // self-service reset page; that page and the route
                         // behind it are gone, so what stands here is the
@@ -412,12 +412,12 @@ pub fn ContactLoginPage(slug: String) -> Element {
                             {super::PORTAL_FORGOT_PASSWORD_GUIDANCE}
                         }
                     }
-                    // MAPPS-572 (prompt 010): magic-link escape hatch.
+                    // Magic-link escape hatch.
                     // Hands the typed email over via the `?email=`
                     // query so the finder can pre-fill without a
                     // re-type.
                     //
-                    // MAPPS-766: an offer rather than a footnote. It used to
+                    // An offer rather than a footnote. It used to
                     // be a plain link deliberately kept from competing with
                     // the sign-in button, which is right for a customer who
                     // HAS a password and wrong for the one who never set one,

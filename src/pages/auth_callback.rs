@@ -5,7 +5,7 @@
 //! [`AuthContext`], and routes back to wherever the original
 //! `start_login` requested.
 //!
-//! MAPPS-432: a failed exchange is routed by `classify_flow_error`, which
+//! A failed exchange is routed by `classify_flow_error`, which
 //! matches on the `FlowError` variant (never on its message text). Errors that
 //! only mean "no live authorization flow on this URL" restart the login flow
 //! silently via [`restart_login`]; everything else renders the error screen.
@@ -22,8 +22,8 @@ use crate::modules::oidc::{
 };
 use crate::Route;
 
-/// MAPPS-432: silently re-kick the login flow after a recoverable callback
-/// failure. `/login` (not a reload of `/auth/callback`, which MAPPS-336 strips
+/// Silently re-kick the login flow after a recoverable callback
+/// failure. `/login` (not a reload of `/auth/callback`, which is stripped
 /// of `code`/`state`) is the only URL that re-runs `start_login`, and a hard
 /// `replace` both re-runs `snapshot_initial_search` and keeps the dead callback
 /// URL out of history.
@@ -43,7 +43,7 @@ fn restart_login(underlying: &str) -> Result<(), String> {
     log_auth_error(&format!(
         "auth callback: restarting the login flow (attempt {attempt} of {MAX_CALLBACK_RETRIES}): {underlying}"
     ));
-    // MAPPS-518 URL swap: tenant login lives at /client/login now.
+    // Tenant login lives at /client/login now.
     crate::platform::location::set_href("/client/login")
 }
 
@@ -57,16 +57,16 @@ pub fn AuthCallbackPage() -> Element {
         let cfg = OidcConfig::for_current_origin();
         // SPEC-6.7.2: exchange the code against the issuer before any session install.
         let exchange_result = complete_login(&cfg).await;
-        // MAPPS-336: strip `?code=` + `?state=` from window.location BEFORE
+        // Strip `?code=` + `?state=` from window.location BEFORE
         // any further navigation runs. Relying on the Dioxus router's
         // history.replaceState side-effect was racy: the code lingered in
         // browser history and in Referer headers on the next request when
         // the router skipped or deferred the rewrite. Replace happens on
         // both success and error so a failed exchange does not leave the
         // sensitive query string sitting in the URL bar either.
-        // MAPPS-504: browser-only, and it has nothing to strip anywhere
+        // Browser-only, and it has nothing to strip anywhere
         // else - the desktop build never reaches this route, because it
-        // has no redirect to come back from (MAPPS-505).
+        // has no redirect to come back from.
         // SPEC-6.4.3: strip code/state before any further navigation, success or error.
         crate::platform::location::replace_state("/auth/callback");
         match exchange_result {
@@ -93,12 +93,12 @@ pub fn AuthCallbackPage() -> Element {
                     .as_deref()
                     .and_then(|s| s.parse::<uuid::Uuid>().ok())
                     .unwrap_or_else(uuid::Uuid::nil);
-                // Role comes from `/api/v1/auth/me` (PMS-158); the id_token
+                // Role comes from `/api/v1/auth/me`; the id_token
                 // carries no usable role claim post-cutover, so seed the
                 // Technician default and let the post-login /me fetch reconcile
                 // it within a tick.
                 let role = UserRole::default();
-                // MAPPS-630: cross-plane isolation. Clear any
+                // Cross-plane isolation. Clear any
                 // contact session (in-memory + localStorage refresh
                 // + caps + brand) BEFORE we write the fresh staff
                 // bearer, so the tab reads as staff from this point
@@ -133,7 +133,7 @@ pub fn AuthCallbackPage() -> Element {
                         scope: tokens.scope.clone(),
                     },
                 );
-                // MAPPS-432: a completed exchange ends the recoverable-failure
+                // A completed exchange ends the recoverable-failure
                 // streak, so a reload later in this tab gets a full budget.
                 if let Err(e) = clear_callback_retry() {
                     log_auth_error(&format!(
@@ -166,7 +166,7 @@ pub fn AuthCallbackPage() -> Element {
                         // The id_token carries no own-company claim; the
                         // post-login /me fetch fills it within a tick.
                         own_company_id: None,
-                        // PMS-791 / MAPPS-462: no tenant_kind claim on
+                        // No tenant_kind claim on
                         // the id_token; /me reconciles within a tick.
                         // Empty default reads as org via
                         // AuthState::is_org_tenant (fail-open UI).
@@ -176,7 +176,7 @@ pub fn AuthCallbackPage() -> Element {
                     a.error = None;
                     a.tokens = Some(tokens);
                 }
-                // Land back on the originally requested page (MAPPS-323).
+                // Land back on the originally requested page.
                 // `classify_return_to` (unit-tested) decides:
                 //
                 // - Dashboard: no specific target (`""` / `/` / `/dashboard`,
@@ -206,7 +206,7 @@ pub fn AuthCallbackPage() -> Element {
                     }
                 }
             }
-            // MAPPS-355/MAPPS-432: a missing or expired `PendingFlow`, a bare
+            // A missing or expired `PendingFlow`, a bare
             // `/auth/callback` (reload, restored tab, bookmark), and the OP's
             // re-authentication signals all mean "no live flow here". Nothing an
             // operator needs to look at: start a fresh login rather than parking
@@ -238,7 +238,7 @@ pub fn AuthCallbackPage() -> Element {
                 if let Some(err) = error_msg.read().as_ref() {
                     h1 { class: "text-2xl font-semibold text-content", "Sign-in failed" }
                     p { class: "text-content", "{err}" }
-                    // MAPPS-632: routed `Link`, not a raw `<a href>` - the desktop
+                    // Routed `Link`, not a raw `<a href>` - the desktop
                     // webview refuses an internal navigation, so the only way out
                     // of a failed sign-in would silently do nothing.
                     Link { to: Route::Login {}, class: "text-accent underline", "Try again" }

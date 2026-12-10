@@ -475,7 +475,7 @@ fn performance_now_secs() -> Option<f64> {
 /// pure helpers the hook calls. Also covers the visibility decision
 /// and the config-field read.
 #[cfg(test)]
-mod mapps_1240_tests {
+mod probe_decision_tests {
     use super::{build_sha_from_config, on_visibility_change, VisibilityAction};
     use serde_json::json;
 
@@ -522,7 +522,7 @@ mod mapps_1240_tests {
             assert_eq!(build_sha_from_config(&bad), None, "{bad}");
         }
         let src = include_str!("update_check.rs");
-        let code = &src[..src.find("mod mapps_1240_tests").unwrap()];
+        let code = &src[..src.find("mod probe_decision_tests").unwrap()];
         assert!(code.contains("has no {BUILD_SHA_FIELD}; auto-update is off"));
         assert!(code.contains("has a non-string {BUILD_SHA_FIELD}"));
         assert!(code.contains("has an empty {BUILD_SHA_FIELD}"));

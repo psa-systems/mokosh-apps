@@ -8,7 +8,7 @@
 # What this overlay changes:
 #   - The dx serve container drops its host LAN port binding and joins
 #     the shared `traefik-public` network instead.
-#   - Traefik labels route https://${USER}-mokosh.a8n.run to the dx
+#   - Traefik labels route https://${USER}-mokosh.${DEV_DOMAIN} to the dx
 #     server inside the container (port 4301, matching the existing
 #     `dx serve` config and Dioxus.toml).
 #   - MOKOSH_OIDC_* env vars target the public mokosh-server URL, so
@@ -44,11 +44,11 @@ services:
     # route (default cert + 404). List form makes the whole "key=value" one
     # string value, so ${USER} interpolates. Mirrors mokosh-server's overlay.
     # `nebula-secure` is the Nebula-published Traefik entrypoint (asDefault), so
-    # ${USER}-mokosh.a8n.run is reachable over the mesh like the other dev apps.
+    # ${USER}-mokosh.${DEV_DOMAIN} is reachable over the mesh like the other dev apps.
     labels:
       - traefik.enable=true
       - traefik.docker.network=network-traefik-public
-      - traefik.http.routers.mokosh-${USER}.rule=Host(`${USER}-mokosh.a8n.run`)
+      - traefik.http.routers.mokosh-${USER}.rule=Host(`${USER}-mokosh.${DEV_DOMAIN:?set DEV_DOMAIN in mokosh-apps/.env (the domain your dev Traefik serves)}`)
       - traefik.http.routers.mokosh-${USER}.entrypoints=nebula-secure
       - traefik.http.routers.mokosh-${USER}.tls.certresolver=cert-cloudflare
       - traefik.http.services.mokosh-${USER}.loadbalancer.server.port=4301
@@ -63,8 +63,8 @@ services:
       # the resulting at+jwt. Mirrors staging, where msp.<tld> derives issuer
       # api.<tld> (bunyip-api).
       # SPEC-1.3.10: overlay-only OIDC env for exercising a real sign-in flow.
-      MOKOSH_OIDC_ISSUER: https://${USER}-bunyip-api.a8n.run
-      MOKOSH_OIDC_REDIRECT_URI: https://${USER}-mokosh.a8n.run/auth/callback
+      MOKOSH_OIDC_ISSUER: https://${USER}-bunyip-api.${DEV_DOMAIN:?set DEV_DOMAIN in mokosh-apps/.env (the domain your dev Traefik serves)}
+      MOKOSH_OIDC_REDIRECT_URI: https://${USER}-mokosh.${DEV_DOMAIN:?set DEV_DOMAIN in mokosh-apps/.env (the domain your dev Traefik serves)}/auth/callback
       MOKOSH_OIDC_SCOPES: openid email offline_access
       # MOKOSH_OIDC_CLIENT_ID is set in .env from the SPA client that
       # `just register-dev-clients` (in the bunyip repo) upserts into
@@ -80,8 +80,8 @@ services:
       # The SPA page is served over TLS, so a plain-http hub URL is a
       # mixed-content request the browser blocks or silently upgrades. Same
       # shared Traefik as the issuer on the line above, which already routes
-      # ${USER}-bunyip.a8n.run over TLS (:80 answers 301 to the https origin).
-      MOKOSH_HUB_BASE_URL: https://${USER}-bunyip.a8n.run
+      # ${USER}-bunyip.${DEV_DOMAIN} over TLS (:80 answers 301 to the https origin).
+      MOKOSH_HUB_BASE_URL: https://${USER}-bunyip.${DEV_DOMAIN:?set DEV_DOMAIN in mokosh-apps/.env (the domain your dev Traefik serves)}
 
 networks:
   traefik-public:

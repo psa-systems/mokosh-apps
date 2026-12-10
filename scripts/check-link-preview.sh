@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-477 link-preview check, end to end and without a browser.
+# Link-preview check, end to end and without a browser.
 #
 # The tags exist so a chat client or social platform renders a branded card for
 # a pasted Mokosh link. That claim is only true if a crawler - which fetches the
@@ -14,7 +14,7 @@
 # than a `dx build` output because the injection keys off `</head>`, which both
 # carry; `just check-docker` builds the real image.
 #
-# Nothing is bind-mounted and nothing is published to the host (MAPPS-911). In
+# Nothing is bind-mounted and nothing is published to the host. In
 # CI the job runs in a container that drives the HOST's docker daemon over its
 # socket, so a `--volume` source is resolved on the host, where the job's
 # checkout does not exist, and the job's 127.0.0.1 is not the host's. The files
@@ -29,7 +29,7 @@
 #                 twitter:card downgraded to `summary`.
 #   3. relative - a root-relative logo with no MOKOSH_PUBLIC_URL: image tags
 #                 omitted (a crawler cannot resolve one) and the reason logged.
-#   4. restart  - MAPPS-826: a second start of the same container filesystem,
+#   4. restart  - a second start of the same container filesystem,
 #                 with MOKOSH_BRAND_NAME changed, serves the NEW name and the
 #                 rewritten index.html still carries exactly one OG_MARKER.
 #
@@ -42,7 +42,7 @@ set -u
 cd "$(dirname "$0")/.." || exit 2
 
 CADDY_IMAGE="caddy:2-alpine"
-# Where entrypoint.sh renders the patched page (MAPPS-963). The default of
+# Where entrypoint.sh renders the patched page. The default of
 # MOKOSH_RUNTIME_DIR, which neither this script nor the Caddyfile overrides.
 RUNTIME_INDEX="/tmp/mokosh-runtime/index.html"
 CURL_IMAGE="curlimages/curl:8.16.0"
@@ -66,15 +66,15 @@ remove_container() {
 # which is what the marker count reads. Silent when there is no container yet,
 # as in remove_container.
 #
-# MAPPS-1125: this read /usr/share/caddy/index.html, where the patched page
-# lived until MAPPS-963 moved it into $MOKOSH_RUNTIME_DIR so the image could
+# This read /usr/share/caddy/index.html, where the patched page
+# lived until it moved into $MOKOSH_RUNTIME_DIR so the image could
 # run as any uid. It is the runtime copy now.
 #
 # It is NOT written back over $WORKDIR/caddy/index.html any more. That path is
-# the image's bundle copy, and since MAPPS-963 the entrypoint re-copies it into
+# the image's bundle copy, and the entrypoint now re-copies it into
 # the runtime directory on every start, so it stays pristine in production;
 # feeding a patched file back as the bundle tests a corrupted image rather than
-# a restart. The double-injection regression MAPPS-826 guards is still what the
+# a restart. The double-injection regression is still what the
 # marker count catches, now against the file the entrypoint actually rewrites.
 snapshot_index() {
   docker cp "$CONTAINER:$RUNTIME_INDEX" "$WORKDIR/served-index.html" >/dev/null 2>&1
@@ -106,7 +106,7 @@ fail() {
 # the --self-test baseline. `copy_fresh=no` reuses whatever is already at
 # $WORKDIR/caddy/index.html instead of resetting it from the repo's index.html,
 # which is what a restart of the same container filesystem looks like
-# (scenario 4, MAPPS-826).
+# (scenario 4).
 serve() {
   local use_entrypoint="$1" copy_fresh="$2"
   shift 2
@@ -141,7 +141,7 @@ serve() {
   for i in $(seq 1 60); do
     # Any HTTP response means the server is up. Not `--fail`: the self-test
     # runs this stack with no entrypoint, so nothing has rendered the runtime
-    # index.html and `/` is a 404 by construction (MAPPS-1125). Requiring a 2xx
+    # index.html and `/` is a 404 by construction. Requiring a 2xx
     # here reported "could not start" for a server that had started, and hid
     # the assertions the self-test exists to watch fail.
     if ns_curl --silent --output /dev/null "http://127.0.0.1:8080/"; then
@@ -251,7 +251,7 @@ remove_container
 # SPEC-2.5.21: a second entrypoint run against the same container filesystem
 # with branding env vars changed must show the new values and exactly one
 # metadata marker comment.
-# --- Scenario 4: restart with changed branding (MAPPS-826) ------------------
+# --- Scenario 4: restart with changed branding ------------------
 # Reuses $WORKDIR/caddy/index.html as scenario 1 left it (copy_fresh=no), which is
 # what a restart of the same container filesystem looks like, and changes
 # MOKOSH_BRAND_NAME. A crawler must see the NEW name, not the stale one from
@@ -267,7 +267,7 @@ expect_tag "$body" '<meta property="og:title" content="Renamed Inc">' "restart"
 reject_tag "$body" 'content="Acme &quot;PSA&quot; &amp; Co"' "restart"
 snapshot_index
 # SPEC-2.5.21: the re-run check on the metadata marker count.
-marker_count="$(grep -c -F '<!-- MAPPS-477 link-preview metadata -->' "$WORKDIR/served-index.html")"
+marker_count="$(grep -c -F '<!-- link-preview metadata -->' "$WORKDIR/served-index.html")"
 [ "$marker_count" = "1" ] || fail "restart: expected exactly one OG_MARKER in index.html after a restart, found $marker_count"
 remove_container
 

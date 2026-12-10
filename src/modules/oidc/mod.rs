@@ -8,7 +8,7 @@
 //!     `code_challenge`, generates `state` and `nonce`, persists those in
 //!     the session store, then sends the user to
 //!     `<issuer>/oauth2/authorize`. In a browser that is a redirect of
-//!     the document. On the desktop (MAPPS-505) there is no origin to
+//!     the document. On the desktop there is no origin to
 //!     redirect to and back from, so the authorize URL opens in the
 //!     user's own browser and the response comes back on an RFC 8252
 //!     loopback listener bound for that one flow.
@@ -34,7 +34,7 @@
 
 pub mod config;
 pub mod flow;
-// MAPPS-505: the desktop's RFC 8252 hand-off. Private: `start_login` and
+// The desktop's RFC 8252 hand-off. Private: `start_login` and
 // `complete_login` stay the whole public surface of the flow on both
 // targets.
 #[cfg(not(target_arch = "wasm32"))]
@@ -45,11 +45,11 @@ pub mod tokens;
 
 pub use config::OidcConfig;
 
-/// MAPPS-368: true when no OIDC issuer is configured for this deployment, so
+/// True when no OIDC issuer is configured for this deployment, so
 /// the SPA presents standalone username/password login (against mokosh-server's
 /// `/api/v1/auth/login`) instead of the bunyip OIDC redirect.
 ///
-/// MAPPS-822: also true when the issuer is configured but no client id is,
+/// Also true when the issuer is configured but no client id is,
 /// since that combination is a sign-in button that would redirect to the OP
 /// with a client id it has never registered. Convenience wrapper over
 /// [`OidcConfig::has_issuer`] and [`OidcConfig::has_client_id`] for the login
@@ -60,7 +60,7 @@ pub fn is_standalone() -> bool {
     !cfg.has_issuer() || !cfg.has_client_id()
 }
 
-/// MAPPS-432: one line for an auth-flow failure the user is not shown.
+/// One line for an auth-flow failure the user is not shown.
 /// The WASM build wires no `tracing` subscriber, so the browser console is the
 /// only place an operator can read it there.
 // SPEC-3.6.11: writes to the platform error log (browser console).

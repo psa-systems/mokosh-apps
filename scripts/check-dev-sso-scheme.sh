@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# MAPPS-530 dev-SSO scheme guard: the dev-SSO overlay hands the browser https
+# Dev-SSO scheme guard: the dev-SSO overlay hands the browser https
 # URLs only, never plain http.
 #
-# The overlay routes the SPA at Host(`${USER}-mokosh.a8n.run`) over TLS, so the
+# The overlay routes the SPA at Host(`${USER}-mokosh.${DEV_DOMAIN}`) over TLS, so the
 # page is an https origin. Any absolute http:// URL it bakes in (the hub, the
 # issuer, a redirect_uri) is a mixed-content request the browser blocks or
 # upgrades depending on policy, and the one dev stack built to mirror the
@@ -31,7 +31,7 @@ if [ "${1:-}" = "--self-test" ]; then
   trap 'rm -rf "$fixtures"' EXIT
   status=0
 
-  printf '      MOKOSH_HUB_BASE_URL: http://${USER}-bunyip.a8n.run\n' > "$fixtures/dirty.yml"
+  printf '      MOKOSH_HUB_BASE_URL: http://${USER}-bunyip.${DEV_DOMAIN}\n' > "$fixtures/dirty.yml"
   out=$("$0" "$fixtures/dirty.yml" 2>&1) && rc=0 || rc=$?
   if [ "$rc" -eq 0 ]; then
     echo "self-test: FAIL (a plain-http URL did not fail the guard)"
@@ -42,7 +42,7 @@ if [ "${1:-}" = "--self-test" ]; then
   fi
 
   {
-    printf '      MOKOSH_HUB_BASE_URL: https://${USER}-bunyip.a8n.run\n'
+    printf '      MOKOSH_HUB_BASE_URL: https://${USER}-bunyip.${DEV_DOMAIN}\n'
     printf '      # the base compose.yml binds http://localhost:4301 for the dev-host browser\n'
     printf '      MOKOSH_LEGACY_URL: http://example.test # dev-sso-scheme-guard-allow\n'
   } > "$fixtures/clean.yml"
@@ -94,7 +94,7 @@ if [ -n "$hits" ]; then
   echo "dev-SSO scheme guard: FAIL (plain-http URL in the TLS-routed overlay)"
   echo "The overlay serves the SPA over TLS, so every absolute URL it hands the"
   echo "browser must be https or the request is mixed content:"
-  echo '  http://${USER}-bunyip.a8n.run  ->  https://${USER}-bunyip.a8n.run'
+  echo '  http://${USER}-bunyip.${DEV_DOMAIN}  ->  https://${USER}-bunyip.${DEV_DOMAIN}'
   printf '%s\n' "$hits"
   exit 1
 fi

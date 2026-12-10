@@ -1,11 +1,11 @@
-//! Who the MSP buys from (MAPPS-1157, server MAPPS-1100 Phase A).
+//! Who the MSP buys from.
 //!
 //! `vendors` is the other side of `companies`: a company is a customer the
 //! MSP invoices, a vendor is somebody the MSP is billed by, and the two are
 //! separate tables on purpose (migration 279). Until this page existed the
 //! server had full CRUD and nothing called it, so a tenant could not enter
-//! the vendor a bill is owed to, and the vendor mapping surface MAPPS-1156
-//! added listed rows nobody could create.
+//! the vendor a bill is owed to, and the vendor mapping
+//! surface listed rows nobody could create.
 //!
 //! It sits under Settings beside Products because it is the same kind of
 //! thing: reference data an administrator curates, not a working surface.
@@ -15,7 +15,7 @@
 //!
 //! Delete is offered and the server's refusal is shown. A vendor named by a
 //! bill is refused by the foreign key, and `.is_ok()` on that response
-//! would close the dialog on nothing (MAPPS-574).
+//! would close the dialog on nothing.
 
 use dioxus::prelude::*;
 use serde::Deserialize;
@@ -96,8 +96,7 @@ fn VendorsSettingsBody() -> Element {
     let current_page = (*page.read()).max(1);
     let mut resource = use_resource(move || {
         // Read inside the closure so the resource's own subscription attaches
-        // to the page signal rather than to a re-render of this component
-        // (MAPPS-847).
+        // to the page signal rather than to a re-render of this component.
         let path = list_path((*page.read()).max(1));
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
@@ -207,7 +206,7 @@ fn VendorsSettingsBody() -> Element {
                                             move |_| editing.set(Some(edit_state.clone()))
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row opens a modal, so this cell is
+                                            // The row opens a modal, so this cell is
                                             // the keyboard path. SPEC-10.52.8
                                             onactivate: move |_| editing.set(Some(edit_state.clone())),
                                             span { class: "font-medium text-accent", "{name}" }
@@ -328,7 +327,7 @@ fn VendorFormModal(props: VendorFormModalProps) -> Element {
         error.set(String::new());
 
         // SPEC-10.53.1
-        // PMS-518: every field reported at once, first invalid focused. The
+        // Every field reported at once, first invalid focused. The
         // caps mirror `UpsertVendorRequest`.
         let mut guard = FormGuard::new();
         let name_v = name.read().trim().to_string();
@@ -399,7 +398,7 @@ fn VendorFormModal(props: VendorFormModalProps) -> Element {
 
     // The server refuses a vendor a bill names, and that refusal is what the
     // admin needs to read: it lands in `error` so the dialog stays open
-    // saying why rather than closing on nothing (MAPPS-574).
+    // saying why rather than closing on nothing.
     let delete_id = initial.id.clone();
     let handle_delete = move |_| {
         let Some(id) = delete_id.clone() else { return };

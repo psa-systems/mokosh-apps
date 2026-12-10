@@ -1,10 +1,10 @@
-//! Formatting toolbar for a markdown source field (MAPPS-579).
+//! Formatting toolbar for a markdown source field.
 //!
 //! Markdown-first: the source is the single source of truth and every button
 //! edits it. That decision is recorded in the issue, but the short version is
 //! that a visual mode would need an editor library this app has no interop
 //! layer for, and article bodies carry raw `<span style="color:red">` that
-//! MAPPS-573 preserves through a deliberately narrow sanitizer filter, so
+//! the renderer preserves through a deliberately narrow sanitizer filter, so
 //! round-tripping through a second representation is a fidelity problem larger
 //! than the editor itself.
 //!
@@ -45,12 +45,12 @@ pub struct MarkdownToolbarProps {
     /// Disable every control, matching the form's own write gate.
     #[props(default = false)]
     pub disabled: bool,
-    /// MAPPS-579: set by the host when Ctrl+K fires on the body field. The
+    /// Set by the host when Ctrl+K fires on the body field. The
     /// shortcut lands on the textarea but the dialog belongs here, so the
     /// request arrives as a flag the toolbar consumes and clears.
     #[props(default)]
     pub open_link: Option<Signal<bool>>,
-    /// MAPPS-587: where to send a file the author picks, when the host can
+    /// Where to send a file the author picks, when the host can
     /// store one. `None` leaves the Image dialog URL-only, which is what every
     /// surface other than the KB editor still is: the upload route belongs to
     /// an article, so a toolbar over a ticket note has nowhere to put a file.
@@ -61,7 +61,7 @@ pub struct MarkdownToolbarProps {
     /// articles, which is the only reason it can be shared.
     #[props(default)]
     pub on_file: Option<EventHandler<(String, String, Vec<u8>)>>,
-    /// MAPPS-733: what the picker says under the file field, since the host
+    /// What the picker says under the file field, since the host
     /// is what stores the image. `None` is the knowledge-base wording the
     /// picker shipped with.
     #[props(default)]
@@ -164,7 +164,7 @@ pub fn MarkdownToolbar(props: MarkdownToolbarProps) -> Element {
     // SPEC-5.36.7
     let mut table_rows = use_signal(|| "3".to_string());
     let mut table_cols = use_signal(|| "3".to_string());
-    // MAPPS-1245: why the typed table size was refused, shown in the dialog.
+    // Why the typed table size was refused, shown in the dialog.
     let mut table_error = use_signal(String::new);
 
     let target = props.target_id.clone();
@@ -259,7 +259,7 @@ pub fn MarkdownToolbar(props: MarkdownToolbarProps) -> Element {
                 },
                 TableIcon { size: IconSize::Small }
             }
-            // MAPPS-600: tidy the table the caret is in. Next to the button
+            // Tidy the table the caret is in. Next to the button
             // that inserts one, because that is where an author looks after
             // typing into it and finding the pipes ragged.
             ToolButton {
@@ -322,7 +322,7 @@ pub fn MarkdownToolbar(props: MarkdownToolbarProps) -> Element {
                                         lang: code_lang.read().trim().to_string(),
                                     }),
                                         // SPEC-5.36.8: invalid count becomes 3
-                                    // MAPPS-1245: an empty, unparseable or
+                                    // An empty, unparseable or
                                     // out-of-range count is refused here, with
                                     // the dialog left open, instead of quietly
                                     // becoming 3 (or a clamped 1).
@@ -368,7 +368,7 @@ pub fn MarkdownToolbar(props: MarkdownToolbarProps) -> Element {
                                 }
                             },
                             Some(Dialog::Image) => rsx! {
-                                // MAPPS-587: a picker, when the host can store
+                                // A picker, when the host can store
                                 // what it picks. Above the URL field because it
                                 // is what most people came here to do; the URL
                                 // stays for an image that already lives
@@ -399,7 +399,7 @@ pub fn MarkdownToolbar(props: MarkdownToolbarProps) -> Element {
                                                 // SPEC-5.37.3
                                                 match file.read_bytes().await {
                                                     Ok(bytes) => on_file.call((name, mime, bytes.to_vec())),
-                                                    // MAPPS-1245: nothing was
+                                                    // Nothing was
                                                     // inserted, so say so.
                                                     Err(e) => report_unreadable_file(&name, &e.to_string()),
                                                 }
@@ -465,8 +465,8 @@ pub fn MarkdownToolbar(props: MarkdownToolbarProps) -> Element {
     }
 }
 
-/// The table size the dialog asked for, or why it cannot be inserted
-/// (MAPPS-1245). The bounds are the ones `md_edit::table` would otherwise
+/// The table size the dialog asked for, or why it cannot be inserted.
+/// The bounds are the ones `md_edit::table` would otherwise
 /// clamp to silently: 1 to 50 rows, 1 to 12 columns.
 fn parse_table_size(rows: &str, cols: &str) -> Result<(usize, usize), String> {
     let count = |raw: &str, what: &str, max: usize| -> Result<usize, String> {
@@ -479,7 +479,7 @@ fn parse_table_size(rows: &str, cols: &str) -> Result<(usize, usize), String> {
 }
 
 /// A picked or dropped file could not be read: log it with the file name
-/// and tell the author, since nothing was inserted (MAPPS-1245).
+/// and tell the author, since nothing was inserted.
 pub(crate) fn report_unreadable_file(name: &str, cause: &str) {
     tracing::warn!("could not read the file {name:?} the author picked: {cause}");
     crate::hooks::toast::push_toast(
@@ -488,7 +488,7 @@ pub(crate) fn report_unreadable_file(name: &str, cause: &str) {
     );
 }
 
-/// Map a keydown on the body field to a toolbar action (MAPPS-579).
+/// Map a keydown on the body field to a toolbar action.
 ///
 /// `Ctrl` or `Meta`, so the same shortcuts work on macOS and elsewhere without
 /// the component asking which platform it is on. Returns `None` for anything
@@ -505,10 +505,10 @@ pub fn shortcut_action(ctrl_or_meta: bool, key: &str) -> Option<Action> {
     }
 }
 
-/// MAPPS-1245: the table size is validated, unreadable files are reported,
+/// The table size is validated, unreadable files are reported,
 /// and the comment counts the buttons.
 #[cfg(test)]
-mod mapps_1245_tests {
+mod table_size_tests {
     use super::parse_table_size;
 
     #[test]
@@ -535,7 +535,7 @@ mod mapps_1245_tests {
     #[test]
     fn the_comment_counts_the_buttons_it_describes() {
         let src = include_str!("markdown_toolbar.rs");
-        let code = &src[..src.find("mod mapps_1245_tests").unwrap()];
+        let code = &src[..src.find("mod table_size_tests").unwrap()];
         let buttons = code.matches("ToolButton {").count();
         assert_eq!(buttons, 14);
         assert!(code.contains("fourteen actions"));

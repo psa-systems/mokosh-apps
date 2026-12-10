@@ -1,4 +1,4 @@
-//! PMS-730: `/request-forms/:token`, the page a client's request-form link
+//! `/request-forms/:token`, the page a client's request-form link
 //! opens.
 //!
 //! mokosh-server emails `{app_url}/request-forms/{token}`
@@ -13,7 +13,7 @@
 //! - 200 -> render the form
 //! - 410 -> terminal. Two shapes share this status: the link was already
 //!   submitted (their request is already with us), or the form was retired
-//!   (PMS-838, the MSP stopped collecting this request type). The page
+//!   (the MSP stopped collecting this request type). The page
 //!   distinguishes them by the server-provided message so each gets its own
 //!   terminal copy; the already-submitted wording would be a lie for a
 //!   retired form, and vice versa.
@@ -21,12 +21,12 @@
 //!   distinguish these, so neither does this page
 //! - 422 -> per-field validation errors, routed to their inputs
 //! - 429 (and a network failure or a 5xx) -> not terminal: the visitor is
-//!   told to try again, and the error is logged (MAPPS-1250: this line said
+//!   told to try again, and the error is logged (this line said
 //!   429 had its own "rate limited" handling, which it never had; see
 //!   SPEC-9.4.14)
 //!
 //! The field set, its validation and the cross-field rules are all defined
-//! server-side (PMS-731); this page renders whatever it is handed rather than
+//! server-side; this page renders whatever it is handed rather than
 //! hard-coding any MACD knowledge.
 
 use std::collections::HashMap;
@@ -38,14 +38,14 @@ use crate::components::{
     AuthLayout, Button, ButtonVariant, Checkbox, DateField, Input, Select, SelectOption, Textarea,
 };
 
-// MAPPS-535: `PublicField`, `PublicRule` and `PublicForm` used to be declared
+// `PublicField`, `PublicRule` and `PublicForm` used to be declared
 // here, a second hand copy of the public projection on top of the one in
-// `modules/forms`. They come from `mokosh_types::forms` now (PMS-898), which
+// `modules/forms`. They come from `mokosh_types::forms` now, which
 // carries the `#[serde(default)]` tolerances this page relied on, so a server
-// that predates PMS-748 or MAPPS-429 still renders the form unattributed
+// that predates attribution still renders the form unattributed
 // rather than not at all.
 //
-// The local `PublicRule::Unknown` is gone with them: PMS-898 put the catch-all
+// The local `PublicRule::Unknown` is gone with them: the types crate put the catch-all
 // in the shared `FormRule` and made the SERVER refuse an unnamed rule on a
 // write, so the read stays tolerant without this page owning an enum for it.
 use mokosh_types::forms::FieldType;
@@ -61,7 +61,7 @@ struct SubmitBody {
 #[derive(Debug, Clone, Deserialize)]
 struct Receipt {
     ticket_number: String,
-    /// MAPPS-934: people still to fill in on this link (PMS-737). Zero, and
+    /// People still to fill in on this link. Zero, and
     /// absent against a server that predates it, for an ordinary link.
     #[serde(default)]
     submissions_remaining: i32,
@@ -75,11 +75,11 @@ struct Receipt {
 #[derive(Debug, Clone, PartialEq)]
 enum Terminal {
     /// Submitted successfully; carries the ticket number to quote and, for a
-    /// link covering several people (MAPPS-934), how many are still to come.
+    /// link covering several people, how many are still to come.
     Submitted(String, i32),
     /// 410: this link has already been used.
     AlreadySubmitted,
-    /// 410: the form has been retired (PMS-838); the MSP stopped collecting
+    /// 410: the form has been retired; the MSP stopped collecting
     /// this request type between the link going out and the client opening
     /// it. Distinct from AlreadySubmitted so the copy can say "ask your
     /// account team for a new link" rather than "your request is with us".
@@ -88,7 +88,7 @@ enum Terminal {
     Unusable,
 }
 
-/// PMS-838: the two 410 shapes share one status but need different terminal
+/// The two 410 shapes share one status but need different terminal
 /// copy. Pick which one from the server-provided message. The retired message
 /// is spelled by `src/modules/forms/request_links.rs` and starts with "This
 /// form has been retired".
@@ -104,7 +104,7 @@ fn gone_terminal(message: &str) -> Terminal {
 }
 
 /// Fetches `PublicForm` for `tok` and applies the result. Shared by the
-/// mount-time load and by "Add the next person" (MAPPS-973): the server
+/// mount-time load and by "Add the next person": the server
 /// computes `person_number` per fetch, so a link covering several people
 /// needs this to run again for each one rather than only once at mount.
 async fn load_form(
@@ -139,7 +139,7 @@ async fn load_form(
             // SPEC-9.4.14: no captcha/rate-limit tracking here; a 429 is just
             // another non-terminal case.
             //
-            // MAPPS-1250: logged, and the form cleared. On "Add the next
+            // Logged, and the form cleared. On "Add the next
             // person" the previous person's form was still in the signal, so
             // a failed reload rendered it (with its stale person number)
             // instead of the try-again state.
@@ -280,7 +280,7 @@ pub fn RequestFormPage(token: String) -> Element {
                             terminal.set(Some(Terminal::Unusable))
                         }
                         // SPEC-9.46.10, SPEC-9.46.11
-                        // MAPPS-1250: logged as well as shown.
+                        // Logged as well as shown.
                         Err(e) => {
                             tracing::warn!("request form submit failed: {e}");
                             form_error.set(e.user_message());
@@ -309,7 +309,7 @@ pub fn RequestFormPage(token: String) -> Element {
                             span { class: "font-mono font-medium", "{number}" }
                             ". Quote that number if you need to follow it up."
                         }
-                        // MAPPS-934: the link covers more people, so the page
+                        // The link covers more people, so the page
                         // says so and offers the next one rather than leaving
                         // the client to wonder whether to use the link again.
                         // SPEC-9.46.7
@@ -333,7 +333,7 @@ pub fn RequestFormPage(token: String) -> Element {
                                         answers.write().clear();
                                         field_errors.write().clear();
                                         form_error.set(String::new());
-                                        // MAPPS-973: person_number is
+                                        // person_number is
                                         // computed per fetch, so the next
                                         // person needs a fresh GET, not just
                                         // the cleared answers above. Loading
@@ -420,7 +420,7 @@ pub fn RequestFormPage(token: String) -> Element {
 /// The form exactly as the client sees it: title, description, the ordered
 /// fields, and the submit button.
 ///
-/// PMS-744 pulled this out of the page so the builder's preview renders the
+/// Pulled out of the page so the builder's preview renders the
 /// SAME component the client gets. A preview assembled from a second copy of
 /// this markup would drift from the real page, and a preview that lies is
 /// worse than no preview: it invites the operator to sign off on a form they
@@ -441,7 +441,7 @@ pub(crate) fn RequestFormBody(
     onsubmit: EventHandler<()>,
 ) -> Element {
     rsx! {
-        // MAPPS-429: the MSP's logo, above their name. A client opening a link
+        // The MSP's logo, above their name. A client opening a link
         // from an email recognises a logo before they read anything, and this
         // page asks them for personal details.
         // SPEC-9.45.2
@@ -457,7 +457,7 @@ pub(crate) fn RequestFormBody(
 
         div { class: "mb-6",
             // SPEC-9.45.3
-            // MAPPS-934: which person this is, on a link covering several.
+            // Which person this is, on a link covering several.
             if def.people > 1 {
                 p { class: "text-sm font-medium text-muted",
                     "Person {def.person_number} of {def.people}"
@@ -500,7 +500,7 @@ pub(crate) fn RequestFormBody(
             }
 
             // SPEC-9.45.9
-            // MAPPS-445: the spinner is the busy signal, so the label stays
+            // The spinner is the busy signal, so the label stays
             // put. A swapped label on a greyed-out button reads as a dead
             // control on the slow upload it is meant to explain.
             Button {
@@ -514,14 +514,14 @@ pub(crate) fn RequestFormBody(
         }
 
         // SPEC-9.45.10
-        // PMS-748: who is asking. Someone typing a phone number into a page
+        // Who is asking. Someone typing a phone number into a page
         // they reached from an email is entitled to see whose page it is
         // before they send it, without going back to the message. Inside the
         // body rather than around it, so the builder's preview shows the
         // operator exactly what their client will read.
         //
         // The name is not optional; the contact line is. A server that
-        // predates PMS-748 sends no name, and an empty attribution is dropped
+        // predates attribution sends no name, and an empty attribution is dropped
         // rather than rendered as a stray rule above nothing.
         if !def.tenant_name.trim().is_empty() {
             div { class: "mt-8 border-t border-line pt-4 text-xs text-muted",
@@ -797,7 +797,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-843 regression: a checkbox the client never toggles still
+    /// Regression: a checkbox the client never toggles still
     /// renders unchecked (`FieldInput`'s `value == "true"` is false for a
     /// missing answer), so the payload must send `false` for it too instead
     /// of omitting the field, which used to let the server default it to a
@@ -812,8 +812,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-843 acceptance criterion: toggling the checkbox is reflected
-    /// MAPPS-934: a link covering several people says which person is being
+    /// A link covering several people says which person is being
     /// filled in, and offers the next one instead of leaving the client to
     /// wonder whether the link still works.
     #[test]
@@ -831,7 +830,7 @@ mod tests {
         assert!(code.contains("#[serde(default)]\n    submissions_remaining: i32,"));
     }
 
-    /// MAPPS-973 regression: "Add the next person" used to only clear local
+    /// Regression: "Add the next person" used to only clear local
     /// answer state, so `person_number` stayed whatever the mount-time fetch
     /// returned for the first person. The click handler must refetch through
     /// the same `load_form` the mount effect uses, and keep the form off
@@ -849,7 +848,7 @@ mod tests {
             "load_form must be spawned both at mount and from the next-person button; got {use_effect_load} call sites in: {code}"
         );
         let handler_start = code
-            .find("MAPPS-973: person_number is")
+            .find("person_number is")
             .expect("the next-person handler carries its own doc comment");
         let label_start = code[handler_start..]
             .find("\"Add the next person\"")
@@ -932,7 +931,7 @@ mod tests {
         dioxus_ssr::render(&dom)
     }
 
-    /// MAPPS-445 regression: the submit used to swap its own label
+    /// Regression: the submit used to swap its own label
     /// ("Send request" -> "Sending...") and render no spinner, so a slow
     /// upload showed a client nothing but a greyed-out button with different
     /// words on it. The label is stable and the shared `Spinner` is the busy
@@ -961,7 +960,7 @@ mod tests {
         assert!(idle.contains("Send request"));
     }
 
-    /// MAPPS-973 acceptance criterion: two sequential submissions on a
+    /// Two sequential submissions on a
     /// `people = 5` link. Slot 1's fetch renders "Person 1 of 5"; the second
     /// person's fetch (what `load_form` sets `form` to after "Add the next
     /// person" refetches) must render "Person 2 of 5", not the first
@@ -993,7 +992,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-973 acceptance criterion: the single-person path renders no
+    /// The single-person path renders no
     /// label at all, and stays that way.
     #[test]
     fn a_single_person_link_renders_no_person_number_label() {
@@ -1009,7 +1008,7 @@ mod tests {
     }
 }
 
-/// MAPPS-1250: load and submit failures are logged, and a failed reload never
+/// Load and submit failures are logged, and a failed reload never
 /// leaves the previous person's form on screen.
 #[cfg(test)]
 mod failure_tests {

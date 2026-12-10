@@ -10,7 +10,7 @@ use crate::components::{
     TableHead, TableHeader, TableRow, Textarea,
 };
 use crate::components::{ChangeHistoryEntry, ChangeLine};
-// MAPPS-596: the change-history wording lives in one place now; these were
+// The change-history wording lives in one place now; these were
 // three copies across projects, assets and tickets.
 use crate::modules::audit::headline;
 use crate::utils::{FormGuard, Paginated, Rule};
@@ -32,15 +32,15 @@ struct RemoteProject {
     #[serde(default)]
     company_id: Option<uuid::Uuid>,
     // The owning company's name, resolved server-side in the same query that
-    // returns the row (PMS-335, "without an N+1 lookup per project").
-    // MAPPS-1038: the list used to fetch /contacts/companies and join on
+    // returns the row ("without an N+1 lookup per project").
+    // The list used to fetch /contacts/companies and join on
     // `company_id` instead, which re-derived a name the response already
     // carried and printed "Unknown company" whenever that list was late.
     #[serde(default)]
     company_name: Option<String>,
     #[serde(default)]
     project_manager_id: Option<uuid::Uuid>,
-    /// MAPPS-1044 / PMS-1481: project-manager display name, resolved by the
+    /// Project-manager display name, resolved by the
     /// server in the same query that returns the row. Lets the detail
     /// page render the owner without joining `project_manager_id` against
     /// the fetched user roster.
@@ -61,11 +61,11 @@ struct RemoteProject {
 }
 
 /// The projects list's existing wording for a project with no company. Kept
-/// as it was: MAPPS-1038 changes where the name comes from, not the copy.
+/// as it was: only where the name comes from changed, not the copy.
 const NO_COMPANY: &str = "No company";
 
 /// The company shown on a project card, from the name the response carried
-/// (PMS-335) rather than a client-side join against `/contacts/companies`.
+/// rather than a client-side join against `/contacts/companies`.
 ///
 /// Free function rather than a closure over a fetched list, which is what it
 /// replaces, so the three states it has to tell apart are unit-testable: a
@@ -89,7 +89,7 @@ struct RemoteTask {
     description: Option<String>,
     #[serde(default)]
     status_id: Option<uuid::Uuid>,
-    /// MAPPS-1044: server-resolved status display name joined via a
+    /// Server-resolved status display name joined via a
     /// tenant-scoped LEFT JOIN on `task_statuses` (mokosh-server
     /// `TaskResponse::status_name`). Preferred over the shared
     /// `use_task_statuses` cache; `None` on a server that predates the
@@ -101,7 +101,7 @@ struct RemoteTask {
     priority: Option<String>,
     #[serde(default)]
     assigned_to_id: Option<uuid::Uuid>,
-    /// MAPPS-1044: server-resolved assignee display name joined via a
+    /// Server-resolved assignee display name joined via a
     /// tenant-scoped LEFT JOIN on `users` (mokosh-server
     /// `TaskResponse::assigned_to_name`). Preferred over the roster for
     /// the per-task label.
@@ -109,7 +109,7 @@ struct RemoteTask {
     assigned_to_name: Option<String>,
     #[serde(default, deserialize_with = "de_flex_f64")]
     estimated_hours: Option<f64>,
-    // Approved-only hours (PMS-51). MAPPS-167: `logged_hours` is all
+    // Approved-only hours. `logged_hours` is all
     // non-rejected logged time; we show both so logged time is visible
     // before approval.
     #[serde(default, deserialize_with = "de_flex_f64")]
@@ -120,15 +120,15 @@ struct RemoteTask {
     due_date: Option<String>,
 }
 
-/// One change-history entry (`GET /audit-log/entity/tasks/:id`, PMS-184).
-/// `changes` carries the before/after values of the touched columns (PMS-204).
+/// One change-history entry (`GET /audit-log/entity/tasks/:id`).
+/// `changes` carries the before/after values of the touched columns.
 #[derive(Clone, Debug, Deserialize)]
 struct HistoryEntry {
     #[serde(default)]
     action: String,
     #[serde(default)]
     user_id: Option<uuid::Uuid>,
-    /// PMS-1478: the actor's display name, sent alongside `user_id` so the
+    /// The actor's display name, sent alongside `user_id` so the
     /// client no longer needs the roster to print it.
     #[serde(default)]
     user_name: Option<String>,
@@ -139,7 +139,7 @@ struct HistoryEntry {
     timestamp: chrono::DateTime<chrono::Utc>,
 }
 
-/// The before/after value of one changed column (PMS-204).
+/// The before/after value of one changed column.
 #[derive(Clone, Debug, Deserialize)]
 struct FieldChange {
     #[serde(default)]
@@ -151,11 +151,11 @@ struct FieldChange {
 }
 
 /// A per-tenant task status (`GET /api/v1/task-statuses`).
-/// MAPPS-940: the shared, App-root-cached row, not a page-local fetch shape.
+/// The shared, App-root-cached row, not a page-local fetch shape.
 type RemoteTaskStatus = crate::hooks::TaskStatusRow;
 
 /// A user, used to resolve `assigned_to_id` / `project_manager_id` to a name.
-/// MAPPS-860: the shared roster row, not a page-local fetch shape.
+/// The shared roster row, not a page-local fetch shape.
 type RemoteUser = crate::hooks::UserRow;
 
 /// Resolve a task status id to a (badge colour, label). Completed
@@ -168,7 +168,7 @@ fn task_status_badge(
     match (id, id.and_then(|sid| statuses.iter().find(|s| s.id == sid))) {
         (_, Some(s)) if s.is_completed => (BadgeVariant::Green, s.name.clone()),
         (_, Some(s)) => (BadgeVariant::Blue, s.name.clone()),
-        // MAPPS-1063: a task row that carries a status id with no matching
+        // A task row that carries a status id with no matching
         // lookup is an unresolved reference, not an absent status; log it
         // through the shared helper so the "Unknown" placeholder is findable.
         (Some(sid), None) => {
@@ -184,7 +184,7 @@ fn task_status_badge(
     }
 }
 
-/// MAPPS-1044: prefer the server-sent `status_name` for a task row and
+/// Prefer the server-sent `status_name` for a task row and
 /// fall back to the `task_statuses` cache lookup when the server did
 /// not join it (older server, or the LEFT JOIN missed). The badge
 /// variant still depends on `is_completed`, which is only in the cached
@@ -199,14 +199,14 @@ fn task_status_badge_prefer(
     let cached = id.and_then(|sid| statuses.iter().find(|s| s.id == sid));
     match (sent_name.map(str::trim).filter(|s| !s.is_empty()), cached) {
         (Some(name), Some(s)) if s.is_completed => (BadgeVariant::Green, name.to_string()),
-        // MAPPS-1227: the server named the status, so it is not unresolved;
+        // The server named the status, so it is not unresolved;
         // `task_status_badge` would log it as one and draw a Gray "Unknown".
         (Some(name), _) => (BadgeVariant::Blue, name.to_string()),
         (None, _) => task_status_badge(statuses, id),
     }
 }
 
-/// MAPPS-1044: prefer the server-sent `assigned_to_name` for a task row
+/// Prefer the server-sent `assigned_to_name` for a task row
 /// and fall back to the roster lookup when the server did not join it.
 /// `Unassigned` still comes from `id.is_none()`; the server-sent name
 /// never overrides it.
@@ -226,7 +226,7 @@ fn user_name_with_tooltip_prefer(
     user_name_with_tooltip(users, id, surface)
 }
 
-/// MAPPS-1063: resolve a user id to a display name plus the tooltip the
+/// Resolve a user id to a display name plus the tooltip the
 /// UI should hang off the element showing it. `None` tooltip means the id
 /// was absent (`"Unassigned"`) or resolved cleanly; `Some(title)` is the
 /// unresolved-reference hint already keyed through
@@ -249,7 +249,7 @@ fn user_name_with_tooltip(
     }
 }
 
-/// The renderable before/after lines for one audit entry (MAPPS-596).
+/// The renderable before/after lines for one audit entry.
 ///
 /// `FieldChange` is this page's decoding of the server's `changes` array, so
 /// the adapter lives here while the formatting and the drop rule live in
@@ -261,8 +261,8 @@ fn change_lines(changes: &[FieldChange]) -> Vec<ChangeLine> {
         .collect()
 }
 
-/// Resolve a history entry's actor (MAPPS-1037): the server-sent name, then
-/// the roster. PMS-184.
+/// Resolve a history entry's actor: the server-sent name, then
+/// the roster.
 // SPEC-13.12.6: server name, roster, Someone, System
 fn history_actor(
     users: &[RemoteUser],
@@ -277,7 +277,7 @@ fn history_actor(
     )
 }
 
-/// Validate an optional `yyyy-mm-dd` date field (PMS-317 / PMS-346). Blank is
+/// Validate an optional `yyyy-mm-dd` date field. Blank is
 /// allowed (`Ok`). A non-empty value must parse as a full calendar date within
 /// a sane year range. The Due Date inputs are native `<input type="date">`,
 /// which only ever emit a valid date or empty, so the real gap this guards is
@@ -285,7 +285,7 @@ fn history_actor(
 /// the picker rejects it natively too. `label` names the field in the message.
 // SPEC-13.5.20: optional date range 2000-2100
 fn validate_opt_date(raw: &str, label: &str) -> Result<(), String> {
-    // MAPPS-582: a date has no room for a character that renders as nothing.
+    // A date has no room for a character that renders as nothing.
     let s = crate::utils::text::clean_strict(raw);
     let s = s.as_str();
     if s.is_empty() {
@@ -302,7 +302,7 @@ fn validate_opt_date(raw: &str, label: &str) -> Result<(), String> {
 }
 
 /// Insert a date field, sending `null` (leaves the column unchanged under the
-/// server's COALESCE update) when the input is blank. PMS-184 edit forms.
+/// server's COALESCE update) when the input is blank. Used by the edit forms.
 // SPEC-13.11.4, SPEC-13.13.6: blank date goes out as null
 fn insert_opt_date(body: &mut serde_json::Map<String, serde_json::Value>, key: &str, v: &str) {
     let v = v.trim();
@@ -317,25 +317,25 @@ fn insert_opt_date(body: &mut serde_json::Map<String, serde_json::Value>, key: &
 }
 
 /// Insert a numeric field as a JSON number, or `null` when blank/unparseable.
-/// Max length for a project name. Mirrors the server's PMS-324 cap so the
+/// Max length for a project name. Mirrors the server's cap so the
 /// client rejects over-long names inline instead of waiting for a 422.
 // SPEC-13.5.18: project name cap
 const PROJECT_NAME_MAX: usize = 80;
 
-/// Maximum project budget amount (MAPPS-212). Mirrors the server's
+/// Maximum project budget amount. Mirrors the server's
 /// `DECIMAL(14, 2)` budget columns (12 integer digits) so an over-large amount
 /// is rejected inline with a field message instead of overflowing opaquely
 /// server-side. Assumed precision; revise if the server column differs.
 // SPEC-13.5.18: budget amount cap
 const BUDGET_AMOUNT_MAX: f64 = 999_999_999_999.99;
 
-/// Maximum project description length (MAPPS-212). Caps the textarea client-side
+/// Maximum project description length. Caps the textarea client-side
 /// so over-long text is blocked inline instead of failing later server-side.
 /// Assumed to match the server's project description column; revise if it differs.
 // SPEC-13.11.6: browser maxlength only
 const PROJECT_DESCRIPTION_MAX: usize = 2000;
 
-/// Validate a project name (MAPPS-176): required, trimmed, at most
+/// Validate a project name: required, trimmed, at most
 /// [`PROJECT_NAME_MAX`] characters. Returns the trimmed name or an inline
 /// error message for the Name field.
 // SPEC-13.5.18: name required and capped
@@ -352,14 +352,14 @@ fn validate_project_name(raw: &str) -> Result<String, String> {
     Ok(name.to_string())
 }
 
-/// Validate an optional budget field (MAPPS-176). Blank -> `Ok(None)`.
+/// Validate an optional budget field. Blank -> `Ok(None)`.
 /// Otherwise it must be a non-negative number with at most two decimal places
 /// (matching the server's `DECIMAL(_, 2)` budget columns). Returns the parsed
 /// value or an inline error message for that field. `label` names the field in
 /// the message (e.g. "Budget amount").
 // SPEC-13.5.18, SPEC-13.11.5: non-negative, 2 decimals, capped; invisibles stripped
 fn validate_budget(raw: &str, label: &str) -> Result<Option<f64>, String> {
-    // MAPPS-582: strip the invisibles so a pasted amount is not reported as
+    // Strip the invisibles so a pasted amount is not reported as
     // "must be a number" for a character the user cannot see.
     let s = crate::utils::text::clean_strict(raw);
     let s = s.as_str();
@@ -383,14 +383,14 @@ fn validate_budget(raw: &str, label: &str) -> Result<Option<f64>, String> {
     Ok(Some(value))
 }
 
-/// Validate the optional Budget Hours field (MAPPS-212). Blank -> `Ok(None)`.
+/// Validate the optional Budget Hours field. Blank -> `Ok(None)`.
 /// Accepts decimal hours or `H:MM` (reusing the Log Time parser) and requires a
 /// value greater than zero. Distinguishes a well-formed but out-of-range value
 /// (e.g. `-9`, `0`) from genuinely non-numeric input, so a negative number is
 /// no longer misreported as "must be a number".
 // SPEC-13.5.18, SPEC-13.11.5: positive hours; negative reported as out of range
 fn validate_budget_hours(raw: &str) -> Result<Option<f64>, String> {
-    // MAPPS-582: same as `validate_budget`; the H:MM parser is ASCII-only.
+    // Same as `validate_budget`; the H:MM parser is ASCII-only.
     let s = crate::utils::text::clean_strict(raw);
     let s = s.as_str();
     if s.is_empty() {
@@ -431,7 +431,7 @@ fn insert_opt_uuid(body: &mut serde_json::Map<String, serde_json::Value>, key: &
 }
 
 /// One-decimal hours, or "-" when absent.
-/// MAPPS-1227: hours left on the budget, or `None` with no budget to subtract
+/// Hours left on the budget, or `None` with no budget to subtract
 /// from. `budget_hours.unwrap_or(0.0) - logged` showed a negative Remaining
 /// beside an Estimated of "-".
 fn remaining_hours(budget_hours: Option<f64>, logged: f64) -> Option<f64> {
@@ -444,7 +444,7 @@ fn remaining_money(budget: Option<f64>, spent: f64) -> Option<f64> {
     budget.map(|b| b - spent)
 }
 
-/// MAPPS-1227: whether the list is narrowed by a search or a status, which is
+/// Whether the list is narrowed by a search or a status, which is
 /// what decides between "no projects yet" and "nothing matches".
 fn filters_active(search: &str, status: &str) -> bool {
     !search.trim().is_empty() || !status.is_empty()
@@ -484,10 +484,10 @@ fn status_badge(status: &str) -> (BadgeVariant, &'static str) {
     }
 }
 
-// Money formatting is centralized in `crate::utils::money` (MAPPS-197).
+// Money formatting is centralized in `crate::utils::money`.
 use crate::utils::money::format_money_f64;
 
-/// MAPPS-546: rows per page on the project list, sent to the server.
+/// Rows per page on the project list, sent to the server.
 // SPEC-13.3.1: 25 rows per page
 const PER_PAGE: usize = 25;
 
@@ -503,8 +503,8 @@ fn fmt_date(s: &Option<String>) -> String {
 }
 
 /// Project list page
-/// MAPPS-546: the tenant-wide totals behind the stat cards, from
-/// `GET /projects/summary` (PMS-894). Counts are keyed by `projects.status`,
+/// The tenant-wide totals behind the stat cards, from
+/// `GET /projects/summary`. Counts are keyed by `projects.status`,
 /// and a status no project holds is absent rather than zero, so every read
 /// below defaults.
 #[derive(Clone, Debug, Deserialize, Default)]
@@ -534,28 +534,28 @@ pub fn ProjectListPage() -> Element {
         SelectOption::new("cancelled", "Cancelled"),
     ];
 
-    // MAPPS-249: scope to one company when a context card's "View All" passes
+    // Scope to one company when a context card's "View All" passes
     // `?company_id=<uuid>`.
-    // MAPPS-357: `/projects` is this page's PRIMARY resource; via
+    // `/projects` is this page's PRIMARY resource; via
     // use_remote_resource a failed load while the server is down renders the
     // honest unavailable state below instead of an empty grid with zero stat
     // counts, and auto-refetches on reconnect. The query-param subscription
     // stays inside the fetcher.
-    // MAPPS-546: one page at a time, with the search and status filter sent to
-    // the server. MAPPS-543 had this fetching every project so the browser
+    // One page at a time, with the search and status filter sent to
+    // the server. This used to fetch every project so the browser
     // could filter them, which was correct and unbounded. The search is `q`
-    // (PMS-895); without it, moving the filter here would have left the box
-    // filtering whichever page was loaded and calling that the whole answer.
+    // (without it, moving the filter here would have left the box
+    // filtering whichever page was loaded and calling that the whole answer).
     //
     // Every reactive input is read INSIDE the closure, so the resource
-    // subscribes to it (MAPPS-148): a value captured outside would leave this
+    // subscribes to it: a value captured outside would leave this
     // serving page 1 for ever while the footer label changed.
-    // MAPPS-855: debounce the search dependency so a burst of keystrokes
+    // Debounce the search dependency so a burst of keystrokes
     // fires one full-page refetch per pause in typing rather than one per
     // keystroke.
     // SPEC-13.6.1: 300 ms search debounce
     let search_debounced = crate::hooks::use_debounced_signal(search, 300);
-    // MAPPS-1227: `use_remote_resource` folds a failure while the server is
+    // `use_remote_resource` folds a failure while the server is
     // reachable into an empty page (its documented contract), which this list
     // then called "No projects yet". The fetcher records the failure here so
     // the page can say it could not load instead.
@@ -580,7 +580,7 @@ pub fn ProjectListPage() -> Element {
                     crate::utils::url::encode_uri_component(&q)
                 ));
             }
-            // MAPPS-604: contact-first bearer selection so a signed-in
+            // Contact-first bearer selection so a signed-in
             // contact sees only their Company's projects.
             // SPEC-13.4.10: contact bearer first
             let result =
@@ -595,8 +595,8 @@ pub fn ProjectListPage() -> Element {
             result
         }
     });
-    // MAPPS-546: the stat cards are tenant-wide totals, so they come from the
-    // server's aggregate (PMS-894) rather than from the rows on screen. They
+    // The stat cards are tenant-wide totals, so they come from the
+    // server's aggregate rather than from the rows on screen. They
     // used to be computed from the fetched projects, which meant they reported
     // one page as soon as a tenant had more than one.
     // SPEC-13.5.17, SPEC-13.6.3: summary failure is logged
@@ -607,7 +607,7 @@ pub fn ProjectListPage() -> Element {
             .inspect_err(|e| tracing::error!("project summary load failed: {e}"))
             .ok()
     });
-    // MAPPS-357: primary resource unavailable (failed while the server is
+    // Primary resource unavailable (failed while the server is
     // flagged down) -> explicit outage body. Placed after every hook.
     // SPEC-13.5.17: unreachable server shows the unavailable state
     if projects_resource.is_unavailable() {
@@ -620,11 +620,11 @@ pub fn ProjectListPage() -> Element {
     let total = page_envelope.meta.total as usize;
     let projects: Vec<RemoteProject> = page_envelope.data;
 
-    // MAPPS-546: tenant-wide totals from `/projects/summary`, not from the rows
+    // Tenant-wide totals from `/projects/summary`, not from the rows
     // on screen. Counting the fetched page reported one page as the tenant.
     // SPEC-13.10.4: stat counts from the summary
     let summary_snapshot = summary_resource.read_unchecked().clone();
-    // MAPPS-1227: a failed summary shows "-" on every card, not 0 and $0.00,
+    // A failed summary shows "-" on every card, not 0 and $0.00,
     // which read as a tenant with no projects.
     let summary_failed = matches!(summary_snapshot, Some(None));
     let summary = summary_snapshot.flatten().unwrap_or_default();
@@ -646,7 +646,7 @@ pub fn ProjectListPage() -> Element {
     } else {
         total_value
     };
-    // PMS-365: route through the shared formatter so the stat matches the
+    // Route through the shared formatter so the stat matches the
     // project card / budget panel ($1,234.00) instead of a bare $1234.
     // SPEC-13.10.4: total budget through the shared formatter
     let total_value_label = format_money_f64(Some(total_value));
@@ -676,7 +676,7 @@ pub fn ProjectListPage() -> Element {
             },
         }
 
-        // MAPPS-321: scope indicator.
+        // Scope indicator.
         crate::components::ContextFilterBanner {
             scope: crate::components::ContextFilterScope::Projects,
         }
@@ -689,7 +689,7 @@ pub fn ProjectListPage() -> Element {
             StatCard { label: "Total Budget", value: stat(total_value_label) }
         }
 
-        // MAPPS-388: de-boxed. Search + type controls sit directly on the
+        // De-boxed. Search + type controls sit directly on the
         // page; the surrounding Card was much larger than the controls it held.
         div { class: "mb-6",
             div { class: "flex flex-col sm:flex-row gap-4",
@@ -717,10 +717,10 @@ pub fn ProjectListPage() -> Element {
             }
         }
 
-        // MAPPS-966: the cards and the pager are gapped; an absent pager adds no space.
+        // The cards and the pager are gapped; an absent pager adds no space.
         div { class: "space-y-6",
             if is_loading {
-                // PMS-353: card-grid skeleton matching the populated layout,
+                // Card-grid skeleton matching the populated layout,
                 // instead of a bare "Loading projects…" line.
                 crate::components::CardGridSkeleton {}
             // SPEC-13.10.6: empty states
@@ -743,7 +743,7 @@ pub fn ProjectListPage() -> Element {
                         },
                     }
                 } else {
-                    // MAPPS-291 "Clear filters" affordance on the projects list.
+                    // "Clear filters" affordance on the projects list.
                     crate::components::EmptyState {
                         title: "No projects match the current filters".to_string(),
                         description: "Adjust the filters above, or clear them to see every project again.".to_string(),
@@ -793,7 +793,7 @@ pub fn ProjectListPage() -> Element {
                                     to: Route::ProjectDetail { id: pid.clone() },
                                     Card {
                                         class: "hover:shadow-lg transition-shadow cursor-pointer",
-                                        // MAPPS-967: the project's name is what this
+                                        // The project's name is what this
                                         // card is about, and its status badge is the
                                         // heading-row control.
                                         title: p.name.clone(),
@@ -846,7 +846,7 @@ pub fn ProjectListPage() -> Element {
                 }
             }
 
-            // MAPPS-546: the list is a card grid, not a DataTable, so it gets the
+            // The list is a card grid, not a DataTable, so it gets the
             // standalone pager rather than the table's built-in one. `total` is
             // the server's count of every match, not of the cards above it.
             // SPEC-13.10.5: pager from the server's total
@@ -867,18 +867,18 @@ pub fn ProjectListPage() -> Element {
 pub fn ProjectNewPage() -> Element {
     use_page_title("New Project");
     let name = use_signal(String::new);
-    // MAPPS-300: pre-fill `company` from the URL so the Company detail
+    // Pre-fill `company` from the URL so the Company detail
     // "New Project" CTA lands on a form already scoped to that company.
     let mut company =
         // SPEC-13.11.1: company pre-fill from the URL
         use_signal(|| crate::utils::url::current_query_param("company_id").unwrap_or_default());
-    // PMS-367: `company` holds the selected company UUID; CompanyPicker reports
+    // `company` holds the selected company UUID; CompanyPicker reports
     // the display name back here so the autocomplete renders the chosen company.
     let mut company_name = use_signal(String::new);
     let mut description = use_signal(String::new);
     let budget_amount = use_signal(String::new);
     let budget_hours = use_signal(String::new);
-    // PMS-361: New Project lacked the status / dates / manager fields the
+    // New Project lacked the status / dates / manager fields the
     // Edit modal exposes, so every project was born as "planning" and
     // needed a follow-up edit. These signals make Create field-symmetric
     // with Edit; "planning" stays the default to preserve existing
@@ -889,12 +889,12 @@ pub fn ProjectNewPage() -> Element {
     let mut target_end_date = use_signal(String::new);
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
-    // Per-field inline validation errors (MAPPS-176).
+    // Per-field inline validation errors.
     let mut name_err = use_signal(String::new);
     let mut amount_err = use_signal(String::new);
     let mut hours_err = use_signal(String::new);
 
-    // PMS-367: company is chosen via the shared autocomplete CompanyPicker
+    // Company is chosen via the shared autocomplete CompanyPicker
     // (same component as Ticket/Contact/Asset/Contract), which fetches and
     // filters its own list, so this form no longer builds a native Select.
     let company_picker_selected_id: Option<String> =
@@ -904,15 +904,15 @@ pub fn ProjectNewPage() -> Element {
             None
         };
 
-    // MAPPS-357: N/A because this is a blank create form with no PRIMARY
+    // N/A because this is a blank create form with no PRIMARY
     // fetched entity to gate on. `users_resource` below is a SECONDARY
     // dropdown lookup (Project Manager options) that keeps degrading to a
     // default. There is no honest "content" to swap for ContentUnavailable;
     // instead the write control (Create Project) is disabled while the
     // server is unreachable.
-    // PMS-361: users list for the Project Manager Select. Same endpoint
+    // Users list for the Project Manager Select. Same endpoint
     // and shape the Edit modal uses on the detail page.
-    // MAPPS-860: shared roster cache, not a per-page fetch.
+    // Shared roster cache, not a per-page fetch.
     let users_resource = crate::hooks::use_user_roster(true);
     let users = users_resource.read_unchecked().clone().unwrap_or_default();
     let mut manager_options = vec![SelectOption::new("", "Unassigned")];
@@ -922,7 +922,7 @@ pub fn ProjectNewPage() -> Element {
             .map(|u| SelectOption::new(u.id.to_string(), u.full_name.clone())),
     );
 
-    // PMS-361: same status set the Edit modal offers, kept inline here
+    // Same status set the Edit modal offers, kept inline here
     // because there is no tenant-configurable project-status lookup.
     let status_options = vec![
         SelectOption::new("planning", "Planning"),
@@ -933,17 +933,17 @@ pub fn ProjectNewPage() -> Element {
     ];
 
     let err = error.read().clone();
-    // MAPPS-357: block the create submit while the server is unreachable.
+    // Block the create submit while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
     rsx! {
         PageHeader {
             title: "New Project",
             subtitle: "Create a new project",
-            // MAPPS-294: every create form gets a breadcrumb trail back
+            // Every create form gets a breadcrumb trail back
             // to its parent list so the user can bail out without
             // hitting the browser back button (which would otherwise
-            // trigger the MAPPS-292 unsaved-changes guard on a dirty
+            // trigger the unsaved-changes guard on a dirty
             // form for no good reason).
             breadcrumbs: rsx! {
                 crate::components::Breadcrumbs {
@@ -972,7 +972,7 @@ pub fn ProjectNewPage() -> Element {
                     hours_err.set(String::new());
                     let company_id = company.read().clone();
                     let desc = description.read().clone();
-                    // MAPPS-284: collect every client-validation failure on
+                    // Collect every client-validation failure on
                     // the same submit instead of early-returning on the
                     // first one. The user previously had to fix one error,
                     // resubmit, then discover the next; now the form
@@ -997,7 +997,7 @@ pub fn ProjectNewPage() -> Element {
                         hit_blank = true;
                     }
                     if hit_blank {
-                        // PMS-518: the per-field validators above already
+                        // The per-field validators above already
                         // populated every inline slot; the shared guard only
                         // adds focus-first, landing on the first invalid field
                         // in field order (Name, then Budget Amount, then Hours).
@@ -1016,7 +1016,7 @@ pub fn ProjectNewPage() -> Element {
                     let amount = amount_res.unwrap();
                     let hours: Option<f64> = hours_res.unwrap();
                     is_submitting.set(true);
-                    // PMS-361: snapshot the new fields so the spawn
+                    // Snapshot the new fields so the spawn
                     // doesn't reach back into the signal layer. Status
                     // is always sent (defaulting to "planning" if the
                     // user somehow cleared the Select); the rest go
@@ -1071,7 +1071,7 @@ pub fn ProjectNewPage() -> Element {
                                     dioxus::prelude::navigator().push(Route::ProjectList {});
                                 }
                                 Err(err) => {
-                                    // MAPPS-265: route server-side field errors
+                                    // Route server-side field errors
                                     // onto their inline fields so the cue
                                     // persists after a failed submit; unmatched
                                     // fields or a non-422 failure fall back to
@@ -1123,7 +1123,7 @@ pub fn ProjectNewPage() -> Element {
                     oninput: clear_on_edit(name, name_err),
                 }
 
-                // PMS-367: autocomplete CompanyPicker (with inline create),
+                // Autocomplete CompanyPicker (with inline create),
                 // matching the Ticket/Contact/Asset/Contract forms. Company
                 // is optional on a project, so `required` is false.
                 crate::components::CompanyPicker {
@@ -1151,7 +1151,7 @@ pub fn ProjectNewPage() -> Element {
                     oninput: move |e: FormEvent| description.set(e.value()),
                 }
 
-                // PMS-361: status + project manager row, matching the
+                // Status + project manager row, matching the
                 // Edit modal's layout so the Create flow doesn't force
                 // an immediate follow-up edit just to set these.
                 div { class: "grid grid-cols-1 gap-6 sm:grid-cols-2",
@@ -1171,7 +1171,7 @@ pub fn ProjectNewPage() -> Element {
                     }
                 }
 
-                // PMS-361: start + target end dates. Optional; blank
+                // Start + target end dates. Optional; blank
                 // leaves them unset on the server.
                 div { class: "grid grid-cols-1 gap-6 sm:grid-cols-2",
                     crate::components::DateField {
@@ -1204,7 +1204,7 @@ pub fn ProjectNewPage() -> Element {
                         name: "budget_hours",
                         label: "Budget Hours",
                         // Free-text so H:MM (e.g. "1:30") can be typed; a
-                        // type="number" input blocks the colon. PMS-340.
+                        // type="number" input blocks the colon.
                         r#type: "text",
                         placeholder: "2, 2.5, or 1:30",
                         help: "Decimal hours or H:MM.",
@@ -1224,7 +1224,7 @@ pub fn ProjectNewPage() -> Element {
                         variant: ButtonVariant::Primary,
                         // SPEC-13.11.3, SPEC-13.4.9: loading and unreachable-server gating
                         loading: *is_submitting.read(),
-                        // MAPPS-357: no writes while the server is down.
+                        // No writes while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't create a project while the server is unreachable".to_string()),
                         "Create Project"
@@ -1244,12 +1244,12 @@ pub struct ProjectDetailPageProps {
 #[component]
 // SPEC-13.1.16: project detail page
 pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
-    // MAPPS-939: resolve once for the whole render pass (the "Edited" line
+    // Resolve once for the whole render pass (the "Edited" line
     // plus the change-history rows below), not once per timestamp.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
     let id_for_project = props.id.clone();
-    // MAPPS-357: the fetched project is this detail page's PRIMARY resource
+    // The fetched project is this detail page's PRIMARY resource
     // (tasks / statuses / users / history are secondary lookups that keep
     // degrading to defaults). Kept as a hand-rolled use_resource because the
     // edit / checklist flows call `.restart()`; `.ok()` preserves a failed
@@ -1273,7 +1273,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
         let id = id_for_tasks.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
-            // MAPPS-1227: keep a failure apart from an empty list, so the
+            // Keep a failure apart from an empty list, so the
             // table says "Could not load tasks." instead of "No tasks yet."
             crate::hooks::fetch::api::get_all_authed::<RemoteTask>(&format!("/projects/{id}/tasks"))
                 .await
@@ -1281,15 +1281,15 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                 .ok()
         }
     });
-    // MAPPS-940: shared task-statuses cache, not a per-page fetch.
+    // Shared task-statuses cache, not a per-page fetch.
     // Mut so the Add Task button can restart the cache on open and
     // pick up a row created out-of-band.
     // SPEC-13.7.9: statuses and roster come from the shared hooks
     let mut statuses_resource = crate::hooks::use_task_statuses(true);
-    // MAPPS-860: shared roster cache, not a per-page fetch.
+    // Shared roster cache, not a per-page fetch.
     let users_resource = crate::hooks::use_user_roster(true);
 
-    // PMS-184 project-edit modal state.
+    // Project-edit modal state.
     let mut show_proj_modal = use_signal(|| false);
     let mut pe_name = use_signal(String::new);
     let mut pe_description = use_signal(String::new);
@@ -1301,16 +1301,16 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
     let mut pe_manager = use_signal(String::new);
     let mut pe_submitting = use_signal(|| false);
     let mut pe_error = use_signal(String::new);
-    // Per-field inline validation errors for the edit modal (MAPPS-176).
+    // Per-field inline validation errors for the edit modal.
     let mut pe_name_err = use_signal(String::new);
     let mut pe_amount_err = use_signal(String::new);
     let mut pe_hours_err = use_signal(String::new);
 
-    // PMS-184 task-edit modal state. `selected_task` is `Some` while the
+    // Task-edit modal state. `selected_task` is `Some` while the
     // modal is open for that task; the form and per-task history live in the
-    // shared `TaskEditModal` component (MAPPS-165).
+    // shared `TaskEditModal` component.
     let mut selected_task = use_signal(|| None::<RemoteTask>);
-    // PMS-205: the project's own change history (who/when + before/after).
+    // The project's own change history (who/when + before/after).
     let id_for_proj_history = props.id.clone();
     // SPEC-13.12.10, SPEC-13.7.8: project audit log, failure logged then empty
     let project_history_resource = use_resource(move || {
@@ -1328,11 +1328,11 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
 
     let snapshot = project_resource.read_unchecked().clone();
     let is_loading = snapshot.is_none();
-    // MAPPS-357: `Some(None)` means the project fetch failed (distinct from
+    // `Some(None)` means the project fetch failed (distinct from
     // `None` still-loading). Used for the outage early return after all hooks.
     let fetch_failed = matches!(&snapshot, Some(None));
     let project = snapshot.flatten();
-    // MAPPS-245: a cancelled project does not accept new items. Gate the
+    // A cancelled project does not accept new items. Gate the
     // add-task control once the project has loaded, using the same literal
     // the status badge/filter/edit selects use ("cancelled").
     // SPEC-13.12.8: cancelled project takes no new tasks
@@ -1391,7 +1391,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
     let mut t_assignee = use_signal(String::new);
     let mut t_submitting = use_signal(|| false);
     let mut t_error = use_signal(String::new);
-    // Per-field inline validation slots for the Add Task modal (PMS-518).
+    // Per-field inline validation slots for the Add Task modal.
     let mut t_title_err = use_signal(String::new);
     let mut t_status_err = use_signal(String::new);
 
@@ -1416,16 +1416,16 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
     let t_err = t_error.read().clone();
     let id_for_create = props.id.clone();
 
-    // MAPPS-158: detail-page Delete, wired to the existing
+    // Detail-page Delete, wired to the existing
     // `DELETE /projects/{id}` endpoint (parity with Company/Contract).
     let navigator = use_navigator();
     let mut deleting = use_signal(|| false);
     let id_for_delete = props.id.clone();
 
-    // MAPPS-189: the Delete button opens the styled ConfirmDialog; the
+    // The Delete button opens the styled ConfirmDialog; the
     // actual DELETE fires from `on_confirm_delete` when confirmed.
     let mut confirming_delete = use_signal(|| false);
-    // MAPPS-574: the server's reason for refusing this delete.
+    // The server's reason for refusing this delete.
     let mut delete_error = use_signal(String::new);
 
     // SPEC-13.12.7, SPEC-13.6.5: delete guarded against double submit
@@ -1440,7 +1440,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
             #[cfg(feature = "app")]
             {
                 let path = format!("/projects/{id}");
-                // MAPPS-574: report the refusal instead of discarding it. The
+                // Report the refusal instead of discarding it. The
                 // old `.is_ok()` closed the dialog on failure and said nothing,
                 // so a server that declined and a button that did nothing
                 // looked identical.
@@ -1470,7 +1470,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
     };
     use_page_title(header_title.clone());
 
-    // MAPPS-357: primary resource failed while the server is flagged down ->
+    // Primary resource failed while the server is flagged down ->
     // honest outage body (keeps nav + banner) instead of the "could not load"
     // card. Placed after every hook so the hook order stays fixed. A failure
     // while still reachable (a 4xx) keeps the inline card below. `can_mutate`
@@ -1524,14 +1524,14 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
         }
         PageHeader {
             title: "{header_title}",
-            // PMS-746: a route back to the list, matching ContractDetailPage.
+            // A route back to the list, matching ContractDetailPage.
             breadcrumbs: rsx! {
                 crate::components::Breadcrumbs {
                     items: crate::components::detail_breadcrumbs("Projects", Route::ProjectList {}, &header_title),
                 }
             },
             actions: rsx! {
-              // MAPPS-267: collapse the Edit/Delete/Add cluster into a
+              // Collapse the Edit/Delete/Add cluster into a
               // `...` menu on narrow screens instead of letting four
               // buttons overflow the header row.
               OverflowActions {
@@ -1541,10 +1541,10 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                 }
                 Button {
                     variant: ButtonVariant::Primary,
-                    // MAPPS-245: disable on a cancelled project so the Add
+                    // Disable on a cancelled project so the Add
                     // Task modal cannot be opened; the native tooltip and the
-                    // banner below explain why (MAPPS-217 pattern).
-                    // MAPPS-357: also disable while the server is unreachable.
+                    // banner below explain why.
+                    // Also disable while the server is unreachable.
                     // SPEC-13.12.8, SPEC-13.4.9: cancelled and unreachable gating
                     disabled: is_cancelled || !can_mutate,
                     title: if is_cancelled {
@@ -1574,7 +1574,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                 if let Some(p) = project.clone() {
                     Button {
                         variant: ButtonVariant::Secondary,
-                        // MAPPS-357: no edits while the server is down.
+                        // No edits while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't edit while the server is unreachable".to_string()),
                         onclick: move |_| {
@@ -1603,7 +1603,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: *deleting.read(),
-                    // MAPPS-357: no deletes while the server is down.
+                    // No deletes while the server is down.
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                     onclick: move |_| {
@@ -1618,7 +1618,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
         }
 
         if is_loading {
-            crate::components::DetailSkeleton {} // PMS-353
+            crate::components::DetailSkeleton {}
         } else if project.is_none() {
             Card {
                 ErrorBanner { "Could not load this project." }
@@ -1627,11 +1627,11 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
             {
                 let p = project.clone().unwrap();
                 let (status_variant, status_label) = status_badge(&p.status);
-                // MAPPS-1044: the server's own `project_manager_name`
-                // (PMS-1481) first, then this page's roster, then the
+                // The server's own `project_manager_name`
+                // first, then this page's roster, then the
                 // unresolved hint.
                 //
-                // MAPPS-1210: through the shared helper, with the roster this
+                // Through the shared helper, with the roster this
                 // component already loaded. The precedence used to be spelled
                 // out again here and handed `&[]`, so the fallback could
                 // never resolve anybody and every project whose manager the
@@ -1664,7 +1664,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                         div { class: "@5xl:col-span-2 space-y-6",
                             Card {
                                 title: "Overview",
-                                // MAPPS-245: explain why the Add Task control is
+                                // Explain why the Add Task control is
                                 // disabled so the state reads as intentional.
                                 if is_cancelled {
                                     div { class: "mb-4 px-3 py-2 rounded-md text-sm bg-surface-2 text-muted",
@@ -1672,7 +1672,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                                     }
                                 }
                                 if let Some(d) = description {
-                                    // PMS-309: render Markdown (sanitized). PMS-348:
+                                    // Render Markdown (sanitized).
                                     // task-list checkboxes are clickable - toggling
                                     // flips the source marker and persists.
                                     {
@@ -1681,7 +1681,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                                         rsx! {
                                             crate::components::Markdown {
                                                 content: d,
-                                                // MAPPS-357: toggling a checklist item persists a
+                                                // Toggling a checklist item persists a
                                                 // PUT, so make the checkboxes non-interactive while
                                                 // the server is unreachable (no silent failed write).
                                                 // SPEC-13.12.9, SPEC-13.4.9: checkboxes inert while the server is unreachable
@@ -1820,7 +1820,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                                     }
                                 }
                             }
-                            // PMS-205: the project's own change history.
+                            // The project's own change history.
                             Card { title: "Change History",
                                 if project_history_failed {
                                     p { class: "text-sm text-red-600 dark:text-red-400", "Could not load the change history." }
@@ -1874,13 +1874,13 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     loading: *t_submitting.read(),
-                    // MAPPS-357: no task creation while the server is down.
+                    // No task creation while the server is down.
                     disabled: !can_mutate,
                     // SPEC-13.4.9: unreachable-server gating
                     title: (!can_mutate).then(|| "Can't create a task while the server is unreachable".to_string()),
                     onclick: move |_| {
                         t_error.set(String::new());
-                        // PMS-518: validate Title + Status through the shared
+                        // Validate Title + Status through the shared
                         // guard so both surface at once in their own inline
                         // slots and the first invalid is focused, instead of
                         // the old single top-of-modal banner that showed only
@@ -1904,13 +1904,13 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                         let est_raw = t_estimated.read().trim().to_string();
                         let due = t_due.read().clone();
                         let assignee = t_assignee.read().clone();
-                        // Reject a partial/invalid due date (PMS-317).
+                        // Reject a partial/invalid due date.
                         // SPEC-13.5.20: due date range
                         if let Err(e) = validate_opt_date(&due, "Due date") {
                             t_error.set(e);
                             return;
                         }
-                        // Accept decimal hours or H:MM (PMS-319), reusing
+                        // Accept decimal hours or H:MM, reusing
                         // the Log Time parser; estimated_hours is stored as
                         // fractional hours, so parse straight to hours.
                         let est: Option<f64> = if est_raw.is_empty() {
@@ -2026,7 +2026,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                         name: "task_est",
                         label: "Estimated Hours",
                         // Free-text so H:MM (e.g. "1:30") can be typed; a
-                        // type="number" input blocks the colon. PMS-319.
+                        // type="number" input blocks the colon.
                         r#type: "text",
                         placeholder: "2, 2.5, or 1:30",
                         help: "Decimal hours or H:MM.",
@@ -2043,7 +2043,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
             }
         }
 
-        // PMS-184 project-edit modal.
+        // Project-edit modal.
         {
             let mut proj_res = project_resource;
             let mut proj_hist_res = project_history_resource;
@@ -2057,16 +2057,16 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                 pe_name_err.set(String::new());
                 pe_amount_err.set(String::new());
                 pe_hours_err.set(String::new());
-                // Per-field client validation mirrors the server rules (MAPPS-176).
-                // PMS-518: accumulate every failure (each into its own inline
+                // Per-field client validation mirrors the server rules.
+                // Accumulate every failure (each into its own inline
                 // slot) instead of returning on the first, then add focus-first
                 // via the shared guard. The bespoke validators stay - they
                 // parse-and-return the values the request body needs.
                 let name_res = validate_project_name(&pe_name());
                 let amount_res = validate_budget(&pe_budget_amount(), "Budget amount");
-                // Budget hours: accept decimal or H:MM (PMS-340). Blank
+                // Budget hours: accept decimal or H:MM. Blank
                 // leaves it unset; out-of-range or malformed values error
-                // inline with distinct messages (MAPPS-212).
+                // inline with distinct messages.
                 let hours_res = validate_budget_hours(&pe_budget_hours());
                 let mut hit = false;
                 if let Err(ref msg) = name_res {
@@ -2131,7 +2131,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                         }
                         Err(err) => {
                             pe_submitting.set(false);
-                            // MAPPS-265: route server-side field errors onto
+                            // Route server-side field errors onto
                             // their inline fields so the cue persists after a
                             // failed submit; unmatched fields or a non-422
                             // failure fall back to the modal's banner.
@@ -2182,7 +2182,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                         Button {
                             variant: ButtonVariant::Primary,
                             loading: pe_submitting(),
-                            // MAPPS-357: no save while the server is down.
+                            // No save while the server is down.
                             disabled: !can_mutate,
                             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                             onclick: on_save,
@@ -2253,7 +2253,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                             Input {
                                 name: "pe-budget-hours",
                                 label: "Budget Hours",
-                                // Free-text for H:MM input (PMS-340).
+                                // Free-text for H:MM input.
                                 r#type: "text",
                                 placeholder: "2, 2.5, or 1:30",
                                 help: "Decimal hours or H:MM.",
@@ -2267,7 +2267,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
             }
         }
 
-        // Task edit modal (MAPPS-165): the shared TaskEditModal is mounted
+        // Task edit modal: the shared TaskEditModal is mounted
         // only while a task is selected; it owns the form + change history.
         if let Some(task) = selected_task() {
             TaskEditModal {
@@ -2289,7 +2289,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
 }
 
 // ============================================================================
-// Shared project task table (MAPPS-791)
+// Shared project task table
 //
 // One table, used by both the "Tasks" card on the project detail page and the
 // full `/projects/:id/tasks` page, so the two surfaces cannot drift apart on
@@ -2350,7 +2350,7 @@ fn ProjectTaskTable(props: ProjectTaskTableProps) -> Element {
                     } else {
                         for t in tasks.iter() {
                             {
-                                // MAPPS-1044: prefer the server-sent
+                                // Prefer the server-sent
                                 // `status_name` and `assigned_to_name`
                                 // joined by the server. The helpers
                                 // keep the cache-lookup fallback for a
@@ -2368,7 +2368,7 @@ fn ProjectTaskTable(props: ProjectTaskTableProps) -> Element {
                                 );
                                 let due = fmt_date(&t.due_date);
                                 let due_iso = t.due_date.clone().unwrap_or_default();
-                                // Logged = all non-rejected time (PMS-329),
+                                // Logged = all non-rejected time,
                                 // visible before approval; approved = the
                                 // approval-gated total; est = the estimate.
                                 // SPEC-13.13.2, SPEC-13.2.7: logged, approved and estimate shown separately
@@ -2385,7 +2385,7 @@ fn ProjectTaskTable(props: ProjectTaskTableProps) -> Element {
                                             move |_| onselect.call(task.clone())
                                         },
                                         TableCell {
-                                            // MAPPS-569: the row's click opens a modal, so there is no
+                                            // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
                                             onactivate: move |_| onselect.call(task.clone()),
                                             "{t.title}"
@@ -2436,7 +2436,7 @@ pub struct ProjectTasksPageProps {
 pub fn ProjectTasksPage(props: ProjectTasksPageProps) -> Element {
     use_page_title("Project Tasks");
     let id_for_tasks = props.id.clone();
-    // MAPPS-357: the task list is this page's PRIMARY resource (statuses /
+    // The task list is this page's PRIMARY resource (statuses /
     // users are secondary lookups that keep degrading to defaults). Kept as a
     // hand-rolled use_resource because TaskEditModal's onsaved/ondeleted call
     // `.restart()`; `.ok()` preserves a failed load so an outage renders
@@ -2454,9 +2454,9 @@ pub fn ProjectTasksPage(props: ProjectTasksPageProps) -> Element {
                 .ok()
         }
     });
-    // MAPPS-940: shared task-statuses cache, not a per-page fetch.
+    // Shared task-statuses cache, not a per-page fetch.
     let statuses_resource = crate::hooks::use_task_statuses(true);
-    // MAPPS-860: shared roster cache, not a per-page fetch.
+    // Shared roster cache, not a per-page fetch.
     let users_resource = crate::hooks::use_user_roster(true);
 
     let snapshot = tasks_resource.read_unchecked().clone();
@@ -2469,10 +2469,10 @@ pub fn ProjectTasksPage(props: ProjectTasksPageProps) -> Element {
         .unwrap_or_default();
     let users = users_resource.read_unchecked().clone().unwrap_or_default();
 
-    // MAPPS-165: click-to-edit a task via the shared modal.
+    // Click-to-edit a task via the shared modal.
     let mut selected_task = use_signal(|| None::<RemoteTask>);
 
-    // MAPPS-357: a failed task load while the server is flagged down is an
+    // A failed task load while the server is flagged down is an
     // outage, not an empty project - render the honest unavailable state
     // (which keeps nav + banner) instead of an empty table. A failure while
     // still reachable (a 4xx) keeps the inline "Could not load tasks" row
@@ -2486,7 +2486,7 @@ pub fn ProjectTasksPage(props: ProjectTasksPageProps) -> Element {
         };
     }
 
-    // PMS-1339: a trail as well as the Back action. The action is one route; the
+    // A trail as well as the Back action. The action is one route; the
     // trail says where the screen sits, which is the part that was missing.
     let crumbs = vec![
         crate::components::BreadcrumbItem {
@@ -2548,7 +2548,7 @@ pub fn ProjectTasksPage(props: ProjectTasksPageProps) -> Element {
 }
 
 // ============================================================================
-// Shared task-edit modal (MAPPS-165)
+// Shared task-edit modal
 //
 // Extracted from ProjectDetailPage so both the project detail page and the
 // project tasks overview can open the same click-to-edit experience. Mounted
@@ -2571,7 +2571,7 @@ struct TaskEditModalProps {
 #[component]
 // SPEC-13.13.6: task edit modal
 fn TaskEditModal(props: TaskEditModalProps) -> Element {
-    // MAPPS-939: resolve once for the whole render pass (the "Edited" line
+    // Resolve once for the whole render pass (the "Edited" line
     // plus the change-history rows below), not once per timestamp.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
@@ -2583,7 +2583,7 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
     let onsaved = props.onsaved;
     let ondeleted = props.ondeleted;
 
-    // MAPPS-357: this shared modal is opened from both the project detail and
+    // This shared modal is opened from both the project detail and
     // tasks pages; gate its Save / Delete writes on reachability so a task
     // edit cannot be submitted into a downed server. History is a secondary
     // lookup that keeps degrading to a default.
@@ -2604,7 +2604,7 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
     });
     let mut te_estimated = use_signal(|| {
         // Pre-fill in the same preference-aware shape the Log Time field uses
-        // (PMS-319), so an estimate set as 1.5h shows as "1:30" / "1.5".
+        // so an estimate set as 1.5h shows as "1:30" / "1.5".
         task.estimated_hours
             .map(crate::utils::duration::fmt_input_hours)
             .unwrap_or_default()
@@ -2612,7 +2612,7 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
     let mut te_due = use_signal(|| task.due_date.clone().unwrap_or_default());
     let mut te_submitting = use_signal(|| false);
     let mut te_error = use_signal(String::new);
-    // Per-field inline validation slot for Title (PMS-518).
+    // Per-field inline validation slot for Title.
     let mut te_title_err = use_signal(String::new);
 
     let history_resource = use_resource(move || async move {
@@ -2668,7 +2668,7 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
         if te_submitting() {
             return;
         }
-        // PMS-518: Title through the shared guard so its failure shows in the
+        // Title through the shared guard so its failure shows in the
         // field's own inline slot (and focuses) instead of the top-of-modal banner.
         let mut guard = FormGuard::new();
         let title_v = te_title().trim().to_string();
@@ -2678,12 +2678,12 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
             return;
         }
         // SPEC-13.5.20: due date range
-        // Reject a partial/invalid due date (PMS-317) before submit.
+        // Reject a partial/invalid due date before submit.
         if let Err(e) = validate_opt_date(&te_due(), "Due date") {
             te_error.set(e);
             return;
         }
-        // estimated_hours: accept decimal or H:MM (PMS-319). Empty clears it;
+        // `estimated_hours`: accept decimal or H:MM. Empty clears it;
         // an unparseable value is a hard error here, before submit, rather
         // than silently sending null (which used to wipe the estimate).
         let est_raw = te_estimated().trim().to_string();
@@ -2730,7 +2730,7 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
         });
     };
 
-    // MAPPS-237: Delete affordance for project tasks. The Danger button in the
+    // Delete affordance for project tasks. The Danger button in the
     // footer opens the styled ConfirmDialog; the actual `DELETE /tasks/{id}`
     // fires from `on_confirm_delete` when confirmed (parity with the
     // project/asset detail-page delete).
@@ -2786,7 +2786,7 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: te_deleting(),
-                    // MAPPS-357: no deletes while the server is down.
+                    // No deletes while the server is down.
                     disabled: !can_mutate,
                     // SPEC-13.13.8, SPEC-13.4.9: unreachable-server gating
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
@@ -2805,7 +2805,7 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     loading: te_submitting(),
-                    // MAPPS-357: no save while the server is down.
+                    // No save while the server is down.
                     disabled: !can_mutate,
                     // SPEC-13.13.8, SPEC-13.4.9: unreachable-server gating
                     title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
@@ -2866,7 +2866,7 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
                     Input {
                         name: "te-estimated",
                         label: "Estimated Hours",
-                        // Free-text so H:MM can be typed (PMS-319).
+                        // Free-text so H:MM can be typed.
                         r#type: "text",
                         placeholder: "2, 2.5, or 1:30",
                         help: "Decimal hours or H:MM.",
@@ -2956,7 +2956,7 @@ mod validation_tests {
     #[test]
     fn budget_amount_rejects_out_of_magnitude() {
         // The documented maximum is accepted; anything larger is rejected with a
-        // field message before it can overflow server-side (MAPPS-212).
+        // field message before it can overflow server-side.
         assert_eq!(
             validate_budget(&format!("{BUDGET_AMOUNT_MAX:.2}"), "Budget amount").unwrap(),
             Some(BUDGET_AMOUNT_MAX)
@@ -2974,7 +2974,7 @@ mod validation_tests {
         assert_eq!(validate_budget_hours("2.5").unwrap(), Some(2.5));
         assert_eq!(validate_budget_hours("1:30").unwrap(), Some(1.5));
 
-        // Negative / zero are out of range, not "not a number" (the MAPPS-212 bug).
+        // Negative / zero are out of range, not "not a number" (the old bug).
         let neg = validate_budget_hours("-9").unwrap_err();
         assert!(neg.contains("greater than 0"), "got: {neg}");
         assert!(validate_budget_hours("-1:30")
@@ -2991,7 +2991,7 @@ mod validation_tests {
 }
 
 #[cfg(test)]
-mod mapps1210_project_manager_fallback_tests {
+mod project_manager_fallback_tests {
     use super::{user_name_with_tooltip_prefer, RemoteUser};
 
     const PM: &str = "33333333-3333-4333-8333-333333333333";
@@ -3028,7 +3028,7 @@ mod mapps1210_project_manager_fallback_tests {
     }
 
     /// The server's name still wins when it has one, so this change cannot
-    /// reintroduce the client-side join PMS-1481 removed.
+    /// reintroduce the client-side join that was removed.
     #[test]
     fn the_servers_name_wins() {
         let (name, tooltip) =
@@ -3074,7 +3074,7 @@ mod mapps1210_project_manager_fallback_tests {
     fn the_call_site_uses_the_helper_and_the_roster() {
         let src = include_str!("projects.rs");
         let head = &src[..src
-            .find("mod mapps1210_project_manager_fallback_tests")
+            .find("mod project_manager_fallback_tests")
             .expect("this module")];
         let at = head
             .find("let (pm, pm_title)")
@@ -3096,7 +3096,7 @@ mod mapps1210_project_manager_fallback_tests {
 }
 
 #[cfg(test)]
-mod mapps1037_history_actor_tests {
+mod history_actor_tests {
     use super::{history_actor, HistoryEntry, RemoteUser};
 
     fn entry(json: &str) -> HistoryEntry {
@@ -3153,10 +3153,10 @@ mod mapps1037_history_actor_tests {
     }
 }
 
-/// MAPPS-1038: a project card's company line reads the name the response
-/// carried (PMS-335), not a join against `/contacts/companies`.
+/// A project card's company line reads the name the response
+/// carried, not a join against `/contacts/companies`.
 #[cfg(test)]
-mod mapps1038_company_tests {
+mod company_tests {
     use super::{project_company, RemoteProject, NO_COMPANY};
 
     fn project(json: &str) -> RemoteProject {
@@ -3200,11 +3200,11 @@ mod mapps1038_company_tests {
     }
 }
 
-/// MAPPS-1227: the seven findings from the projects specification pass. The
+/// The seven findings from the projects specification pass. The
 /// pure decisions are tested directly; the wiring inside resources and `rsx!`
 /// only runs under `app` with a DOM, so it is pinned as source.
 #[cfg(test)]
-mod mapps1227_tests {
+mod project_finding_tests {
     use super::{
         filters_active, remaining_hours, remaining_money, task_status_badge_prefer,
         RemoteTaskStatus,
@@ -3213,7 +3213,7 @@ mod mapps1227_tests {
 
     fn code() -> String {
         let src = include_str!("projects.rs");
-        src[..src.find("mod mapps1227_tests").expect("this module")]
+        src[..src.find("mod project_finding_tests").expect("this module")]
             .lines()
             .map(|l| l.find("//").map_or(l, |i| &l[..i]))
             .collect::<Vec<_>>()

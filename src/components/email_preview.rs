@@ -1,9 +1,9 @@
-//! Read the email before it goes out (MAPPS-482).
+//! Read the email before it goes out.
 //!
 //! Every send trigger in the app is a one-way door: the operator clicks and
 //! finds out what the recipient read by asking them. This is the "Preview
 //! email" affordance that sits beside such a trigger. It opens a modal and
-//! asks the server, through `POST /notifications/preview` (PMS-808), to render
+//! asks the server, through `POST /notifications/preview`, to render
 //! exactly what `dispatch` would render for an event type plus a context, and
 //! to send nothing.
 //!
@@ -68,11 +68,11 @@ pub fn preview_body(body_text: &str, body_html: Option<&str>) -> PreviewBody {
     }
 }
 
-/// MAPPS-642: a message the SERVER composes rather than a notification rule,
+/// A message the SERVER composes rather than a notification rule,
 /// described by the page that knows its shape.
 ///
 /// `POST /notifications/preview` renders rules, so for a trigger like the
-/// invoice pay-now mail (built in `billing::service`, PMS-711) it answers
+/// invoice pay-now mail (built in `billing::service`) it answers
 /// with nothing, and the modal used to say "No email rule matches this
 /// action, so nothing will be sent" over that. The first half was true of
 /// rules and the second half was false of the send, and an operator read it
@@ -89,7 +89,7 @@ pub struct BuiltinEmail {
     /// sends (a minted link), listed in `unresolved`.
     pub body: String,
     pub unresolved: Vec<String>,
-    /// What the message will lack without stopping it (MAPPS-663): a pay
+    /// What the message will lack without stopping it: a pay
     /// link with no gateway connected. Rendered as information, not a
     /// warning, because Send still mails.
     pub notes: Vec<String>,
@@ -113,7 +113,7 @@ pub fn EmailPreview(
     /// whose message does not come from a notification rule at all.
     #[props(default)]
     empty_note: String,
-    /// MAPPS-642: a server-built message to show instead of asking the rules
+    /// A server-built message to show instead of asking the rules
     /// endpoint, which cannot render it. When `Some`, no request is made.
     #[props(default)]
     builtin: Option<BuiltinEmail>,
@@ -342,7 +342,7 @@ mod tests {
                 "body_text":"Open {{form_link}}.","body_html":null,
                 "unresolved":["form_link"]}"#,
         )
-        .expect("the PMS-808 response shape deserializes");
+        .expect("the preview response shape deserializes");
         assert_eq!(entry.recipients, vec!["a@example.com".to_string()]);
         assert_eq!(entry.subject.as_deref(), Some("A form to fill in"));
         assert_eq!(entry.unresolved, vec!["form_link".to_string()]);

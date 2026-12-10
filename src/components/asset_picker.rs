@@ -1,8 +1,8 @@
-//! Reusable Asset picker (PMS-344).
+//! Reusable Asset picker.
 //!
 //! Mirror of [`crate::components::CompanyPicker`]: hits
-//! `GET /assets?q=...&per_page=20` once the query has been still for 300 ms
-//! (MAPPS-855), renders the
+//! `GET /assets?q=...&per_page=20` once the query has been still for 300 ms,
+//! renders the
 //! matches in a click-to-select dropdown, and reports the selected
 //! asset's UUID + name back through callbacks. Used on the New Ticket
 //! form and on the ticket-detail inline-edit sidebar to associate a
@@ -59,12 +59,12 @@ pub struct AssetPickerProps {
 #[component]
 pub fn AssetPicker(props: AssetPickerProps) -> Element {
     let mut query = use_signal(String::new);
-    // MAPPS-503: open / highlight state and the shared keyboard contract.
-    // MAPPS-653: the field has to end up holding an asset, so Enter takes the
+    // Open / highlight state and the shared keyboard contract.
+    // The field has to end up holding an asset, so Enter takes the
     // first match when the user has not arrowed onto one.
     // SPEC-5.3.8
     let mut nav = use_dropdown_nav("asset-picker").enter_takes_first_match();
-    // PMS-344 follow-up: when the picker has a selected_id from the
+    // When the picker has a selected_id from the
     // parent (e.g. the inline ticket-detail editor showing the currently
     // associated asset), clicking Change must surface the search input
     // immediately - WITHOUT firing onclear. The previous implementation
@@ -77,13 +77,13 @@ pub fn AssetPicker(props: AssetPickerProps) -> Element {
     // onselect with the new asset and exits editing.
     let mut editing = use_signal(|| false);
 
-    // PMS-371: read the query signal INSIDE the use_resource closure so
+    // Read the query signal INSIDE the use_resource closure so
     // Dioxus subscribes the resource to it (same pattern as the
     // CompanyPicker fix). Reading outside the closure only subscribes
     // the parent component, leaving the fetch firing once with the
     // initial empty query and ignoring subsequent keystrokes.
     let query_text = query.read().trim().to_string();
-    // MAPPS-855: debounce the resource's dependency so a burst of keystrokes
+    // Debounce the resource's dependency so a burst of keystrokes
     // fires one request per pause in typing rather than one per keystroke.
     // SPEC-5.3.2
     let query_debounced = crate::hooks::use_debounced_signal(query, 300);
@@ -96,7 +96,7 @@ pub fn AssetPicker(props: AssetPickerProps) -> Element {
         } else {
             format!("/assets?q={}&per_page=20", urlencoding_minimal(&q))
         };
-        // MAPPS-503: keep the failure. `.ok()` here made a failed search
+        // Keep the failure. `.ok()` here made a failed search
         // indistinguishable from "still loading", so the panel sat on
         // "Searching…" forever with nothing logged.
         crate::hooks::fetch::api::get_authed::<PickerPage>(&path)
@@ -113,7 +113,7 @@ pub fn AssetPicker(props: AssetPickerProps) -> Element {
         if !editing() {
             let name = props.value.clone();
             let onclear = props.onclear;
-            // PMS-344 follow-up (layout): skip the picker's own label
+            // Layout: skip the picker's own label
             // when the parent passed an empty string. The inline ticket-
             // detail editor wraps the picker in a `DetailItem` that
             // already renders "Asset" on the left side of the row, so
@@ -137,8 +137,8 @@ pub fn AssetPicker(props: AssetPickerProps) -> Element {
                         // w-full + min-w-0 so the chip fills its parent
                         // (the DetailItem `dd` cell when used inline)
                         // instead of escaping rightward, and the long
-                        // name truncates cleanly inside. MAPPS-273:
-                        // dropped the raw UUID secondary line.
+                        // name truncates cleanly inside. The raw UUID
+                        // secondary line is not shown.
                         class: "flex items-center justify-between border border-line rounded-md px-3 py-2 bg-app w-full min-w-0",
                         div { class: "min-w-0 flex-1 text-left",
                             p { class: "text-sm font-medium text-content truncate", "{name}" }
@@ -155,7 +155,7 @@ pub fn AssetPicker(props: AssetPickerProps) -> Element {
                                 },
                                 "Change"
                             }
-                            // PMS-344 follow-up: explicit "Unassign"
+                            // Explicit "Unassign"
                             // affordance so the user can drop the asset
                             // association without picking a replacement.
                             // Fires the parent's onclear (which PUTs
@@ -179,7 +179,7 @@ pub fn AssetPicker(props: AssetPickerProps) -> Element {
 
     let snap = results.read_unchecked();
     let onselect = props.onselect;
-    // MAPPS-503: the navigable rows. The picker has no inline create, so the
+    // The navigable rows. The picker has no inline create, so the
     // result rows are the whole list.
     let rows: Vec<PickerAsset> = match &*snap {
         Some(Ok(rows)) => rows.clone(),
@@ -189,8 +189,8 @@ pub fn AssetPicker(props: AssetPickerProps) -> Element {
     let rows_for_keys = rows.clone();
     rsx! {
         div { class: "relative space-y-1",
-            // MAPPS-503: combobox seam. The handlers live on this wrapper
-            // rather than on the shared `Input` (MAPPS-347), where keydown
+            // Combobox seam. The handlers live on this wrapper
+            // rather than on the shared `Input`, where keydown
             // from the focused input bubbles up to them.
             div {
                 // SPEC-5.3.7
@@ -246,9 +246,9 @@ pub fn AssetPicker(props: AssetPickerProps) -> Element {
                         None => rsx! {
                             div { class: "px-3 py-2 text-sm text-muted", "Searching…" }
                         },
-                        // MAPPS-503: a failed search is its own state, distinct
+                        // A failed search is its own state, distinct
                         // from "Searching…" and "No matches."
-                        // MAPPS-444: it takes the shared banner (paired hues,
+                        // It takes the shared banner (paired hues,
                         // role="alert"); `m-1` keeps its border off the
                         // dropdown's own edge.
                         // SPEC-5.3.3
@@ -266,7 +266,7 @@ pub fn AssetPicker(props: AssetPickerProps) -> Element {
                             }
                         },
                         Some(Ok(_)) => rsx! {
-                            // MAPPS-503: `role="none"` so the rows stay the
+                            // `role="none"` so the rows stay the
                             // listbox panel's own options.
                             ul { class: "py-1", role: "none",
                                 for (index , row) in rows.iter().enumerate() {
@@ -289,7 +289,7 @@ pub fn AssetPicker(props: AssetPickerProps) -> Element {
                                                 aria_selected: nav.row_selected(index),
                                                 button {
                                                     r#type: "button",
-                                                    // MAPPS-503: out of the tab order, so Tab
+                                                    // Out of the tab order, so Tab
                                                     // commits and moves to the next field
                                                     // instead of walking into the list.
                                                     // SPEC-5.3.9

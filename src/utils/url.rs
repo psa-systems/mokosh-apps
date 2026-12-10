@@ -2,7 +2,7 @@
 
 /// Tiny percent-encoder for the few characters that actually break URL
 /// query strings: `%`, space, `&`, `#`, `?`, `+`, `=`, and control bytes.
-/// `%` comes first in that list for a reason (MAPPS-1242): left alone, a
+/// `%` comes first in that list for a reason: left alone, a
 /// value like `100%` or `a%26b` was decoded by the server into a different
 /// value.
 /// Avoids pulling in the full `urlencoding` crate for the handful of
@@ -29,7 +29,7 @@ pub fn urlencoding_minimal(s: &str) -> String {
 
 /// Read a query-string parameter from the route the app is currently on.
 ///
-/// MAPPS-249: the company context cards' "View All" links carry a
+/// The company context cards' "View All" links carry a
 /// `?company_id=<uuid>` so the destination list page can scope itself to that
 /// company. The list pages read it back through this helper. Returns `None`
 /// when the current location cannot be resolved (logged by
@@ -39,7 +39,7 @@ pub fn urlencoding_minimal(s: &str) -> String {
 /// value should decode it themselves, but `company_id` is a bare UUID so no
 /// decoding is required.
 ///
-/// MAPPS-683: sourced from the router rather than the browser URL, so the
+/// Sourced from the router rather than the browser URL, so the
 /// desktop build reads the same scoping the link carried.
 pub fn current_query_param(key: &str) -> Option<String> {
     // SPEC-4.86.4: an unresolvable location yields None via `?`.
@@ -75,7 +75,7 @@ pub fn query_param_in(search: &str, key: &str) -> Option<String> {
 /// resolved, because browsers strip those before resolving the scheme
 /// (e.g. `java\tscript:alert(1)` runs as `javascript:`). Sharing this helper
 /// means the client-side field validators reject the same whitespace tricks
-/// that [`safe_href`] guards against at render time (MAPPS-213).
+/// that [`safe_href`] guards against at render time.
 pub fn scheme_of(value: &str) -> Option<String> {
     // SPEC-4.87.1: strip what browsers strip before resolving a scheme.
     let collapsed: String = value
@@ -96,7 +96,7 @@ pub fn scheme_of(value: &str) -> Option<String> {
 ///
 /// Browsers execute `javascript:`, `data:`, and `vbscript:` URLs, so a
 /// user-supplied value rendered straight into `href` is a stored-XSS
-/// vector (MAPPS-149). This allowlists schemes: `http`, `https`, and
+/// vector. This allowlists schemes: `http`, `https`, and
 /// `mailto` are returned as-is; any other explicit scheme yields `None`
 /// so the caller can fall back to rendering plain text instead of a live
 /// link. Scheme-less / relative references carry no executable scheme and
@@ -120,7 +120,7 @@ pub fn safe_href(value: &str) -> Option<String> {
     }
 }
 
-/// `encodeURIComponent`, in Rust (MAPPS-504).
+/// `encodeURIComponent`, in Rust.
 ///
 /// Percent-encodes every byte outside JavaScript's unreserved set
 /// (`A-Z a-z 0-9 - _ . ! ~ * ' ( )`), UTF-8 first. Replaces the
@@ -222,7 +222,7 @@ mod tests {
         decode_component, encode_uri_component, query_param_in, safe_href, scheme_of, QueryString,
     };
 
-    /// MAPPS-1242: a literal `%` survives the round trip to the server.
+    /// A literal `%` survives the round trip to the server.
     #[test]
     fn a_percent_sign_is_encoded() {
         use super::urlencoding_minimal;

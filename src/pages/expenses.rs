@@ -1,4 +1,4 @@
-//! Employee expense claims (MAPPS-1163, server MAPPS-1100 Phase B).
+//! Employee expense claims.
 //!
 //! The other half of the Bills and Expenses subsystem, and deliberately
 //! not the bills page with a different noun. A bill is an obligation to a
@@ -11,7 +11,7 @@
 //! ```
 //!
 //! `reimbursed` is terminal and immutable, and so is `rejected`: a
-//! correction is a reversing claim, the model PMS-1334 uses for invoice
+//! correction is a reversing claim, the model used for invoice
 //! amendments. The buttons offer exactly the transitions the server
 //! accepts from the current status, because every other one comes back 409.
 //!
@@ -22,7 +22,7 @@
 //! bill line, and it is why this page has its own line editor rather than
 //! sharing the bills one.
 //!
-//! # Who reaches this page (MAPPS-1165, server PMS-1535)
+//! # Who reaches this page
 //!
 //! Anybody signed in. The server opened the claim surface to every member
 //! of the tenant: they can file a claim, read their own and submit it,
@@ -78,7 +78,7 @@ pub struct RemoteExpense {
     #[serde(default)]
     pub approver_id: Option<Uuid>,
     /// Where the reimbursement was recorded, when the tenant delegated it
-    /// (MAPPS-1168, server PMS-1541). Both NULL until a claim is paid back
+    /// Both NULL until a claim is paid back
     /// through a provider, and on every claim where it was not.
     #[serde(default)]
     pub external_provider: Option<String>,
@@ -103,7 +103,7 @@ struct RemoteExpenseLine {
 
 /// `ExpenseWithLines`, which the server FLATTENS the way it flattens
 /// `BillWithLines`: the claim's own fields at the top level with `lines`
-/// beside them. MAPPS-1164 is the bug this shape prevents here.
+/// beside them. Reading it nested is the bug this shape prevents.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct RemoteExpenseWithLines {
     #[serde(flatten)]
@@ -144,11 +144,10 @@ pub(crate) struct MembersEnvelope {
     rows: Vec<MemberName>,
 }
 
-/// The list path for a page, a status and a search (MAPPS-1167, server
-/// PMS-1539).
+/// The list path for a page, a status and a search.
 ///
 /// The server scopes a non-finance caller to their own claims before any
-/// filter applies (PMS-1535), so these narrow what that caller can see
+/// filter applies, so these narrow what that caller can see
 /// and never widen it.
 pub(crate) fn list_path(page: usize, status: &str, q: &str) -> String {
     // SPEC-10.39.2
@@ -165,7 +164,7 @@ pub(crate) fn list_path(page: usize, status: &str, q: &str) -> String {
 }
 
 /// The five statuses a claim moves through, with the label the picker
-/// shows (MAPPS-1167).
+/// shows.
 ///
 /// One list rather than a second copy inside the `Select`: a test asserts
 /// `status_badge` gives each of these its own label, so the filter and the
@@ -204,7 +203,7 @@ pub(crate) fn status_badge(status: &str) -> (String, BadgeVariant) {
 /// should not have to assemble it from four places. `(label, action)`, so
 /// the button copy and the path segment cannot drift apart.
 ///
-/// `can_decide` is the caller's half of the rule (PMS-1535): submitting is
+/// `can_decide` is the caller's half of the rule: submitting is
 /// the submitter's own act and open to anybody, while approve, reject and
 /// reimburse are finance's. A claim waiting on finance offers a
 /// non-finance member nothing, which is the honest answer and not an
@@ -235,7 +234,7 @@ pub(crate) fn needs_confirmation(action: &str) -> bool {
 /// The `CreateExpenseRequest` body, or the first reason it cannot be
 /// built.
 ///
-/// Fallible and pure together, the shape MAPPS-1157 used for bills: every
+/// Fallible and pure together, the shape bills use: every
 /// amount is converted here, so a refusal names the line and nothing
 /// half-converted reaches the server.
 pub(crate) fn expense_body(
@@ -310,11 +309,10 @@ const MEMBERS_PER_PAGE: usize = 50;
 const MEMBERS_MAX_PAGES: usize = 20;
 
 /// Read `/members` and keep an id-to-name map, plus whether the loop
-/// exhausted [`MEMBERS_MAX_PAGES`] without ever seeing a short page
-/// (MAPPS-1172).
+/// exhausted [`MEMBERS_MAX_PAGES`] without ever seeing a short page.
 ///
 /// `pub(crate)` because the Mappings page needs the same map to list
-/// people beside the contact they are in the provider (MAPPS-1168), and
+/// people beside the contact they are in the provider, and
 /// the paging below is the part worth not writing twice.
 ///
 /// A column of uuids answers nothing, and both `user_id` and `approver_id`
@@ -324,7 +322,7 @@ const MEMBERS_MAX_PAGES: usize = 20;
 ///
 /// The second value says how the read ended: [`MemberLookupEnd::Capped`]
 /// when the cap was hit before a short page, [`MemberLookupEnd::Failed`]
-/// when a page failed and only part of the map was read. MAPPS-1230: a
+/// when a page failed and only part of the map was read. A
 /// failure used to report "complete", so every member past the failed page
 /// read as "A former member" and nobody was told the lookup failed.
 pub(crate) async fn member_names() -> (HashMap<Uuid, String>, MemberLookupEnd) {
@@ -390,8 +388,8 @@ where
 
 /// The label for a claim/approval row's member id: the real name when the
 /// lookup hits, otherwise "A former member" only when the map is complete.
-/// A map cut short by the page cap (MAPPS-1172) or by a failed page
-/// (MAPPS-1230) cannot say the member left, so the id is shown instead.
+/// A map cut short by the page cap or by a failed page
+/// cannot say the member left, so the id is shown instead.
 fn member_label(names: &HashMap<Uuid, String>, end: MemberLookupEnd, id: Uuid) -> String {
     match names.get(&id).cloned().filter(|n| !n.is_empty()) {
         Some(name) => name,
@@ -400,7 +398,7 @@ fn member_label(names: &HashMap<Uuid, String>, end: MemberLookupEnd, id: Uuid) -
     }
 }
 
-/// MAPPS-1230: who decided a claim. "Nobody yet" only when there is no
+/// Who decided a claim. "Nobody yet" only when there is no
 /// approver; an approver the lookup cannot name is still somebody.
 fn approver_label(
     names: &HashMap<Uuid, String>,
@@ -417,7 +415,7 @@ fn approver_label(
 const MEMBERS_FAILED_NOTE: &str =
     "Some member names could not be loaded, so those people are shown by id.";
 
-/// MAPPS-1230: what the detail page says when no action is offered. "This
+/// What the detail page says when no action is offered. "This
 /// claim is finished" is for a terminal status only; a draft with nothing
 /// offered because the server is unreachable is not finished.
 fn no_action_note(status: &str, can_mutate: bool) -> &'static str {
@@ -426,7 +424,7 @@ fn no_action_note(status: &str, can_mutate: bool) -> &'static str {
             "This claim is finished: a reimbursed or rejected claim cannot be moved again. A correction is a new claim, the way an invoice amendment is a new invoice."
         }
         _ if !can_mutate => "Can't change this claim while the server is unreachable.",
-        // Not finished, waiting on somebody else (MAPPS-1165): saying
+        // Not finished, waiting on somebody else: saying
         // "finished" here would be wrong, and offering the buttons would be
         // a 403.
         "submitted" | "approved" => {
@@ -456,7 +454,7 @@ fn use_can_decide() -> bool {
 pub fn ExpenseListPage() -> Element {
     // SPEC-10.39.1
     use_page_title("Expense Claims");
-    // No role gate (MAPPS-1165): the server lets any member file a claim
+    // No role gate: the server lets any member file a claim
     // and scopes the list to their own, so there is nothing here to
     // withhold.
     rsx! { ExpenseListBody {} }
@@ -472,11 +470,11 @@ fn ExpenseListBody() -> Element {
     let current_page = (*page.read()).max(1);
     let status_text = status.read().clone();
     let search_text = search.read().clone();
-    // MAPPS-931: one refetch per pause in typing, not one per keystroke.
+    // One refetch per pause in typing, not one per keystroke.
     let search_debounced = crate::hooks::use_debounced_signal(search, 300);
     let mut resource = use_resource(move || {
         // Read inside the closure so the resource subscribes to the page
-        // and the filters itself (MAPPS-847).
+        // and the filters itself.
         let path = list_path(
             (*page.read()).max(1),
             &status.read(),
@@ -516,7 +514,7 @@ fn ExpenseListBody() -> Element {
         };
     }
 
-    // MAPPS-1165: the server scopes a non-finance caller's list to their
+    // The server scopes a non-finance caller's list to their
     // own claims, so the Who column would be the same name on every row
     // and the copy would be about people they cannot see.
     // SPEC-10.39.3
@@ -656,7 +654,7 @@ fn ExpenseListBody() -> Element {
                                         if can_decide {
                                             TableCell {
                                                 // SPEC-10.39.7
-                                                // MAPPS-569: the row navigates, so this cell is
+                                                // The row navigates, so this cell is
                                                 // the keyboard path.
                                                 onactivate: move |_| {
                                                     navigator.push(Route::ExpenseDetail { id: id.to_string() });
@@ -1037,7 +1035,7 @@ fn ExpenseDetailBody(id: String) -> Element {
     });
 
     let snap = resource.read_unchecked().clone();
-    // MAPPS-1230: a failed load (a 403 included) is `Some(None)`; folding it
+    // A failed load (a 403 included) is `Some(None)`; folding it
     // into `None` kept the skeleton up for good.
     let load_failed = matches!(snap, Some(None));
     let data = snap.as_ref().and_then(|o| o.as_ref()).cloned();
@@ -1117,7 +1115,7 @@ fn ExpenseDetailBody(id: String) -> Element {
                                 claim.external_provider.clone(),
                                 claim.external_expense_id.clone(),
                             ) {
-                                // MAPPS-1168: what a reconciliation reads. The
+                                // What a reconciliation reads. The
                                 // pair is written when the claim is paid back
                                 // through the provider and never before, so its
                                 // presence is also how somebody can tell this
@@ -1336,7 +1334,7 @@ mod tests {
         );
     }
 
-    /// PMS-1535: submitting is open to anybody, deciding is finance's.
+    /// Submitting is open to anybody, deciding is finance's.
     ///
     /// The three transitions a non-finance caller must not see are the
     /// three the server answers 403 for, so a button offering one would
@@ -1361,7 +1359,7 @@ mod tests {
         }
     }
 
-    /// The page renders for everybody, which is the point of MAPPS-1165.
+    /// The page renders for everybody, which is the point of opening claims to members.
     ///
     /// Read off the source because the gate was a `return` before the
     /// body: a reinstated `NoFinancePermission` would leave every test
@@ -1466,10 +1464,10 @@ mod tests {
         assert!(no_description.contains("Line 1"), "{no_description}");
     }
 
-    /// The detail response is flattened, like the bills one (MAPPS-1164).
+    /// The detail response is flattened, like the bills one.
     ///
     /// A fixture in the server's own shape, not a round trip through our
-    /// `Serialize`: that is the test that would have caught MAPPS-1164,
+    /// `Serialize`: that is the test that would have caught the flatten bug on bills,
     /// and `ExpenseWithLines` carries the same `#[serde(flatten)]`.
     #[test]
     fn the_detail_response_is_read_flattened() {
@@ -1512,7 +1510,7 @@ mod tests {
         assert_eq!(
             loaded.expense.external_provider.as_deref(),
             Some("xero"),
-            "and the delegated pair survives the flatten (MAPPS-1168)"
+            "and the delegated pair survives the flatten"
         );
         assert_eq!(
             loaded.expense.external_expense_id.as_deref(),
@@ -1575,7 +1573,7 @@ mod tests {
         })
     }
 
-    /// MAPPS-1172: a tenant with more than `MEMBERS_MAX_PAGES *
+    /// A tenant with more than `MEMBERS_MAX_PAGES *
     /// MEMBERS_PER_PAGE` members hits the cap before a short page, so the
     /// loop must say so rather than returning a map indistinguishable from
     /// a tenant that genuinely has fewer than 1000 members.
@@ -1638,7 +1636,7 @@ mod tests {
         assert!(names.contains_key(&id));
     }
 
-    /// MAPPS-1230: a failed page is neither complete nor capped. It used to
+    /// A failed page is neither complete nor capped. It used to
     /// report "complete", so every later member read as "A former member".
     #[cfg(all(feature = "app", not(target_arch = "wasm32")))]
     #[tokio::test]
@@ -1661,7 +1659,7 @@ mod tests {
         assert_ne!(member_label(&names, end, Uuid::new_v4()), "A former member");
     }
 
-    /// MAPPS-1172: the claims list's fallback label. A lookup miss on a
+    /// The claims list's fallback label. A lookup miss on a
     /// truncated map is a member who simply never made it into the first
     /// `MEMBERS_MAX_PAGES * MEMBERS_PER_PAGE` rows, not someone who left,
     /// so it must not render "A former member".
@@ -1697,7 +1695,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-1230: "Nobody yet" means no approver, never an approver the
+    /// "Nobody yet" means no approver, never an approver the
     /// lookup could not name.
     #[test]
     fn nobody_yet_only_without_an_approver() {
@@ -1736,7 +1734,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-1230: "finished" is for terminal statuses only.
+    /// "finished" is for terminal statuses only.
     #[test]
     fn only_a_terminal_claim_is_finished() {
         for status in ["reimbursed", "rejected"] {
@@ -1755,7 +1753,7 @@ mod tests {
         assert!(!no_action_note("mystery", true).contains("finished"));
     }
 
-    /// MAPPS-1230: a failed claim load said nothing and kept the skeleton.
+    /// A failed claim load said nothing and kept the skeleton.
     #[test]
     fn a_failed_claim_load_is_said() {
         let src = include_str!("expenses.rs");

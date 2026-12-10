@@ -1,9 +1,9 @@
-//! Contacts > Import review (MAPPS-810, PSA-70 D).
+//! Contacts > Import review.
 //!
 //! Every Google contact the import was not sure about waits here for a person.
 //! Nothing on this page merges anything by itself: each record is answered
 //! with Link (to the candidate chosen), Create new, or Skip, and each answer
-//! goes to `POST /integrations/contact-sync/review-queue/resolve` (PMS-1215).
+//! goes to `POST /integrations/contact-sync/review-queue/resolve`.
 //!
 //! # Side by side, with the reason called out
 //!
@@ -47,12 +47,12 @@ use crate::Route;
 const QUEUE_PATH: &str = "/integrations/contact-sync/review-queue";
 const RESOLVE_PATH: &str = "/integrations/contact-sync/review-queue/resolve";
 
-/// One record waiting on a reviewer (`ReviewItem`, PMS-1215).
+/// One record waiting on a reviewer (`ReviewItem`).
 // SPEC-8.2.1: every field but `external_id` defaults on absence, so an
 // older or newer server payload still decodes.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct ReviewItem {
-    /// MAPPS-916: the source the record waits in (PMS-1290). The queue spans
+    /// The source the record waits in. The queue spans
     /// Google and uploaded vCard files, and an answer names it back.
     #[serde(default)]
     pub connection_id: Option<Uuid>,
@@ -101,7 +101,7 @@ impl ReviewItem {
     }
 }
 
-/// The Google record as the import saw it (`source_snapshot`, PMS-1213).
+/// The Google record as the import saw it (`source_snapshot`).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct SourceSnapshot {
     #[serde(default)]
@@ -351,7 +351,7 @@ pub fn announcement(
     format!("{done} {left}")
 }
 
-/// `POST .../resolve`. Typed rather than a `json!` literal (MAPPS-685).
+/// `POST .../resolve`. Typed rather than a `json!` literal.
 // SPEC-8.2.1: snake_case action tag; `connection_id` is omitted via
 // `skip_serializing_if` rather than serialized as `null`.
 #[derive(Serialize)]
@@ -894,7 +894,7 @@ mod tests {
         assert_eq!(counts[&Uuid::from_u128(2)], 1);
     }
 
-    /// MAPPS-916: a record from an uploaded file says which file, is keyed per
+    /// A record from an uploaded file says which file, is keyed per
     /// source, and its answer names the source back; a Google record's answer
     /// stays the shape it was.
     #[test]
@@ -975,10 +975,7 @@ mod tests {
         let head = &src[..src.find("mod tests").expect("this module")];
         assert!(head.contains("if decision == Decision::Skip {"));
         assert!(head.contains("confirm_skip.set(Some(index));"));
-        assert!(
-            !head.contains("json!("),
-            "request bodies are typed (MAPPS-685)"
-        );
+        assert!(!head.contains("json!("), "request bodies are typed");
         assert!(head.contains("\"aria-keyshortcuts\": \"L\""));
         assert!(head.contains("\"aria-live\": \"polite\""));
     }

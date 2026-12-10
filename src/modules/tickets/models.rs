@@ -1,19 +1,19 @@
 //! Ticket models.
 //!
-//! MAPPS-536: the wire DTOs come from `mokosh-types` rather than being declared
-//! here. MAPPS-378 adopted `TicketNote` and `TicketNoteResponse`; this finishes
+//! The wire DTOs come from `mokosh-types` rather than being declared
+//! here. `TicketNote` and `TicketNoteResponse` were adopted first; this finishes
 //! the module.
 //!
 //! What was here was 655 lines that nothing outside this directory imported.
 //! Fifteen of the types were byte-identical to the crate's; three had drifted,
 //! and the drift is the argument for the change:
 //!
-//! - `Ticket` had no `procedure_kb_article_id` (PMS-730).
+//! - `Ticket` had no `procedure_kb_article_id`.
 //! - `UpdateTicketRequest` typed `asset_id` as `Option<Uuid>` where the crate
 //!   uses `Option<Option<Uuid>>`, so the local shape could not distinguish
 //!   "leave the asset alone" from "clear it" and could not express an Unassign
 //!   at all.
-//! - `TicketFilter` had neither `my_teams` (PMS-406) nor `asset_id` (PMS-344).
+//! - `TicketFilter` had neither `my_teams` nor `asset_id`.
 //!
 //! Note what this does NOT buy. The SPA renders from structs declared per page
 //! in `src/pages/`, not from this module, so those are the hand copies that can
@@ -30,7 +30,7 @@ use uuid::Uuid;
 // TICKET ACTIVITY
 // ============================================================================
 
-// MAPPS-536: kept local because the crate does not model it - the server has no
+// Kept local because the crate does not model it - the server has no
 // activity-feed DTO, and this is the SPA's own view model for one. It has no
 // call sites yet either; it is a sketch of a feature, not a wire contract, and
 // re-exporting it from the shared crate would claim the server produces it.
@@ -81,7 +81,7 @@ pub enum TicketActivity {
 mod tests {
     use super::*;
 
-    /// MAPPS-536 guard, in the shape of `src/modules/contacts/mod.rs`: these
+    /// Guard, in the shape of `src/modules/contacts/mod.rs`: these
     /// names must resolve to the shared crate's types. Re-declaring any of them
     /// here breaks these identity conversions at compile time.
     #[test]
@@ -212,9 +212,9 @@ mod tests {
     /// server calls `compute_sla_status` itself and sends the result on the
     /// ticket payload.
     ///
-    /// MAPPS-536 wrote this test against the two differences between the copy
+    /// This test was written against the two differences between the copy
     /// it retired and the crate, and asked whether the crate should close them.
-    /// PMS-893 answered yes, and the answer arrived here the way it should: as
+    /// The crate answered yes, and the answer arrived here the way it should: as
     /// this test failing the moment the pin bumped. `resolved_at` now stops the
     /// clock, and the warning band is 20% of the target window clamped to
     /// [5m, 24h] instead of a flat two hours - the SLA sweep worker's numbers,
@@ -257,7 +257,7 @@ mod tests {
             is_billable: false,
             billing_status: BillingStatus::NotBilled,
             asset_id: None,
-            // MAPPS-536: the field the hand copy was missing. The compiler
+            // The field the hand copy was missing. The compiler
             // demanded it the moment this module started resolving to the
             // shared crate, which is the entire argument for the change.
             procedure_kb_article_id: None,
@@ -278,7 +278,7 @@ mod tests {
         ticket.sla_due_date = Some(Utc::now() + chrono::Duration::hours(9));
         assert_eq!(ticket.sla_status(), SlaStatus::OnTrack);
 
-        // Warning: inside the final 20% of the window. PMS-893: the band is
+        // Warning: inside the final 20% of the window. The band is
         // proportional, so a 3h40m window warns with 40 minutes left. Under the
         // flat two hours this replaced, the same ticket was already amber when
         // it opened.
@@ -290,7 +290,7 @@ mod tests {
         ticket.sla_due_date = Some(Utc::now() - chrono::Duration::hours(2));
         assert_eq!(ticket.sla_status(), SlaStatus::Breached);
 
-        // PMS-893: resolving stops the clock. This assertion said `Breached`
+        // Resolving stops the clock. This assertion said `Breached`
         // until the pin bumped, which is the whole point of pinning it: the
         // producer changed, and the consumer's build said so.
         ticket.resolved_at = Some(Utc::now());

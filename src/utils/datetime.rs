@@ -1,18 +1,17 @@
-//! PMS-253: per-user date/time format rendering.
+//! Per-user date/time format rendering.
 //!
 //! Every UTC instant the SPA shows to the user passes through
 //! [`format_user_datetime`], which converts the instant into the user's
 //! configured profile timezone (the IANA `users.timezone` field,
-//! validated in PMS-325, resolved via [`user_timezone`]) and then
+//! validated by the server, resolved via [`user_timezone`]) and then
 //! renders it through the format string stored on
 //! `users.date_format_string`. When that field is `None` we fall back to
 //! a locale rendering, but still pinned to the profile timezone so the
 //! profile setting takes effect on every screen. With no signed-in user,
 //! or a saved zone that is unset, a placeholder or not a valid IANA name,
 //! the zone is the one the browser (or OS) reports, through
-//! [`effective_timezone`] (MAPPS-969); UTC is the last resort, when that
-//! detection fails or there is no UI runtime at all (MAPPS-208,
-//! MAPPS-1240 corrected this paragraph, which said UTC).
+//! [`effective_timezone`]; UTC is the last resort, when that
+//! detection fails or there is no UI runtime at all.
 //!
 //! The format grammar matches the dominant moment.js / day.js
 //! grammar so the help text we link to is standard and users moving
@@ -89,7 +88,7 @@ pub fn format_user_datetime(dt: DateTime<Utc>, format: Option<&str>) -> String {
 /// and so a caller rendering many timestamps in one render pass (a
 /// table of rows, a set of format-preview tokens) can resolve
 /// [`user_timezone`] once and reuse it instead of re-deriving it per
-/// timestamp (MAPPS-859).
+/// timestamp.
 pub(crate) fn format_user_datetime_in(dt: DateTime<Utc>, format: Option<&str>, tz: Tz) -> String {
     // SPEC-4.49.1: convert to the profile zone first; SPEC-4.49.2: blank format falls back.
     let local = dt.with_timezone(&tz);
@@ -99,7 +98,7 @@ pub(crate) fn format_user_datetime_in(dt: DateTime<Utc>, format: Option<&str>, t
     }
 }
 
-/// MAPPS-144: build the picker label for a date/time format. Prefills
+/// Build the picker label for a date/time format. Prefills
 /// the dropdown option with a live example rendered against `now`,
 /// followed by the raw token string in parentheses, e.g.
 /// `Jun-11-2026 08:40 (MMM-DD-YYYY HH:mm)`. Showing the rendered result
@@ -115,7 +114,7 @@ pub fn preset_label(now: DateTime<Utc>, fmt: &str) -> String {
 /// advances to a char boundary: tokens are ASCII, so consuming
 /// `tok.len()` bytes from a boundary lands on the next boundary, and the
 /// fallback arm advances by the current char's own UTF-8 length instead
-/// of a fixed single byte (MAPPS-833: a non-ASCII literal, e.g. from a
+/// of a fixed single byte (a non-ASCII literal, e.g. from a
 /// non-English locale format, previously left `i` mid-character, and the
 /// next `format[i..]` slice panicked).
 fn render_format<T: TimeZone>(local: DateTime<T>, format: &str) -> String {
@@ -260,7 +259,7 @@ fn ordinal_suffix(n: u32) -> &'static str {
 /// When no per-user format string is set we let the browser pick a
 /// locale rendering, but pin it to the user's profile timezone (`tz`)
 /// via the `Intl` `timeZone` option so the profile setting still takes
-/// effect (MAPPS-208). Outside the WASM target (unit tests + desktop
+/// effect. Outside the WASM target (unit tests + desktop
 /// build) we render a plain string in `tz` with its zone abbreviation.
 fn locale_fallback(dt: DateTime<Utc>, tz: Tz) -> String {
     // SPEC-4.49.2: en-US locale string in the profile zone, else strftime in that zone.
@@ -270,7 +269,7 @@ fn locale_fallback(dt: DateTime<Utc>, tz: Tz) -> String {
             dt.timestamp_millis() as f64
         ));
         let opts = js_sys::Object::new();
-        // MAPPS-1240: without the option the string renders in the browser
+        // Without the option the string renders in the browser
         // zone, not the profile one, so a failure is logged.
         if let Err(e) = js_sys::Reflect::set(
             &opts,
@@ -299,7 +298,7 @@ fn locale_fallback(dt: DateTime<Utc>, tz: Tz) -> String {
     }
 }
 
-/// PMS-254: collect alphabetic runs in the format string that the
+/// Collect alphabetic runs in the format string that the
 /// tokenizer leaves unconsumed. The custom-format builder surfaces the
 /// returned strings as a yellow warning so a typo (e.g. lowercase
 /// `yyyy`) is visible immediately, even though the render path silently
@@ -349,7 +348,7 @@ pub fn token_warnings(format: &str) -> Vec<String> {
     warnings
 }
 
-/// MAPPS-786: the one function every page routes a timestamp through.
+/// The one function every page routes a timestamp through.
 /// Honours the user's `date_format_string` preference when set (rendered
 /// in their profile timezone, as [`format_user_datetime`] already does).
 /// When unset, renders `no_pref_style` (an strftime pattern) in the
@@ -370,7 +369,7 @@ pub fn fmt_user_dt(dt: DateTime<Utc>, no_pref_style: Option<&str>) -> String {
 /// Pure core of [`fmt_user_dt`]: takes `pref` and `tz` explicitly so a
 /// test can pin both without a live Dioxus context, matching how
 /// [`format_user_datetime_in`] backs [`format_user_datetime`]. `pub(crate)`
-/// so a page that resolves `tz` once per render pass (MAPPS-939) can reuse
+/// so a page that resolves `tz` once per render pass can reuse
 /// it across every row instead of re-deriving it per timestamp through
 /// [`fmt_user_dt`]; still needs `user_format_pref()` per call since that
 /// reads a different AuthContext field.
@@ -391,8 +390,8 @@ pub(crate) fn fmt_user_dt_in(
 }
 
 /// An absolute timestamp for a "created" or "updated" line, in the user's
-/// own format when they set one and "Jun 05, 2026 14:30" otherwise
-/// (PMS-253). MAPPS-739 lifted this out of the ticket page's private copy
+/// own format when they set one and "Jun 05, 2026 14:30" otherwise.
+/// Lifted out of the ticket page's private copy
 /// so the KB prints its dates the way the rest of the app does instead of
 /// a bare `YYYY-MM-DD`.
 pub fn fmt_datetime_pref(dt: DateTime<Utc>) -> String {
@@ -400,8 +399,8 @@ pub fn fmt_datetime_pref(dt: DateTime<Utc>) -> String {
     fmt_user_dt(dt, Some("%b %d, %Y %H:%M"))
 }
 
-/// "4 months ago", "in 2 days", "just now": the coarse distance from `now`
-/// (MAPPS-742), for a stream where the absolute time rides in `title`. Pure
+/// "4 months ago", "in 2 days", "just now": the coarse distance from `now`,
+/// for a stream where the absolute time rides in `title`. Pure
 /// in `now` so a test pins it; [`fmt_relative`] is the page's wrapper.
 pub fn relative_label(dt: DateTime<Utc>, now: DateTime<Utc>) -> String {
     // SPEC-4.50.1 / SPEC-4.50.2: "just now" under 45 s, then the band table below.
@@ -444,7 +443,7 @@ pub fn fmt_relative(dt: DateTime<Utc>) -> String {
 /// signature. Use this from any handler component that already
 /// touches the AuthContext.
 ///
-/// MAPPS-1127: a plain context lookup, not a hook. `try_use_context` stores
+/// A plain context lookup, not a hook. `try_use_context` stores
 /// its answer in the caller's hook list, so every call from a loop, a
 /// resource future or a line after an early return shifted the hook order
 /// and panicked the app. `try_consume_context` reads the context each call
@@ -464,17 +463,17 @@ pub fn user_format_pref() -> Option<String> {
     pref
 }
 
-/// MAPPS-208: resolve the active user's IANA timezone off the
+/// Resolve the active user's IANA timezone off the
 /// AuthContext and parse it to a [`Tz`]. Mirrors [`user_format_pref`]
 /// so callers do not have to thread the value through their signature.
 /// With no context or no signed-in user the saved zone reads as empty, and
 /// that, like the placeholder and unparseable arms, resolves through
 /// [`effective_timezone`] to the detected browser or OS zone, so the
 /// form's auto-detect pledge matches what the renderer uses. UTC only when
-/// detection fails, or outside a Dioxus runtime (MAPPS-1240: this said a
+/// detection fails, or outside a Dioxus runtime (this said a
 /// signed-out caller got UTC).
 ///
-/// Not a hook, for the reason given on [`user_format_pref`] (MAPPS-1127).
+/// Not a hook, for the reason given on [`user_format_pref`].
 pub fn user_timezone() -> Tz {
     use dioxus::core::Runtime;
     use dioxus::prelude::{try_consume_context, ReadableExt, Signal};
@@ -491,7 +490,7 @@ pub fn user_timezone() -> Tz {
     effective_timezone(&saved)
 }
 
-/// MAPPS-969: resolve a user's effective display timezone from the
+/// Resolve a user's effective display timezone from the
 /// saved profile value.
 ///
 /// The server defaults `users.timezone` to `"UTC"` and cannot distinguish
@@ -516,7 +515,7 @@ pub fn effective_timezone(saved: &str) -> Tz {
         .unwrap_or(Tz::UTC)
 }
 
-/// The user's current calendar date in their profile timezone (PMS-360),
+/// The user's current calendar date in their profile timezone,
 /// so "today" highlighting and day bucketing agree across every screen
 /// instead of mixing browser-local and UTC.
 pub fn user_today() -> chrono::NaiveDate {
@@ -525,10 +524,10 @@ pub fn user_today() -> chrono::NaiveDate {
 }
 
 /// The calendar date a UTC instant falls on in the user's profile
-/// timezone (PMS-360); buckets an appointment/entry into the same day
+/// timezone; buckets an appointment/entry into the same day
 /// cell the rest of the app uses, matching the records' timezone.
 ///
-/// MAPPS-888: delegates to the shared crate's bucketing rule
+/// Delegates to the shared crate's bucketing rule
 /// (`mokosh_types::datetime::user_local_date`) instead of reimplementing
 /// it, so `mokosh-server` SQL aggregates and this render bucket a UTC
 /// instant onto the same day.
@@ -562,14 +561,14 @@ mod relative_label_tests {
     }
 }
 
-/// MAPPS-1240: the timezone docs match `effective_timezone`, and a failed
+/// The timezone docs match `effective_timezone`, and a failed
 /// `timeZone` option is logged.
 #[cfg(test)]
-mod mapps_1240_tests {
+mod timezone_doc_tests {
     #[test]
     fn the_docs_say_signed_out_uses_the_detected_zone() {
         let src = include_str!("datetime.rs");
-        let code = &src[..src.find("mod mapps_1240_tests").unwrap()];
+        let code = &src[..src.find("mod timezone_doc_tests").unwrap()];
         assert!(!code.contains(concat!(
             "falls back to UTC only when there is no",
             " signed-in user"
@@ -584,7 +583,7 @@ mod mapps_1240_tests {
     #[test]
     fn a_failed_time_zone_option_is_logged() {
         let src = include_str!("datetime.rs");
-        let code = &src[..src.find("mod mapps_1240_tests").unwrap()];
+        let code = &src[..src.find("mod timezone_doc_tests").unwrap()];
         let flat = code.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(!flat.contains("let _ = js_sys::Reflect::set( &opts,"));
         assert!(
@@ -692,7 +691,7 @@ mod tests {
 
     #[test]
     fn renders_non_ascii_literal_without_panicking() {
-        // MAPPS-833: a multi-byte UTF-8 literal (e.g. from a non-English
+        // A multi-byte UTF-8 literal (e.g. from a non-English
         // locale format) used to land `longest_token_at`'s byte index
         // mid-character and panic on the slice. `日` is 3 bytes, `ü` is
         // 2, both straddling token boundaries here.
@@ -795,8 +794,8 @@ mod tests {
     }
 
     #[test]
-    fn mapps786_no_pref_still_renders_in_the_profile_timezone() {
-        // MAPPS-786: with no `date_format_string` set (the default for a
+    fn no_pref_still_renders_in_the_profile_timezone() {
+        // With no `date_format_string` set (the default for a
         // new user), the instant must still render in the profile
         // timezone, not UTC, whether `fmt_user_dt` falls back to a
         // caller-supplied strftime style or to the generic locale
@@ -838,7 +837,7 @@ mod tests {
 
     #[test]
     fn renders_in_supplied_profile_timezone() {
-        // MAPPS-208: the same UTC instant renders at different wall-clock
+        // The same UTC instant renders at different wall-clock
         // times depending on the profile timezone, proving the profile
         // setting (not UTC/Zulu) drives display.
         let dt = Utc
@@ -913,7 +912,7 @@ mod effective_timezone_tests {
     }
 }
 
-/// MAPPS-1127: the user-zone helpers are called from loops, resource futures
+/// The user-zone helpers are called from loops, resource futures
 /// and lines after an early return, so they must not occupy a hook slot.
 #[cfg(test)]
 mod hook_free_tests {

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# MAPPS-433 defined-colour guard.
+# Defined-colour guard.
 #
 # Tailwind v4 emits a utility only when it can resolve the name. A class built
 # on a colour nobody defined - `text-danger`, `border-default`, `divide-border`
 # - therefore produces NO CSS at all: no error, no fallback, just an element
 # rendering with whatever it inherited. It reads as deliberate in the source and
 # is invisible in the browser, which is how the request-form builder shipped
-# field rows with no border and a failed-save message in body colour (PMS-760),
+# field rows with no border and a failed-save message in body colour,
 # and how a client-facing error banner lost its colour entirely.
 #
 # `check-theme-tokens.sh` hunts the OPPOSITE mistake (hardcoded neutrals that
@@ -33,7 +33,7 @@
 # out of a sentence.
 #
 # Usage: check-defined-colors.sh [ROOT | --self-test]
-#   ROOT defaults to `src`. `--self-test` (MAPPS-437) re-runs the guard over
+#   ROOT defaults to `src`. `--self-test` re-runs the guard over
 #   generated fixtures to prove it still rejects an undefined name and still
 #   accepts the defined ones, so a future edit cannot quietly neuter it.
 #

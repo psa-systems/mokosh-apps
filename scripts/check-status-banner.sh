@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# MAPPS-439 guard: every inline status banner is `components::StatusBanner`.
+# Guard: every inline status banner is `components::StatusBanner`.
 #
-# MAPPS-418 extracted the red one as `ErrorBanner` and stopped there, so the
+# Only the red one was extracted at first, as `ErrorBanner`, so the
 # success, warning and info states stayed hand-rolled: 11 banners in six
 # recipes, splitting three ways on text treatment, three ways on the dark tint
 # and two ways on padding, with two dropping the border and one dropping

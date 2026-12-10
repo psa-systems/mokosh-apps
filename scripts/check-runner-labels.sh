@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MAPPS-398 / DEV-769 runner-label guard.
+# Runner-label guard.
 #
 # check.yml compiles Rust on the runner, so it must request the heavy label
 # (dev image with cc/gcc/ld) instead of installing a C toolchain at run time.

@@ -1,6 +1,6 @@
-//! MAPPS-351: full-page "server unreachable" content state.
+//! Full-page "server unreachable" content state.
 //!
-//! The sibling of MAPPS-333's [`crate::components::ServerStatusBanner`]:
+//! The sibling of [`crate::components::ServerStatusBanner`]:
 //! the banner is the app-wide, non-blocking outage notice that sits above
 //! every page; this is the *page body* a data-driven page swaps in when
 //! its primary resource could not load because mokosh-server is
@@ -13,13 +13,13 @@
 //! all stay visible: nothing "vanishes".
 //!
 //! It is deliberately non-blocking and self-healing: the copy tells the
-//! user it will recover on its own (the MAPPS-333 recovery poll flips the
+//! user it will recover on its own (the recovery poll flips the
 //! reachability flag back, which re-runs the page's `use_remote_resource`
 //! and replaces this with the real content), so there is no retry button
 //! to babysit. The optional "Go to dashboard" link is the issue's
 //! keep-the-user-somewhere-coherent affordance; we never auto-redirect.
 //!
-//! MAPPS-366: this renders as a page body inside the persistent
+//! This renders as a page body inside the persistent
 //! [`crate::components::AppShell`], so the sidebar nav, top bar, and outage
 //! banner stay visible around it; it sets its own tab title via
 //! [`crate::components::use_page_title`]. Mirrors the
@@ -44,7 +44,7 @@ pub struct ContentUnavailableProps {
 
 #[component]
 pub fn ContentUnavailable(props: ContentUnavailableProps) -> Element {
-    // MAPPS-366: this is the whole body of a page's unavailable branch, so it
+    // This is the whole body of a page's unavailable branch, so it
     // owns the tab title that the page's healthy branch would otherwise set.
     // SPEC-5.17.1
     use_page_title(props.title.clone());
@@ -53,7 +53,7 @@ pub fn ContentUnavailable(props: ContentUnavailableProps) -> Element {
         Card {
             // `role=status` + `aria-live=polite` so assistive tech
             // announces the outage when the body swaps in, matching
-            // the MAPPS-333 banner's posture.
+            // the server status banner's posture.
             // SPEC-5.17.2
             div {
                 role: "status",
@@ -67,7 +67,7 @@ pub fn ContentUnavailable(props: ContentUnavailableProps) -> Element {
                 }
                 p { class: "mt-2 text-sm text-muted",
                     // User-facing copy only: never the raw CORS /
-                    // "Failed to fetch" internals (MAPPS-333).
+                    // "Failed to fetch" internals.
                     "The server is unreachable. This page will refresh on its own once the connection is back."
                 }
                 // SPEC-5.17.3

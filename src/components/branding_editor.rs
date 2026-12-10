@@ -1,5 +1,5 @@
-//! MAPPS-619/620 (mokosh-branding prompts 003/004): reusable branding
-//! form. Rendered as a `<Card>` body; two consumers:
+//! Reusable branding form (mokosh-branding prompts 003/004).
+//! Rendered as a `<Card>` body; two consumers:
 //!
 //! - staff-side `CompanyBrandingCard` on the Company detail page,
 //!   which loads / saves via `PUT /contacts/companies/{id}`;
@@ -12,7 +12,7 @@
 //! callback receives the new override block; the caller owns the
 //! actual network call so this component stays consumer-agnostic.
 //!
-//! MAPPS-618 phase B added the three asset upload rows (logo,
+//! There are also three asset upload rows (logo,
 //! favicon, background). Uploads go directly to the server via a
 //! multipart PUT; the widget flips a `on_asset_saved` callback so
 //! the parent can refetch the Company / branding block and repaint.
@@ -54,7 +54,7 @@ impl BrandingPlane {
     }
 }
 
-/// MAPPS-635 D4: compute the WCAG contrast ratio (1.0..21.0) between
+/// Compute the WCAG contrast ratio (1.0..21.0) between
 /// a hex color string like `"#ff8800"` and pure black + pure white,
 /// return the higher of the two. Poor readability against BOTH
 /// black and white text (below the AA threshold of 4.5) is a strong
@@ -65,7 +65,7 @@ impl BrandingPlane {
 fn best_contrast_against_bw(hex: &str) -> Option<f32> {
     fn parse(hex: &str) -> Option<(u8, u8, u8)> {
         let s = hex.trim().trim_start_matches('#');
-        // MAPPS-1243: six ASCII hex digits, checked as characters. `len()`
+        // Six ASCII hex digits, checked as characters. `len()`
         // counts bytes, so a corrupt stored value with a multi-byte character
         // could be six bytes long and panic in the slices below.
         if s.len() != 6 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -91,10 +91,10 @@ fn best_contrast_against_bw(hex: &str) -> Option<f32> {
     Some(vs_black.max(vs_white))
 }
 
-/// MAPPS-635 D4: WCAG AA passing threshold for normal-size text.
+/// WCAG AA passing threshold for normal-size text.
 const WCAG_AA_NORMAL: f32 = 4.5;
 
-/// MAPPS-635 D6: PATCH `{field: null}` to the branding endpoint for
+/// PATCH `{field: null}` to the branding endpoint for
 /// the current plane, so a Company override falls back to the tenant
 /// default (or, on the tenant page, to the coded default). Called
 /// from the "Reset" text button under each color picker; native
@@ -162,14 +162,14 @@ pub struct BrandingEditorProps {
     pub on_asset_saved: Option<EventHandler<()>>,
 }
 
-/// PMS-1338: whether this plane edits the support-contact fields.
+/// Whether this plane edits the support-contact fields.
 ///
 /// It does everywhere EXCEPT the tenant plane, and the reason is that on the
 /// tenant plane those three keys are not branding's to own. `support_phone`,
 /// `support_email` and `support_contact_name` in `tenants.branding` ARE the
 /// organisation record: `PUT /api/v1/tenants/current/organization` writes the
-/// Organization page's phone, email and contact name into exactly those keys
-/// (PMS-896). So the editor was a second editor of one record, with different
+/// Organization page's phone, email and contact name into exactly those keys.
+/// So the editor was a second editor of one record, with different
 /// labels, and the Organization page's whole-record write nulls an optional key
 /// it omits, which meant saving it wiped a contact name entered here.
 ///
@@ -181,7 +181,7 @@ pub(crate) fn edits_support_contact(plane: &BrandingPlane) -> bool {
     !matches!(plane, BrandingPlane::StaffTenant)
 }
 
-/// PMS-1338: the organisation's contact details in one line, for the tenant
+/// The organisation's contact details in one line, for the tenant
 /// plane's read-only block. Empty fields are left out rather than rendered as
 /// gaps, and a record with nothing in it says so, because "Support contact:" on
 /// its own reads as a bug rather than as an empty record.
@@ -259,7 +259,7 @@ async fn delete_asset(plane: BrandingPlane, asset: &str) -> Result<(), String> {
     }
 }
 
-/// MAPPS-635 D6: color picker row with a "Reset" link that PATCHes
+/// Color picker row with a "Reset" link that PATCHes
 /// `{field: null}` on the current plane so the value falls back to
 /// the tenant default (or, on the tenant plane, the coded default).
 /// Only renders the Reset link when the current props say an
@@ -300,7 +300,7 @@ fn ColorField(
                 }
                 // SPEC-5.7.12
                 Err(e) => {
-                    // MAPPS-1243: the message the user sees is generic, so the
+                    // The message the user sees is generic, so the
                     // cause goes to the log.
                     tracing::warn!("branding reset of {field} on {plane_name} failed: {e}");
                     error.set("Reset failed. Try again in a moment.".to_string());
@@ -485,7 +485,7 @@ pub fn BrandingEditor(props: BrandingEditorProps) -> Element {
     // `on_save` callback; on Reset we clear a single field.
     // SPEC-5.7.1
     let mut display_name = use_signal(|| props.current.display_name.clone().unwrap_or_default());
-    // MAPPS-1024: the invoice-identity block. `company_name`,
+    // The invoice-identity block. `company_name`,
     // `legal_name`, `postal_address` and `tax_id` are shown on every
     // plane; `invoice_template` is StaffTenant-only (TENANT_ONLY_KEYS
     // on the server).
@@ -558,7 +558,7 @@ pub fn BrandingEditor(props: BrandingEditorProps) -> Element {
         Card { title: "Portal branding",
             div { class: "space-y-6",
                 p { class: "text-sm text-muted", "{intro_copy}" }
-                // Asset uploads (MAPPS-618 phase B). Each row shows
+                // Asset uploads. Each row shows
                 // the current image (or a "No file" placeholder) +
                 // a file picker + a Remove button. Uploads fire
                 // multipart PUTs directly against the branding
@@ -569,7 +569,7 @@ pub fn BrandingEditor(props: BrandingEditorProps) -> Element {
                     AssetUploadRow {
                         label: "Logo".to_string(),
                         asset: "logo".to_string(),
-                        // MAPPS-635 A: version the preview URL from
+                        // Version the preview URL from
                         // the current branding block so a fresh
                         // upload evicts the cached bytes on the very
                         // next parent restart.
@@ -632,11 +632,11 @@ pub fn BrandingEditor(props: BrandingEditorProps) -> Element {
                     }
                     p { class: "text-xs text-muted", "{hint(&props.plane, defaults.display_name.as_deref())}" }
                 }
-                // MAPPS-1024: business identity. The invoice "From"
+                // Business identity. The invoice "From"
                 // block picks the first non-empty of `legal_name`
                 // then `company_name` then the tenant display name
-                // (PMS-911 issuer::resolve). `invoice_template`
-                // (PMS-1006) is tenant-only on the server; the
+                // (the server's `issuer::resolve`). `invoice_template`
+                // is tenant-only on the server; the
                 // override planes hide the select.
                 div { class: "space-y-4 pt-4 border-t border-line",
                     p { class: "text-sm font-medium text-content", "Business identity" }
@@ -741,8 +741,8 @@ pub fn BrandingEditor(props: BrandingEditorProps) -> Element {
                         }
                     }
                 }
-                // Colors + a per-field "Reset" affordance
-                // (MAPPS-635 D6). Native `<input type="color">` has no
+                // Colors + a per-field "Reset" affordance.
+                // Native `<input type="color">` has no
                 // empty state so a Company override cannot be cleared
                 // by editing the picker alone; each Reset button
                 // fires a PATCH that nulls that specific color key,
@@ -795,7 +795,7 @@ pub fn BrandingEditor(props: BrandingEditorProps) -> Element {
                         },
                     }
                 }
-                // MAPPS-635 D4: soft WCAG AA contrast warning. Every
+                // Soft WCAG AA contrast warning. Every
                 // chosen color that reads at less than 4.5:1 against
                 // both black + white text (the two colors the SPA
                 // draws over the brand primary / background) is
@@ -828,7 +828,7 @@ pub fn BrandingEditor(props: BrandingEditorProps) -> Element {
                         rsx! {}
                     }
                 }
-                // Support contact block. PMS-1338: on the tenant plane these
+                // Support contact block. On the tenant plane these
                 // three keys are the organisation record, so the editor shows
                 // them and sends the operator to the one place that writes them.
                 // SPEC-5.7.7
@@ -927,10 +927,10 @@ pub fn BrandingEditor(props: BrandingEditorProps) -> Element {
     }
 }
 
-/// MAPPS-1243: the contrast parse refuses anything but six ASCII hex
+/// The contrast parse refuses anything but six ASCII hex
 /// digits, and a failed reset is logged.
 #[cfg(test)]
-mod mapps_1243_tests {
+mod contrast_parse_and_reset_tests {
     use super::best_contrast_against_bw;
 
     #[test]
@@ -945,7 +945,7 @@ mod mapps_1243_tests {
     #[test]
     fn a_failed_reset_is_logged_with_field_and_plane() {
         let src = include_str!("branding_editor.rs");
-        let code = &src[..src.find("mod mapps_1243_tests").unwrap()];
+        let code = &src[..src.find("mod contrast_parse_and_reset_tests").unwrap()];
         assert!(!code.contains("Err(_) => error.set(\"Reset failed."));
         assert!(code.contains("branding reset of {field} on {plane_name} failed: {e}"));
     }
@@ -955,13 +955,13 @@ mod mapps_1243_tests {
 mod tests {
     use super::{edits_support_contact, support_contact_summary, BrandingPlane};
 
-    /// PMS-1338: the tenant plane does not edit the support contact, and the two
+    /// The tenant plane does not edit the support contact, and the two
     /// override planes do.
     ///
     /// The asymmetry is the whole decision, so it is asserted rather than left to
     /// a reader of the rsx: on the tenant plane those three keys ARE the
-    /// organisation record that `PUT /tenants/current/organization` writes
-    /// (PMS-896), and a Company or a contact editing them is a genuine override
+    /// organisation record that `PUT /tenants/current/organization` writes,
+    /// and a Company or a contact editing them is a genuine override
     /// that `effective_branding` resolves over the tenant's values.
     #[test]
     fn only_the_override_planes_edit_the_support_contact() {
@@ -989,7 +989,7 @@ mod tests {
         assert_eq!(support_contact_summary("", "", ""), "Not set yet.");
     }
 
-    /// PMS-1338: hiding the inputs must not clear the keys. The save block is
+    /// Hiding the inputs must not clear the keys. The save block is
     /// built from the same signals whether or not the fields render, so a tenant
     /// save carries the organisation's values through untouched; if it sent
     /// `None` instead, saving a logo would null the organisation's phone number,
@@ -1009,7 +1009,7 @@ mod tests {
             "support_email:",
             "support_phone:",
             "support_contact_name:",
-            // MAPPS-1024: invoice-identity keys drive the invoice
+            // Invoice-identity keys drive the invoice
             // "From" line and the template choice. They sit on
             // every plane's save block so a plane-conditional UI
             // can never silently drop them on save.
