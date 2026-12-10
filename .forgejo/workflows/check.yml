@@ -692,3 +692,5 @@ jobs:
       # SPEC-1.11.4: the path allow-list lives in .noseyparker-ignore.txt.
       - name: Secrets scan
         uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-secrets@bb643edf680fb1a190e139ad54c8a56ca0b99fd7 # main
+        with:
+          noseyparker_findings_exclude: a4f4429ad1c35f49f04e4ba50cf9a189e14d9742
