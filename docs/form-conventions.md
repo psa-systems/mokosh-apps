@@ -11,14 +11,14 @@ Use the shared **autocomplete picker** for any reference field whose option list
 can grow past a native dropdown's practical limit (roughly a few dozen rows).
 Use a plain `Select` for small, bounded lookups.
 
-| Field | Picker | Why |
-| --- | --- | --- |
-| **Company** | `crate::components::CompanyPicker` (autocomplete, server-filtered, inline-create) | A tenant can have thousands of companies. |
-| Assignee / User | native `Select` | A tenant's user roster is small and bounded. |
-| Work type, status, priority, type, queue, category, tax rate, payment term | native `Select` | Fixed/short tenant-config lookups. |
-| Asset (on a ticket) | `crate::components::AssetPicker` (autocomplete) | Assets can be numerous. |
-| Contact (attach to company) | `crate::components::ContactPicker` (autocomplete) | Contacts can be numerous. |
-| Company scope (KB article) | `crate::components::CompanyPicker`, multi-select, `allow_inline_create: false` | Same roster, so the same picker; an article takes several companies, and scoping an article is not a place to create a CRM company record. |
+| Field                                                                      | Picker                                                                            | Why                                                                                                                                        |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Company**                                                                | `crate::components::CompanyPicker` (autocomplete, server-filtered, inline-create) | A tenant can have thousands of companies.                                                                                                  |
+| Assignee / User                                                            | native `Select`                                                                   | A tenant's user roster is small and bounded.                                                                                               |
+| Work type, status, priority, type, queue, category, tax rate, payment term | native `Select`                                                                   | Fixed/short tenant-config lookups.                                                                                                         |
+| Asset (on a ticket)                                                        | `crate::components::AssetPicker` (autocomplete)                                   | Assets can be numerous.                                                                                                                    |
+| Contact (attach to company)                                                | `crate::components::ContactPicker` (autocomplete)                                 | Contacts can be numerous.                                                                                                                  |
+| Company scope (KB article)                                                 | `crate::components::CompanyPicker`, multi-select, `allow_inline_create: false`    | Same roster, so the same picker; an article takes several companies, and scoping an article is not a place to create a CRM company record. |
 
 However a picker gets its options, it reads the WHOLE list through the
 `get_all_*` helpers in `src/hooks/fetch.rs`, which page until a short page
@@ -48,13 +48,13 @@ Every typeahead behaves the same way, because every one of them uses
 too rather than growing its own handlers; five hand-rolled copies is how
 `GlobalSearch` ended up the only surface with an Escape key.
 
-| Input | Behaviour |
-| --- | --- |
-| Focus (tab in) or click on the field | Opens the list, including with an empty query, where the picker's unfiltered fetch supplies the rows. |
-| Down / Up | Move the highlight one row, clamped at both ends (never wraps), opening the list first if it is closed. The active row scrolls into view. |
-| Enter | Takes the highlighted row, or the first row when none is highlighted in a record picker. Does not submit the form. |
-| Tab | Takes the highlighted row, or the first row when none is highlighted, then moves focus to the next field. Shift+Tab takes nothing. |
-| Escape | Closes without committing, leaving the typed text alone, so a following Tab leaves the field with what was typed. |
+| Input                                | Behaviour                                                                                                                                 |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Focus (tab in) or click on the field | Opens the list, including with an empty query, where the picker's unfiltered fetch supplies the rows.                                     |
+| Down / Up                            | Move the highlight one row, clamped at both ends (never wraps), opening the list first if it is closed. The active row scrolls into view. |
+| Enter                                | Takes the highlighted row, or the first row when none is highlighted in a record picker. Does not submit the form.                        |
+| Tab                                  | Takes the highlighted row, or the first row when none is highlighted, then moves focus to the next field. Shift+Tab takes nothing.        |
+| Escape                               | Closes without committing, leaving the typed text alone, so a following Tab leaves the field with what was typed.                         |
 
 The mechanics that go with it:
 
@@ -74,12 +74,12 @@ The mechanics that go with it:
 - Whether Enter takes an unhighlighted first row is per surface, opted in with
   `DropdownNav::enter_takes_first_match`:
 
-  | Surface | Enter with no highlight | Why |
-  | --- | --- | --- |
-  | `CompanyPicker`, `ContactPicker`, `AssetPicker`, `ProductPicker` | takes the first row | The field has to end up holding a record, so a typed name that matched something is accepted without arrowing onto it. |
-  | `SuggestInput` (Industry, Title, Department) | takes nothing | Free text: the value is what was typed, and a suggestion is optional, so Enter must not overwrite it. |
-  | `GlobalSearch` | takes nothing | Committing navigates the app away rather than filling a field. |
-  | `MentionAutocomplete` | takes nothing | The popover sits over a textarea where Enter is the newline key. |
+  | Surface                                                          | Enter with no highlight | Why                                                                                                                    |
+  | ---------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+  | `CompanyPicker`, `ContactPicker`, `AssetPicker`, `ProductPicker` | takes the first row     | The field has to end up holding a record, so a typed name that matched something is accepted without arrowing onto it. |
+  | `SuggestInput` (Industry, Title, Department)                     | takes nothing           | Free text: the value is what was typed, and a suggestion is optional, so Enter must not overwrite it.                  |
+  | `GlobalSearch`                                                   | takes nothing           | Committing navigates the app away rather than filling a field.                                                         |
+  | `MentionAutocomplete`                                            | takes nothing           | The popover sits over a textarea where Enter is the newline key.                                                       |
 - ARIA comes with the hook: `role="combobox"` with `aria-expanded` and
   `aria-controls` on the field wrapper, `role="listbox"` on the panel,
   `role="option"` plus `aria-selected` on the rows, and `aria-activedescendant`
@@ -160,11 +160,11 @@ that boundary: `ModalDialog` focuses the dialog PANEL on mount, so the prefilled
 name field was several Tabs away, and Enter in it did nothing. Typing an unknown
 name and pressing Enter twice now creates the record.
 
-| Input | Behaviour |
-| --- | --- |
-| The modal opens | Focus lands in the prefilled field: "Company name" on `CompanyPicker`, "First name" on `ContactPicker`. |
+| Input                             | Behaviour                                                                                                                   |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| The modal opens                   | Focus lands in the prefilled field: "Company name" on `CompanyPicker`, "First name" on `ContactPicker`.                     |
 | Enter, anywhere in the modal body | Runs the same create action as the Create button, and is consumed, so it never reaches the form the modal opened on top of. |
-| Escape | Cancels, from `ModalChrome`'s own handler. Closing restores focus to the picker, as every close path already did. |
+| Escape                            | Cancels, from `ModalChrome`'s own handler. Closing restores focus to the picker, as every close path already did.           |
 
 The two pieces, both opt-in per call site so no other modal changes:
 
@@ -286,14 +286,14 @@ is true, and the characters that cause the trouble are Unicode format characters
 for U+200B and U+FEFF. Measured against the reported value `919-397-4144` with each
 character appended:
 
-| Appended character | Survives `.trim()` | Old phone validator |
-| --- | --- | --- |
-| U+200B zero width space | yes | rejected |
-| U+FEFF BOM / zero width no-break space | yes | rejected |
-| U+00AD soft hyphen | yes | rejected |
-| U+200E left-to-right mark | yes | rejected |
-| U+202F narrow no-break space | no | rejected |
-| U+00A0 no-break space | no | accepted |
+| Appended character                     | Survives `.trim()` | Old phone validator |
+| -------------------------------------- | ------------------ | ------------------- |
+| U+200B zero width space                | yes                | rejected            |
+| U+FEFF BOM / zero width no-break space | yes                | rejected            |
+| U+00AD soft hyphen                     | yes                | rejected            |
+| U+200E left-to-right mark              | yes                | rejected            |
+| U+202F narrow no-break space           | no                 | rejected            |
+| U+00A0 no-break space                  | no                 | accepted            |
 
 Both halves of that are defects. The visible half is a correct validator giving a
 message the user cannot act on, because the offending character renders as nothing.
@@ -346,11 +346,11 @@ same three rules apply to every such list:
   to that row's inline slot. The submit handler clears every slot, evaluates
   every row, sets each failing row's own message, and bails **once** afterwards
   - the same rule as required fields above, applied per row, so one bad row
-  never masks another's message. `validate_phone_rows` in
-  `src/pages/contacts.rs` is the reference implementation and
-  `contact_child_row_tests` covers it. A server field error naming an entry
-  (the server answers `phones[2].number`) is routed back to that row's slot rather
-  than to the form-level banner.
+    never masks another's message. `validate_phone_rows` in
+    `src/pages/contacts.rs` is the reference implementation and
+    `contact_child_row_tests` covers it. A server field error naming an entry
+    (the server answers `phones[2].number`) is routed back to that row's slot rather
+    than to the form-level banner.
 - **Exactly one primary.** The flag is a radio, so marking one row clears every
   other. The payload is built with the flag on the marked row, or on the first
   row when none is marked, which is also what the server does with a list that

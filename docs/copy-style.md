@@ -59,8 +59,8 @@ article exists at the target.
 
 No em-dashes, en-dashes, or decorative quotes.
 
-- em-dash (U+2014) becomes a hyphen or a colon.  <!-- em-dash-guard-allow -->
-- en-dash (U+2013) becomes a hyphen.  <!-- em-dash-guard-allow -->
+- em-dash (U+2014) becomes a hyphen or a colon. <!-- em-dash-guard-allow -->
+- en-dash (U+2013) becomes a hyphen. <!-- em-dash-guard-allow -->
 - Curly quotes become straight quotes.
 
 The one Unicode punctuation character this rule DOES allow is the

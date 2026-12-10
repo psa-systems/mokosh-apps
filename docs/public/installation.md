@@ -66,11 +66,11 @@ Every key the container injects into the web client at runtime is settable here 
 
 A desktop webview has its own origin that is not a browser origin. mokosh-server's CORS allowlist is exact-match with credentials, so the operator adds the desktop origin for the OS the install targets:
 
-| OS | `CORS_ORIGIN` value |
-| --- | --- |
-| Windows | `http://dioxus.index.html` |
-| Android | `https://dioxus.index.html` |
-| macOS, Linux, iOS | `dioxus://index.html` |
+| OS                | `CORS_ORIGIN` value         |
+| ----------------- | --------------------------- |
+| Windows           | `http://dioxus.index.html`  |
+| Android           | `https://dioxus.index.html` |
+| macOS, Linux, iOS | `dioxus://index.html`       |
 
 A desktop install pointed at a CORS allowlist that only names the browser origin will load the sign-in page and then stop. [Troubleshooting](troubleshooting.md) covers the symptom.
 
@@ -84,12 +84,12 @@ The installer does not touch system services, system fonts, or the browser.
 
 ## Choosing between web and desktop
 
-| Consideration | Web | Desktop |
-| --- | --- | --- |
-| Install burden | Operator installs once | Every user installs the app |
-| Updates | Container restart updates every browser tab | User reinstalls the binary, or uses the installer's update path |
-| OIDC redirect | Browser redirect | Loopback redirect on `127.0.0.1:<ephemeral>` |
-| OS integration | None beyond the browser | Window, tray, native downloads, native theme |
-| Works offline | No | No; the API is always remote |
+| Consideration  | Web                                         | Desktop                                                         |
+| -------------- | ------------------------------------------- | --------------------------------------------------------------- |
+| Install burden | Operator installs once                      | Every user installs the app                                     |
+| Updates        | Container restart updates every browser tab | User reinstalls the binary, or uses the installer's update path |
+| OIDC redirect  | Browser redirect                            | Loopback redirect on `127.0.0.1:<ephemeral>`                    |
+| OS integration | None beyond the browser                     | Window, tray, native downloads, native theme                    |
+| Works offline  | No                                          | No; the API is always remote                                    |
 
 Most deployments start web-only, and add desktop for staff who want a persistent window alongside their chat client.

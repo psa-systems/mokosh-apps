@@ -134,11 +134,11 @@ say what they are for from the path alone. This list exists so a reader
 searching for a route path or a feature name finds the module, instead of
 nothing:
 
-| Route | Module | What it is |
-| --- | --- | --- |
-| `/companies/:company_id/documentation` | [`company_documentation.rs`](../src/pages/company_documentation.rs) | Per-client aggregate of assets, credentials and KB for an on-call technician. |
-| `/admin/features` | [`admin_features.rs`](../src/pages/admin_features.rs) | Admin-only feature-toggle list, backed by `src/hooks/features.rs`'s `FEATURE_MAP`. |
-| `/settings/integrations/xero`, `/settings/integrations/quickbooks` | [`settings_invoice_issuer.rs`](../src/pages/settings_invoice_issuer.rs) | Connect, or disconnect, one of the two invoice issuers. |
+| Route                                                                                | Module                                                                                    | What it is                                                                                     |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `/companies/:company_id/documentation`                                               | [`company_documentation.rs`](../src/pages/company_documentation.rs)                       | Per-client aggregate of assets, credentials and KB for an on-call technician.                  |
+| `/admin/features`                                                                    | [`admin_features.rs`](../src/pages/admin_features.rs)                                     | Admin-only feature-toggle list, backed by `src/hooks/features.rs`'s `FEATURE_MAP`.             |
+| `/settings/integrations/xero`, `/settings/integrations/quickbooks`                   | [`settings_invoice_issuer.rs`](../src/pages/settings_invoice_issuer.rs)                   | Connect, or disconnect, one of the two invoice issuers.                                        |
 | `/settings/integrations/xero/mappings`, `/settings/integrations/quickbooks/mappings` | [`settings_invoice_issuer_mappings.rs`](../src/pages/settings_invoice_issuer_mappings.rs) | Which client is which customer at the connected issuer, required before it can invoice anyone. |
 
 ## Where the rest is documented

@@ -14,6 +14,7 @@
 **Tech Stack:** Rust, Dioxus 0.7 (web), `pulldown-cmark` (already a dep), `ammonia` (new), Tailwind classes, `web-sys` localStorage.
 
 **Conventions / environment:**
+
 - All `cargo`/`just` commands run **inside the dev container** (no host toolchain). Use `just check` (= `check-web` + `check-clippy` + `check-fmt`), `just test`, `just fmt`.
 - Unit tests follow the existing `#[cfg(test)] mod tests { ... }` pattern (see `src/utils/pagination.rs`).
 - Commit after each task. No YouTrack reference in commits (matches this branch's earlier commits and the calendar follow-up fixes).
@@ -39,6 +40,7 @@
 ## Task 1: Markdown render + sanitize helper
 
 **Files:**
+
 - Modify: `Cargo.toml`
 - Create: `src/utils/markdown.rs`
 - Modify: `src/utils/mod.rs`
@@ -55,7 +57,7 @@ ammonia = "4"
 
 Create `src/utils/markdown.rs`:
 
-```rust
+````rust
 //! Render KB article Markdown to sanitized HTML for direct injection
 //! via Dioxus `dangerous_inner_html`. Authors are internal staff, but
 //! the same content feeds the public portal feed, so the HTML is always
@@ -113,7 +115,7 @@ mod tests {
         assert!(!out.contains("javascript:"));
     }
 }
-```
+````
 
 - [ ] **Step 3: Export the module**
 
@@ -140,6 +142,7 @@ git commit -m "feat(kb): add sanitized markdown render helper"
 ## Task 2: Per-user preference helper (localStorage)
 
 **Files:**
+
 - Create: `src/utils/prefs.rs`
 - Modify: `src/utils/mod.rs`
 
@@ -217,6 +220,7 @@ git commit -m "feat(kb): add localStorage pref helper for KB UI state"
 ## Task 3: Breadcrumb path resolution (logic + tests)
 
 **Files:**
+
 - Modify: `src/pages/knowledge_base.rs` (add `resolve_category_path` + tests)
 
 - [ ] **Step 1: Write the failing test**
@@ -311,6 +315,7 @@ git commit -m "feat(kb): add category breadcrumb path resolution"
 ## Task 4: Category/article tree builder (logic + tests)
 
 **Files:**
+
 - Modify: `src/pages/knowledge_base.rs` (add `TreeNode` + `build_kb_tree` + tests)
 
 - [ ] **Step 1: Write the failing test**
@@ -445,6 +450,7 @@ git commit -m "feat(kb): add category/article tree builder"
 ## Task 5: `KbBreadcrumb` and `KbTreeNav` components
 
 **Files:**
+
 - Modify: `src/pages/knowledge_base.rs`
 
 - [ ] **Step 1: Add `KbBreadcrumb`**
@@ -559,6 +565,7 @@ git commit -m "feat(kb): add breadcrumb and category/article tree-nav components
 ## Task 6: `CollapsibleRail` component
 
 **Files:**
+
 - Create: `src/components/collapsible_rail.rs`
 - Modify: `src/components/mod.rs`
 
@@ -674,6 +681,7 @@ git commit -m "feat(components): add CollapsibleRail with persist + overlay"
 ## Task 7: `OverflowActions` component
 
 **Files:**
+
 - Create: `src/components/overflow_actions.rs`
 - Modify: `src/components/mod.rs`
 
@@ -735,6 +743,7 @@ git commit -m "feat(components): add OverflowActions collapsing header cluster"
 ## Task 8: `RatingBar`, `DensityToggle`, `ReadModeButton`
 
 **Files:**
+
 - Modify: `src/pages/knowledge_base.rs`
 
 - [ ] **Step 1: `RatingBar`** - thumbs with counts, reusing the existing `/helpful` + `/not_helpful` POST flow. It owns the `feedback`/`feedback_busy` signals (lifted from the old "Was this helpful?" card).
@@ -851,6 +860,7 @@ git commit -m "feat(kb): add rating bar, density toggle, read-mode button"
 ## Task 9: Rewrite `KBArticleDetailPage` to the three-pane layout
 
 **Files:**
+
 - Modify: `src/pages/knowledge_base.rs` (`KBArticleDetailPage`, and slim `VersionHistoryCard`)
 
 - [ ] **Step 1: Add the categories resource** to the detail page (needed for breadcrumb + tree). Mirror the existing `categories_resource` in `KBHomePage` (GET `/kb/categories?page=1&per_page=100`) and an articles list resource (GET `/kb/articles?page=1&per_page=200`) for the tree.
@@ -940,6 +950,7 @@ git commit -m "feat(kb): three-pane reading view with rendered markdown and head
 ## Task 10: Add tree rail to `KBArticleListPage`
 
 **Files:**
+
 - Modify: `src/pages/knowledge_base.rs` (`KBArticleListPage`)
 
 - [ ] **Step 1:** Add a categories resource (if not present) and reuse the existing articles list resource for the tree. Wrap the existing list content in the same `flex gap-6` two-pane shell with a left `CollapsibleRail { side: Left, ... }` holding `KbTreeNav` (pass an empty/none `current_id`, e.g. `String::new()`), and the existing table as the main pane. No right rail here.
@@ -963,6 +974,7 @@ git commit -m "feat(kb): add collapsible tree rail to the article list page"
 ## Task 11: Authoring form - live slug + Write/Preview tabs
 
 **Files:**
+
 - Modify: `src/pages/knowledge_base.rs` (`ArticleForm`)
 
 - [ ] **Step 1: Add the slug-touched test**
@@ -982,11 +994,11 @@ fn next_slug(new_title: &str, touched: bool) -> Option<String> {
 Test:
 
 ```rust
-    #[test]
-    fn slug_follows_title_until_touched() {
-        assert_eq!(next_slug("My Article", false), Some("my-article".to_string()));
-        assert_eq!(next_slug("My Article", true), None);
-    }
+#[test]
+fn slug_follows_title_until_touched() {
+    assert_eq!(next_slug("My Article", false), Some("my-article".to_string()));
+    assert_eq!(next_slug("My Article", true), None);
+}
 ```
 
 (Confirm `slugify("My Article") == "my-article"` against the real helper; adjust the expected string to match its actual normalization.)

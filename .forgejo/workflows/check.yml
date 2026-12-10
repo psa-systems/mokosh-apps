@@ -669,6 +669,30 @@ jobs:
         if: always()
         uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@e728773130496a6e84e0d87de9390f3d98939019 # main
 
+  spelling:
+    name: Spelling (cspell)
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
+    steps:
+      - name: Clone the repository
+        uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Check spelling
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-spelling@6a3153457f1528afcdd55499c3a11f4db21d742c # main
+        with:
+          version: "10.5.2"
+
+  dprint:
+    name: Formatting (dprint)
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
+    steps:
+      - name: Clone the repository
+        uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          submodules: true
+
+      - name: Check dprint
+        run: just check-dprint
+
   secrets:
     # Base image, medium size: the scanners read the tree and compile nothing.
     # Explicit runs-on here because a cross-repo reusable `uses:` on this

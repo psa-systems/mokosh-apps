@@ -41,10 +41,10 @@ renders exactly as it does today.
 
 ## Two mechanisms, and why there are two
 
-| Mechanism | What it covers | Why |
-| --- | --- | --- |
-| Mounting a file over the image web root (`/usr/share/caddy`) | Favicons, apple-touch icon, PWA manifest and its icons, `index.html` | These are referenced by fixed, non-hashed root paths, so a file mounted at that path wins. |
-| A `MOKOSH_BRAND_*` env var | Product name, in-app logo, marketing hero | These are compiled into the WASM bundle: strings as literals, images as `asset!()` references. |
+| Mechanism                                                    | What it covers                                                       | Why                                                                                            |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Mounting a file over the image web root (`/usr/share/caddy`) | Favicons, apple-touch icon, PWA manifest and its icons, `index.html` | These are referenced by fixed, non-hashed root paths, so a file mounted at that path wins.     |
+| A `MOKOSH_BRAND_*` env var                                   | Product name, in-app logo, marketing hero                            | These are compiled into the WASM bundle: strings as literals, images as `asset!()` references. |
 
 The second row is the whole reason the env vars exist. `asset!()` is a
 build-time macro: `assets/icon-192.png` ships as
@@ -61,16 +61,16 @@ from the same `_mokosh_config.js` shim that already carries `api_base`,
 `oci-build/Dockerfile` copies these into the Caddy web root, so each one
 is served at its root path and can be replaced by a bind mount:
 
-| Path in the container | Referenced by | Notes |
-| --- | --- | --- |
-| `/usr/share/caddy/favicon.svg` | `index.html` `<link rel="icon">` | Preferred by modern browsers. |
-| `/usr/share/caddy/favicon.ico` | `index.html` `<link rel="icon">` | Legacy fallback. |
-| `/usr/share/caddy/apple-touch-icon.png` | `index.html` | 180x180. |
-| `/usr/share/caddy/manifest.webmanifest` | `index.html` `<link rel="manifest">` | Carries `name`, `short_name`, `description`, `theme_color` and the icon list. Edit all of them; the SPA does not read this file. |
-| `/usr/share/caddy/icon-192.png` | the manifest | 192x192. |
-| `/usr/share/caddy/icon-512.png` | the manifest | 512x512. |
-| `/usr/share/caddy/icon-maskable-512.png` | the manifest | 512x512, `purpose: maskable`. |
-| `/usr/share/caddy/index.html` | the browser | `<title>`, `<meta name="description">`, `<meta name="theme-color">`. |
+| Path in the container                    | Referenced by                        | Notes                                                                                                                            |
+| ---------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `/usr/share/caddy/favicon.svg`           | `index.html` `<link rel="icon">`     | Preferred by modern browsers.                                                                                                    |
+| `/usr/share/caddy/favicon.ico`           | `index.html` `<link rel="icon">`     | Legacy fallback.                                                                                                                 |
+| `/usr/share/caddy/apple-touch-icon.png`  | `index.html`                         | 180x180.                                                                                                                         |
+| `/usr/share/caddy/manifest.webmanifest`  | `index.html` `<link rel="manifest">` | Carries `name`, `short_name`, `description`, `theme_color` and the icon list. Edit all of them; the SPA does not read this file. |
+| `/usr/share/caddy/icon-192.png`          | the manifest                         | 192x192.                                                                                                                         |
+| `/usr/share/caddy/icon-512.png`          | the manifest                         | 512x512.                                                                                                                         |
+| `/usr/share/caddy/icon-maskable-512.png` | the manifest                         | 512x512, `purpose: maskable`.                                                                                                    |
+| `/usr/share/caddy/index.html`            | the browser                          | `<title>`, `<meta name="description">`, `<meta name="theme-color">`.                                                             |
 
 `index.html` is a special case. `oci-build/entrypoint.sh` rewrites it in
 place at container start (it injects the `_mokosh_config.js` script tag),
@@ -91,12 +91,12 @@ container start, from the branding env, the same way it writes
 `_mokosh_config.js`. Set none of it and the tags carry the built-in Mokosh
 defaults.
 
-| Env var | Tag | Default |
-| --- | --- | --- |
-| `MOKOSH_BRAND_NAME` | `og:title`, `og:site_name`, `twitter:title` | `Mokosh Platform` |
-| `MOKOSH_BRAND_DESCRIPTION` | `og:description`, `twitter:description` | `Mokosh Platform - Professional Services Automation for MSPs` |
-| `MOKOSH_BRAND_LOGO_URL` | `og:image`, `twitter:image` | none: the image tags are omitted and `twitter:card` becomes `summary` instead of `summary_large_image` |
-| `MOKOSH_PUBLIC_URL` | resolves a root-relative `MOKOSH_BRAND_LOGO_URL` to the absolute form `og:image` requires | none: a root-relative logo yields no image tags |
+| Env var                    | Tag                                                                                       | Default                                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `MOKOSH_BRAND_NAME`        | `og:title`, `og:site_name`, `twitter:title`                                               | `Mokosh Platform`                                                                                      |
+| `MOKOSH_BRAND_DESCRIPTION` | `og:description`, `twitter:description`                                                   | `Mokosh Platform - Professional Services Automation for MSPs`                                          |
+| `MOKOSH_BRAND_LOGO_URL`    | `og:image`, `twitter:image`                                                               | none: the image tags are omitted and `twitter:card` becomes `summary` instead of `summary_large_image` |
+| `MOKOSH_PUBLIC_URL`        | resolves a root-relative `MOKOSH_BRAND_LOGO_URL` to the absolute form `og:image` requires | none: a root-relative logo yields no image tags                                                        |
 
 `MOKOSH_BRAND_DESCRIPTION` is used **only** for the link preview; unlike the
 other `MOKOSH_BRAND_*` vars it is not read by the SPA. Because the tags are
@@ -118,7 +118,7 @@ two:
 ```yaml
 environment:
   MOKOSH_PUBLIC_URL: https://msp.example.com
-  MOKOSH_BRAND_LOGO_URL: /branding/logo.svg   # og:image https://msp.example.com/branding/logo.svg
+  MOKOSH_BRAND_LOGO_URL: /branding/logo.svg # og:image https://msp.example.com/branding/logo.svg
 ```
 
 An already-absolute `MOKOSH_BRAND_LOGO_URL` is used unchanged and needs no
@@ -148,12 +148,12 @@ Set on the `mokosh-www` container. All four are optional; an unset or
 empty variable is omitted from `_mokosh_config.js` entirely and the SPA
 falls back to its built-in value.
 
-| Env var | Config field | Default | Where it renders |
-| --- | --- | --- | --- |
-| `MOKOSH_BRAND_NAME` | `brand_name` | `Mokosh Platform` | Tab title (bare and as the `"{page} \| {brand}"` suffix), the app top-bar wordmark, the sign-in wordmark, the client-portal footer ("Powered by ..."), the marketing wordmark and copyright line, "Sign in to ...", "Welcome to ...", the profile role-badge tooltip and personal-info subtitle, the System Status subtitle, the demo-data copy, the theme-picker note and the update banner. |
-| `MOKOSH_BRAND_LOGO_URL` | `brand_logo_url` | built-in `icon-192.png` | The logo in the app top bar and on the sign-in screen. Its `alt` text follows the brand name. |
-| `MOKOSH_BRAND_HERO_URL` | `brand_hero_url` | built-in `mokosh-hero.png` | The illustration on the marketing landing page. Setting it also replaces the alt text, which otherwise describes artwork that is no longer on the page. |
-| `MOKOSH_DOCS_BASE_URL` | `docs_base_url` | derived (`https://docs.<tld>` on a `msp.<tld>` host) or none (hidden) | The documentation subdomain base URL (e.g. `https://docs.example.com`). Set it to override the derived value, or to configure a deployment (such as the desktop build) with no host to derive from. Shows a top-level **Documentation** entry in the sidebar and activates the contextual help links (each deep-links to an article under this base). When neither resolves, both stay hidden so no link points at a missing site. `MOKOSH_DOCS_URL` is a deprecated fallback for the same field. |
+| Env var                 | Config field     | Default                                                               | Where it renders                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | ---------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MOKOSH_BRAND_NAME`     | `brand_name`     | `Mokosh Platform`                                                     | Tab title (bare and as the `"{page} \| {brand}"` suffix), the app top-bar wordmark, the sign-in wordmark, the client-portal footer ("Powered by ..."), the marketing wordmark and copyright line, "Sign in to ...", "Welcome to ...", the profile role-badge tooltip and personal-info subtitle, the System Status subtitle, the demo-data copy, the theme-picker note and the update banner.                                                                                                     |
+| `MOKOSH_BRAND_LOGO_URL` | `brand_logo_url` | built-in `icon-192.png`                                               | The logo in the app top bar and on the sign-in screen. Its `alt` text follows the brand name.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `MOKOSH_BRAND_HERO_URL` | `brand_hero_url` | built-in `mokosh-hero.png`                                            | The illustration on the marketing landing page. Setting it also replaces the alt text, which otherwise describes artwork that is no longer on the page.                                                                                                                                                                                                                                                                                                                                           |
+| `MOKOSH_DOCS_BASE_URL`  | `docs_base_url`  | derived (`https://docs.<tld>` on a `msp.<tld>` host) or none (hidden) | The documentation subdomain base URL (e.g. `https://docs.example.com`). Set it to override the derived value, or to configure a deployment (such as the desktop build) with no host to derive from. Shows a top-level **Documentation** entry in the sidebar and activates the contextual help links (each deep-links to an article under this base). When neither resolves, both stay hidden so no link points at a missing site. `MOKOSH_DOCS_URL` is a deprecated fallback for the same field. |
 
 `src/branding.rs` is the single reader for the three brand vars
 (`MOKOSH_BRAND_NAME`, `MOKOSH_BRAND_LOGO_URL`, `MOKOSH_BRAND_HERO_URL`); every

@@ -36,12 +36,12 @@ The default scope string is `openid email offline_access`. Override with `MOKOSH
 
 ## Point the client at the issuer
 
-| Variable | What to set it to |
-| --- | --- |
-| `MOKOSH_OIDC_ISSUER` | The Bunyip issuer URL (for example `https://api.msp.example.com`). Unset derives it from the web host on a `msp.<tld>` deployment. |
-| `MOKOSH_OIDC_CLIENT_ID` | The client id from the Bunyip registration above. |
-| `MOKOSH_OIDC_REDIRECT_URI` | Explicit redirect URI for a path-prefixed or non-default deployment. Unset keeps the compile-time default. |
-| `MOKOSH_OIDC_SCOPES` | Space-separated override for the default scope string. |
+| Variable                   | What to set it to                                                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `MOKOSH_OIDC_ISSUER`       | The Bunyip issuer URL (for example `https://api.msp.example.com`). Unset derives it from the web host on a `msp.<tld>` deployment. |
+| `MOKOSH_OIDC_CLIENT_ID`    | The client id from the Bunyip registration above.                                                                                  |
+| `MOKOSH_OIDC_REDIRECT_URI` | Explicit redirect URI for a path-prefixed or non-default deployment. Unset keeps the compile-time default.                         |
+| `MOKOSH_OIDC_SCOPES`       | Space-separated override for the default scope string.                                                                             |
 
 See [Configuration](configuration.md) for the full variable list.
 
