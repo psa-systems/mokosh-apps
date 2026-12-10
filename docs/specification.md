@@ -93,6 +93,12 @@ It deviates from them as follows:
 - **common PSTD-1.3.1**: `build-oci-image.yml` carries its own `paths` filter
   on its push trigger (SPEC-1.10.10), so that a merge which changes nothing the
   container image is built from does not rebuild and republish it.
+- **common PSTD-1.3.10**: `types-pin-drift.yml` compiles on its weekly
+  schedule and on manual dispatch (SPEC-1.12.9), because drift in a shared
+  dependency appears without any pull request to compile it.
+- **common PSTD-1.3.10**: `build-oci-image.yml` compiles on a `v*` tag push and
+  on manual dispatch (SPEC-1.12.7), because a release image is built from its
+  tag and a dispatch exercises the publish path without a merge.
 
 ## 1. Foundation, build and deployment
 
