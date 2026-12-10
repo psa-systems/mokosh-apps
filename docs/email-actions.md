@@ -1,4 +1,4 @@
-# Email-sending actions (MAPPS-482)
+# Email-sending actions
 
 Companion to `destructive-actions.md`. A click that makes the server email a
 client or a colleague is a one-way door: the message is out, and the operator
@@ -34,13 +34,13 @@ trigger, so that stops being true.
    ```
 
    It renders a "Preview email" text button that opens a modal and calls
-   `POST /notifications/preview` (mokosh-server, PMS-808), which renders exactly
+   `POST /notifications/preview` (mokosh-server), which renders exactly
    what `dispatch` would render and sends nothing. Per returned entry the modal
    shows the recipients, the subject and the body.
 
    When the trigger opens a confirmation dialog instead of sending straight
    from the button's click, `EmailPreview` goes in that dialog's `body` rather
-   than beside the button: the invoice send (MAPPS-1006) does this, since Send
+   than beside the button: the invoice send does this, since Send
    now opens a `ConfirmDialog` before it fires the request.
 
 ## Rules the component holds
@@ -86,7 +86,7 @@ read "nothing will be sent" and believe it.
 The invoice send and the ticket note are **conditional server-side**, which the
 other two are not. `notify_invoice_pay_now` fires only on the first transition
 into `sent` AND only when the operator picks `email` on the Send dialog's
-method radio (PMS-1462). The dialog's Email option is disabled with a hover
+method radio. The dialog's Email option is disabled with a hover
 tooltip when `GET /invoices/{id}/delivery-options` reports it unavailable, so
 the operator sees the reason in place (no mailer configured, no billing
 contact, no email on file) rather than guessing from the header; postal and
@@ -94,7 +94,7 @@ other remain available on that same dialog and freeze the invoice without
 emailing. The pay link paragraph is added only when a payment gateway is
 connected.
 
-The ticket note (MAPPS-517) is conditional twice over. `add_note` mails only a
+The ticket note is conditional twice over. `add_note` mails only a
 PUBLIC note whose `send_email` flag is on, and only when the ticket has a
 contact with an address; an internal note never leaves the building whatever the
 flag says. So the trigger is a checkbox on the journal composer rather than a
@@ -124,7 +124,7 @@ the guard cannot tell which button it sits on.
 
 So it catches the case it was written for - a send trigger added with no email
 affordance anywhere near it - and not a misplaced one. Matching the rendered
-element rather than the bare name (MAPPS-539) closed a weaker hole: a plain
+element rather than the bare name closed a weaker hole: a plain
 `grep MailIcon` was satisfied by the import line, so a file could import the
 icon, render none, and pass. Making it call-site aware needs a proximity rule,
 and the fetch usually sits in a handler while the icon sits in the `rsx!`, far
@@ -141,7 +141,7 @@ whether an endpoint sends mail is a fact about mokosh-server, not about anything
 visible in this repo's source.
 
 The guard self-tests (`--self-test`) over generated fixtures, so an edit that
-neuters either check fails instead of reporting clean. MAPPS-490 adds it to the
+neuters either check fails instead of reporting clean. It runs in the
 Forgejo `check.yml` job, which lists the guards one step each.
 
 ## Testing

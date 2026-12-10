@@ -1,4 +1,4 @@
-//! The boundary between the app and whatever is hosting it (MAPPS-504).
+//! The boundary between the app and whatever is hosting it.
 //!
 //! Everything the app needs from its host - HTTP, storage, timers, the
 //! current location, the DOM, the local timezone, saving a file - is
@@ -22,12 +22,12 @@ pub mod anchor_dom;
 pub mod clipboard;
 pub mod clock;
 pub mod config;
-// MAPPS-676: browser-locale → ISO 4217 currency, so the invoice detail
+// Browser-locale to ISO 4217 currency, so the invoice detail
 // page can warn a customer whose card statement will show the invoice
 // currency at their bank's FX rate. Web reads `navigator.language`;
 // the desktop shell has no such signal and returns `None`.
 pub mod currency;
-// MAPPS-817: the per-OS origin dioxus-desktop's webview sends, mirrored
+// The per-OS origin dioxus-desktop's webview sends, mirrored
 // here so docs/desktop.md and CORS_ORIGIN name the right value. Native
 // only, like loopback.rs: a browser tab has its own origin already.
 // SPEC-3.38.4
@@ -38,7 +38,7 @@ pub mod download;
 pub mod http;
 pub mod location;
 pub mod log;
-// MAPPS-505: the RFC 8252 loopback redirect listener. Native only: it
+// The RFC 8252 loopback redirect listener. Native only: it
 // exists because a desktop window has no origin for the OP to redirect
 // to, which is not a problem a browser has.
 // SPEC-3.38.3

@@ -53,6 +53,12 @@ jobs:
           bash scripts/check-types-pin.sh --self-test
           bash scripts/check-types-pin.sh --strict
 
+      # `assets/styles.css` is a gitignored Tailwind build artifact.
+      # SPEC-1.8.8: a placeholder is enough to satisfy the asset!() macro.
+      - name: Stub generated CSS asset
+        if: always()
+        run: mkdir -p assets && touch assets/styles.css
+
       # Probe the head for retired or reshaped symbols. `cargo update` is
       # best-effort (a no-op when the strict step above was happy, a real
       # move otherwise); the check is what fails. The updated lock is a

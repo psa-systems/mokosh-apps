@@ -36,8 +36,8 @@ it", not "port everything at once":
    changes when the window is closed, the desktop counterpart to the browser's
    `beforeunload` prompt.
 5. [MAPPS-507](https://niceguyit.myjetbrains.com/youtrack/issue/MAPPS-507) - rename the `web`
-   cargo feature to `app`. Naming debt MAPPS-504 created and could not fix in
-   the same change without touching 295 unrelated call sites.
+   cargo feature to `app`. Naming debt the boundary change (step 1 above) created and could not
+   fix in the same change without touching 295 unrelated call sites.
 
 Packaging beyond `just desktop-bundle` (CI artifacts, code signing,
 auto-update) is not planned yet and has no issue. It should get one before any

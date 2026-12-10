@@ -179,8 +179,21 @@ pub fn load_auth() -> Option<StoredTokens> {
 
 // SPEC-3.11.4: also clears the standalone session so sign-out is complete on every path.
 pub fn clear_auth() {
-    if let Ok(storage) = session_storage() {
-        let _ = storage.remove_item(AUTH_KEY);
+    // A storage that refuses to serve itself or refuses the remove leaves the
+    // token bundle in sessionStorage, and a reload of the same tab would
+    // rehydrate the signed-out user through `load_auth`. Say so, the same
+    // shape `take_pending` logs for the spent flow state.
+    match session_storage() {
+        Ok(storage) => {
+            if let Err(e) = storage.remove_item(AUTH_KEY) {
+                tracing::warn!(
+                    "removing the stored OIDC session ({AUTH_KEY}) failed, it may survive a reload: {e:?}"
+                );
+            }
+        }
+        Err(e) => tracing::warn!(
+            "sessionStorage unavailable on sign-out, the stored OIDC session ({AUTH_KEY}) may survive a reload: {e}"
+        ),
     }
     auth_cache_set(Some(None));
     // MAPPS-368: also drop any standalone (non-OIDC) session so logout is
@@ -265,8 +278,19 @@ pub fn load_standalone() -> Option<StandaloneSession> {
 }
 
 pub fn clear_standalone() {
-    if let Ok(storage) = session_storage() {
-        let _ = storage.remove_item(STANDALONE_KEY);
+    // Same shape as `clear_auth`: a silent remove failure lets the stored
+    // standalone session outlive the sign-out and rehydrate on reload.
+    match session_storage() {
+        Ok(storage) => {
+            if let Err(e) = storage.remove_item(STANDALONE_KEY) {
+                tracing::warn!(
+                    "removing the stored standalone session ({STANDALONE_KEY}) failed, it may survive a reload: {e:?}"
+                );
+            }
+        }
+        Err(e) => tracing::warn!(
+            "sessionStorage unavailable on sign-out, the stored standalone session ({STANDALONE_KEY}) may survive a reload: {e}"
+        ),
     }
     standalone_cache_set(Some(None));
 }
@@ -510,5 +534,14 @@ mod mapps1235_storage_tests {
         assert!(!head.contains("let _ = storage.set_item("));
         assert!(!head.contains("let _ = storage.remove_item(STATE_KEY);"));
         assert!(head.contains("removing the spent OIDC flow state failed"));
+        // The sign-out removes must warn on failure too: a silent
+        // `remove_item` leaves the stored session in sessionStorage,
+        // and a reload of the same tab rehydrates the signed-out user
+        // through `load_auth` / `load_standalone`.
+        assert!(!head.contains("let _ = storage.remove_item(AUTH_KEY);"));
+        assert!(!head.contains("let _ = storage.remove_item(STANDALONE_KEY);"));
+        assert!(head.contains("removing the stored OIDC session"));
+        assert!(head.contains("removing the stored standalone session"));
+        assert!(head.contains("sessionStorage unavailable on sign-out"));
     }
 }

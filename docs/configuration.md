@@ -37,7 +37,7 @@ No configuration changes.
 
 #### Changed
 
-- [`MOKOSH_DOCS_BASE_URL`](#var-mokosh-docs-base-url) (Required: no) - Unset on a `msp.<tld>` host now builds `https://docs.<tld>` instead of hiding the Documentation menu. If you want the menu hidden, set this to the empty string explicitly; if you want to override the derivation, set it to your docs URL as before. (MAPPS-999)
+- [`MOKOSH_DOCS_BASE_URL`](#var-mokosh-docs-base-url) (Required: no) - Unset on a `msp.<tld>` host now builds `https://docs.<tld>` instead of hiding the Documentation menu. If you want the menu hidden, set this to the empty string explicitly; if you want to override the derivation, set it to your docs URL as before.
 
 <a id="release-v0-15-3"></a>
 
@@ -71,12 +71,12 @@ No configuration changes.
 | <a id="var-mokosh-hub-base-url"></a>`MOKOSH_HUB_BASE_URL` | no | v0.1.0 | compose variable | Base URL of the Bunyip hub (account management surfaces). Unset keeps the compile-time default. |
 | <a id="var-mokosh-portal-host"></a>`MOKOSH_PORTAL_HOST` | no | v0.14.0 | compose variable | The single host the client portal is served from. Empty turns the portal-host derivation off; set it alongside a cross-origin API host. |
 | <a id="var-mokosh-public-url"></a>`MOKOSH_PUBLIC_URL` | no | v0.14.0 | compose variable | The site's public base URL, used to absolutise a root-relative `MOKOSH_BRAND_LOGO_URL` for og:image / twitter:image. Unset means a relative logo URL is dropped from the link-preview tags. |
-| <a id="var-mokosh-docs-base-url"></a>`MOKOSH_DOCS_BASE_URL` | no | v0.14.0 | compose variable | Documentation subdomain base URL. Unset hides the Documentation menu and every contextual help link, unless the SPA can derive it from a `msp.<tld>` host (MAPPS-999). |
+| <a id="var-mokosh-docs-base-url"></a>`MOKOSH_DOCS_BASE_URL` | no | v0.14.0 | compose variable | Documentation subdomain base URL. Unset hides the Documentation menu and every contextual help link, unless the SPA can derive it from a `msp.<tld>` host. |
 | <a id="var-mokosh-docs-url"></a>`MOKOSH_DOCS_URL` | no | v0.1.0; deprecated in v0.14.0, use `MOKOSH_DOCS_BASE_URL` | compose variable | Deprecated predecessor of `MOKOSH_DOCS_BASE_URL`. Still honoured as a fallback with a warning in the entrypoint log. |
 | <a id="var-mokosh-organizations-enabled"></a>`MOKOSH_ORGANIZATIONS_ENABLED` | no | v0.14.0 | compose variable | Set to `1`, `true` or `yes` to show the organization switcher and the create-team action. Off by default: the feature is unbuilt and its charging model is unresolved. |
 | <a id="var-mokosh-kb-attachment-max-bytes"></a>`MOKOSH_KB_ATTACHMENT_MAX_BYTES` | no | v0.14.0 | compose variable | The SPA's pre-upload cap for KB attachments. Set to the SAME value as mokosh-server's `KB_ATTACHMENT_MAX_BYTES` so the client and server limits do not drift. Unset keeps the compile-time 5 MiB default. |
-| <a id="var-mokosh-brand-name"></a>`MOKOSH_BRAND_NAME` | no | v0.12.0 | compose variable | Operator product name shown in the title, OG/Twitter tags and the SPA shell when no tenant branding overrides it (MAPPS-509). |
-| <a id="var-mokosh-brand-description"></a>`MOKOSH_BRAND_DESCRIPTION` | no | v0.14.0 | compose variable | Operator product description used as the og:description / twitter:description when a link is pasted into a chat client or social platform (MAPPS-477). |
+| <a id="var-mokosh-brand-name"></a>`MOKOSH_BRAND_NAME` | no | v0.12.0 | compose variable | Operator product name shown in the title, OG/Twitter tags and the SPA shell when no tenant branding overrides it. |
+| <a id="var-mokosh-brand-description"></a>`MOKOSH_BRAND_DESCRIPTION` | no | v0.14.0 | compose variable | Operator product description used as the og:description / twitter:description when a link is pasted into a chat client or social platform. |
 | <a id="var-mokosh-brand-logo-url"></a>`MOKOSH_BRAND_LOGO_URL` | no | v0.12.0 | compose variable | Operator logo URL. Serve from the SPA origin or from the API origin; the Caddyfile CSP is `img-src 'self' data: {API origin}`. A root-relative value needs `MOKOSH_PUBLIC_URL` set for og:image to resolve. |
 | <a id="var-mokosh-brand-hero-url"></a>`MOKOSH_BRAND_HERO_URL` | no | v0.14.0 | compose variable | Operator hero image URL for the unauthenticated landing page. Same origin / CSP rules as `MOKOSH_BRAND_LOGO_URL`. |
 | <a id="var-mokosh-portal-host-suffix"></a>`MOKOSH_PORTAL_HOST_SUFFIX` | no | v0.1.0; removed in v0.14.0 | compose variable | Retired per-MSP portal-host suffix (replaced by `MOKOSH_PORTAL_HOST`). |

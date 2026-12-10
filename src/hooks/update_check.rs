@@ -36,21 +36,22 @@
 //!    after `MAX_DEFERRED_SECS`, otherwise users on a single-tab setup
 //!    would never auto-update.
 //!
-//! 5. **Tell the user (MAPPS-428).** Detection also flips the
+//! 5. **Tell the user.** Detection also flips the
 //!    [`UPDATE_PENDING`] global, which drives the app-wide
-//!    [`crate::components::UpdateAvailableBanner`]. Until MAPPS-428 the
-//!    detection was completely silent, so a stale tab's only feedback
-//!    was per-page "Could not load X. Refresh the page to retry."
-//!    errors that blamed the form for an app-wide condition.
+//!    [`crate::components::UpdateAvailableBanner`]. Until the banner
+//!    landed the detection was completely silent, so a stale tab's
+//!    only feedback was per-page "Could not load X. Refresh the page
+//!    to retry." errors that blamed the form for an app-wide
+//!    condition.
 //!
 //! Skips the whole machinery when the compile-time `GIT_HASH` is empty
 //! or `"unknown"` (dev builds), so `cargo run --features web` does not
 //! reload itself out from under a developer iterating on the SPA.
 //!
-//! MAPPS-504: inert on the desktop build, and deliberately so. The
-//! problem it solves is a browser tab pinned to the bundle it loaded;
-//! a desktop binary is not served a bundle and updates through its
-//! installer, so `fetch_live_build_sha` reports nothing there and
+//! Inert on the desktop build, and deliberately so. The problem it
+//! solves is a browser tab pinned to the bundle it loaded; a desktop
+//! binary is not served a bundle and updates through its installer,
+//! so `fetch_live_build_sha` reports nothing there and
 //! `UPDATE_PENDING` never flips.
 
 use dioxus::prelude::*;
@@ -70,8 +71,8 @@ const MAX_DEFERRED_SECS: u64 = 30 * 60;
 const BUILD_SHA_FIELD: &str = "build_sha";
 const CONFIG_JSON_PATH: &str = "/_mokosh_config.json";
 
-/// MAPPS-428: app-wide "the bundle this tab is running is out of date"
-/// flag. Set once a `build_sha` mismatch is confirmed, never cleared (a
+/// App-wide "the bundle this tab is running is out of date" flag. Set
+/// once a `build_sha` mismatch is confirmed, never cleared (a
 /// confirmed-update signal stays confirmed; only a reload resolves it).
 ///
 /// A `GlobalSignal` for the same reason
@@ -83,8 +84,8 @@ const CONFIG_JSON_PATH: &str = "/_mokosh_config.json";
 #[cfg(feature = "app")]
 pub static UPDATE_PENDING: GlobalSignal<bool> = Signal::global(|| false);
 
-/// MAPPS-428: "the fetch layer just saw a failure that looks like a
-/// version skew; probe `_mokosh_config.json` now". Set by
+/// "The fetch layer just saw a failure that looks like a version
+/// skew; probe `_mokosh_config.json` now". Set by
 /// [`note_possible_version_skew`], consumed by the probe resource in
 /// [`use_update_check`], which clears it when the probe finishes.
 ///
@@ -121,7 +122,7 @@ pub(crate) fn is_version_skew_status(status: u16) -> bool {
 
 /// Whether a build hash marks a dev build: empty or `"unknown"`. Such a
 /// build has nothing meaningful to compare against, so the whole
-/// machinery (auto-reload AND the MAPPS-428 banner) stays off.
+/// machinery (auto-reload AND the update banner) stays off.
 fn is_dev_sha(sha: &str) -> bool {
     // SPEC-4.47.1: empty or "unknown" marks a dev build.
     let sha = sha.trim();
@@ -184,8 +185,8 @@ async fn fetch_live_build_sha() -> Option<String> {
 
 /// The `build_sha` a parsed `_mokosh_config.json` carries.
 ///
-/// MAPPS-1240: a body without the field, with a non-string, or with an
-/// empty string used to answer `None` silently, which reads exactly like
+/// A body without the field, with a non-string, or with an empty
+/// string used to answer `None` silently, which reads exactly like
 /// "no newer build" and so quietly disabled auto-update on a mis-built
 /// deploy. Each now warns, naming the path and what was there, as the
 /// other failure arms of `fetch_live_build_sha` do.
@@ -208,7 +209,7 @@ fn build_sha_from_config(cfg: &serde_json::Value) -> Option<String> {
     }
 }
 
-/// What a `visibilitychange` should do (MAPPS-1240).
+/// What a `visibilitychange` should do.
 #[derive(Debug, PartialEq, Eq)]
 enum VisibilityAction {
     /// A pending update reaches its reload boundary.
@@ -231,9 +232,9 @@ fn on_visibility_change(pending: bool, hidden: bool, cap_elapsed: bool) -> Visib
     }
 }
 
-/// MAPPS-504: there is nothing to detect on the desktop. The whole
-/// mechanism exists because an open browser tab is pinned to the bundle
-/// it loaded; a desktop binary is not a bundle a server can replace
+/// There is nothing to detect on the desktop. The whole mechanism
+/// exists because an open browser tab is pinned to the bundle it
+/// loaded; a desktop binary is not a bundle a server can replace
 /// underneath it, and it updates through its installer.
 #[cfg(any(not(feature = "app"), not(target_arch = "wasm32")))]
 async fn fetch_live_build_sha() -> Option<String> {
@@ -241,7 +242,7 @@ async fn fetch_live_build_sha() -> Option<String> {
     None
 }
 
-/// Reload the tab now. `pub(crate)` since MAPPS-428 so the
+/// Reload the tab now. `pub(crate)` so the
 /// [`crate::components::UpdateAvailableBanner`] "Reload page" button
 /// performs exactly the same reload the automatic path does.
 #[cfg(feature = "app")]
@@ -251,7 +252,7 @@ pub(crate) fn reload_now() {
     // bundle filenames). No need for the deprecated reload(true)
     // hard-reload argument.
     //
-    // MAPPS-504: unreachable on the desktop, where nothing ever flips
+    // Unreachable on the desktop, where nothing ever flips
     // `UPDATE_PENDING`. Logged rather than ignored so that if it ever
     // does get called there, it does not fail in silence.
     // SPEC-4.47.16: a host that cannot reload is logged at warn level.
@@ -291,11 +292,11 @@ fn deferred_cap_elapsed() -> bool {
     performance_now_secs().unwrap_or(0.0) - detected_at >= MAX_DEFERRED_SECS as f64
 }
 
-/// MAPPS-428: called by the fetch layer when a request fails in a way
-/// consistent with a version skew. Asks the probe resource in
-/// [`use_update_check`] to check `build_sha` now, so the banner appears
-/// in the same interaction that produced the error the user is looking
-/// at instead of up to `POLL_INTERVAL_SECS` later.
+/// Called by the fetch layer when a request fails in a way consistent
+/// with a version skew. Asks the probe resource in [`use_update_check`]
+/// to check `build_sha` now, so the banner appears in the same
+/// interaction that produced the error the user is looking at instead
+/// of up to `POLL_INTERVAL_SECS` later.
 ///
 /// No-op on a dev build, once the update is already known, and while a
 /// probe is in flight.
@@ -316,7 +317,7 @@ pub(crate) fn note_possible_version_skew() {}
 /// build hash is unknown (dev builds) or `web_sys` is unavailable.
 #[cfg(feature = "app")]
 pub fn use_update_check() {
-    // MAPPS-377: `baseline_sha()` is a compile-time constant (None only on dev
+    // `baseline_sha()` is a compile-time constant (None only on dev
     // builds), so its value never varies across renders; still, call every hook
     // unconditionally and no-op inside when there is no baseline instead of
     // returning before the hooks, so the hook set stays stable.
@@ -339,10 +340,10 @@ pub fn use_update_check() {
                     // Already flagged; the visibilitychange listener
                     // fires the reload at the next hidden boundary.
                     //
-                    // MAPPS-428: the `MAX_DEFERRED_SECS` cap is evaluated
-                    // HERE, not only in that listener. A tab that is never
-                    // hidden nor re-shown fires no `visibilitychange` at
-                    // all, so the listener-only check meant the fallback
+                    // The `MAX_DEFERRED_SECS` cap is evaluated HERE, not
+                    // only in that listener. A tab that is never hidden
+                    // nor re-shown fires no `visibilitychange` at all,
+                    // so the listener-only check meant the fallback
                     // reload never happened and the user stayed on the
                     // stale bundle indefinitely.
                     if deferred_cap_elapsed() {
@@ -363,12 +364,12 @@ pub fn use_update_check() {
         }
     });
 
-    // MAPPS-428: on-demand probe. The fetch layer flips
-    // `SKEW_PROBE_REQUESTED` when a request fails in a way consistent with
-    // a version skew; this resource re-runs on that transition and checks
-    // `build_sha` immediately instead of waiting for the next 5-minute
-    // poll. Clearing the flag at the end re-runs the closure once more,
-    // which lands on the early return below - so exactly one probe runs
+    // On-demand probe. The fetch layer flips `SKEW_PROBE_REQUESTED`
+    // when a request fails in a way consistent with a version skew;
+    // this resource re-runs on that transition and checks `build_sha`
+    // immediately instead of waiting for the next 5-minute poll.
+    // Clearing the flag at the end re-runs the closure once more,
+    // which lands on the early return below, so exactly one probe runs
     // per request, and none while one is in flight.
     let baseline_for_probe = baseline.clone();
     let _skew_probe = use_resource(move || {
@@ -411,8 +412,8 @@ pub fn use_update_check() {
 /// comes back visible with nothing pending, which covers the "tab was
 /// backgrounded across a deploy" case. See [`on_visibility_change`].
 ///
-/// MAPPS-504: browser-only, and not because of the bindings - a desktop
-/// window has no tab to background and no bundle to swap.
+/// Browser-only, and not because of the bindings: a desktop window
+/// has no tab to background and no bundle to swap.
 #[cfg(all(feature = "app", target_arch = "wasm32"))]
 fn subscribe_to_visibility_change() {
     use wasm_bindgen::closure::Closure;
@@ -431,8 +432,8 @@ fn subscribe_to_visibility_change() {
         // Hidden with a pending update: reload while the user is not
         // looking. Foregrounded with one: stay polite unless the reload has
         // been held past the cap, so users who never leave the tab still
-        // update. Foregrounded with none: probe now (MAPPS-1240), through
-        // the same debounced on-demand probe the fetch layer uses.
+        // update. Foregrounded with none: probe now, through the same
+        // debounced on-demand probe the fetch layer uses.
         match on_visibility_change(pending, doc.hidden(), pending && deferred_cap_elapsed()) {
             VisibilityAction::Reload => reload_now(),
             VisibilityAction::Probe => note_possible_version_skew(),
@@ -460,19 +461,19 @@ pub fn use_update_check() {}
 /// Seconds on a clock that only has to be consistent with itself: the
 /// only use is the elapsed time since a detection was recorded.
 ///
-/// MAPPS-504: was `performance.now()`; now the shared wall clock, which
-/// both targets have. `Option` is kept because the callers already
-/// branch on it.
+/// Was `performance.now()`; now the shared wall clock, which both
+/// targets have. `Option` is kept because the callers already branch
+/// on it.
 #[cfg(feature = "app")]
 fn performance_now_secs() -> Option<f64> {
     Some(crate::platform::clock::now_ms() as f64 / 1000.0)
 }
 
-/// MAPPS-428 recurrence gates. The hook itself needs a browser to run, so
-/// the loop-placement gate is a source scan over this file; the
+/// Recurrence gates. The hook itself needs a browser to run, so the
+/// loop-placement gate is a source scan over this file; the
 /// classification and dev-build gates are ordinary unit tests over the
-/// pure helpers the hook calls.
-/// MAPPS-1240: the visibility decision and the config-field read.
+/// pure helpers the hook calls. Also covers the visibility decision
+/// and the config-field read.
 #[cfg(test)]
 mod mapps_1240_tests {
     use super::{build_sha_from_config, on_visibility_change, VisibilityAction};
@@ -592,9 +593,9 @@ mod tests {
         assert!(production_src().contains("pub static UPDATE_PENDING: GlobalSignal<bool>"));
     }
 
-    /// MAPPS-813: `fetch_live_build_sha` compares the container's live
-    /// `build_sha` against the desktop build's baseline directly (`live
-    /// != baseline`), so the two sides must emit the same-length sha or
+    /// `fetch_live_build_sha` compares the container's live `build_sha`
+    /// against the desktop build's baseline directly (`live !=
+    /// baseline`), so the two sides must emit the same-length sha or
     /// the comparison is never equal. `build.rs` bakes the baseline with
     /// `.take(12)`; `entrypoint.sh` must truncate to the same length.
     #[test]

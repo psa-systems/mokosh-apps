@@ -4,8 +4,6 @@
 as the web SPA. The UI is identical because it is the same components; what
 changes is the host underneath them.
 
-Added in MAPPS-504.
-
 ## Prerequisites
 
 Beyond the [quickstart](quickstart.md#prerequisites) prerequisites, the desktop build needs
@@ -67,7 +65,7 @@ origin, so it has to be told. Resolution order, highest first:
 
 The same file backs `crate::modules::runtime_config`, so every key the
 production container injects into `window.__MOKOSH_CONFIG__` is settable here
-by the same name. That includes the MAPPS-509 branding keys (`brand_name`,
+by the same name. That includes the branding keys (`brand_name`,
 `brand_logo_url`, `brand_hero_url`), so a desktop install brands itself the
 same way a hosted deployment does, down to the OS window title. See
 [branding.md](public/branding.md) for what each key changes;
@@ -95,11 +93,11 @@ origin may load nothing.
 ## Signing in
 
 With no OIDC issuer configured, the desktop build signs in with the standalone
-username/password path (MAPPS-368, `POST /api/v1/auth/login`), the same as any
+username/password path (`POST /api/v1/auth/login`), the same as any
 other deployment that has no OP.
 
 With an issuer configured (`oidc_issuer`, see above), it signs in against that
-OP using the RFC 8252 native-app flow (MAPPS-505). A desktop window has no
+OP using the RFC 8252 native-app flow. A desktop window has no
 origin, so there is no `redirect_uri` to hand the OP and no document to
 redirect. Instead:
 
@@ -130,7 +128,7 @@ screen instead of retrying silently.
 
 ## Closing the window
 
-Closing the window with a dirty form asks first (MAPPS-506), the way a browser
+Closing the window with a dirty form asks first, the way a browser
 tab does. The prompt is the app's own `ConfirmDialog`, not an OS message box,
 so the wording matches every other discard-your-work confirmation.
 
@@ -146,7 +144,7 @@ guard runs ahead of `dioxus-desktop` on each close request and picks: nothing
 unsaved switches the window to `WindowCloses` and lets the request through (one
 click, no prompt); unsaved changes leave it hidden-not-destroyed, raise the
 modal, and re-show the window. Whether that re-show is visible as a blink has
-not been checked on a real display: MAPPS-631.
+not been checked on a real display.
 
 ## The host boundary
 
@@ -177,8 +175,8 @@ Everything the app needs from its host lives in `src/platform/`, split on
 Internal navigation goes through a router `Link` or the `Navigator`, never a raw
 `a { href: "/..." }`. The webview's navigation handler refuses every
 `dioxus://` target after the first load, and a relative `href` resolves to one,
-so a raw anchor is a dead control here while it works in a browser (MAPPS-632,
-MAPPS-683). A `Link` whose target carries a query keeps it verbatim, and
+so a raw anchor is a dead control here while it works in a browser. A `Link`
+whose target carries a query keeps it verbatim, and
 `location::current_query` reads it back off the router.
 
 `web-sys`, `js-sys`, `gloo-net`, `gloo-timers` and `wasm-bindgen` are declared
@@ -207,9 +205,10 @@ These behave differently on the desktop on purpose, not by omission:
 
 Writes into the document are one-way `eval` calls and need nothing back. Six
 behaviours needed something back, and each of them was inert here until
-MAPPS-511 (sidebar scroll memory, modal focus return, markdown task-list
-toggling, live OS theme switching) and MAPPS-699 (pasting an image into an
-editor, and the markdown editor's linked scroll panes).
+a wave of read-back changes (sidebar scroll memory, modal focus return,
+markdown task-list toggling, live OS theme switching) and an image-paste
+change (pasting an image into an editor, and the markdown editor's linked
+scroll panes).
 
 `dioxus::document::eval` is bidirectional, so they all go through the same
 channel rather than one mechanism each (`src/platform/dom.rs`):
@@ -241,7 +240,7 @@ source), so a Linux window would go on ignoring theme changes; the media query
 is also exactly what the browser build listens to. The window's tao theme is
 still what resolves `Theme::System` at boot, until the listener reports.
 
-The caret is the other push (MAPPS-699). A `<textarea>`'s `selectionStart` can
+The caret is the other push. A `<textarea>`'s `selectionStart` can
 only be read asynchronously here, and every caller of
 `dom::textarea_selection` is a click handler that has to answer at once, so
 `dom::watch_textarea_selection` has the script post the selection on every

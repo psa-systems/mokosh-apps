@@ -91,13 +91,17 @@ mirror_db() {
 }
 
 # MAPPS-537: does crates/mokosh-types actually differ between the two
-# revisions? Prints `changed`, `unchanged`, or `unknown` when the mirror cannot
-# answer. `unknown` is a failure upstream, never a pass: the whole point of the
-# narrowed rule is that it can tell the two cases apart, so it has to admit
-# when it cannot.
+# revisions? Prints `changed`, `comments-only`, `unchanged`, or `unknown` when
+# the mirror cannot answer. `unknown` is a failure upstream, never a pass: the
+# whole point of the narrowed rule is that it can tell the two cases apart, so
+# it has to admit when it cannot.
 # SPEC-2.4.7: must fail, never silently pass, when it cannot determine
 # whether the crate changed (no local mirror, revision absent, git diff
 # erroring), so every such case here returns `unknown` rather than guessing.
+# MAPPS-1320: a crate diff whose only content is Rust line-comment / doc-
+# comment changes is reported as `comments-only` so the per-PR guard can let
+# it pass. A wire-format change (type sig, Cargo.toml, non-comment line) still
+# comes back as `changed`.
 crate_state() {
   local old="$1" new="$2" db rc
   db=$(mirror_db)
@@ -109,10 +113,68 @@ crate_state() {
   # `git diff --quiet` says 0 for no difference and 1 for a difference;
   # anything else is git failing, which is not an answer.
   case "$rc" in
-    0) echo unchanged ;;
-    1) echo changed ;;
-    *) echo unknown ;;
+    0) echo unchanged; return ;;
+    1) : ;;
+    *) echo unknown; return ;;
   esac
+  classify_crate_diff "$db" "$old" "$new"
+}
+
+# MAPPS-1320: classify a crate diff as `comments-only` when every changed line
+# is a Rust line-comment (`//`, `///`, `//!`) or a blank line in a *.rs file,
+# otherwise `changed`. Called only when the crate did differ at the byte
+# level. `git diff` is read with context stripped so only added/removed lines
+# are inspected, and the walk fails closed (`changed`) if git itself errors or
+# any changed file is not a *.rs or is a *.rs line that is not a comment /
+# blank. Block comments (/* ... */) are treated as code because detecting
+# their span requires line-crossing state the single-line scan does not keep,
+# which keeps this classifier conservative on purpose.
+classify_crate_diff() {
+  local db="$1" old="$2" new="$3" diff rc only_rs_files=1 only_comments=1
+  diff=$(git -C "$db" diff --no-color --unified=0 "$old" "$new" -- "crates/$crate" 2>/dev/null)
+  rc=$?
+  if [ "$rc" -ne 0 ] || [ -z "$diff" ]; then
+    echo changed
+    return
+  fi
+  # Walk file-by-file. Any non-*.rs touched means we cannot narrow.
+  while IFS= read -r file; do
+    case "$file" in
+      *.rs) ;;
+      '') ;;
+      *) only_rs_files=0; break ;;
+    esac
+  done <<EOF
+$(printf '%s\n' "$diff" | awk '/^\+\+\+ b\// { sub(/^\+\+\+ b\//, ""); print }')
+EOF
+  if [ "$only_rs_files" -eq 0 ]; then
+    echo changed
+    return
+  fi
+  # Now walk added/removed content lines. Context lines are already stripped
+  # by --unified=0; skip the diff headers (+++/---) and hunk headers (@@).
+  while IFS= read -r line; do
+    case "$line" in
+      '+++ '*|'--- '*|'@@ '*|'diff --git '*|'index '*|'new file '*|'deleted file '*|'similarity '*|'rename '*|'old mode '*|'new mode '*) continue ;;
+      '+'*|'-'*)
+        # Strip the leading +/- and any leading whitespace.
+        local content="${line#?}"
+        content="${content#"${content%%[![:space:]]*}"}"
+        case "$content" in
+          '') continue ;;                         # blank line change
+          //*) continue ;;                        # line comment, doc-comment, inner doc
+          *) only_comments=0; break ;;
+        esac
+        ;;
+    esac
+  done <<EOF
+$diff
+EOF
+  if [ "$only_comments" -eq 1 ]; then
+    echo comments-only
+  else
+    echo changed
+  fi
 }
 
 # How far behind the pin is, in server commits. Empty when unknowable.
@@ -198,6 +260,19 @@ compare() {
     return 0
   fi
 
+  # MAPPS-1320: a comments-only crate diff carries no wire-format effect, so
+  # the per-PR guard passes with a warning naming the distance and the
+  # comments-only finding. --strict (the weekly drift run) still fails on it
+  # by falling through below, because its job is to notice accumulated
+  # distance, comments and all.
+  if [ "$state" = "comments-only" ] && [ "$strict" -eq 0 ]; then
+    echo "$crate pin guard: clean (comments-only diff in crates/$crate, no wire-format change)"
+    echo "  pinned revision: $old_rev"
+    echo "  server head:     $new_rev"
+    echo "  behind by:       ${distance:-unknown} mokosh-server commit(s); crates/$crate diff is comments only"
+    return 0
+  fi
+
   echo "$crate pin guard: FAIL (cargo update --package $crate moved Cargo.lock)"
   echo "  pinned revision: $old_rev"
   echo "  server head:     $new_rev"
@@ -206,6 +281,14 @@ compare() {
   case "$state" in
     changed)
       echo "crates/$crate changed in between:"
+      print_commits "$old_rev" "$new_rev"
+      ;;
+    comments-only)
+      # Only reachable under --strict: the per-PR guard already treated this
+      # above as a pass; here --strict is the weekly drift run that still
+      # wants the distance surfaced regardless of what the lines carry.
+      echo "crates/$crate changed on comment lines only, but --strict counts"
+      echo "every move as drift and reports it in between:"
       print_commits "$old_rev" "$new_rev"
       ;;
     unchanged)
@@ -337,6 +420,103 @@ EOF
     else
       echo "self-test: a lock with no $crate git pin is an error, not a pass"
     fi
+
+    # MAPPS-1320: the per-PR guard passes on a comments-only crate diff,
+    # names the distance, and does not tell the user to run cargo update.
+    out=$("$0" --compare "$fixtures/stale.lock" "$fixtures/head.lock" comments-only 2>&1) && rc=0 || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      echo "self-test: FAIL (a comments-only crate diff was rejected, exit $rc)"
+      printf '%s\n' "$out"
+      status=1
+    elif ! printf '%s' "$out" | grep -q "comments-only diff"; then
+      echo "self-test: FAIL (the comments-only pass did not name the finding)"
+      printf '%s\n' "$out"
+      status=1
+    elif printf '%s' "$out" | grep -q "cargo update --package"; then
+      echo "self-test: FAIL (the comments-only pass printed a bump instruction)"
+      printf '%s\n' "$out"
+      status=1
+    else
+      echo "self-test: a comments-only crate diff passes the per-PR guard"
+    fi
+
+    # MAPPS-1320: --strict (the weekly drift run) still fails a comments-only
+    # diff, because its job is to count accumulated distance regardless of
+    # whether the lines moved are comments.
+    out=$("$0" --strict --compare "$fixtures/stale.lock" "$fixtures/head.lock" comments-only 2>&1) && rc=0 || rc=$?
+    if [ "$rc" -ne 1 ]; then
+      echo "self-test: FAIL (--strict passed a comments-only diff, exit $rc)"
+      printf '%s\n' "$out"
+      status=1
+    else
+      echo "self-test: --strict still fails a comments-only diff"
+    fi
+
+    # MAPPS-1320: the classifier itself. Set up a tiny git repo that stands in
+    # for the cargo mirror (shape only, not location) and verify that a
+    # comment-only commit returns `comments-only`, a code commit returns
+    # `changed`, and a touched Cargo.toml returns `changed`.
+    testrepo=$(mktemp -d) || exit 2
+    (
+      cd "$testrepo" || exit 2
+      git init --quiet
+      git config user.email ci@example.local
+      git config user.name ci
+      mkdir -p "crates/$crate/src"
+      cat > "crates/$crate/src/lib.rs" <<'RUST'
+// original
+pub fn one() -> u8 { 1 }
+RUST
+      git add . && git commit --quiet -m base
+      base=$(git rev-parse HEAD)
+      # Comment-only change.
+      cat > "crates/$crate/src/lib.rs" <<'RUST'
+// paraphrased
+pub fn one() -> u8 { 1 }
+RUST
+      git commit --quiet -am comments
+      comments_rev=$(git rev-parse HEAD)
+      # Code change (same path, different body).
+      cat > "crates/$crate/src/lib.rs" <<'RUST'
+// paraphrased
+pub fn one() -> u8 { 2 }
+RUST
+      git commit --quiet -am code
+      code_rev=$(git rev-parse HEAD)
+      # Cargo.toml change.
+      echo "[package]" > "crates/$crate/Cargo.toml"
+      echo 'name = "x"' >> "crates/$crate/Cargo.toml"
+      git add . && git commit --quiet -m toml
+      toml_rev=$(git rev-parse HEAD)
+      printf '%s %s %s %s\n' "$base" "$comments_rev" "$code_rev" "$toml_rev"
+    ) > "$fixtures/revs.txt" 2>/dev/null
+    read -r base_rev comments_rev code_rev toml_rev < "$fixtures/revs.txt"
+
+    got=$(classify_crate_diff "$testrepo" "$base_rev" "$comments_rev")
+    if [ "$got" != "comments-only" ]; then
+      echo "self-test: FAIL (classify_crate_diff on a comment-only commit returned '$got')"
+      status=1
+    else
+      echo "self-test: classify_crate_diff flags a comment-only commit as comments-only"
+    fi
+
+    got=$(classify_crate_diff "$testrepo" "$base_rev" "$code_rev")
+    if [ "$got" != "changed" ]; then
+      echo "self-test: FAIL (classify_crate_diff on a code commit returned '$got')"
+      status=1
+    else
+      echo "self-test: classify_crate_diff flags a code commit as changed"
+    fi
+
+    got=$(classify_crate_diff "$testrepo" "$code_rev" "$toml_rev")
+    if [ "$got" != "changed" ]; then
+      echo "self-test: FAIL (classify_crate_diff on a Cargo.toml-touching commit returned '$got')"
+      status=1
+    else
+      echo "self-test: classify_crate_diff flags a Cargo.toml-touching commit as changed"
+    fi
+
+    rm -rf "$testrepo"
 
     [ "$status" -eq 0 ] && echo "$crate pin guard self-test: clean"
     exit "$status"

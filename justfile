@@ -42,10 +42,11 @@ em_dash_paths := "src docs"
 em_dash_en_dash := "true"
 
 # check.yml pins the secrets-scan composite action by a 40-character commit
-# SHA, which Nosey Parker's Generic Secret rule flags; the CI job already
-# suppresses this exact finding via noseyparker_findings_exclude, so the
-# local commit-msg hook's staged-content scan does the same.
-secrets_noseyparker_findings_exclude := "5ea6a266e38a359ff88be14c9235d517260ad043"
+# SHA, which Nosey Parker's Generic Secret rule flags. The composite action
+# itself now drops that finding unconditionally, but the local commit-msg
+# hook's staged-content scan does not call the composite action, so it still
+# needs this id updated on every bump of the pin.
+secrets_noseyparker_findings_exclude := "a4f4429ad1c35f49f04e4ba50cf9a189e14d9742"
 
 # SPEC-1.8.13: shared recipes from the common submodule.
 import 'common/common.just'

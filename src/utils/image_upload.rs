@@ -1,11 +1,10 @@
-//! Client-side checks for a KB image upload (MAPPS-587).
+//! Client-side checks for a KB image upload.
 //!
-//! These mirror the server's rules, which live in the mokosh-server repository,
-//! not this one: the type list in `src/utils/inline_image.rs`
+//! These mirror the server's rules, which live in the mokosh-server
+//! repository, not this one: the type list in `src/utils/inline_image.rs`
 //! (`ALLOWED_INLINE_IMAGE_MIME`) and the size cap in
-//! `src/modules/knowledge_base/attachments.rs` (MAPPS-1241: this named only
-//! the latter, as if it were a path here). They mirror them so a rejection
-//! is not the first feedback the author gets. They are a
+//! `src/modules/knowledge_base/attachments.rs`. They mirror them so a
+//! rejection is not the first feedback the author gets. They are a
 //! courtesy, never the gate: the server re-checks every upload and its cap is
 //! operator-tunable (`KB_ATTACHMENT_MAX_BYTES`), so a file this module accepts
 //! can still come back refused and that refusal has to be shown rather than
@@ -21,7 +20,7 @@
 pub const ALLOWED_MIME: &[&str] = &["image/png", "image/jpeg", "image/webp", "image/gif"];
 
 /// The server's default cap, used only when the deployment has not set
-/// `kb_attachment_max_bytes` via runtime config (MAPPS-880). A file over
+/// `kb_attachment_max_bytes` via runtime config. A file over
 /// the effective limit ([`max_bytes`]) is refused locally only because
 /// refusing it here is faster and clearer than a 400 after uploading.
 // SPEC-4.59.4
@@ -30,7 +29,7 @@ pub const DEFAULT_MAX_BYTES: usize = 5 * 1024 * 1024;
 /// The limit to enforce: the operator's `KB_ATTACHMENT_MAX_BYTES`, read
 /// through runtime config so a deployment that raises or lowers it gets
 /// a client that agrees with the server, falling back to
-/// [`DEFAULT_MAX_BYTES`] when the deployment has not set it (MAPPS-880).
+/// [`DEFAULT_MAX_BYTES`] when the deployment has not set it.
 // SPEC-4.59.5
 pub fn max_bytes() -> usize {
     crate::modules::runtime_config::kb_attachment_max_bytes().unwrap_or(DEFAULT_MAX_BYTES)

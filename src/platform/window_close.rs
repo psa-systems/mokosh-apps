@@ -1,4 +1,4 @@
-//! What "close the window" means on each host (MAPPS-506).
+//! What "close the window" means on each host.
 //!
 //! The browser owns its own close: `beforeunload` (see
 //! `hooks::unsaved_guard`) puts the native "leave site?" prompt in front of a
@@ -38,7 +38,7 @@
 //!
 //! That hide-then-re-show can blink the window, which is what an upstream
 //! close behaviour that ignores the request would remove. Whether it blinks in
-//! practice has not been observed on a real display: MAPPS-631.
+//! practice has not been observed on a real display.
 
 #[cfg(feature = "desktop")]
 pub use desktop::{cancel_close, close_confirm_open, confirm_close, use_close_guard};
@@ -154,7 +154,7 @@ mod tests {
             .expect("this file has a test module")
     }
 
-    /// MAPPS-506 recurrence guard. The desktop close path is only reachable
+    /// Recurrence guard. The desktop close path is only reachable
     /// with a `tao` event loop and a real window, so what a host test can pin
     /// is the wiring the behaviour rests on.
     ///
@@ -171,7 +171,7 @@ mod tests {
         );
     }
 
-    /// MAPPS-506: one dirty flag, read by both hosts. A local copy here would
+    /// One dirty flag, read by both hosts. A local copy here would
     /// drift from the one `beforeunload` consults on the web.
     #[test]
     fn the_close_guard_reads_the_shared_unsaved_flag() {
