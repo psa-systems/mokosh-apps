@@ -360,15 +360,15 @@ grep -ohE '"/(time-entries|timesheets|work-types|tickets|companies|contacts|site
 
 Gated, with the destructuring function above:
 
-| Page | Shared DTOs |
-| --- | --- |
-| `login.rs` | `LoginRequest`, `LoginResponse` |
-| `request_form.rs`, `forms.rs` | `forms::*` used directly |
-| `time.rs` | `Create`/`Update`/`RejectTimesheet` requests, `TimeEntry`/`TimesheetSummary`/`WorkType`/`TimeRoundingRule` responses |
-| `tickets.rs` | `Create`/`UpdateTicketRequest`, `Create`/`UpdateNoteRequest`, `TicketResponse`/`TicketNoteResponse`, `TimeEntryResponse` |
-| `profile.rs` | `UpdateUserRequest`, `UserResponse` |
-| `settings.rs` | `Upsert{TicketStatus,TicketPriority,TicketType,TicketQueue,TicketCategory}Request`, `UpsertWorkTypeRequest`, `UpsertCompanyIndustryRequest`, `UpdateTenantRequest`, and the `TicketStatus`/`TicketPriority`/`TicketType`/`TicketQueue`/`TicketCategoryResponse`/`WorkTypeResponse`/`CompanyIndustryResponse`/`TenantResponse` reads behind them |
-| `contacts.rs` | `Create`/`UpdateCompanyRequest`, `Create`/`UpdateContactRequest`, `Create`/`UpdateSiteRequest`, `ContactPhoneInput`, `ContactCompanyLinkInput`, `Address`, and the `CompanyResponse`/`ContactResponse`/`ContactPhone`/`ContactCompanyLink`/`SiteResponse` reads behind them |
+| Page                          | Shared DTOs                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `login.rs`                    | `LoginRequest`, `LoginResponse`                                                                                                                                                                                                                                                                                                                 |
+| `request_form.rs`, `forms.rs` | `forms::*` used directly                                                                                                                                                                                                                                                                                                                        |
+| `time.rs`                     | `Create`/`Update`/`RejectTimesheet` requests, `TimeEntry`/`TimesheetSummary`/`WorkType`/`TimeRoundingRule` responses                                                                                                                                                                                                                            |
+| `tickets.rs`                  | `Create`/`UpdateTicketRequest`, `Create`/`UpdateNoteRequest`, `TicketResponse`/`TicketNoteResponse`, `TimeEntryResponse`                                                                                                                                                                                                                        |
+| `profile.rs`                  | `UpdateUserRequest`, `UserResponse`                                                                                                                                                                                                                                                                                                             |
+| `settings.rs`                 | `Upsert{TicketStatus,TicketPriority,TicketType,TicketQueue,TicketCategory}Request`, `UpsertWorkTypeRequest`, `UpsertCompanyIndustryRequest`, `UpdateTenantRequest`, and the `TicketStatus`/`TicketPriority`/`TicketType`/`TicketQueue`/`TicketCategoryResponse`/`WorkTypeResponse`/`CompanyIndustryResponse`/`TenantResponse` reads behind them |
+| `contacts.rs`                 | `Create`/`UpdateCompanyRequest`, `Create`/`UpdateContactRequest`, `Create`/`UpdateSiteRequest`, `ContactPhoneInput`, `ContactCompanyLinkInput`, `Address`, and the `CompanyResponse`/`ContactResponse`/`ContactPhone`/`ContactCompanyLink`/`SiteResponse` reads behind them                                                                     |
 
 `tickets.rs` is the one worth reading for what a page pays to be typed
 rather than only for the destructuring functions. Twelve of its

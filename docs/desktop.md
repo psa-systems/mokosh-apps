@@ -37,7 +37,7 @@ publisher, and the icons under `assets/icons/`).
 
 The recipes pass `--no-default-features --features desktop,multi-tenant`.
 `desktop` pulls in the `app` feature, which is the app-runtime gate rather than
-a platform gate; dropping the default features is what turns the *web renderer*
+a platform gate; dropping the default features is what turns the _web renderer_
 off so a native binary does not link `dioxus-web` for nothing.
 
 ## Pointing it at a server
@@ -81,11 +81,11 @@ origin verbatim, not the browser SPA's origin. `dioxus-desktop` (see
 `src/platform/desktop_origin.rs`), so add the origin for the OS the desktop
 build targets:
 
-| OS                    | `CORS_ORIGIN` value          |
-| --------------------- | ----------------------------- |
-| Windows                | `http://dioxus.index.html`    |
-| Android                | `https://dioxus.index.html`   |
-| macOS, Linux, iOS      | `dioxus://index.html`         |
+| OS                | `CORS_ORIGIN` value         |
+| ----------------- | --------------------------- |
+| Windows           | `http://dioxus.index.html`  |
+| Android           | `https://dioxus.index.html` |
+| macOS, Linux, iOS | `dioxus://index.html`       |
 
 A desktop install pointed at a `CORS_ORIGIN` that only names the browser
 origin may load nothing.
@@ -151,26 +151,26 @@ not been checked on a real display.
 Everything the app needs from its host lives in `src/platform/`, split on
 `#[cfg(target_arch = "wasm32")]` rather than on a cargo feature:
 
-| Module | Browser | Desktop |
-| --- | --- | --- |
-| `http` | `gloo-net` (`fetch`) | `reqwest` (rustls) |
-| `store` | `sessionStorage` | in-process map, session-lifetime |
-| `prefs` | `localStorage` | JSON file in the config directory |
-| `config` | `window.__MOKOSH_CONFIG__` | `config.json` + `MOKOSH_*` env |
-| `location` | `window.location` | no URL bar; readers answer `None`, except `current_query`, which answers from the router |
-| `loopback` | not used (the document redirects) | RFC 8252 listener for OIDC sign-in |
-| `dom` | `web-sys` on the document | JavaScript evaluated in the webview |
-| `log` | `console.error` | `tracing` |
-| `download` | Blob + synthesized anchor | writes to the downloads directory |
-| `timer` | `gloo-timers` | `tokio::time` |
-| `tz` | `Intl.DateTimeFormat` | `iana-time-zone` |
-| `clock` | `chrono` (`wasmbind`) | `chrono` |
-| `anchor_dom` | `web-sys` reads and mutates the document directly to wrap and unwrap inline-comment `<mark>`s | the same logic evaluated as a script in the webview, answers read back over the `eval` channel |
-| `clipboard` | a real `paste` event listener reads a pasted image from `clipboardData.items` | an injected script attaches the paste listener in the webview and posts each image back as base64 over the `eval` channel |
-| `currency` | `navigator.language`'s region subtag looked up in a hand-maintained region-to-currency map | no browser locale to read; always answers `None` |
-| `desktop_origin` | not used (the browser's own origin applies) | hand-mirrored constants of `dioxus-desktop`'s per-OS `BASE_URI`, so `CORS_ORIGIN` can be set to the webview's real origin |
-| `scroll_sync` | `web-sys` scroll listeners on both panes, linked with an echo guard | the same link and guards evaluated as a script in the webview |
-| `window_close` | not used (the browser prompts for itself via `beforeunload`) | intercepts `WindowEvent::CloseRequested` via `tao` and raises the app's own confirmation modal when there are unsaved changes |
+| Module           | Browser                                                                                       | Desktop                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `http`           | `gloo-net` (`fetch`)                                                                          | `reqwest` (rustls)                                                                                                            |
+| `store`          | `sessionStorage`                                                                              | in-process map, session-lifetime                                                                                              |
+| `prefs`          | `localStorage`                                                                                | JSON file in the config directory                                                                                             |
+| `config`         | `window.__MOKOSH_CONFIG__`                                                                    | `config.json` + `MOKOSH_*` env                                                                                                |
+| `location`       | `window.location`                                                                             | no URL bar; readers answer `None`, except `current_query`, which answers from the router                                      |
+| `loopback`       | not used (the document redirects)                                                             | RFC 8252 listener for OIDC sign-in                                                                                            |
+| `dom`            | `web-sys` on the document                                                                     | JavaScript evaluated in the webview                                                                                           |
+| `log`            | `console.error`                                                                               | `tracing`                                                                                                                     |
+| `download`       | Blob + synthesized anchor                                                                     | writes to the downloads directory                                                                                             |
+| `timer`          | `gloo-timers`                                                                                 | `tokio::time`                                                                                                                 |
+| `tz`             | `Intl.DateTimeFormat`                                                                         | `iana-time-zone`                                                                                                              |
+| `clock`          | `chrono` (`wasmbind`)                                                                         | `chrono`                                                                                                                      |
+| `anchor_dom`     | `web-sys` reads and mutates the document directly to wrap and unwrap inline-comment `<mark>`s | the same logic evaluated as a script in the webview, answers read back over the `eval` channel                                |
+| `clipboard`      | a real `paste` event listener reads a pasted image from `clipboardData.items`                 | an injected script attaches the paste listener in the webview and posts each image back as base64 over the `eval` channel     |
+| `currency`       | `navigator.language`'s region subtag looked up in a hand-maintained region-to-currency map    | no browser locale to read; always answers `None`                                                                              |
+| `desktop_origin` | not used (the browser's own origin applies)                                                   | hand-mirrored constants of `dioxus-desktop`'s per-OS `BASE_URI`, so `CORS_ORIGIN` can be set to the webview's real origin     |
+| `scroll_sync`    | `web-sys` scroll listeners on both panes, linked with an echo guard                           | the same link and guards evaluated as a script in the webview                                                                 |
+| `window_close`   | not used (the browser prompts for itself via `beforeunload`)                                  | intercepts `WindowEvent::CloseRequested` via `tao` and raises the app's own confirmation modal when there are unsaved changes |
 
 Internal navigation goes through a router `Link` or the `Navigator`, never a raw
 `a { href: "/..." }`. The webview's navigation handler refuses every
