@@ -24,11 +24,11 @@ in which the footer showed `0.2` after `0.3` was released.
 The build-time metadata is baked in by [`build.rs`](../build.rs) and
 exposed through [`src/utils/version.rs`](../src/utils/version.rs):
 
-| Constant | Source | Meaning |
-| --- | --- | --- |
-| `VERSION` | `CARGO_PKG_VERSION` (Cargo.toml `version`) | Canonical released semver. |
-| `GIT_HASH` | CI `GIT_SHA` build-arg, else `git rev-parse --short=12 HEAD` | Exact build commit. |
-| `BUILD_DATE` | `date -u` at build time | When the bundle was built. |
+| Constant     | Source                                                       | Meaning                    |
+| ------------ | ------------------------------------------------------------ | -------------------------- |
+| `VERSION`    | `CARGO_PKG_VERSION` (Cargo.toml `version`)                   | Canonical released semver. |
+| `GIT_HASH`   | CI `GIT_SHA` build-arg, else `git rev-parse --short=12 HEAD` | Exact build commit.        |
+| `BUILD_DATE` | `date -u` at build time                                      | When the bundle was built. |
 
 `build.rs` emits these as `APP_GIT_TAG` / `APP_GIT_HASH` /
 `APP_BUILD_DATE` via `cargo:rustc-env`; `version.rs` reads them with
@@ -40,7 +40,7 @@ The previous implementation derived `VERSION` from
 `git describe --tags --always --dirty`. Two failure modes made it show
 the wrong version:
 
-1. **Tag lag.** The release tag is applied *after* the release PR
+1. **Tag lag.** The release tag is applied _after_ the release PR
    merges, so a build cut right after the `0.3.0` version bump still
    resolves to `v0.2.0-N-gHASH` - the footer reads "0.2".
 2. **No `.git` in the OCI build.** [`.dockerignore`](../.dockerignore)
@@ -103,14 +103,14 @@ pairs it with the SPA's own `CARGO_PKG_VERSION`:
     standalone deployment: the remediation needs host access, which a SaaS
     tenant admin does not have.
   - **Server behind** (client on a newer minor, `running_ahead()`): the
-    client bundle is a minor *ahead* of the server (e.g. mokosh-www 0.8.x
+    client bundle is a minor _ahead_ of the server (e.g. mokosh-www 0.8.x
     while mokosh-server stays 0.7.x). "Server needs updating" prompts the
     admin to upgrade the **server** image; it clears once the server catches
     up. Also standalone-only, for the same reason.
-  A shared release line (any patch delta), an unknown, or an unparseable
-  version shows nothing. Each side parses to `(major, minor, patch)` and the
-  compare uses `(major, minor)`, so multi-digit fields order numerically
-  (`0.10` > `0.7`) and a patch-older API never triggers a prompt.
+    A shared release line (any patch delta), an unknown, or an unparseable
+    version shows nothing. Each side parses to `(major, minor, patch)` and the
+    compare uses `(major, minor)`, so multi-digit fields order numerically
+    (`0.10` > `0.7`) and a patch-older API never triggers a prompt.
 
 The **target** of this comparison is the server named by
 `MOKOSH_API_BASE` (set per-container via
@@ -145,10 +145,10 @@ instructions, and it is not dismissible.
 
 ## Staging vs production summary
 
-| | Version shown | Hash shown | Matches a git tag? |
-| --- | --- | --- | --- |
-| **Production** | `CARGO_PKG_VERSION` (= released semver) | release commit | Yes, the released `vX.Y.Z`. |
-| **Staging** | `CARGO_PKG_VERSION` (may be ahead, the next in-dev version) | the staging build commit | Not necessarily; the hash distinguishes the exact build. |
+|                | Version shown                                               | Hash shown               | Matches a git tag?                                       |
+| -------------- | ----------------------------------------------------------- | ------------------------ | -------------------------------------------------------- |
+| **Production** | `CARGO_PKG_VERSION` (= released semver)                     | release commit           | Yes, the released `vX.Y.Z`.                              |
+| **Staging**    | `CARGO_PKG_VERSION` (may be ahead, the next in-dev version) | the staging build commit | Not necessarily; the hash distinguishes the exact build. |
 
 Both environments always show a version **and** a hash. Production's
 version matches the released tag because production is built from a

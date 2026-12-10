@@ -21,11 +21,11 @@ back, never a rendered DOM.
 Three scripts in `scripts/`, each wired into `just check` and CI, protect
 invariants the editor depends on that a reviewer cannot reliably catch by eye:
 
-| Script | Checks |
-| --- | --- |
-| `check-field-value-binding.sh` | A shared form `textarea` (`src/components/form.rs`) binds its value through the `value:` attribute, not as a text child. A text child is only the DOM's default value: the browser stops syncing it after the first keystroke, which silently breaks every toolbar action that rewrites the source. |
-| `check-prose-layer.sh` | The Markdown preview's `.prose` corrections in `input.css` live in a cascade layer that sorts after `@tailwindcss/typography`'s `utilities` layer. A cascade layer beats specificity and source order both, so a correction placed in an earlier layer is silently overridden by the plugin it was meant to fix. |
-| `check-hooks-before-return.sh` | Every hook call in a component or custom hook runs before every early `return`. A hook called after a return only runs on some renders, which desyncs dioxus's hook index and panics the WASM runtime on the next render. |
+| Script                         | Checks                                                                                                                                                                                                                                                                                                           |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check-field-value-binding.sh` | A shared form `textarea` (`src/components/form.rs`) binds its value through the `value:` attribute, not as a text child. A text child is only the DOM's default value: the browser stops syncing it after the first keystroke, which silently breaks every toolbar action that rewrites the source.              |
+| `check-prose-layer.sh`         | The Markdown preview's `.prose` corrections in `input.css` live in a cascade layer that sorts after `@tailwindcss/typography`'s `utilities` layer. A cascade layer beats specificity and source order both, so a correction placed in an earlier layer is silently overridden by the plugin it was meant to fix. |
+| `check-hooks-before-return.sh` | Every hook call in a component or custom hook runs before every early `return`. A hook called after a return only runs on some renders, which desyncs dioxus's hook index and panics the WASM runtime on the next render.                                                                                        |
 
 Each script documents its own rationale in its header comment and supports
 `--self-test` to check its own detection logic against fixtures.

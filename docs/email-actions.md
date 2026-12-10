@@ -64,13 +64,13 @@ trigger, so that stops being true.
 
 ## Current coverage
 
-| Trigger | File | Event type |
-| --- | --- | --- |
-| Send a request form to a client | `src/pages/request_links.rs` (`SendRequestLinkModal`, reached directly from the company page and via `SendFormToClientModal` from the form builder) | `forms.request_link` |
-| Invite a colleague | `src/pages/invitations.rs` | `invitations.created` |
-| Send a quote to the client | `src/pages/quotes.rs` | `quote.sent` |
-| Send an invoice to the client | `src/pages/billing.rs` (`InvoiceDetailPage`, `EmailPreview` in the "Send invoice" `ConfirmDialog`'s body) | `billing.invoice_pay_now` |
-| Email a ticket note to the client | `src/pages/tickets.rs` (the journal composer on `TicketDetailPage`) | `ticket.note` |
+| Trigger                           | File                                                                                                                                                | Event type                |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Send a request form to a client   | `src/pages/request_links.rs` (`SendRequestLinkModal`, reached directly from the company page and via `SendFormToClientModal` from the form builder) | `forms.request_link`      |
+| Invite a colleague                | `src/pages/invitations.rs`                                                                                                                          | `invitations.created`     |
+| Send a quote to the client        | `src/pages/quotes.rs`                                                                                                                               | `quote.sent`              |
+| Send an invoice to the client     | `src/pages/billing.rs` (`InvoiceDetailPage`, `EmailPreview` in the "Send invoice" `ConfirmDialog`'s body)                                           | `billing.invoice_pay_now` |
+| Email a ticket note to the client | `src/pages/tickets.rs` (the journal composer on `TicketDetailPage`)                                                                                 | `ticket.note`             |
 
 `forms.request_link`, `invitations.created` and `quote.sent` are notification
 rules; their previews render the exact message the recipient reads. The
