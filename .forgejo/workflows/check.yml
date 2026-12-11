@@ -63,7 +63,7 @@ jobs:
         uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Check specification scope
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-specification@6a3153457f1528afcdd55499c3a11f4db21d742c # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-specification@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
   # SPEC-1.12.1: every pull request into `develop` or `main` runs the
   # formatting check, which compiles nothing.
@@ -94,10 +94,10 @@ jobs:
         uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Start job metrics sampler
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@e728773130496a6e84e0d87de9390f3d98939019 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
       - name: Build parallelism
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/build-parallelism@e728773130496a6e84e0d87de9390f3d98939019 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/build-parallelism@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
       - name: Cache Rust build
         # Writes the shared-key: check cache that later PR `check` runs
@@ -133,7 +133,7 @@ jobs:
 
       - name: Report job metrics
         if: always()
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@e728773130496a6e84e0d87de9390f3d98939019 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
   # SPEC-1.12.6: dependency scan, gated on push to `develop`. A push to
   # `main` carries the same Cargo.lock that `develop` just scanned, so
@@ -248,7 +248,7 @@ jobs:
         run: git fetch --tags --no-recurse-submodules --depth=1
 
       - name: Start job metrics sampler
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@e728773130496a6e84e0d87de9390f3d98939019 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
       # A justfile that does not parse takes every recipe and the
       # git hook down with it, and the hook is bypassable with --no-verify, so
@@ -583,7 +583,7 @@ jobs:
       # SPEC-1.5.9: report metrics with `if: always()` so an earlier step's failure still reports.
       - name: Report job metrics
         if: always()
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@e728773130496a6e84e0d87de9390f3d98939019 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
   spelling:
     name: Spelling (cspell)
@@ -594,7 +594,7 @@ jobs:
         uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Check spelling
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-spelling@6a3153457f1528afcdd55499c3a11f4db21d742c # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-spelling@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
         with:
           version: "10.5.2"
 
@@ -635,6 +635,4 @@ jobs:
       # SPEC-1.4.13: every push and pull request is scanned for committed secrets.
       # SPEC-1.11.4: the path allow-list lives in .noseyparker-ignore.txt.
       - name: Secrets scan
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-secrets@bb643edf680fb1a190e139ad54c8a56ca0b99fd7 # main
-        with:
-          noseyparker_findings_exclude: a4f4429ad1c35f49f04e4ba50cf9a189e14d9742
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-secrets@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
