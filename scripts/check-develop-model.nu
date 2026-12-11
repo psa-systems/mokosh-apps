@@ -35,44 +35,87 @@ def line-is-branch-entry [body: string, branch: string]: nothing -> bool {
     }
 }
 
+# The indented lines under a two-space key (`  push:`), or an empty list when absent.
+def block-under [body: string, head: string]: nothing -> list<string> {
+    let ls = ($body | lines)
+    let found = ($ls | enumerate | where {|e| ($e.item | str trim --right) == ("  " + $head + ":") } | get index)
+    if ($found | is-empty) {
+        return []
+    }
+    $ls | skip (($found | first) + 1) | take while {|l| ($l | str starts-with "    ") or ($l | str trim | is-empty) }
+}
+
+def block-has-entry [block: list<string>, entry: string]: nothing -> bool {
+    $block | any {|l|
+        let t = ($l | str trim)
+        $t == ("- " + $entry) or $t == ('- "' + $entry + '"')
+    }
+}
+
+# The job ids under `jobs:` mapped to their lines.
+def job-blocks [body: string]: nothing -> record {
+    let ls = ($body | lines)
+    let starts = ($ls | enumerate | where {|e| $e.item =~ '^  [A-Za-z0-9_-]+:\s*$' } | get index)
+    mut jobs = {}
+    for s in $starts {
+        let id = ($ls | get $s | str trim | str replace --regex ':$' "")
+        let lines = ($ls | skip ($s + 1) | take while {|l| not ($l =~ '^  [A-Za-z0-9_-]+:\s*$') and not ($l =~ '^[A-Za-z]') })
+        $jobs = ($jobs | insert $id $lines)
+    }
+    $jobs
+}
+
 def run-check-yml [body: string]: nothing -> list<string> {
     mut failures = []
 
-    for branch in [develop main] {
-        if not (line-is-branch-entry $body $branch) {
-            $failures = ($failures | append $"check.yml: `($branch)` missing from a trigger branches list \(SPEC-1.12.3 / SPEC-1.12.4\)")
-        }
-    }
-    if not (line-starts-with-head $body "push") {
+    # SPEC-1.12.3: push lists exactly main and carries no paths-ignore; SPEC-1.12.4: pull_request lists develop and main.
+    let push = (block-under $body "push")
+    let pull = (block-under $body "pull_request")
+    if ($push | is-empty) {
         $failures = ($failures | append "check.yml: `on.push` is missing \(SPEC-1.12.3\)")
     }
-    if not (line-starts-with-head $body "pull_request") {
-        $failures = ($failures | append "check.yml: `on.pull_request` is missing \(SPEC-1.12.4\)")
+    if not (block-has-entry $push "main") {
+        $failures = ($failures | append "check.yml: push.branches must include main \(SPEC-1.12.3\)")
     }
-    if not ($body | str contains "github.event_name == 'pull_request'") {
-        $failures = ($failures | append "check.yml: no `github.event_name == 'pull_request'` guard found \(SPEC-1.12.1\)")
+    if (block-has-entry $push "develop") {
+        $failures = ($failures | append "check.yml: push.branches must NOT include develop \(SPEC-1.12.3\)")
     }
-    if not (line-starts-with-head $body "check") {
-        $failures = ($failures | append "check.yml: PR-minimal job `check:` is missing \(SPEC-1.12.1\)")
+    if ($body | lines | any {|l| ($l | str trim) =~ '^paths-ignore:' }) {
+        $failures = ($failures | append "check.yml: a trigger carries paths-ignore \(SPEC-1.12.3, SPEC-1.12.4\)")
     }
-    if not (line-starts-with-head $body "check-full") {
-        $failures = ($failures | append "check.yml: PR-into-main job `check-full:` is missing \(SPEC-1.12.2\)")
+    for branch in [develop main] {
+        if not (block-has-entry $pull $branch) {
+            $failures = ($failures | append $"check.yml: pull_request.branches must include ($branch) \(SPEC-1.12.4\)")
+        }
     }
-    if not (line-starts-with-head $body "dependency-scan") {
-        $failures = ($failures | append "check.yml: PR-only job `dependency-scan:` is missing \(SPEC-1.12.6\)")
+
+    let jobs = (job-blocks $body)
+    for job in [format check-full dependency-scan check-specification] {
+        if ($job not-in ($jobs | columns)) {
+            $failures = ($failures | append $"check.yml: job `($job):` is missing \(SPEC-1.12.1, SPEC-1.12.2, SPEC-1.12.6\)")
+        }
     }
-    # SPEC-1.12.2: check-full gates on a PR whose base is main,
-    # so the develop-to-main promotion PR blocks merge on the full suite but
-    # a PR into develop stays quick.
+
+    # SPEC-1.12.1: only check-full compiles, so a pull request into develop compiles nothing.
+    let compile = '^\s*(run:\s*)?(cargo (clippy|check|build|test)|just (check-clippy|check-web|check-desktop|test))\b'
+    for id in ($jobs | columns) {
+        let compiles = ($jobs | get $id | any {|l| $l =~ $compile })
+        if $compiles and $id != "check-full" {
+            $failures = ($failures | append $"check.yml: job `($id)` compiles but is not `check-full` \(SPEC-1.12.1\)")
+        }
+    }
+
+    # SPEC-1.12.2: check-full gates on a PR whose base is main, so the
+    # develop-to-main promotion PR blocks merge on the full suite.
     let check_full_guard = "github.event_name == 'pull_request' && github.base_ref == 'main'"
     if not ($body | str contains $check_full_guard) {
         $failures = ($failures | append $"check.yml: `check-full` must carry `if: ${{ ($check_full_guard) }}` \(SPEC-1.12.2\)")
     }
-    # SPEC-1.12.6: dependency-scan gates on every pull request,
-    # so a known vulnerability blocks the merge regardless of target branch.
-    let dep_scan_guard = "github.event_name == 'pull_request'"
-    if not ($body | str contains $"if: ${{ ($dep_scan_guard) }}") {
-        $failures = ($failures | append $"check.yml: `dependency-scan` must carry `if: ${{ ($dep_scan_guard) }}` \(SPEC-1.12.6\)")
+    # SPEC-1.12.6: dependency-scan runs on every pull request, so a known
+    # vulnerability blocks the merge regardless of target branch.
+    let dep_scan = ($jobs | get -o dependency-scan | default [])
+    if not ($dep_scan | any {|l| ($l | str trim) =~ '^if:.*github\.event_name == .pull_request.' }) {
+        $failures = ($failures | append "check.yml: `dependency-scan` must run `if` the event is a pull_request \(SPEC-1.12.6\)")
     }
     if not ($body | str contains "cancel-in-progress: ${{ github.event_name == 'pull_request' }}") {
         $failures = ($failures | append "check.yml: concurrency must cancel-in-progress only on pull_request \(SPEC-1.12.5\)")
@@ -181,6 +224,41 @@ def run []: nothing -> int {
     return 0
 }
 
+def self-test-check-yml []: nothing -> bool {
+    let good = ([
+        "on:"
+        "  push:"
+        "    branches:"
+        "      - main"
+        "  pull_request:"
+        "    branches:"
+        "      - develop"
+        "      - main"
+        "concurrency:"
+        "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
+        "jobs:"
+        "  format:"
+        "    run: cargo fmt --all --check"
+        "  check-specification:"
+        "    name: Specification scope"
+        "  check-full:"
+        "    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}"
+        "    run: cargo clippy --locked"
+        "  dependency-scan:"
+        "    if: ${{ github.event_name == 'pull_request' && github.head_ref != 'specification' }}"
+        ""
+    ] | str join "\n")
+    let broken = [
+        ($good | str replace "      - main\n  pull_request" "      - main\n      - develop\n  pull_request")
+        ($good | str replace "  push:\n" "  push:\n    paths-ignore:\n      - LICENSE\n")
+        ($good | str replace "  check-specification:" "  extra:\n    run: cargo clippy\n  check-specification:")
+        ($good | str replace "  format:\n" "  format:\n    run: cargo test --lib\n")
+        ($good | str replace "      - develop\n" "")
+        ($good | str replace "  check-specification:\n    name: Specification scope\n" "")
+    ]
+    (run-check-yml $good | is-empty) and ($broken | all {|b| run-check-yml $b | is-not-empty })
+}
+
 def self-test-publish-docs []: nothing -> bool {
     let good = "on:\n  push:\n    branches:\n      - main\n    tags:\n      - \"v*\"\n"
     let broken = [
@@ -192,6 +270,10 @@ def self-test-publish-docs []: nothing -> bool {
 }
 
 def self-test []: nothing -> int {
+    if not (self-test-check-yml) {
+        print --stderr "FAIL: self-test: the check.yml checks accept a broken fixture or reject a good one"
+        return 2
+    }
     if not (self-test-publish-docs) {
         print --stderr "FAIL: self-test: the publish-docs.yml checks accept a broken fixture or reject a good one"
         return 2
