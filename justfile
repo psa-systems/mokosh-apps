@@ -41,13 +41,6 @@ dev_extra_volumes := "dev-mokosh-apps-target"
 em_dash_paths := "src docs"
 em_dash_en_dash := "true"
 
-# check.yml pins the secrets-scan composite action by a 40-character commit
-# SHA, which Nosey Parker's Generic Secret rule flags. The composite action
-# itself now drops that finding unconditionally, but the local commit-msg
-# hook's staged-content scan does not call the composite action, so it still
-# needs this id updated on every bump of the pin.
-secrets_noseyparker_findings_exclude := "a4f4429ad1c35f49f04e4ba50cf9a189e14d9742"
-
 # SPEC-1.8.13: shared recipes from the common submodule.
 # Same pin as the check-spelling step in check.yml.
 cspell_version := "10.5.2"
