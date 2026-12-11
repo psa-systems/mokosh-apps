@@ -69,7 +69,7 @@ jobs:
 
       - name: Start job metrics sampler
         if: steps.target.outputs.url != ''
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@559a00bc782c703a0c2cf4050b34f06c72348d17 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
       - name: Download sarracenia binary from Generic Packages (latest)
         if: steps.target.outputs.url != ''
@@ -141,4 +141,4 @@ jobs:
 
       - name: Report job metrics
         if: always() && steps.target.outputs.url != ''
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@559a00bc782c703a0c2cf4050b34f06c72348d17 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main

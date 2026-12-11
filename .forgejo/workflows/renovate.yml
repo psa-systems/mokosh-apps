@@ -15,7 +15,7 @@ jobs:
     name: Renovate (caller)
     # Same label the reusable workflow's own job uses; the caller job compiles nothing.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
-    uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/renovate-reusable.yml@f466fa87127d4c5d78e9b8d5a730bfc59ef45450 # main
+    uses: https://dev.a8n.run/psa-systems/common/.forgejo/workflows/renovate-reusable.yml@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
     with:
       target_repository: ${{ github.repository }}
     secrets:

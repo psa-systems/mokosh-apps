@@ -112,11 +112,11 @@ jobs:
           fetch-depth: 0
 
       - name: Start job metrics sampler
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@e728773130496a6e84e0d87de9390f3d98939019 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
       - name: Build parallelism
         # Exports CARGO_BUILD_JOBS, passed to the image build below.
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/build-parallelism@e728773130496a6e84e0d87de9390f3d98939019 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/build-parallelism@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
 
       - name: Verify Docker availability
         run: |
@@ -140,7 +140,7 @@ jobs:
           docker run --privileged --rm tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 --install amd64,arm64 # latest as of 2026-10-12
 
       - name: Set up buildx builder
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/setup-buildx@e728773130496a6e84e0d87de9390f3d98939019 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/setup-buildx@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
         with:
           name: build-oci-image
 
@@ -352,4 +352,4 @@ jobs:
 
       - name: Report job metrics
         if: always()
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@e728773130496a6e84e0d87de9390f3d98939019 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@2c4c2c8e494fd78ab49452e9a5c1f1d66be8032e # main
