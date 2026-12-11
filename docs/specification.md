@@ -500,8 +500,9 @@ The branch flow is that of the adopted profile (common PSTD-2.1.1 to
 PSTD-2.2.4), and compile and test checks come from `common`'s shared workflows
 and actions (common PSTD-1.3.1). A pull request into `develop` compiles
 nothing. A pull request into `main` runs the full compile and test matrix, so
-it blocks the merge. A push to `main` publishes the docs and, when the image
-inputs changed, the container image. Tag pushes `v*` publish `:vX.Y.Z`.
+it blocks the merge. A push to `main` publishes the staging docs and, when the
+image inputs changed, the container image. Tag pushes `v*` publish `:vX.Y.Z`
+and the production docs.
 
 - **SPEC-1.12.1**: Every pull request into `develop` or `main` must run the
   formatting check. A pull request into `develop` must not compile the client,
@@ -535,8 +536,14 @@ inputs changed, the container image. Tag pushes `v*` publish `:vX.Y.Z`.
   this workflow. A `workflow_dispatch` with `dry_run: false` is allowed only on
   `main` or a `v*` tag, because it would otherwise publish `:latest` from
   unmerged code.
-- **SPEC-1.12.8**: `publish-docs.yml` must publish on every push to `main`,
-  independent of any release, and must not publish from `develop`.
+- **SPEC-1.12.8**: `publish-docs.yml` must publish the staging docs on every
+  push to `main` and the production docs on every `v*` tag push, and must not
+  publish from `develop`. The staging target takes its URL from the
+  `DOCS_STOREFRONT_URL_STAGING` Actions variable and its token from the
+  `DOCS_SARRACENIA_TOKEN_STAGING` secret; the production target takes them from
+  `DOCS_STOREFRONT_URL_PRODUCTION` and `DOCS_SARRACENIA_TOKEN_PRODUCTION`. When
+  a target's URL variable is unset, the run must publish nothing to that target,
+  emit a `::warning` annotation naming the variable, and succeed.
 - **SPEC-1.12.9**: `types-pin-drift.yml` must trigger only on its schedule and
   on `workflow_dispatch`.
 - **SPEC-1.12.10**: `scripts/check-develop-model.nu` must read the workflow
