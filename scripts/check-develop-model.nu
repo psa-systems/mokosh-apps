@@ -107,15 +107,20 @@ def run-image-build-yml [body: string]: nothing -> list<string> {
     $failures
 }
 
+# SPEC-1.12.8: staging publishes from main, production from v* tags, never develop.
 def run-publish-docs-yml [body: string]: nothing -> list<string> {
     mut failures = []
-    for branch in [develop main] {
-        if not (line-is-branch-entry $body $branch) {
-            $failures = ($failures | append $"publish-docs.yml: `($branch)` missing from push.branches \(SPEC-1.12.8\)")
-        }
-    }
     if not (line-starts-with-head $body "push") {
         $failures = ($failures | append "publish-docs.yml: `on.push` is missing \(SPEC-1.12.8\)")
+    }
+    if not (line-is-branch-entry $body "main") {
+        $failures = ($failures | append "publish-docs.yml: push.branches must include main \(SPEC-1.12.8\)")
+    }
+    if not (line-is-branch-entry $body "v*") {
+        $failures = ($failures | append "publish-docs.yml: push.tags must include v* \(SPEC-1.12.8\)")
+    }
+    if (line-is-branch-entry $body "develop") {
+        $failures = ($failures | append "publish-docs.yml: push.branches must NOT include develop \(SPEC-1.12.8\)")
     }
     $failures
 }
@@ -176,7 +181,21 @@ def run []: nothing -> int {
     return 0
 }
 
+def self-test-publish-docs []: nothing -> bool {
+    let good = "on:\n  push:\n    branches:\n      - main\n    tags:\n      - \"v*\"\n"
+    let broken = [
+        ($good | str replace "- main" "- develop")
+        ($good | str replace "      - main\n" "      - main\n      - develop\n")
+        ($good | str replace "      - \"v*\"\n" "")
+    ]
+    (run-publish-docs-yml $good | is-empty) and ($broken | all {|b| run-publish-docs-yml $b | is-not-empty })
+}
+
 def self-test []: nothing -> int {
+    if not (self-test-publish-docs) {
+        print --stderr "FAIL: self-test: the publish-docs.yml checks accept a broken fixture or reject a good one"
+        return 2
+    }
     let tmp = (mktemp --tmpdir --directory)
     let dir = ([$tmp ".forgejo" "workflows"] | path join)
     mkdir $dir
