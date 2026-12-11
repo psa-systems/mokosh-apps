@@ -1,175 +1,90 @@
 ---
 
-# Validate code on every push and pull request. Historically one serial
-# job; now split into a PR-minimal `check` (fmt + clippy host + wasm
-# clippy) and a push-only `check-full` (the full compile matrix and
-# tests) alongside the ~35 bash guards, secrets scan and a push-only
-# dependency scan.
+# Checks for the develop branch flow (SPEC-1.12, common PSTD-1.3.10 and PSTD-2.2).
 #
-# This stays a private workflow rather than calling
-# psa-systems/common's reusable check.yml, because the reusable one runs a
-# single host-target compile and cannot express this repo's target matrix (the
-# wasm32 SPA build plus the no-default-features desktop feature set) or the
-# guard scripts the CI-parity guard pins to it. The two justfile guards the
-# reusable workflow would have contributed run below instead.
+# A pull request into `develop` runs formatting, guards, spelling, dprint, the
+# secrets scan and the dependency audit, and compiles nothing. A pull request
+# into `main` also runs `check-full`, the one job that compiles and tests. A
+# push to `main` runs the light jobs only: the compile result of the merged
+# commit is the one the pull request already produced.
 #
-# The split (SPEC-1.12 supersedes SPEC-1.10.3's four-job description):
-# `check` on HEAVY runs fmt + host clippy + wasm clippy on every PR, so
-# a PR into `develop` stays fast (lint only). `check-full` on HEAVY
-# runs the same plus the desktop feature-set compile and unit tests
-# only on a PR whose base is `main`: the develop -> main
-# promotion PR is where the full suite blocks the merge. Push events
-# run nothing heavy under this model. `guards` on MEDIUM runs every
-# bash / nu / just guard plus the doc-link + config-docs + CI-parity
-# checks on every push and PR (no compiler, no reason to hold a scarce
-# HEAVY slot). `secrets` keeps its own base-medium job unchanged, also
-# on every push and PR. `dependency-scan` on MEDIUM runs cargo-audit
-# on every PR so a known vulnerability blocks the merge regardless of
-# target branch; the scheduled audit catches a later advisory against
-# an unchanged Cargo.lock.
+# A pull request from `specification` runs only `check-specification`,
+# spelling, dprint and secrets (common PSTD-1.1.9). A run started by a title or
+# label edit runs only `check-specification` (common PSTD-1.1.14). Skipped jobs
+# stay in the workflow so the same status contexts appear on every pull
+# request (common PSTD-1.3.15).
 #
-# check-ci-parity.sh compares `just check` command lines against
-# `run:` blocks in THIS file (not per-job), so splitting is safe for
-# that guard: every command still appears in some job's run block
-# (either in `check`, `check-full` or `dependency-scan`).
-# check-runner-labels.sh now pins the `check-full` job name to HEAVY;
-# the old reference to `cargo` was updated alongside this split.
+# This stays a private workflow rather than calling psa-systems/common's
+# reusable check.yml, because the reusable one runs a single host-target
+# compile and cannot express this repo's target matrix (the wasm32 SPA build
+# plus the no-default-features desktop feature set).
+#
+# check-ci-parity.sh compares `just check` command lines against `run:` blocks
+# in THIS file (not per-job), so every command must appear in some job's run
+# block. check-runner-labels.sh pins the `check-full` job to HEAVY.
 name: Check
 
-# SPEC-1.10.1: original trigger set (push to `main` only); superseded by
-# SPEC-1.12.3 and SPEC-1.12.4 for the develop-model trigger set below.
-# SPEC-1.12.3: push branches include `develop` and `main`.
-# SPEC-1.12.4: pull_request branches include `develop` and `main`, with
-# no paths-ignore filter (PSTD-1.3.1), so the required-check report reaches
-# the PR for every diff; the heavy steps gate themselves on classify-diff.
+# SPEC-1.12.3: push lists exactly `main` and carries no paths-ignore filter.
+# SPEC-1.12.4: pull_request lists `develop` and `main`, also with no filter, so
+# the required-check report reaches the pull request for every diff.
+# The activity types are those of common PSTD-1.1.14.
 on:
-  # push: paths-ignore keeps a release-only edit out of the push gate.
-  # docs-touching files (docs/**, **.md) are NOT listed because this repo
-  # runs doc-link, config-docs and README guards on them; pure-doc PRs
-  # still trigger. paths-ignore skips a run only when EVERY changed path
-  # matches, so one non-ignored edit triggers the full suite.
   push:
     branches:
-      - develop
       - main
-    paths-ignore:
-      - "LICENSE"
-      - ".gitignore"
-      - ".editorconfig"
-      - "renovate.json"
-      - "CHANGELOG.md"
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - edited
+      - labeled
+      - unlabeled
     branches:
       - develop
       - main
 
-# SPEC-1.10.2: a newer run for the same ref cancels the older one.
-# SPEC-1.12.5: cancel only on `pull_request`. A push to `develop` or
-# `main` must never be cancelled by another concurrent push, so the
-# merge commit that produces `:latest` always runs to completion.
+# SPEC-1.12.5: cancel only on `pull_request`. A push to `main` must never be
+# cancelled by another concurrent push. A title or label edit gets its own
+# group so it never cancels a compile that is still running.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event.action == 'edited' || github.event.action == 'labeled' || github.event.action == 'unlabeled') && 'metadata' || 'full' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# SPEC-1.10.3: historically four jobs (classify, cargo, guards, secrets).
-# SPEC-1.12.1 / SPEC-1.12.2 / SPEC-1.12.6: now five under the develop
-# model (classify, check, check-full, guards, secrets, dependency-scan).
 jobs:
-  # PSTD-1.3.1: classify the PR diff with the shared `common`
-  # action instead of a repo-local classifier, so the skip rule stays in one
-  # place across the fleet. `result` is one of `code`, `comments-only` or
-  # `non-code` (always `code` outside a pull_request event); the `check` job
-  # below gates its compile-dependent steps on `result == 'code'` and
-  # `cargo fmt` on `result != 'non-code'`. `check-full` runs unconditionally
-  # on every push. The guards and secrets jobs stay unconditional: guards
-  # check source-file shape and secrets scans every commit.
-  classify:
-    name: classify changed files
-    # Only diffs file paths and greps `+`/`-` lines, compiles nothing.
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
-    outputs:
-      result: ${{ steps.classify-diff.outputs.result }}
-    steps:
-      - name: Clone the repository
-        # Shallow is fine: classify-diff deepens the clone itself when it
-        # needs HEAD^1.
-        uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-
-      - name: Classify diff
-        id: classify-diff
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/classify-diff@74a301aac0f88bd4d9ade20787da56493f254db3 # main
-
-  # SPEC-1.12.1: PR-only fmt + host clippy + wasm clippy. No compile, no
-  # tests, no desktop feature-set build, no dependency audit.
-  check:
-    name: fmt + clippy + wasm
+  # Common PSTD-1.1.8: the shared action keeps a specification change on the
+  # `specification` branch. It runs on every pull request, including an edit.
+  check-specification:
+    name: Specification scope
     if: ${{ github.event_name == 'pull_request' }}
-    needs: classify
-    # Heavy label: wasm clippy still links through cargo's build-script
-    # chain, which needs the dev image's C toolchain.
-    # SPEC-1.10.8: heavy label for the compile-side job.
-    runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
-
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
     steps:
       - name: Clone the repository
-        # No submodules here: nothing in this job calls `just`.
         uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - name: Start job metrics sampler
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@e728773130496a6e84e0d87de9390f3d98939019 # main
+      - name: Check specification scope
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-specification@6a3153457f1528afcdd55499c3a11f4db21d742c # main
 
-      - name: Build parallelism
-        # The runner owns CARGO_BUILD_JOBS; this warns and falls back when unset.
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/build-parallelism@e728773130496a6e84e0d87de9390f3d98939019 # main
+  # SPEC-1.12.1: every pull request into `develop` or `main` runs the
+  # formatting check, which compiles nothing.
+  format:
+    name: Formatting (cargo fmt)
+    if: ${{ github.event_name == 'pull_request' && github.head_ref != 'specification' && github.event.action != 'edited' && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
+    runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
+    timeout-minutes: 10
+    steps:
+      - name: Clone the repository
+        uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - name: Cache Rust build
-        # `shared-key: check` is the cross-ref cache contract. On a
-        # pull_request event this run reads under the per-PR isolation key
-        # (`refs/pull/<N>/...`); the push-to-develop or push-to-main run in
-        # `check-full` writes under the empty key every later PR can read.
-        # The two jobs share the shared-key, so `check-full`'s saved cache
-        # primes each later `check` run.
-        uses: https://github.com/Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          # SPEC-1.10.6: the cross-ref cache key.
-          shared-key: check
-          cache-on-failure: true
-
-      # `assets/styles.css` is a gitignored Tailwind build artifact.
-      # SPEC-1.8.8: a placeholder is enough to satisfy the asset!() macro.
-      - name: Stub generated CSS asset
-        run: mkdir -p assets && touch assets/styles.css
-
-      # PSTD-1.3.1: fmt still runs on a comments-only diff; only a
-      # non-code (docs-only) diff skips it too.
       - name: Check formatting
-        # SPEC-1.10.4: fmt skips only a non-code diff.
-        if: needs.classify.outputs.result != 'non-code'
         run: cargo fmt --all --check
 
-      - name: Clippy
-        if: needs.classify.outputs.result == 'code'
-        run: cargo clippy --locked --all-targets -- -D warnings
-
-      - name: Check web/WASM build
-        if: needs.classify.outputs.result == 'code'
-        run: cargo clippy --locked --all-targets --target wasm32-unknown-unknown -- -D warnings
-
-      # SPEC-1.5.9: report metrics with `if: always()`.
-      - name: Report job metrics
-        if: always()
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@e728773130496a6e84e0d87de9390f3d98939019 # main
-
-  # SPEC-1.12.2: push-only full matrix, gated on `develop` only. A push to
-  # `main` arrives from a `develop` merge whose commits already passed this
-  # gate on the `develop` push, so re-running the full matrix on `main`
-  # just burns a HEAVY runner. classify-diff is not consulted:
-  # a PR targeting `main` runs the full gate pre-merge; nothing runs it
-  # on push to develop. Merging to develop stays fast (lint only); the
-  # develop -> main promotion PR is where the heavy suite blocks merge.
+  # SPEC-1.12.2: the one job that compiles and tests. It runs for a pull request
+  # into `main` and never on a push, so merging to `develop` stays fast and the
+  # develop -> main promotion PR is where the heavy suite blocks the merge.
   check-full:
     name: fmt + clippy + wasm + desktop + tests
-    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref != 'specification' && github.event.action != 'edited' && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
     # Heavy label: compiles and links Rust (clippy, wasm, desktop, tests)
     # on the runner, which needs the dev image's C toolchain.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
@@ -229,7 +144,7 @@ jobs:
   # a known-vulnerable dependency blocks the merge regardless of target branch.
   dependency-scan:
     name: Dependency scan
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' && github.head_ref != 'specification' && github.event.action != 'edited' && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
     # Medium label: downloads a static binary and compiles nothing.
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
     timeout-minutes: 20
@@ -289,6 +204,7 @@ jobs:
 
   guards:
     name: bash + nu + just guards
+    if: ${{ github.head_ref != 'specification' && github.event.action != 'edited' && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
     # Base-medium label: nothing in this job compiles or links. Every step
     # is a bash / nu / just invocation that greps source files, reads
     # manifests, resolves Markdown links, or compares strings; the one
@@ -296,7 +212,7 @@ jobs:
     # the lockfile, and the base image ships cargo for it (as
     # types-pin-drift.yml relies on too). The dev image's compile
     # toolchain would sit idle, so take a base-medium slot and leave
-    # HEAVY for the `check` and `check-full` jobs above.
+    # HEAVY for the `check-full` job above.
     #
     # check-runner-labels.sh validates that the `cargo` job runs on
     # HEAVY and that no job installs OS packages at run time. The guard
@@ -671,6 +587,7 @@ jobs:
 
   spelling:
     name: Spelling (cspell)
+    if: ${{ github.event.action != 'edited' && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
     steps:
       - name: Clone the repository
@@ -683,6 +600,7 @@ jobs:
 
   dprint:
     name: Formatting (dprint)
+    if: ${{ github.event.action != 'edited' && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_MEDIUM }}
     steps:
       - name: Clone the repository
@@ -694,6 +612,8 @@ jobs:
         run: just check-dprint
 
   secrets:
+    name: Secrets scan
+    if: ${{ github.event.action != 'edited' && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
     # Base image, medium size: the scanners read the tree and compile nothing.
     # Explicit runs-on here because a cross-repo reusable `uses:` on this
     # Forgejo instance does not resolve the caller's `vars.*`, so the runner
