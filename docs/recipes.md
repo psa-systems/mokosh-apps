@@ -145,13 +145,14 @@ with the outcome either way. It is not a recipe, so it has no `just` entry.
 
 ## Hooks
 
-| Recipe                                 | What it does                                                                                                                                                    |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `just install-hooks` _(common)_        | Write the `.git/hooks/pre-commit` and `.git/hooks/pre-push` stubs. Run once per fresh clone, and again after pulling a bump to `common` that changes the hooks. |
-| `just pre-commit` _(common)_           | Run `check-tree-ownership` and a fmt-only check.                                                                                                                |
-| `just pre-push` _(common)_             | Run the same checks CI runs, in the builder image.                                                                                                              |
-| `just check-justfile` _(common)_       | Fail if this justfile redefines a recipe that must come from `common`.                                                                                          |
-| `just check-tree-ownership` _(common)_ | Fail if the working tree holds a path the host user does not own.                                                                                               |
+| Recipe                                 | What it does                                                                                                                                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `just install-hooks` _(common)_        | Write the `.git/hooks/pre-commit`, `.git/hooks/commit-msg` and `.git/hooks/pre-push` stubs. Run once per fresh clone, and again after pulling a bump to `common` that changes the hooks. |
+| `just pre-commit` _(common)_           | Run `check-tree-ownership` and a fmt-only check.                                                                                                                                         |
+| `just commit-msg` _(common)_           | Scan staged content for secrets and internal names on every commit.                                                                                                                      |
+| `just pre-push` _(common)_             | Run the same checks CI runs, in the builder image.                                                                                                                                       |
+| `just check-justfile` _(common)_       | Fail if this justfile redefines a recipe that must come from `common`.                                                                                                                   |
+| `just check-tree-ownership` _(common)_ | Fail if the working tree holds a path the host user does not own.                                                                                                                        |
 
 There is no `compose.dev.yml` here, so `pre_commit_mode` is `docker` and the
 checks run in a bare `docker run` against the same builder image the client is
