@@ -164,6 +164,18 @@ opens its PR. The full sequence, and why the displayed version follows the
 version bump rather than the git tag, is in
 [`versioning.md`](versioning.md#releasing).
 
+## Branches
+
+| Recipe                                  | What it does                                                             |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| `just develop-to-main` _(common)_       | Open a short-body pull request merging `develop` into `main`.            |
+| `just main-to-develop` _(common)_       | Merge `main` into a branch cut from `develop` and open its pull request. |
+| `just main-to-specification` _(common)_ | Merge `main` into the specification branch and push it.                  |
+
+See `common`'s own [README](https://dev.a8n.run/psa-systems/common/src/branch/main/README.md#branch-flow)
+for the full behavior: preflight checks, failure cases, and the pull request
+body format.
+
 ## Cleanup
 
 | Recipe                          | What it does                                                                                                                                                                                              |
