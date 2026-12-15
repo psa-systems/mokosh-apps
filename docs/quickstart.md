@@ -33,10 +33,12 @@ git submodule update --init
 
 Configure those recipes through the variables at the top of the `justfile`;
 never redefine one, which `just check-justfile` rejects. `just install-hooks`
-writes both the `.git/hooks/pre-commit` and `.git/hooks/pre-push` stubs. `just
-pre-commit` only runs `check-tree-ownership` and a fmt-only check; `just
-pre-push` runs the full suite (fmt, clippy, the wasm check and the library
-tests) in the builder image. Recipe by recipe, grouped the way `just --list`
+writes the `.git/hooks/pre-commit`, `.git/hooks/commit-msg` and
+`.git/hooks/pre-push` stubs. `just pre-commit` only runs
+`check-tree-ownership` and a fmt-only check; `just commit-msg` scans staged
+content for secrets and internal names on every commit; `just pre-push` runs
+the full suite (fmt, clippy, the wasm check and the library tests) in the
+builder image. Recipe by recipe, grouped the way `just --list`
 groups them, is [`recipes.md`](recipes.md).
 
 ## Start the dev server
