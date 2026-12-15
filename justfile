@@ -18,13 +18,7 @@ app := "mokosh-apps"
 pre_commit_mode := "docker"
 dev_image := "ghcr.io/niceguyit/rust-builder-glibc:v1.2.0-rust1.98.1-trixie"
 
-# common's hook rework retired the compiling steps and the wasm pass from
-# pre-push. The variables that drove them (pre_commit_prepare,
-# pre_commit_prepare_fmt, clippy_args, pre_commit_compile, wasm_check,
-# wasm_check_step, wasm_check_args, test_args) are no longer read; CI's
-# check.yml invokes its own cargo steps. The SPEC ids tied to those
-# variables are marked retired in docs/specification.md. pre-commit-guards
-# stays as a standalone recipe: developers run it by hand.
+# pre-commit-guards is a standalone recipe: developers run it by hand.
 
 # SPEC-1.11.1: package.json carries the same semver as the crate, so the release bumps both.
 release_version_files := "package.json"
@@ -368,16 +362,12 @@ check-fmt:
 
 # Runs css-build, then `check`'s check-* dependency list on the
 # host, minus the four cargo-driven members (check-clippy, check-fmt, check-web,
-# check-desktop) that the hook pipeline's cargo legs already cover in-container
-# (fmt on pre-commit; clippy, web and desktop on pre-push). css-build runs first
+# check-desktop), which compile and so run in CI only. css-build runs first
 # because check-scrollbars and check-prose-layer read assets/styles.css, and a
 # build left over from before a pull fails them on a correct tree.
 # Read off the `check:` line itself (the same technique check-ci-parity.sh uses) rather
 # than a copy of the list, so a guard added to `check` and forgotten here
-# cannot happen: this recipe can only drift stale, never incomplete. Wired in
-# as `pre_commit_prepare`, which `pre_commit_prepare_fmt := ""`
-# keeps off the fmt-only commit hook; it still runs on `just pre-push` and in
-# the full `pre-commit` path.
+# cannot happen: this recipe can only drift stale, never incomplete.
 [private]
 [group: 'hooks']
 pre-commit-guards:
