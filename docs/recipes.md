@@ -50,15 +50,15 @@ no matching `run:` step in the workflow.
 
 The broad ones:
 
-| Recipe               | What it does                                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `just check`         | Everything below except `check-docker`, `check-link-preview`, `check-types-pin-strict`, `check-csp-host-derived-origin` and `check-oci-runtime`. |
-| `just check-web`     | `cargo clippy --all-targets --target wasm32-unknown-unknown -- -D warnings`.                                                                     |
-| `just check-desktop` | Type-check the native desktop build.                                                                                                             |
-| `just check-clippy`  | `cargo clippy --all-targets -- -D warnings` on the host target.                                                                                  |
-| `just check-fmt`     | `cargo fmt --all --check`.                                                                                                                       |
-| `just test`          | `cargo test`. The library target is where the tests live.                                                                                        |
-| `just fmt`           | `cargo fmt --all`.                                                                                                                               |
+| Recipe               | What it does                                                                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `just check`         | Everything below except `check-docker`, `check-link-preview`, `check-types-pin-strict`, `check-csp-host-derived-origin`, `check-oci-runtime` and `check-secrets`. |
+| `just check-web`     | `cargo clippy --all-targets --target wasm32-unknown-unknown -- -D warnings`.                                                                                      |
+| `just check-desktop` | Type-check the native desktop build.                                                                                                                              |
+| `just check-clippy`  | `cargo clippy --all-targets -- -D warnings` on the host target.                                                                                                   |
+| `just check-fmt`     | `cargo fmt --all --check`.                                                                                                                                        |
+| `just test`          | `cargo test`. The library target is where the tests live.                                                                                                         |
+| `just fmt`           | `cargo fmt --all`.                                                                                                                                                |
 
 The rest of `scripts/` is one guard per invariant, each with a `--self-test`
 that runs first so a guard that has stopped guarding fails loudly instead of
@@ -111,6 +111,7 @@ here instead:
 | `check-refresh-token-storage.sh`   | The portal and contact refresh tokens are never written to `localStorage`; they live in `sessionStorage` until an HttpOnly cookie flow exists.                                                                                                                                                                                                                                                 |
 | `check-runner-labels.sh`           | CI's Rust build runs on the dev runner label, not the base image.                                                                                                                                                                                                                                                                                                                              |
 | `check-scrollbars.sh`              | Scrollbars keep the auto-hiding contract: a 14px grab zone with no painted track, a two-state Firefox `scrollbar-color` (`transparent transparent` at rest, a literal thumb color under `[data-scrollbar-active]`), `html`/`body` both pinned to `height: 100%; overflow: hidden` so the shell is the one scroll container, and a 5-7 s `SCROLLBAR_IDLE_MS` in `assets/scrollbar-autohide.js`. |
+| `check-secrets` _(common)_         | Runs the same scanners as the `check-secrets` CI action against the working tree and git history.                                                                                                                                                                                                                                                                                              |
 | `check-sort-keys.sh`               | No page hardcodes a `?sort=` value outside the shared `sort_keys` module.                                                                                                                                                                                                                                                                                                                      |
 | `check-spelling` _(common)_        | Spell-checks every tracked file's content and every tracked path's own name with the pinned cspell version (common submodule recipe, configured via `cspell_version` in the justfile and `cspell.json`).                                                                                                                                                                                       |
 | `check-status-banner.sh`           | Every inline status banner uses `components::StatusBanner`, never a hand-rolled recipe.                                                                                                                                                                                                                                                                                                        |
@@ -118,7 +119,7 @@ here instead:
 | `check-theme-tokens.sh`            | Components use the semantic theme token utilities, never hardcoded neutral or brand colours.                                                                                                                                                                                                                                                                                                   |
 | `check-types-pin.sh`               | The `mokosh-types` git pin does not silently drift behind the server's default branch.                                                                                                                                                                                                                                                                                                         |
 
-Five are deliberately outside `just check`:
+Six are deliberately outside `just check`:
 
 - `just check-docker` builds the production image, and the check runner has no
   Docker.
@@ -134,6 +135,9 @@ Five are deliberately outside `just check`:
   finding, where `check-types-pin` narrows that to moves that actually change
   `crates/mokosh-types`. It is allowed to be red; the weekly
   `types-pin-drift.yml` workflow is what runs it.
+- `just check-secrets` scans full git history with four external scanners and
+  is too slow to run on every commit or push, so it is excluded from `check:`
+  and `pre-commit` and runs on demand instead.
 
 ## Claude auto-fix
 
