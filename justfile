@@ -353,7 +353,7 @@ check-types-pin-docker:
 # Run clippy lints
 [group: 'check']
 check-clippy:
-    cargo clippy --locked --all-targets -- -D warnings
+    cargo clippy --locked --all-targets -- --deny warnings
 
 # Check formatting
 [group: 'check']
