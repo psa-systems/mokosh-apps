@@ -827,7 +827,11 @@ fn parse_item_max_rollover_hours(raw: &str, row: usize) -> Result<Option<Decimal
         return Ok(None);
     }
     match s.parse::<Decimal>() {
-        Ok(d) => Ok(Some(d)),
+        Ok(d) if !d.is_sign_negative() => Ok(Some(d)),
+        Ok(_) => Err(format!(
+            "Item {} max rollover hours cannot be negative",
+            row + 1
+        )),
         Err(e) => {
             tracing::warn!(
                 "item {} max rollover hours {s:?} is not a decimal: {e}",
@@ -4059,6 +4063,10 @@ mod tests {
         assert_eq!(
             parse_item_max_rollover_hours("lots", 4),
             Err("Item 5 max rollover hours is not a number".to_string())
+        );
+        assert_eq!(
+            parse_item_max_rollover_hours("-5", 1),
+            Err("Item 2 max rollover hours cannot be negative".to_string())
         );
     }
 
