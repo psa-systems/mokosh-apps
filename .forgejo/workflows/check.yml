@@ -157,7 +157,7 @@ jobs:
       # sha256 is byte-pinned; a mismatch fails the step before extraction.
       # SPEC-1.10.5: the pinned archive is digest-checked before extraction.
       - name: Cache cargo-audit tarball
-        uses: https://github.com/actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: https://github.com/actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: /tmp/cargo-audit.tgz
           key: cargo-audit-tarball-0.22.2-linux
