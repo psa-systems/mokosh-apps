@@ -46,19 +46,20 @@ desktop recipe depends on `css-build`: `src/main.rs` embeds the file through
 [`.forgejo/workflows/check.yml`](../.forgejo/workflows/check.yml) mirrors it.
 `just check-ci-parity` is what keeps the two honest: it compares the command
 lines, not the recipe names, and fails when a command a `check` recipe runs has
-no matching `run:` step in the workflow.
+no matching `run:` step in the workflow or in a `common` action the workflow
+calls.
 
 The broad ones:
 
-| Recipe               | What it does                                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `just check`         | Everything below except `check-docker`, `check-link-preview`, `check-types-pin-strict`, `check-csp-host-derived-origin` and `check-oci-runtime`. |
-| `just check-web`     | `cargo clippy --all-targets --target wasm32-unknown-unknown -- -D warnings`.                                                                     |
-| `just check-desktop` | Type-check the native desktop build.                                                                                                             |
-| `just check-clippy`  | `cargo clippy --all-targets -- -D warnings` on the host target.                                                                                  |
-| `just check-fmt`     | `cargo fmt --all --check`.                                                                                                                       |
-| `just test`          | `cargo test`. The library target is where the tests live.                                                                                        |
-| `just fmt`           | `cargo fmt --all`.                                                                                                                               |
+| Recipe               | What it does                                                                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `just check`         | Everything below except `check-docker`, `check-link-preview`, `check-types-pin-strict`, `check-csp-host-derived-origin`, `check-oci-runtime` and `check-secrets`. |
+| `just check-web`     | `cargo clippy --all-targets --target wasm32-unknown-unknown -- -D warnings`.                                                                                      |
+| `just check-desktop` | Type-check the native desktop build.                                                                                                                              |
+| `just check-clippy`  | `cargo clippy --all-targets -- -D warnings` on the host target.                                                                                                   |
+| `just check-fmt`     | `cargo fmt --all --check`.                                                                                                                                        |
+| `just test`          | `cargo test`. The library target is where the tests live.                                                                                                         |
+| `just fmt`           | `cargo fmt --all`.                                                                                                                                                |
 
 The rest of `scripts/` is one guard per invariant, each with a `--self-test`
 that runs first so a guard that has stopped guarding fails loudly instead of
@@ -78,7 +79,7 @@ here instead:
 | `check-auth-error-prose.sh`        | The `/auth/callback` failure classifies on the `FlowError` variant, never by matching the rendered error string.                                                                                                                                                                                                                                                                               |
 | `check-cancel-routes.sh`           | A shared create/edit form's Cancel routes back to the record being edited, plus the global pointer-cursor rule.                                                                                                                                                                                                                                                                                |
 | `check-card-headings.sh`           | A `Card`'s heading comes from its `title` prop; an `h2`/`h3` in the heading slot needs a `// card-heading-allow:` reason.                                                                                                                                                                                                                                                                      |
-| `check-ci-parity.sh`               | Every command a `check` recipe runs, including its `--self-test`, has a matching step in `.forgejo/workflows/check.yml`.                                                                                                                                                                                                                                                                       |
+| `check-ci-parity.sh`               | Every command a `check` recipe runs, including its `--self-test`, has a matching step in `.forgejo/workflows/check.yml` or in a `common` action it calls.                                                                                                                                                                                                                                      |
 | `check-class-omissions.sh`         | Three specific Tailwind class omissions (auth heading, form-grid breakpoint, table name-cell colour) stay fixed.                                                                                                                                                                                                                                                                               |
 | `check-company-id-copy.sh`         | No "Portal ID" copy under `src/pages/contact_portal/`; the user-facing name is "Company ID".                                                                                                                                                                                                                                                                                                   |
 | `check-config-docs`                | Fails if `docs/configuration.md` disagrees with `config/variables.toml` or the `${MOKOSH_...}` reads in `oci-build/entrypoint.sh`.                                                                                                                                                                                                                                                             |
@@ -90,6 +91,7 @@ here instead:
 | `check-delete-result.sh`           | A delete's `Result` is never discarded; a server refusal reaches the user.                                                                                                                                                                                                                                                                                                                     |
 | `check-dev-sso-scheme.sh`          | The dev-SSO overlay bakes in `https://` URLs only, never `http://`.                                                                                                                                                                                                                                                                                                                            |
 | `check-doc-links.sh`               | Every relative Markdown link under `docs/` resolves to a path that exists.                                                                                                                                                                                                                                                                                                                     |
+| `check-dprint` _(common)_          | Checks Markdown and YAML formatting with dprint, from the repository root (common submodule recipe, configured via `dprint_config` and `dprint.json`).                                                                                                                                                                                                                                         |
 | `check-em-dash` _(common)_         | Guards against the em-dash, and optionally the en-dash, in a tracked `src`/`docs` file (common submodule recipe, configured via `em_dash_paths`/`em_dash_en_dash` in the justfile).                                                                                                                                                                                                            |
 | `check-ellipsis-glyph.sh`          | Rendered text uses the single ellipsis glyph (`…`), never three ASCII periods.                                                                                                                                                                                                                                                                                                                 |
 | `check-email-affordance.sh`        | Every action that emails someone renders the mail icon and an `EmailPreview`.                                                                                                                                                                                                                                                                                                                  |
@@ -110,13 +112,15 @@ here instead:
 | `check-refresh-token-storage.sh`   | The portal and contact refresh tokens are never written to `localStorage`; they live in `sessionStorage` until an HttpOnly cookie flow exists.                                                                                                                                                                                                                                                 |
 | `check-runner-labels.sh`           | CI's Rust build runs on the dev runner label, not the base image.                                                                                                                                                                                                                                                                                                                              |
 | `check-scrollbars.sh`              | Scrollbars keep the auto-hiding contract: a 14px grab zone with no painted track, a two-state Firefox `scrollbar-color` (`transparent transparent` at rest, a literal thumb color under `[data-scrollbar-active]`), `html`/`body` both pinned to `height: 100%; overflow: hidden` so the shell is the one scroll container, and a 5-7 s `SCROLLBAR_IDLE_MS` in `assets/scrollbar-autohide.js`. |
+| `check-secrets` _(common)_         | Runs the same scanners as the `check-secrets` CI action against the working tree and git history.                                                                                                                                                                                                                                                                                              |
 | `check-sort-keys.sh`               | No page hardcodes a `?sort=` value outside the shared `sort_keys` module.                                                                                                                                                                                                                                                                                                                      |
+| `check-spelling` _(common)_        | Spell-checks every tracked file's content and every tracked path's own name with the pinned cspell version (common submodule recipe, configured via `cspell_version` in the justfile and `cspell.json`).                                                                                                                                                                                       |
 | `check-status-banner.sh`           | Every inline status banner uses `components::StatusBanner`, never a hand-rolled recipe.                                                                                                                                                                                                                                                                                                        |
 | `check-theme-storage-key.sh`       | The first-paint theme script and the app agree on the same `localStorage` key.                                                                                                                                                                                                                                                                                                                 |
 | `check-theme-tokens.sh`            | Components use the semantic theme token utilities, never hardcoded neutral or brand colours.                                                                                                                                                                                                                                                                                                   |
 | `check-types-pin.sh`               | The `mokosh-types` git pin does not silently drift behind the server's default branch.                                                                                                                                                                                                                                                                                                         |
 
-Five are deliberately outside `just check`:
+Six are deliberately outside `just check`:
 
 - `just check-docker` builds the production image, and the check runner has no
   Docker.
@@ -132,6 +136,9 @@ Five are deliberately outside `just check`:
   finding, where `check-types-pin` narrows that to moves that actually change
   `crates/mokosh-types`. It is allowed to be red; the weekly
   `types-pin-drift.yml` workflow is what runs it.
+- `just check-secrets` scans full git history with four external scanners and
+  is too slow to run on every commit or push, so it is excluded from `check:`
+  and `pre-commit` and runs on demand instead.
 
 ## Claude auto-fix
 
@@ -145,13 +152,14 @@ with the outcome either way. It is not a recipe, so it has no `just` entry.
 
 ## Hooks
 
-| Recipe                                 | What it does                                                                                                                                                    |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `just install-hooks` _(common)_        | Write the `.git/hooks/pre-commit` and `.git/hooks/pre-push` stubs. Run once per fresh clone, and again after pulling a bump to `common` that changes the hooks. |
-| `just pre-commit` _(common)_           | Run `check-tree-ownership` and a fmt-only check.                                                                                                                |
-| `just pre-push` _(common)_             | Run the same checks CI runs, in the builder image.                                                                                                              |
-| `just check-justfile` _(common)_       | Fail if this justfile redefines a recipe that must come from `common`.                                                                                          |
-| `just check-tree-ownership` _(common)_ | Fail if the working tree holds a path the host user does not own.                                                                                               |
+| Recipe                                 | What it does                                                                                                                                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `just install-hooks` _(common)_        | Write the `.git/hooks/pre-commit`, `.git/hooks/commit-msg` and `.git/hooks/pre-push` stubs. Run once per fresh clone, and again after pulling a bump to `common` that changes the hooks. |
+| `just pre-commit` _(common)_           | Run `check-tree-ownership` and a fmt-only check.                                                                                                                                         |
+| `just commit-msg` _(common)_           | Scan staged content for secrets and internal names on every commit.                                                                                                                      |
+| `just pre-push` _(common)_             | Run the same checks CI runs, in the builder image.                                                                                                                                       |
+| `just check-justfile` _(common)_       | Fail if this justfile redefines a recipe that must come from `common`.                                                                                                                   |
+| `just check-tree-ownership` _(common)_ | Fail if the working tree holds a path the host user does not own.                                                                                                                        |
 
 There is no `compose.dev.yml` here, so `pre_commit_mode` is `docker` and the
 checks run in a bare `docker run` against the same builder image the client is
@@ -163,6 +171,18 @@ built against.
 opens its PR. The full sequence, and why the displayed version follows the
 version bump rather than the git tag, is in
 [`versioning.md`](versioning.md#releasing).
+
+## Branches
+
+| Recipe                                  | What it does                                                             |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| `just develop-to-main` _(common)_       | Open a short-body pull request merging `develop` into `main`.            |
+| `just main-to-develop` _(common)_       | Merge `main` into a branch cut from `develop` and open its pull request. |
+| `just main-to-specification` _(common)_ | Merge `main` into the specification branch and push it.                  |
+
+See `common`'s own [README](https://dev.a8n.run/psa-systems/common/src/branch/main/README.md#branch-flow)
+for the full behavior: preflight checks, failure cases, and the pull request
+body format.
 
 ## Cleanup
 

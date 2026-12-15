@@ -1,6 +1,6 @@
 #!/bin/sh
-# Shared entrypoint, byte-identical in every image (CONTAINER_UID_GID.md). As root: remap, hooks, chown, gosu.
-# As non-root (compose `user:` pin): no remap, hooks or chown; fail unless every $DATA_DIRS entry is writable.
+# Shared entrypoint, byte-identical in every image (common/docs/profile-standards.md, PSTD-1.5.7 through PSTD-1.5.17). As root: /etc restore, remap, hooks, chown, gosu.
+# As non-root (compose `user:` pin): no /etc restore, remap, hooks or chown; fail unless every $DATA_DIRS entry is writable.
 set -eu
 
 : "${APP_USER:?entrypoint: APP_USER must be set by the image}"
@@ -34,7 +34,7 @@ if [ "$CURRENT_UID" != "0" ]; then
     exec "$@"
 fi
 
-# SPEC-1.4.8: reject a non-numeric or zero PUID/PGID instead of starting as root.
+# PUID/PGID must be numeric and non-zero: the workload never runs as root.
 check_id() {
     case "$2" in
         ''|*[!0-9]*) echo "entrypoint: $1=$2 is not numeric, refusing to start" >&2; exit 1 ;;
@@ -68,25 +68,34 @@ else
 fi
 echo "entrypoint: resolved ${APP_USER} to ${RESOLVED_UID}:${RESOLVED_GID} (uid from ${UID_SOURCE}, gid from ${GID_SOURCE})" >&2
 
+# SPEC-14.1.7: a read-only container mounts an empty tmpfs over /etc, which groupmod and usermod need populated.
+# Docker bind-mounts hosts, hostname and resolv.conf itself, so they are not ours to overwrite.
+if [ -d /etc.dist ]; then
+    for entry in /etc.dist/* /etc.dist/.[!.]*; do
+        [ -e "$entry" ] || continue
+        case "${entry##*/}" in
+            hosts|hostname|resolv.conf) continue ;;
+        esac
+        cp -a "$entry" /etc/ || { echo "entrypoint: failed to restore ${entry} into /etc, refusing to start" >&2; exit 1; }
+    done
+fi
+
 # -o allows an id already present in the image.
 groupmod -o -g "$RESOLVED_GID" "$APP_USER"
 usermod -o -u "$RESOLVED_UID" -g "$RESOLVED_GID" "$APP_USER"
 
 # Image-specific root steps (e.g. joining the docker socket's group) live in hooks, never in this file.
 export APP_USER RESOLVED_UID RESOLVED_GID
-# SPEC-1.5.6: a failing root hook exits non-zero, refusing to start rather than continuing degraded.
 for hook in /etc/entrypoint.d/*.sh; do
     [ -e "$hook" ] || continue
     echo "entrypoint: running root hook ${hook}" >&2
     sh "$hook" || { rc=$?; echo "entrypoint: root hook ${hook} failed with exit ${rc}, refusing to start" >&2; exit "$rc"; }
 done
 
-# SPEC-1.6.4: chown only what is wrong, so an already-matching volume is left untouched.
 # Chown only what is wrong, so a volume that already matches is untouched.
 for dir in $DATA_DIRS; do
     find "$dir" \( ! -user "$RESOLVED_UID" -o ! -group "$RESOLVED_GID" \) -exec chown "$RESOLVED_UID:$RESOLVED_GID" {} +
 done
 
-# SPEC-1.4.7: drop from root to the resolved non-root user before exec'ing the workload.
 # User form, not uid:gid, so supplementary groups come from /etc/group.
 exec gosu "$APP_USER" "$@"

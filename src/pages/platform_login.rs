@@ -8,6 +8,8 @@
 
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
+#[cfg(target_arch = "wasm32")]
+use tracing;
 
 use crate::components::{AuthLayout, Button, ButtonVariant, Input};
 
@@ -98,7 +100,13 @@ pub fn PlatformLoginPage() -> Element {
                         #[cfg(target_arch = "wasm32")]
                         if let Some(win) = web_sys::window() {
                             if let Ok(Some(store)) = win.session_storage() {
-                                let _ = store.set_item(PLATFORM_TOKEN_KEY, &resp.access_token);
+                                if let Err(e) =
+                                    store.set_item(PLATFORM_TOKEN_KEY, &resp.access_token)
+                                {
+                                    tracing::warn!(
+                                        "storing the platform token failed, the platform-admin surface will read as signed out: {e:?}"
+                                    );
+                                }
                             }
                         }
                         #[cfg(not(target_arch = "wasm32"))]

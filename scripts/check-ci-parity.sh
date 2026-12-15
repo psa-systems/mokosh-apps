@@ -21,7 +21,8 @@
 # differently, and half of what was wrong here was exactly that.
 #
 # What fails: a command line in a `just check` recipe that appears in no `run:`
-# block of check.yml. What passes: every one of them appears.
+# block of check.yml and in no `run:` block of a `common` action check.yml calls.
+# What passes: every one of them appears in one of those places.
 #
 # Not in scope: `just test`, and recipes outside the `check` dependency list.
 # Steps CI runs that no recipe asks for are fine and are not reported - CI does
@@ -126,8 +127,115 @@ recipe_commands() {
   done
 }
 
+# The `common` actions a workflow calls, one per line, then the inputs it
+# passes: `ACTION <name>` followed by `INPUT <key> <value>` lines.
+# SPEC-2.2.3: a command a `common` action runs counts as run by check.yml.
+called_actions() {
+  awk '
+    function indent(s) { match(s, /^ */); return RLENGTH }
+    {
+      ind = indent($0)
+      if (in_with && $0 !~ /^[ ]*$/ && ind <= with_ind) in_with = 0
+      if ($0 ~ /uses:[ ]*[^ ]*\/\.forgejo\/actions\/[a-z0-9-]+@/) {
+        name = $0
+        sub(/^.*\/\.forgejo\/actions\//, "", name)
+        sub(/@.*$/, "", name)
+        print "ACTION " name
+        uses_ind = ind
+        if ($0 ~ /^[ ]*- /) uses_ind = ind + 2
+        next
+      }
+      if (uses_ind >= 0 && $0 ~ /^[ ]*with:[ ]*$/ && ind == uses_ind) {
+        in_with = 1; with_ind = ind; next
+      }
+      if (in_with && $0 !~ /^[ ]*#/ && $0 ~ /^[ ]*[A-Za-z0-9_-]+:/) {
+        key = $0; sub(/^[ ]*/, "", key); val = key
+        sub(/:.*$/, "", key); sub(/^[^:]*:[ ]*/, "", val)
+        gsub(/^["\x27]|["\x27]$/, "", val)
+        print "INPUT " key " " val
+      }
+    }
+    BEGIN { uses_ind = -1 }
+  ' "$1"
+}
+
+# The `run:` bodies of one action file, with each `${NAME}` an input feeds
+# through `env:` replaced by the value the workflow passes or the default.
+# $1 action file, $2 file of `INPUT <key> <value>` lines for this action.
+render_action_runs() {
+  local action="$1" inputs="$2" runs name key value
+  runs=$(awk '
+    function indent(s) { match(s, /^ */); return RLENGTH }
+    {
+      ind = indent($0)
+      if (inblock) {
+        if ($0 ~ /^[ ]*$/) { print; next }
+        if (ind > blockind) { print; next }
+        inblock = 0
+      }
+      if ($0 ~ /^[ ]*(- )?run:/) {
+        rest = $0; sub(/^[ ]*(- )?run:[ ]*/, "", rest)
+        if (rest ~ /^[|>]/) { inblock = 1; blockind = ind; next }
+        print rest
+      }
+    }
+  ' "$action")
+  while read -r name key; do
+    [ -n "$name" ] || continue
+    value=$(awk -v k="$key" '$1 == "INPUT" && $2 == k { $1 = ""; $2 = ""; sub(/^  /, ""); print; found = 1; exit }' "$inputs")
+    if [ -z "$value" ]; then
+      value=$(awk -v k="$key" '
+        /^inputs:/ { in_inputs = 1; next }
+        in_inputs && /^[^ #]/ { in_inputs = 0 }
+        in_inputs && $0 ~ "^  " k ":" { cur = 1; next }
+        in_inputs && /^  [A-Za-z0-9_-]+:/ { cur = 0 }
+        in_inputs && cur && /^    default:/ {
+          v = $0; sub(/^    default:[ ]*/, "", v); gsub(/^["\x27]|["\x27]$/, "", v); print v; exit
+        }
+      ' "$action")
+    fi
+    runs=${runs//\$\{$name\}/$value}
+  done < <(grep -oE '[A-Z_]+: \$\{\{ inputs\.[A-Za-z0-9_-]+ \}\}' "$action" | sed -E 's/^([A-Z_]+): \$\{\{ inputs\.([A-Za-z0-9_-]+) \}\}$/\1 \2/')
+  printf '%s\n' "$runs"
+}
+
+# Everything check.yml runs: its own text plus the rendered `run:` bodies of
+# the `common` actions it calls, read from the `common` directory two levels
+# above the workflow file (the submodule). A called action that cannot be read
+# is the guard's own precondition failing, never a pass.
+# SPEC-2.2.3, SPEC-2.5.22
+workflow_haystack() {
+  local workflow="$1" root line action="" inputs file hay
+  root="$(dirname "$workflow")/../../common"
+  inputs=$(mktemp) || return 2
+  hay=$(cat "$workflow")
+  flush() {
+    [ -n "$action" ] || return 0
+    file="$root/.forgejo/actions/$action/action.yml"
+    if [ ! -f "$file" ]; then
+      echo "CI-parity guard: FAIL (called action $action has no file at $file)" >&2
+      echo "Run 'git submodule update --init common'; an unreadable action is not a pass." >&2
+      rm -f "$inputs"
+      return 2
+    fi
+    hay="$hay"$'\n'"$(render_action_runs "$file" "$inputs")"
+    : > "$inputs"
+  }
+  while IFS= read -r line; do
+    case "$line" in
+      "ACTION "*)
+        flush || return 2
+        action=${line#ACTION } ;;
+      "INPUT "*) printf '%s\n' "$line" >> "$inputs" ;;
+    esac
+  done < <(called_actions "$workflow")
+  flush || return 2
+  rm -f "$inputs"
+  printf '%s\n' "$hay"
+}
+
 compare() {
-  local justfile="$1" workflow="$2" recipes missing=0 total=0
+  local justfile="$1" workflow="$2" recipes missing=0 total=0 hay
 
   for f in "$justfile" "$workflow"; do
     if [ ! -f "$f" ]; then
@@ -138,6 +246,7 @@ compare() {
 
   # SPEC-2.5.22: exit 2, not 1, if the justfile's check: dependency line
   # cannot be parsed - that is the guard's own precondition failing.
+  hay=$(workflow_haystack "$workflow") || return 2
   recipes=$(check_recipes "$justfile")
   if [ -z "$recipes" ]; then
     echo "CI-parity guard: FAIL (no 'check:' recipe with check-* dependencies in $justfile)"
@@ -160,7 +269,7 @@ compare() {
       # SPEC-2.5.22: fail if a command line belonging to a check: dependency
       # does not appear verbatim anywhere in check.yml, naming the missing
       # recipe and command.
-      if ! grep -qF -- "$cmd" "$workflow"; then
+      if ! printf '%s\n' "$hay" | grep -qF -- "$cmd"; then
         if [ "$missing" -eq 0 ]; then
           echo "CI-parity guard: FAIL ($workflow does not run everything 'just check' runs)"
         fi
@@ -285,6 +394,48 @@ EOF
         run: echo hi
 EOF
 
+    # A command run by a `common` action the workflow calls: the action holds the
+    # `cargo clippy` line, fed by an env var from the `clippy_args` input.
+    tree="$fixtures/tree"
+    mkdir -p "$tree/.forgejo/workflows" "$tree/common/.forgejo/actions/check-x"
+    cat > "$tree/common/.forgejo/actions/check-x/action.yml" <<'EOF'
+name: X
+inputs:
+  clippy_args:
+    default: "--all-targets"
+runs:
+  using: composite
+  steps:
+    - name: Clippy
+      shell: bash
+      env:
+        CLIPPY_ARGS: ${{ inputs.clippy_args }}
+      run: cargo clippy ${CLIPPY_ARGS} -- --deny warnings
+EOF
+    cat > "$tree/justfile" <<'EOF'
+[group: 'check']
+check: check-lint
+
+check-lint:
+    cargo clippy --locked --all-targets -- --deny warnings
+EOF
+    cat > "$tree/.forgejo/workflows/via-action.yml" <<'EOF'
+      - name: Lint
+        uses: https://example.com/org/common/.forgejo/actions/check-x@0000000000000000000000000000000000000000 # main
+        with:
+          clippy_args: "--locked --all-targets"
+EOF
+    cat > "$tree/.forgejo/workflows/wrong-input.yml" <<'EOF'
+      - name: Lint
+        uses: https://example.com/org/common/.forgejo/actions/check-x@0000000000000000000000000000000000000000 # main
+        with:
+          clippy_args: "--all-targets"
+EOF
+    cat > "$tree/.forgejo/workflows/no-action-file.yml" <<'EOF'
+      - name: Lint
+        uses: https://example.com/org/common/.forgejo/actions/check-y@0000000000000000000000000000000000000000 # main
+EOF
+
     out=$("$0" --compare "$fixtures/justfile" "$fixtures/complete.yml" 2>&1) && rc=0 || rc=$?
     if [ "$rc" -ne 0 ]; then
       echo "self-test: FAIL (a complete workflow was rejected, exit $rc)"
@@ -371,6 +522,37 @@ EOF
       status=1
     else
       echo "self-test: a dropped 'just check-delta' step fails the guard and names it"
+    fi
+
+    out=$("$0" --compare "$tree/justfile" "$tree/.forgejo/workflows/via-action.yml" 2>&1) && rc=0 || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      echo "self-test: FAIL (a command run by a called common action was rejected, exit $rc)"
+      printf '%s\n' "$out"
+      status=1
+    else
+      echo "self-test: a command run by a called common action, with the workflow's input, passes"
+    fi
+
+    out=$("$0" --compare "$tree/justfile" "$tree/.forgejo/workflows/wrong-input.yml" 2>&1) && rc=0 || rc=$?
+    if [ "$rc" -ne 1 ]; then
+      echo "self-test: FAIL (an action rendered with a different input did not fail the guard, exit $rc)"
+      printf '%s\n' "$out"
+      status=1
+    elif ! printf '%s' "$out" | grep -q 'cargo clippy --locked --all-targets'; then
+      echo "self-test: FAIL (the failure did not name the missing clippy command)"
+      printf '%s\n' "$out"
+      status=1
+    else
+      echo "self-test: a called action that renders a different command fails the guard and names it"
+    fi
+
+    out=$("$0" --compare "$tree/justfile" "$tree/.forgejo/workflows/no-action-file.yml" 2>&1) && rc=0 || rc=$?
+    if [ "$rc" -ne 2 ]; then
+      echo "self-test: FAIL (an unreadable called action did not error, exit $rc)"
+      printf '%s\n' "$out"
+      status=1
+    else
+      echo "self-test: a called action with no file is an error, not a pass"
     fi
 
     [ "$status" -eq 0 ] && echo "CI-parity guard self-test: clean"
