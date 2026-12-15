@@ -14,14 +14,14 @@
 # stay in the workflow so the same status contexts appear on every pull
 # request (common PSTD-1.3.15).
 #
-# This stays a private workflow rather than calling psa-systems/common's
-# reusable check.yml, because the reusable one runs a single host-target
-# compile and cannot express this repo's target matrix (the wasm32 SPA build
-# plus the no-default-features desktop feature set).
+# `check-full` takes fmt, host clippy, the compile and the unit tests from
+# common's `check-rust` action and adds the two passes it has no input for: the
+# wasm32 SPA clippy and the no-default-features desktop compile.
 #
 # check-ci-parity.sh compares `just check` command lines against `run:` blocks
-# in THIS file (not per-job), so every command must appear in some job's run
-# block. check-runner-labels.sh pins the `check-full` job to HEAVY.
+# in THIS file (not per-job) and in the `common` actions it calls, so every
+# command must appear in one of them. check-runner-labels.sh pins the
+# `check-full` job to HEAVY.
 name: Check
 
 # SPEC-1.12.3: push lists exactly `main` and carries no paths-ignore filter.
@@ -90,33 +90,38 @@ jobs:
     runs-on: ${{ vars.RUNS_ON_OPENSUSE_HEAVY }}
 
     steps:
+      # `submodules: true`: the shared action runs the justfile guards.
       - name: Clone the repository
         uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # SPEC-1.8.13: submodules checked out so the common submodule's shared recipes resolve.
+          submodules: true
 
-      - name: Start job metrics sampler
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@53410a8b657514ec3977e8b4253da96f1faf6b91 # main
-
-      - name: Build parallelism
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/build-parallelism@53410a8b657514ec3977e8b4253da96f1faf6b91 # main
-
+      # Kept in place of the shared action's own cache: it also holds the
+      # wasm32 target, which the shared cache does not.
       - name: Cache Rust build
-        # Writes the shared-key: check cache that later PR `check` runs
-        # restore. SPEC-1.10.6.
         uses: https://github.com/Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: check
           cache-on-failure: true
 
+      # SPEC-1.8.8: the placeholder stylesheet exists before any compile step.
       - name: Stub generated CSS asset
         run: mkdir -p assets && touch assets/styles.css
 
-      # SPEC-1.8.7: formatting, lint, and the wasm/desktop build/test matrix, all in this one job on push.
-      - name: Check formatting
-        run: cargo fmt --all --check
+      # SPEC-1.12.2: host clippy, the compile and the unit tests come from the
+      # shared action (common PSTD-1.3.1). `classify_diff: 'false'` compiles
+      # every pull request into `main`, as this job always has.
+      - name: Check Rust (fmt, clippy, compile, tests)
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/check-rust@53410a8b657514ec3977e8b4253da96f1faf6b91 # main
+        with:
+          cache: "false"
+          classify_diff: "false"
+          compile_step: "check"
+          clippy_args: "--locked --all-targets"
+          test_args: "--locked --lib"
 
-      - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
-
+      # SPEC-1.8.7: the wasm32 and desktop passes the shared action has no input for.
       - name: Check web/WASM build
         run: cargo clippy --locked --all-targets --target wasm32-unknown-unknown -- -D warnings
 
@@ -127,13 +132,6 @@ jobs:
       # next built the desktop app.
       - name: Check desktop build
         run: cargo check --locked --no-default-features --features desktop,multi-tenant
-
-      - name: Unit tests
-        run: cargo test --locked --lib
-
-      - name: Report job metrics
-        if: always()
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@53410a8b657514ec3977e8b4253da96f1faf6b91 # main
 
   # SPEC-1.12.6: dependency scan, gated on push to `develop`. A push to
   # `main` carries the same Cargo.lock that `develop` just scanned, so
