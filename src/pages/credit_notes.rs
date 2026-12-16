@@ -583,6 +583,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
     let mut confirming_void = use_signal(|| false);
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // SPEC-10.37.3
     let header_title = match &note {
@@ -708,8 +709,8 @@ fn CreditNoteDetailBody(id: String) -> Element {
                     Button {
                         variant: ButtonVariant::Danger,
                         loading: *busy.read(),
-                        // Block voiding while the server is down.
-                        disabled: !can_mutate,
+                        // Block voiding while the server is down or the caller is ReadOnly.
+                        disabled: !can_mutate || !can_write,
                         title: if can_mutate {
                             VOID_BUTTON_TOOLTIP.to_string()
                         } else {
@@ -1066,6 +1067,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
     let mut reason_err = use_signal(String::new);
     let mut tax_err = use_signal(String::new);
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     let onclose = props.onclose;
     let oncreated = props.oncreated;
@@ -1259,8 +1261,8 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // Block the save while the server is unreachable.
-            disabled: !can_mutate,
+            // Block the save while the server is unreachable or the caller is ReadOnly.
+            disabled: !can_mutate || !can_write,
             title: (!can_mutate).then(|| "Can't issue a credit note while the server is unreachable".to_string()),
             onclick: handle_save,
             "Issue Credit Note"
