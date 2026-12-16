@@ -913,6 +913,7 @@ fn QuoteDetailBody(id: String) -> Element {
     // Read this before the outage early return so every hook in
     // this component runs unconditionally; it only reads a global signal.
     let can_mutate = use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     if fetch_failed {
         return rsx! {
@@ -1132,7 +1133,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                     if status::can_submit(&st) {
                                         Button {
                                             variant: ButtonVariant::Secondary,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: {
                                                 let qid = quote_id.clone();
                                                 move |_| {
@@ -1145,7 +1146,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                     if status::can_approve(&st) {
                                         Button {
                                             variant: ButtonVariant::Primary,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: {
                                                 let qid = quote_id.clone();
                                                 move |_| {
@@ -1156,7 +1157,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                         }
                                         Button {
                                             variant: ButtonVariant::Secondary,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: {
                                                 let qid = quote_id.clone();
                                                 move |_| {
@@ -1169,7 +1170,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                     if status::can_send(&st) {
                                         Button {
                                             variant: ButtonVariant::Primary,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: move |_| confirming_send.set(true),
                                             MailIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "Send to client"
@@ -1359,7 +1360,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                     if status::can_convert(&st) {
                                         Button {
                                             variant: ButtonVariant::Primary,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: move |_| show_convert.set(true),
                                             "Convert to project"
                                         }
@@ -1367,7 +1368,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                     if status::can_cancel(&st) {
                                         Button {
                                             variant: ButtonVariant::Danger,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: move |_| confirming_cancel.set(true),
                                             "Cancel quote"
                                         }
