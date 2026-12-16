@@ -388,6 +388,7 @@ fn BillListBody() -> Element {
 
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     let navigator = use_navigator();
     // SPEC-10.30.12
     if fetch_failed && !reachable {
@@ -417,7 +418,7 @@ fn BillListBody() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // SPEC-10.30.13
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| creating.set(true),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -491,7 +492,7 @@ fn BillListBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                disabled: !can_mutate,
+                                disabled: !can_mutate || !can_write,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| creating.set(true),
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
