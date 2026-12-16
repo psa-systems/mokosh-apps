@@ -3933,9 +3933,6 @@ pub fn InvoiceNewPage() -> Element {
         .as_ref()
         .map(|u| u.role.can_manage_billing())
         .unwrap_or(false);
-    if !has_finance {
-        return rsx! { NoFinancePermission { title: "New Invoice" } };
-    }
     // pre-fill `company_id` from the URL so the Company detail
     // "New Invoice" CTA lands on a form already scoped to that company.
     let mut company_id =
@@ -4248,6 +4245,10 @@ pub fn InvoiceNewPage() -> Element {
         };
 
     use_page_title("New Invoice");
+
+    if !has_finance {
+        return rsx! { NoFinancePermission { title: "New Invoice" } };
+    }
 
     rsx! {
         PageHeader {

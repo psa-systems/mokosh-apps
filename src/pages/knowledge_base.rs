@@ -1275,14 +1275,14 @@ pub fn KBArticleListPage(
     // navigation link.) Kept as a use_resource handle rather than
     // use_remote_resource so the reachable-failure banner is preserved.
     let reachable = crate::hooks::use_server_reachable();
+    // Hide New Article affordance for ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     // SPEC-12.5.1: unavailable state only for a failed fetch while down
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Articles".to_string() }
         };
     }
-    // Hide New Article affordance for ReadOnly callers.
-    let can_write = crate::hooks::use_auth().read().can_write();
     let (fetched_rows, fetched_total): (Vec<KbArticle>, u64) = match &*resource_snapshot {
         Some(Some((rows, total))) => (rows.clone(), *total),
         _ => (Vec::new(), 0),
@@ -3320,16 +3320,7 @@ pub struct KBArticleEditPageProps {
 pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
     use_page_title("Edit Article");
     // ReadOnly cannot edit; the form is only useful to mutating callers.
-    if !crate::hooks::use_auth().read().can_write() {
-        return rsx! {
-            PageHeader { title: "Edit Article" }
-            Card {
-                p { class: "text-sm text-muted",
-                    "You don't have permission to edit articles."
-                }
-            }
-        };
-    }
+    let can_write = crate::hooks::use_auth().read().can_write();
     let id_for_resource = props.id.clone();
     let id_for_form = props.id.clone();
     let article_resource = use_resource(move || {
@@ -3373,6 +3364,18 @@ pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
     if edit_fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Edit Article".to_string() }
+        };
+    }
+    // ReadOnly cannot edit; the form is only useful to mutating callers.
+    // Gate rendered after all hooks to keep hook order stable.
+    if !can_write {
+        return rsx! {
+            PageHeader { title: "Edit Article" }
+            Card {
+                p { class: "text-sm text-muted",
+                    "You don't have permission to edit articles."
+                }
+            }
         };
     }
 
