@@ -126,6 +126,9 @@ pub fn SavedDashboardViewPage(id: String) -> Element {
     // editor's Save re-enables itself on reconnect. Read before any early
     // return, per the rules of hooks.
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide the editor for a ReadOnly caller; the server also refuses the
+    // PATCH, but the editor should never render for a role that can't save.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let id_for_fetch = id.clone();
     // The saved dashboard row is this page's PRIMARY resource - if
     // it fails to load, there is nothing meaningful to render. Move to
@@ -164,7 +167,13 @@ pub fn SavedDashboardViewPage(id: String) -> Element {
 
     rsx! {
         match row {
-            Some(d) => render_with_editor(d, version, can_mutate),
+            Some(d) => {
+                if can_write {
+                    render_with_editor(d, version, can_mutate)
+                } else {
+                    render_read_only(d)
+                }
+            }
             None => rsx! {
                 PageHeader {
                     // The same trail as the loaded branch, so the crumbs do not
