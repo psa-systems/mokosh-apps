@@ -1429,6 +1429,7 @@ fn ContractForm(props: ContractFormProps) -> Element {
     // SPEC-13.4.9: mutating control disabled while use_can_mutate() reports
     // the server unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // Feed the create-flow CompanyPicker its "already selected"
     // state. Some(id) renders the selected-chip view; a non-UUID (empty)
@@ -1745,8 +1746,8 @@ fn ContractForm(props: ContractFormProps) -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // Disable while the server is unreachable.
-                        disabled: !can_mutate,
+                        // Disable while the server is unreachable or the caller is ReadOnly.
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         "{submit_label}"
                     }
@@ -1867,6 +1868,7 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
     // re-runs and swaps in the outage body.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     let fetch_failed = matches!(*contract_snapshot, Some(None));
     if fetch_failed && !reachable {
         return rsx! {
@@ -1947,9 +1949,9 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: *deleting.read(),
-                    // Block delete while the server is unreachable.
+                    // Block delete while the server is unreachable or the caller is ReadOnly.
                     // SPEC-13.4.9: mutating control disabled while unreachable.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                     onclick: move |_| {
                         if !*deleting.read() {
@@ -2040,8 +2042,8 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
                             }
 
                             // SPEC-13.1.9: Line Items card and hour-balance card.
-                            ContractItemsCard { items_resource, editing_item, can_mutate }
-                            ContractHourBalanceCard { balance_resource, items_resource, can_mutate }
+                            ContractItemsCard { items_resource, editing_item, can_mutate, can_write }
+                            ContractHourBalanceCard { balance_resource, items_resource, can_mutate, can_write }
                         }
 
                         div { class: "space-y-6",
@@ -2101,6 +2103,8 @@ fn ContractItemsCard(
     // False while the server is unreachable, so the Add line
     // affordance (which opens a POST/PUT/DELETE modal) disables.
     can_mutate: bool,
+    // False for a ReadOnly caller, so the Add line affordance disables.
+    can_write: bool,
 ) -> Element {
     let mut editing_item = editing_item;
     let snap = items_resource.read_unchecked();
@@ -2116,8 +2120,8 @@ fn ContractItemsCard(
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // Block while the server is unreachable.
-                    disabled: !can_mutate,
+                    // Block while the server is unreachable or the caller is ReadOnly.
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't add a line item while the server is unreachable".to_string()),
                     onclick: move |_| editing_item.set(Some(ContractItemFormState::new(next_sort_order))),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -2630,6 +2634,8 @@ fn ContractHourBalanceCard(
     // False while the server is unreachable, so the Edit Allotment
     // affordance (which PUTs the block-hours item) disables.
     can_mutate: bool,
+    // False for a ReadOnly caller, so the Edit Allotment affordance disables.
+    can_write: bool,
 ) -> Element {
     // Rebind so a successful allotment edit can refresh both the
     // balance display and the items table.
@@ -2667,9 +2673,9 @@ fn ContractHourBalanceCard(
         rsx! {
             Button {
                 variant: ButtonVariant::Secondary,
-                // Block while the server is unreachable.
+                // Block while the server is unreachable or the caller is ReadOnly.
                 // SPEC-13.4.9: mutating control disabled while unreachable.
-                disabled: !can_mutate,
+                disabled: !can_mutate || !can_write,
                 title: (!can_mutate).then(|| "Can't edit the allotment while the server is unreachable".to_string()),
                 onclick: move |_| editing_allotment.set(block_item.clone()),
                 "Edit Allotment"
@@ -2985,6 +2991,7 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
     // `can_mutate` gates the New Rate Card affordances.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Rate Cards".to_string() }
@@ -3004,7 +3011,7 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
                     Button {
                         variant: ButtonVariant::Primary,
                         // Block while the server is unreachable.
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't create a rate card while the server is unreachable".to_string()),
                         onclick: move |_| editing.set(Some(RateCardFormState::new())),
                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -3044,8 +3051,8 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
                         actions: can_edit.then(|| rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // Block while the server is unreachable.
-                                disabled: !can_mutate,
+                                // Block while the server is unreachable or the caller is ReadOnly.
+                                disabled: !can_mutate || !can_write,
                                 title: (!can_mutate).then(|| "Can't create a rate card while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(RateCardFormState::new())),
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -3213,6 +3220,7 @@ pub fn RateCardDetailPage(props: RateCardDetailPageProps) -> Element {
     // button above and the Add Rate / row-click affordances below.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     let fetch_failed = matches!(*card_snapshot, Some(None));
     if fetch_failed && !reachable {
         return rsx! {
@@ -3246,8 +3254,8 @@ pub fn RateCardDetailPage(props: RateCardDetailPageProps) -> Element {
                     if let Some(state) = card_for_edit.clone() {
                         Button {
                             variant: ButtonVariant::Secondary,
-                            // Block while the server is unreachable.
-                            disabled: !can_mutate,
+                            // Block while the server is unreachable or the caller is ReadOnly.
+                            disabled: !can_mutate || !can_write,
                             title: (!can_mutate).then(|| "Can't edit while the server is unreachable".to_string()),
                             onclick: move |_| editing_card.set(Some(state.clone())),
                             "Edit Card"
