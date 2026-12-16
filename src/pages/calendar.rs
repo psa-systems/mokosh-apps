@@ -765,6 +765,7 @@ pub fn CalendarPage() -> Element {
     // while the server is unreachable.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Calendar".to_string() }
@@ -825,7 +826,7 @@ pub fn CalendarPage() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // Block creating an appointment while the server is down.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't create an appointment while the server is unreachable".to_string()),
                     onclick: move |_| form_state.set(Some(None)),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -1750,6 +1751,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
     // The modal is reachable from an appointment click even during an outage,
     // so the actual mutating buttons carry the guard, mirroring approvals.rs.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     let existing = props.existing.clone();
     let is_edit = existing.is_some();
@@ -2194,7 +2196,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
                 // Block delete while the server is unreachable.
-                disabled: !can_mutate,
+                disabled: !can_mutate || !can_write,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: handle_delete,
                 "Delete"
@@ -2211,7 +2213,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
                 variant: ButtonVariant::Primary,
                 loading: *saving.read(),
                 // Block save (create/update) while the server is unreachable.
-                disabled: !can_mutate,
+                disabled: !can_mutate || !can_write,
                 title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                 onclick: handle_save,
                 if is_edit { "Save Changes" } else { "Create Appointment" }
@@ -2631,6 +2633,7 @@ pub fn DispatchBoardPage() -> Element {
     // write actions are disabled while the server is unreachable.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Dispatch Board".to_string() }
@@ -2660,7 +2663,7 @@ pub fn DispatchBoardPage() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // Block scheduling while the server is down.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't schedule an appointment while the server is unreachable".to_string()),
                     onclick: move |_| form_state.set(Some(None)),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -3168,6 +3171,7 @@ pub fn SchedulingTemplatesPage() -> Element {
     // renders ContentUnavailable instead of an empty-state list.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Scheduling Templates".to_string() }
@@ -3182,7 +3186,7 @@ pub fn SchedulingTemplatesPage() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // Block creating a template while the server is down.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't create a template while the server is unreachable".to_string()),
                     onclick: move |_| form_state.set(Some(None)),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -3204,7 +3208,7 @@ pub fn SchedulingTemplatesPage() -> Element {
                             Button {
                                 variant: ButtonVariant::Primary,
                                 // Block creating a template while the server is down.
-                                disabled: !can_mutate,
+                                disabled: !can_mutate || !can_write,
                                 title: (!can_mutate).then(|| "Can't create a template while the server is unreachable".to_string()),
                                 onclick: move |_| form_state.set(Some(None)),
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
