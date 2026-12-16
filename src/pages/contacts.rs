@@ -688,6 +688,8 @@ pub fn CompanyListPage() -> Element {
     // banner below. There are no write controls on this page (New = nav,
     // Clear filters = filter reset), so nothing to gate with `can_mutate`.
     let reachable = crate::hooks::use_server_reachable();
+    // ReadOnly staff see list + filters but no "New / Edit / Delete" affordances.
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Companies".to_string() }
@@ -699,12 +701,14 @@ pub fn CompanyListPage() -> Element {
             title: "Companies",
             subtitle: "Manage customer and vendor accounts",
             actions: rsx! {
-                Link {
-                    to: Route::CompanyNew {},
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                        "New Company"
+                if can_write {
+                    Link {
+                        to: Route::CompanyNew {},
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                            "New Company"
+                        }
                     }
                 }
             },
@@ -804,12 +808,14 @@ pub fn CompanyListPage() -> Element {
                             title: "No companies yet".to_string(),
                             description: "Add your first company to start managing clients.".to_string(),
                             actions: rsx! {
-                                Link {
-                                    to: Route::CompanyNew {},
-                                    Button {
-                                        variant: ButtonVariant::Primary,
-                                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                                        "New Company"
+                                if can_write {
+                                    Link {
+                                        to: Route::CompanyNew {},
+                                        Button {
+                                            variant: ButtonVariant::Primary,
+                                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                                            "New Company"
+                                        }
                                     }
                                 }
                             },
@@ -1258,6 +1264,8 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     // unreachable so a write cannot silently fail (edits are discarded, not
     // queued). Reactive: re-enables on reconnect.
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide the submit; form body stays visible as a readable spec.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let submit_label = match &mode {
         CompanyFormMode::Create => "Create Company",
         CompanyFormMode::Edit { .. } => "Save Changes",
@@ -1711,14 +1719,16 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                         to: cancel_route.clone(),
                         Button { variant: ButtonVariant::Secondary, "Cancel" }
                     }
-                    Button {
-                        r#type: "submit",
-                        variant: ButtonVariant::Primary,
-                        loading: *is_submitting.read(),
-                        // block the submit while the server is down.
-                        disabled: !can_mutate,
-                        title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
-                        "{submit_label}"
+                    if can_write {
+                        Button {
+                            r#type: "submit",
+                            variant: ButtonVariant::Primary,
+                            loading: *is_submitting.read(),
+                            // block the submit while the server is down.
+                            disabled: !can_mutate,
+                            title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
+                            "{submit_label}"
+                        }
                     }
                 }
             }
@@ -2490,6 +2500,8 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
     let mut show_set_billing = use_signal(|| false);
     // gate the destructive Delete while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide Edit/Delete/Archive and every card-level mutation trigger.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let on_confirm_delete = move |_: ()| {
         if *deleting.read() {
             return;
@@ -2742,25 +2754,27 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                         "Documentation"
                     }
                 }
-                Link {
-                    to: Route::CompanyEdit { id: edit_id },
-                    Button {
-                        variant: ButtonVariant::Secondary,
-                        "Edit"
-                    }
-                }
-                Button {
-                    variant: ButtonVariant::Danger,
-                    loading: *deleting.read(),
-                    // block delete while the server is down.
-                    disabled: !can_mutate,
-                    title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
-                    onclick: move |_| {
-                        if !*deleting.read() {
-                            confirming_delete.set(true);
+                if can_write {
+                    Link {
+                        to: Route::CompanyEdit { id: edit_id },
+                        Button {
+                            variant: ButtonVariant::Secondary,
+                            "Edit"
                         }
-                    },
-                    "Delete"
+                    }
+                    Button {
+                        variant: ButtonVariant::Danger,
+                        loading: *deleting.read(),
+                        // block delete while the server is down.
+                        disabled: !can_mutate,
+                        title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
+                        onclick: move |_| {
+                            if !*deleting.read() {
+                                confirming_delete.set(true);
+                            }
+                        },
+                        "Delete"
+                    }
                 }
             },
         }
@@ -3019,11 +3033,13 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                                 (None, _) => rsx! {
                                                     p { class: "text-amber-700 dark:text-amber-300", "Not set" }
                                                     p { class: "text-xs text-muted", "Invoices cannot be sent until one is set." }
-                                                    Button {
-                                                        variant: ButtonVariant::Link,
-                                                        size: ButtonSize::Small,
-                                                        onclick: move |_| show_set_billing.set(true),
-                                                        "Set billing contact"
+                                                    if can_write {
+                                                        Button {
+                                                            variant: ButtonVariant::Link,
+                                                            size: ButtonSize::Small,
+                                                            onclick: move |_| show_set_billing.set(true),
+                                                            "Set billing contact"
+                                                        }
                                                     }
                                                 },
                                                 (Some(id), Some(row)) => {
@@ -3040,11 +3056,13 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                                         } else {
                                                             p { class: "text-xs text-muted break-all", "{email}" }
                                                         }
-                                                        Button {
-                                                            variant: ButtonVariant::Link,
-                                                            size: ButtonSize::Small,
-                                                            onclick: move |_| show_set_billing.set(true),
-                                                            "Change"
+                                                        if can_write {
+                                                            Button {
+                                                                variant: ButtonVariant::Link,
+                                                                size: ButtonSize::Small,
+                                                                onclick: move |_| show_set_billing.set(true),
+                                                                "Change"
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -3054,11 +3072,13 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                                         class: "text-accent hover:opacity-90",
                                                         "View contact"
                                                     }
-                                                    Button {
-                                                        variant: ButtonVariant::Link,
-                                                        size: ButtonSize::Small,
-                                                        onclick: move |_| show_set_billing.set(true),
-                                                        "Change"
+                                                    if can_write {
+                                                        Button {
+                                                            variant: ButtonVariant::Link,
+                                                            size: ButtonSize::Small,
+                                                            onclick: move |_| show_set_billing.set(true),
+                                                            "Change"
+                                                        }
                                                     }
                                                 },
                                             }
@@ -3277,6 +3297,11 @@ fn RowActions(
     // gate the row Delete while the server is unreachable. Edit is
     // pure navigation and stays enabled.
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: both menu entries are mutating, so drop the whole trigger.
+    let can_write = crate::hooks::use_auth().read().can_write();
+    if !can_write {
+        return rsx! {};
+    }
 
     // Keep the trigger visible while its menu is open; otherwise reveal it only
     // on row hover (or keyboard focus within the cell, for accessibility).
@@ -3442,20 +3467,24 @@ fn CompanyContactsCard(
             nav.push(Route::ContactNew {});
         }
     };
+    // ReadOnly staff: hide "+ New Contact" and "Attach Existing"; keep "View All".
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Contacts",
             count,
             actions: rsx! {
-                Button {
-                    variant: ButtonVariant::Link,
-                    onclick: go_new_contact,
-                    "+ New Contact"
-                }
-                Button {
-                    variant: ButtonVariant::Link,
-                    onclick: move |_| show_add.set(true),
-                    "Attach Existing"
+                if can_write {
+                    Button {
+                        variant: ButtonVariant::Link,
+                        onclick: go_new_contact,
+                        "+ New Contact"
+                    }
+                    Button {
+                        variant: ButtonVariant::Link,
+                        onclick: move |_| show_add.set(true),
+                        "Attach Existing"
+                    }
                 }
                 Link {
                     to: view_all_href.clone(),
@@ -3617,6 +3646,8 @@ fn CompanyPortalAccessCard(
         )
     });
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide the enable toggle, per-row Invite/Revoke, and Edit roles.
+    let can_write = crate::hooks::use_auth().read().can_write();
     // Per-row spinner tracking: whichever contact is mid-toggle disables its
     // own button rather than freezing the whole card. Uuid keys the map.
     let mut toggling: Signal<std::collections::HashSet<uuid::Uuid>> =
@@ -3708,21 +3739,23 @@ fn CompanyPortalAccessCard(
             // tier-2 toggle sits above the Company ID +
             // grant-per-contact rows since it gates whether any of
             // those affordances mean anything at all.
-            div { class: "px-6 py-3 border-b border-line",
-                Checkbox {
-                    name: format!("portal_enabled_{company_id}"),
-                    label: "Portal enabled for this Company",
-                    checked: portal_enabled,
-                    help: if portal_enabled {
-                        "Turning this off signs out every portal user for this Company on their next request."
-                    } else {
-                        "Turn this on so contacts under this Company can be granted portal access. Enable the portal module for this tenant first if the toggle refuses."
-                    },
-                    disabled: !can_mutate || tier2_saving(),
-                    onchange: move |e: FormEvent| on_toggle_tier2(e.checked()),
-                }
-                if !tier2_error().is_empty() {
-                    p { role: "alert", class: "mt-2 text-sm text-red-600 dark:text-red-400", "{tier2_error}" }
+            if can_write {
+                div { class: "px-6 py-3 border-b border-line",
+                    Checkbox {
+                        name: format!("portal_enabled_{company_id}"),
+                        label: "Portal enabled for this Company",
+                        checked: portal_enabled,
+                        help: if portal_enabled {
+                            "Turning this off signs out every portal user for this Company on their next request."
+                        } else {
+                            "Turn this on so contacts under this Company can be granted portal access. Enable the portal module for this tenant first if the toggle refuses."
+                        },
+                        disabled: !can_mutate || tier2_saving(),
+                        onchange: move |e: FormEvent| on_toggle_tier2(e.checked()),
+                    }
+                    if !tier2_error().is_empty() {
+                        p { role: "alert", class: "mt-2 text-sm text-red-600 dark:text-red-400", "{tier2_error}" }
+                    }
                 }
             }
             if let Some(pid) = portal_id {
@@ -3832,7 +3865,9 @@ fn CompanyPortalAccessCard(
                                                     }
                                                 }
                                                 TableCell { class: "text-right w-56",
-                                                    if is_portal_user {
+                                                    if !can_write {
+                                                        span { class: "text-xs text-muted", "-" }
+                                                    } else if is_portal_user {
                                                         div { class: "flex justify-end gap-2",
                                                             EditPortalRolesButton {
                                                                 contact_id: contact_id_str.clone(),
@@ -4222,6 +4257,8 @@ fn CompanyRolesCard(company_id: String) -> Element {
     let (_, scoped) = crate::pages::company_role_edit::partition_roles_by_scope(&all_rows);
     let count = Some(scoped.len() as u64);
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide "+ New Role" and per-row Edit/Delete via CompanyRoleRow.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     let new_href = format!("/companies/{company_id}/roles/new");
 
@@ -4230,10 +4267,12 @@ fn CompanyRolesCard(company_id: String) -> Element {
             title: "Roles",
             count,
             actions: rsx! {
-                a {
-                    href: "{new_href}",
-                    class: "text-sm text-accent hover:opacity-90",
-                    "+ New Role"
+                if can_write {
+                    a {
+                        href: "{new_href}",
+                        class: "text-sm text-accent hover:opacity-90",
+                        "+ New Role"
+                    }
                 }
             },
             padding: false,
@@ -4294,6 +4333,8 @@ struct CompanyRoleRowProps {
 fn CompanyRoleRow(props: CompanyRoleRowProps) -> Element {
     let row = props.row.clone();
     let can_mutate = props.can_mutate;
+    // ReadOnly staff see the row but no Edit/Delete.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let on_deleted = props.on_deleted;
     let id_str = row.id.to_string();
     let company_id = props.company_id.clone();
@@ -4394,25 +4435,27 @@ fn CompanyRoleRow(props: CompanyRoleRowProps) -> Element {
             }
             TableCell { class: "text-right", "{contacts_display}" }
             TableCell { class: "text-right",
-                div { class: "flex justify-end gap-2",
-                    a {
-                        href: "{edit_href}",
-                        class: "inline-flex items-center justify-center rounded-md bg-surface-2 text-content border border-line px-2.5 py-1.5 text-xs font-medium hover:opacity-90",
-                        "Edit"
-                    }
-                    Button {
-                        variant: ButtonVariant::Danger,
-                        size: crate::components::ButtonSize::Small,
-                        disabled: !can_delete,
-                        loading: *deleting.read(),
-                        title: disabled_reason.clone(),
-                        onclick: move |_| {
-                            if can_delete {
-                                delete_error.set(String::new());
-                                confirming.set(true);
-                            }
-                        },
-                        "Delete"
+                if can_write {
+                    div { class: "flex justify-end gap-2",
+                        a {
+                            href: "{edit_href}",
+                            class: "inline-flex items-center justify-center rounded-md bg-surface-2 text-content border border-line px-2.5 py-1.5 text-xs font-medium hover:opacity-90",
+                            "Edit"
+                        }
+                        Button {
+                            variant: ButtonVariant::Danger,
+                            size: crate::components::ButtonSize::Small,
+                            disabled: !can_delete,
+                            loading: *deleting.read(),
+                            title: disabled_reason.clone(),
+                            onclick: move |_| {
+                                if can_delete {
+                                    delete_error.set(String::new());
+                                    confirming.set(true);
+                                }
+                            },
+                            "Delete"
+                        }
                     }
                 }
             }
@@ -4754,6 +4797,8 @@ fn CompanySitesCard(
         _ => None,
     };
     let mut editing = use_signal(|| None::<SiteFormState>);
+    // ReadOnly staff: hide "New Site" + the row-name editor + per-row actions.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     rsx! {
         CollapsibleCard {
@@ -4768,15 +4813,17 @@ fn CompanySitesCard(
             subtitle: "Offices, warehouses and other addresses where this company operates.",
             count,
             actions: rsx! {
-                Button {
-                    variant: ButtonVariant::Link,
-                    onclick: {
-                        let company_id = company_id.clone();
-                        move |_| {
-                            editing.set(Some(SiteFormState::new_for_company(&company_id)));
-                        }
-                    },
-                    "New Site"
+                if can_write {
+                    Button {
+                        variant: ButtonVariant::Link,
+                        onclick: {
+                            let company_id = company_id.clone();
+                            move |_| {
+                                editing.set(Some(SiteFormState::new_for_company(&company_id)));
+                            }
+                        },
+                        "New Site"
+                    }
                 }
             },
             padding: false,
@@ -4835,16 +4882,20 @@ fn CompanySitesCard(
                                         rsx! {
                                             TableRow { key: "{key}", class: "group",
                                                 TableCell {
-                                                    Button {
-                                                        variant: ButtonVariant::Link,
-                                                        class: "text-left".to_string(),
-                                                        onclick: move |_| {
-                                                            editing.set(Some(SiteFormState::from_existing(
-                                                                &company_id_for_edit,
-                                                                &site_for_edit,
-                                                            )));
-                                                        },
-                                                        "{site.name}"
+                                                    if can_write {
+                                                        Button {
+                                                            variant: ButtonVariant::Link,
+                                                            class: "text-left".to_string(),
+                                                            onclick: move |_| {
+                                                                editing.set(Some(SiteFormState::from_existing(
+                                                                    &company_id_for_edit,
+                                                                    &site_for_edit,
+                                                                )));
+                                                            },
+                                                            "{site.name}"
+                                                        }
+                                                    } else {
+                                                        span { class: "font-medium text-content", "{site.name}" }
                                                     }
                                                 }
                                                 TableCell { class: "text-muted", "{addr}" }
@@ -5294,15 +5345,19 @@ fn CompanyTicketsCard(
     );
     // "View All" stays scoped to this company.
     let view_all_href = format!("/tickets?company_id={}", urlencoding_minimal(&company_id));
+    // ReadOnly staff: hide "New Ticket" shortcut; keep list + View All.
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Recent Tickets",
             count,
             actions: rsx! {
-                Link {
-                    to: new_ticket_href.clone(),
-                    class: "text-sm text-accent hover:opacity-90",
-                    "New Ticket"
+                if can_write {
+                    Link {
+                        to: new_ticket_href.clone(),
+                        class: "text-sm text-accent hover:opacity-90",
+                        "New Ticket"
+                    }
                 }
                 Link {
                     to: view_all_href.clone(),
@@ -5770,15 +5825,19 @@ fn CompanyContractsCard(
         "/contracts/new?company_id={}",
         urlencoding_minimal(&company_id)
     );
+    // ReadOnly staff: hide "New Contract"; keep View All.
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Contracts",
             count,
             actions: rsx! {
-                Link {
-                    to: new_contract_href.clone(),
-                    class: "text-sm text-accent hover:opacity-90",
-                    "New Contract"
+                if can_write {
+                    Link {
+                        to: new_contract_href.clone(),
+                        class: "text-sm text-accent hover:opacity-90",
+                        "New Contract"
+                    }
                 }
                 Link {
                     to: view_all_href.clone(),
@@ -5864,15 +5923,19 @@ fn CompanyProjectsCard(
         "/projects/new?company_id={}",
         urlencoding_minimal(&company_id)
     );
+    // ReadOnly staff: hide "New Project"; keep View All.
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Projects",
             count,
             actions: rsx! {
-                Link {
-                    to: new_project_href.clone(),
-                    class: "text-sm text-accent hover:opacity-90",
-                    "New Project"
+                if can_write {
+                    Link {
+                        to: new_project_href.clone(),
+                        class: "text-sm text-accent hover:opacity-90",
+                        "New Project"
+                    }
                 }
                 Link {
                     to: view_all_href.clone(),
@@ -5964,15 +6027,19 @@ fn CompanyInvoicesCard(
         "/statements?company_id={}",
         urlencoding_minimal(&company_id)
     );
+    // ReadOnly staff: hide "New Invoice"; Statement + View All stay visible.
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Invoices",
             count,
             actions: rsx! {
-                Link {
-                    to: new_invoice_href.clone(),
-                    class: "text-sm text-accent hover:opacity-90",
-                    "New Invoice"
+                if can_write {
+                    Link {
+                        to: new_invoice_href.clone(),
+                        class: "text-sm text-accent hover:opacity-90",
+                        "New Invoice"
+                    }
                 }
                 Link {
                     to: statement_href.clone(),
@@ -6097,15 +6164,19 @@ fn CompanyAssetsCard(
             None => String::new(),
         }
     };
+    // ReadOnly staff: hide "New Asset"; keep View All.
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Assets",
             count,
             actions: rsx! {
-                Link {
-                    to: new_asset_href.clone(),
-                    class: "text-sm text-accent hover:opacity-90",
-                    "New Asset"
+                if can_write {
+                    Link {
+                        to: new_asset_href.clone(),
+                        class: "text-sm text-accent hover:opacity-90",
+                        "New Asset"
+                    }
                 }
                 Link {
                     to: view_all_href.clone(),
@@ -6189,6 +6260,8 @@ fn CompanyBrandingCard(
 ) -> Element {
     use crate::hooks::branding::CompanyBranding;
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: show the current branding but keep the editor's save disabled.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let mut saving = use_signal(|| false);
     let mut error: Signal<String> = use_signal(String::new);
     let tenant_snap = tenant_defaults_resource.read_unchecked();
@@ -6235,7 +6308,7 @@ fn CompanyBrandingCard(
                 current,
                 tenant_defaults,
                 plane: crate::components::BrandingPlane::Staff { company_id: id_for_asset },
-                disabled: !can_mutate || saving(),
+                disabled: !can_mutate || saving() || !can_write,
                 on_save,
                 on_asset_saved: move |_| {
                     company_resource.restart();
@@ -6369,6 +6442,8 @@ pub fn ContactListPage() -> Element {
     // A 4xx while still reachable keeps the inline banner below. There are no
     // write controls on this page (New = nav, Clear filters = filter reset).
     let reachable = crate::hooks::use_server_reachable();
+    // ReadOnly staff see list + filters but not the New Contact / import-review affordances.
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Contacts".to_string() }
@@ -6380,17 +6455,19 @@ pub fn ContactListPage() -> Element {
             title: "Contacts",
             subtitle: "Manage customer contacts",
             actions: rsx! {
-                // shown only while Google contacts wait for review.
-                div { class: "flex flex-wrap items-center gap-3",
-                crate::pages::contact_sync_review::ImportReviewLink {}
-                Link {
-                    to: Route::ContactNew {},
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                        "New Contact"
+                if can_write {
+                    // shown only while Google contacts wait for review.
+                    div { class: "flex flex-wrap items-center gap-3",
+                        crate::pages::contact_sync_review::ImportReviewLink {}
+                        Link {
+                            to: Route::ContactNew {},
+                            Button {
+                                variant: ButtonVariant::Primary,
+                                PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                                "New Contact"
+                            }
+                        }
                     }
-                }
                 }
             },
         }
@@ -6501,12 +6578,14 @@ pub fn ContactListPage() -> Element {
                             title: "No contacts yet".to_string(),
                             description: "Add your first contact to a company.".to_string(),
                             actions: rsx! {
-                                Link {
-                                    to: Route::ContactNew {},
-                                    Button {
-                                        variant: ButtonVariant::Primary,
-                                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                                        "New Contact"
+                                if can_write {
+                                    Link {
+                                        to: Route::ContactNew {},
+                                        Button {
+                                            variant: ButtonVariant::Primary,
+                                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                                            "New Contact"
+                                        }
                                     }
                                 }
                             },
@@ -7307,6 +7386,8 @@ fn ContactForm(props: ContactFormProps) -> Element {
     // block the Create / Save submit while the server is
     // unreachable. Reactive: re-enables on reconnect.
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide the Save submit; form body stays viewable.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let submit_label = match &mode {
         ContactFormMode::Create => "Create Contact",
         ContactFormMode::Edit { .. } => "Save Changes",
@@ -7869,14 +7950,16 @@ fn ContactForm(props: ContactFormProps) -> Element {
                         to: cancel_route.clone(),
                         Button { variant: ButtonVariant::Secondary, "Cancel" }
                     }
-                    Button {
-                        r#type: "submit",
-                        variant: ButtonVariant::Primary,
-                        loading: *is_submitting.read(),
-                        // block the submit while the server is down.
-                        disabled: !can_mutate,
-                        title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
-                        "{submit_label}"
+                    if can_write {
+                        Button {
+                            r#type: "submit",
+                            variant: ButtonVariant::Primary,
+                            loading: *is_submitting.read(),
+                            // block the submit while the server is down.
+                            disabled: !can_mutate,
+                            title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
+                            "{submit_label}"
+                        }
                     }
                 }
             }
@@ -8017,6 +8100,8 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
     let mut delete_error = use_signal(String::new);
     // gate the destructive Delete while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide Edit/Delete header actions and every card-level mutation trigger.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let on_confirm_delete = move |_: ()| {
         if *deleting.read() {
             return;
@@ -8095,22 +8180,24 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                 }
             },
             actions: rsx! {
-                Link {
-                    to: Route::ContactEdit { id: edit_id },
-                    Button { variant: ButtonVariant::Secondary, "Edit" }
-                }
-                Button {
-                    variant: ButtonVariant::Danger,
-                    loading: *deleting.read(),
-                    // block delete while the server is down.
-                    disabled: !can_mutate,
-                    title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
-                    onclick: move |_| {
-                        if !*deleting.read() {
-                            confirming_delete.set(true);
-                        }
-                    },
-                    "Delete"
+                if can_write {
+                    Link {
+                        to: Route::ContactEdit { id: edit_id },
+                        Button { variant: ButtonVariant::Secondary, "Edit" }
+                    }
+                    Button {
+                        variant: ButtonVariant::Danger,
+                        loading: *deleting.read(),
+                        // block delete while the server is down.
+                        disabled: !can_mutate,
+                        title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
+                        onclick: move |_| {
+                            if !*deleting.read() {
+                                confirming_delete.set(true);
+                            }
+                        },
+                        "Delete"
+                    }
                 }
             },
         }
@@ -8420,15 +8507,17 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                                             "{create_company_error}"
                                                         }
                                                     }
-                                                    Button {
-                                                        variant: ButtonVariant::Secondary,
-                                                        size: ButtonSize::Small,
-                                                        class: "mt-2".to_string(),
-                                                        loading: *creating_company.read(),
-                                                        disabled: !can_mutate,
-                                                        title: (!can_mutate).then(|| "Can't create a company while the server is unreachable".to_string()),
-                                                        onclick: on_create_company,
-                                                        "Create this company"
+                                                    if can_write {
+                                                        Button {
+                                                            variant: ButtonVariant::Secondary,
+                                                            size: ButtonSize::Small,
+                                                            class: "mt-2".to_string(),
+                                                            loading: *creating_company.read(),
+                                                            disabled: !can_mutate,
+                                                            title: (!can_mutate).then(|| "Can't create a company while the server is unreachable".to_string()),
+                                                            onclick: on_create_company,
+                                                            "Create this company"
+                                                        }
                                                     }
                                                 }
                                             }
@@ -8955,10 +9044,13 @@ fn AccessRequestPanel(contact_id: String) -> Element {
     let mut resolving = use_signal(|| None::<uuid::Uuid>);
     let mut error = use_signal(String::new);
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide Grant/Decline; the whole panel is a mutation surface,
+    // so skip it entirely when there is nothing to show without those buttons.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // Nothing asked for is the ordinary state and needs no words on a card
     // that is already dense.
-    if rows.is_empty() {
+    if rows.is_empty() || !can_write {
         return rsx! {};
     }
 
@@ -9049,6 +9141,8 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
     let mut mutating = props.toggling;
     let on_change = props.on_change;
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide Change roles / Resend / Revoke / Invite buttons.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // mokosh-contact-login prompt 003: fetch the tenant's portal_roles
     // + the contact's current assigned role_ids so the modal below can
@@ -9314,29 +9408,31 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                     // an invoice, and be unable to open it, with nothing on
                     // this page saying so.
                     AccessRequestPanel { contact_id: contact_id.clone() }
-                    div { class: "flex flex-wrap gap-2",
-                        Button {
-                            variant: ButtonVariant::Secondary,
-                            disabled: !can_mutate || *mutating.read(),
-                            title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
-                            onclick: open_modal,
-                            "Change roles"
-                        }
-                        Button {
-                            variant: ButtonVariant::Secondary,
-                            disabled: !can_mutate || *mutating.read(),
-                            title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
-                            loading: *mutating.read(),
-                            onclick: resend_invite,
-                            "Resend invitation"
-                        }
-                        Button {
-                            variant: ButtonVariant::Danger,
-                            disabled: !can_mutate || *mutating.read(),
-                            title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
-                            loading: *mutating.read(),
-                            onclick: revoke_access,
-                            "Revoke access"
+                    if can_write {
+                        div { class: "flex flex-wrap gap-2",
+                            Button {
+                                variant: ButtonVariant::Secondary,
+                                disabled: !can_mutate || *mutating.read(),
+                                title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
+                                onclick: open_modal,
+                                "Change roles"
+                            }
+                            Button {
+                                variant: ButtonVariant::Secondary,
+                                disabled: !can_mutate || *mutating.read(),
+                                title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
+                                loading: *mutating.read(),
+                                onclick: resend_invite,
+                                "Resend invitation"
+                            }
+                            Button {
+                                variant: ButtonVariant::Danger,
+                                disabled: !can_mutate || *mutating.read(),
+                                title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
+                                loading: *mutating.read(),
+                                onclick: revoke_access,
+                                "Revoke access"
+                            }
                         }
                     }
                 }
@@ -9346,17 +9442,19 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                         span { class: "text-sm text-muted", "Status" }
                         Badge { variant: BadgeVariant::Gray, "Not granted" }
                     }
-                    p { class: "text-xs text-muted",
-                        "Emails this contact an invitation to set a password and sign in to your client portal. They need an email address and a company."
-                    }
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        disabled: !can_mutate || *mutating.read(),
-                        // say why the button is dead, rather than
-                        // leaving the operator with a control that ignores them.
-                        title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
-                        onclick: open_modal,
-                        "Invite to the portal"
+                    if can_write {
+                        p { class: "text-xs text-muted",
+                            "Emails this contact an invitation to set a password and sign in to your client portal. They need an email address and a company."
+                        }
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            disabled: !can_mutate || *mutating.read(),
+                            // say why the button is dead, rather than
+                            // leaving the operator with a control that ignores them.
+                            title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
+                            onclick: open_modal,
+                            "Invite to the portal"
+                        }
                     }
                 }
             }
@@ -9523,6 +9621,8 @@ fn BillingContactCard(props: BillingContactCardProps) -> Element {
 
     let mut saving = use_signal(|| false);
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide "Make billing contact" (the card still shows the status).
+    let can_write = crate::hooks::use_auth().read().can_write();
     let contact_uuid = uuid::Uuid::parse_str(&contact_id_for_save).ok();
     let (is_billing, pending, failed) =
         billing_contact_status(company_resource.read_unchecked().as_ref(), contact_uuid);
@@ -9599,16 +9699,18 @@ fn BillingContactCard(props: BillingContactCardProps) -> Element {
                         span { class: "text-sm text-muted", "Status" }
                         Badge { variant: BadgeVariant::Gray, "Not set" }
                     }
-                    p { class: "text-xs text-muted",
-                        "Mark this contact as the billing contact for the Company so invoices are addressed to them. No portal account is created and no email is sent."
-                    }
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        disabled: !can_mutate || *saving.read(),
-                        loading: *saving.read(),
-                        title: (!can_mutate).then(|| "Can't change the billing contact while the server is unreachable".to_string()),
-                        onclick: on_assign,
-                        "Make billing contact"
+                    if can_write {
+                        p { class: "text-xs text-muted",
+                            "Mark this contact as the billing contact for the Company so invoices are addressed to them. No portal account is created and no email is sent."
+                        }
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            disabled: !can_mutate || *saving.read(),
+                            loading: *saving.read(),
+                            title: (!can_mutate).then(|| "Can't change the billing contact while the server is unreachable".to_string()),
+                            onclick: on_assign,
+                            "Make billing contact"
+                        }
                     }
                 }
             }

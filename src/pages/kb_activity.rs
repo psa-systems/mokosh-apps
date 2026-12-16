@@ -193,7 +193,7 @@ pub fn ArticleActivity(
         }
     });
     let auth = crate::hooks::auth::use_auth();
-    let (me, my_name, my_avatar, is_admin) = {
+    let (me, my_name, my_avatar, is_admin, can_write) = {
         let a = auth.read();
         (
             a.user.as_ref().map(|u| u.id),
@@ -207,6 +207,7 @@ pub fn ArticleActivity(
                 .unwrap_or_default(),
             a.user.as_ref().and_then(|u| u.avatar_url.clone()),
             a.is_admin(),
+            a.can_write(),
         )
     };
     let can_mutate = crate::hooks::use_can_mutate();
@@ -360,7 +361,8 @@ pub fn ArticleActivity(
                 // The composer: the same editor as everywhere, the reader's own
                 // disc beside it, Ctrl/Cmd+Enter to send.
                 // SPEC-12.20.3: no root composer on the History tab.
-                if tab() != Tab::History {
+                // Hide composer from ReadOnly callers.
+                if can_write && tab() != Tab::History {
                     div { class: "mt-6 pt-4 border-t border-line",
                         CommentComposer {
                             article_id: article_id.clone(),
@@ -461,6 +463,8 @@ fn CommentThread(
 ) -> Element {
     let mut replying = use_signal(|| false);
     let mut busy = use_signal(|| false);
+    // Hide reply/resolve affordances from ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     // A thread whose anchor does not parse shows no quote; once per
     // mount, name it in the log so the missing quote is findable.
     use_hook(|| {
@@ -571,12 +575,14 @@ fn CommentThread(
                             span { class: "ml-2 text-xs text-subtle", "({reply_count} replies)" }
                         }
                     }
-                    Button {
-                        variant: ButtonVariant::Link,
-                        size: ButtonSize::Small,
-                        disabled: busy() || !can_mutate,
-                        onclick: move |_| set_resolved.call(false),
-                        "Unresolve"
+                    if can_write {
+                        Button {
+                            variant: ButtonVariant::Link,
+                            size: ButtonSize::Small,
+                            disabled: busy() || !can_mutate,
+                            onclick: move |_| set_resolved.call(false),
+                            "Unresolve"
+                        }
                     }
                 }
             } else {
@@ -590,19 +596,21 @@ fn CommentThread(
                     on_changed,
                     on_error,
                     extra: rsx! {
-                        Button {
-                            variant: ButtonVariant::Link,
-                            size: ButtonSize::Small,
-                            disabled: !can_mutate,
-                            onclick: move |_| replying.toggle(),
-                            "Reply"
-                        }
-                        Button {
-                            variant: ButtonVariant::Link,
-                            size: ButtonSize::Small,
-                            disabled: busy() || !can_mutate,
-                            onclick: move |_| set_resolved.call(true),
-                            "Resolve"
+                        if can_write {
+                            Button {
+                                variant: ButtonVariant::Link,
+                                size: ButtonSize::Small,
+                                disabled: !can_mutate,
+                                onclick: move |_| replying.toggle(),
+                                "Reply"
+                            }
+                            Button {
+                                variant: ButtonVariant::Link,
+                                size: ButtonSize::Small,
+                                disabled: busy() || !can_mutate,
+                                onclick: move |_| set_resolved.call(true),
+                                "Resolve"
+                            }
                         }
                     },
                 }
@@ -672,8 +680,10 @@ fn CommentBody(
     let mut delete_error = use_signal(String::new);
     let id = comment.id;
     let mine = me == Some(comment.author_id);
+    // ReadOnly cannot mutate even their own past comments.
+    let can_write = crate::hooks::use_auth().read().can_write();
     // SPEC-12.4.5, SPEC-12.20.7: Edit/Delete only for author or admin.
-    let may_change = !comment.deleted && (mine || is_admin);
+    let may_change = !comment.deleted && can_write && (mine || is_admin);
     let when = fmt_relative(comment.created_at);
     let absolute = crate::utils::datetime::fmt_datetime_pref(comment.created_at);
     let body_for_edit = comment.body.clone();

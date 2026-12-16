@@ -740,6 +740,8 @@ pub fn KBHomePage() -> Element {
     let reachable = crate::hooks::use_server_reachable();
     // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide KB create affordances for ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     // SPEC-12.5.1: the home page shows the unavailable state when down
     if !reachable {
         return rsx! {
@@ -769,21 +771,23 @@ pub fn KBHomePage() -> Element {
                 // Example contextual help link. Renders nothing until
                 // a docs subdomain is configured (MOKOSH_DOCS_BASE_URL).
                 ContextualHelpLink { article: "/knowledge-base".to_string() }
-                Button {
-                    variant: ButtonVariant::Secondary,
-                    // Block category creation while the server is down.
-                    disabled: !can_mutate,
-                    title: (!can_mutate).then(|| "Can't create a category while the server is unreachable".to_string()),
-                    onclick: move |_| category_form.set(Some(CategoryEdit::New)),
-                    PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                    "New Category"
-                }
-                Link {
-                    to: Route::KBArticleNew { parent_article_id: String::new(), visibility: String::new() },
+                if can_write {
                     Button {
-                        variant: ButtonVariant::Primary,
+                        variant: ButtonVariant::Secondary,
+                        // Block category creation while the server is down.
+                        disabled: !can_mutate,
+                        title: (!can_mutate).then(|| "Can't create a category while the server is unreachable".to_string()),
+                        onclick: move |_| category_form.set(Some(CategoryEdit::New)),
                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                        "New Article"
+                        "New Category"
+                    }
+                    Link {
+                        to: Route::KBArticleNew { parent_article_id: String::new(), visibility: String::new() },
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                            "New Article"
+                        }
                     }
                 }
             },
@@ -1010,6 +1014,8 @@ fn CategoryCard(props: CategoryCardProps) -> Element {
     let edit_target = props.category.clone();
     let delete_target = props.category.clone();
     let can_mutate = props.can_mutate;
+    // Hide edit/delete category affordances for ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     // Clicking the card body lands on the article list pre-filtered to this
     // category: the id rides the route's `?category=` query so the list
     // pre-selects the dropdown and fetches `GET /kb/articles?category_id=...`.
@@ -1017,28 +1023,30 @@ fn CategoryCard(props: CategoryCardProps) -> Element {
     // stop propagation so they never trigger that navigation.
     rsx! {
         Card { class: "relative hover:shadow-lg transition-shadow",
-            div {
-                class: "absolute top-2 right-2 flex gap-1",
-                onclick: move |e| e.stop_propagation(),
-                button {
-                    r#type: "button",
-                    class: "p-1 rounded text-subtle hover:text-accent hover:bg-surface-2",
-                    title: "Edit category",
-                    "aria-label": "Edit category",
-                    // Block edit while the server is unreachable.
-                    disabled: !can_mutate,
-                    onclick: move |_| props.on_edit.call(edit_target.clone()),
-                    PencilIcon { size: IconSize::Small }
-                }
-                button {
-                    r#type: "button",
-                    class: "p-1 rounded text-subtle hover:text-red-600 dark:hover:text-red-400 hover:bg-surface-2",
-                    title: "Delete category",
-                    "aria-label": "Delete category",
-                    // Block delete while the server is unreachable.
-                    disabled: !can_mutate,
-                    onclick: move |_| props.on_delete.call(delete_target.clone()),
-                    TrashIcon { size: IconSize::Small }
+            if can_write {
+                div {
+                    class: "absolute top-2 right-2 flex gap-1",
+                    onclick: move |e| e.stop_propagation(),
+                    button {
+                        r#type: "button",
+                        class: "p-1 rounded text-subtle hover:text-accent hover:bg-surface-2",
+                        title: "Edit category",
+                        "aria-label": "Edit category",
+                        // Block edit while the server is unreachable.
+                        disabled: !can_mutate,
+                        onclick: move |_| props.on_edit.call(edit_target.clone()),
+                        PencilIcon { size: IconSize::Small }
+                    }
+                    button {
+                        r#type: "button",
+                        class: "p-1 rounded text-subtle hover:text-red-600 dark:hover:text-red-400 hover:bg-surface-2",
+                        title: "Delete category",
+                        "aria-label": "Delete category",
+                        // Block delete while the server is unreachable.
+                        disabled: !can_mutate,
+                        onclick: move |_| props.on_delete.call(delete_target.clone()),
+                        TrashIcon { size: IconSize::Small }
+                    }
                 }
             }
             button {
@@ -1273,6 +1281,8 @@ pub fn KBArticleListPage(
             crate::components::ContentUnavailable { title: "Articles".to_string() }
         };
     }
+    // Hide New Article affordance for ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let (fetched_rows, fetched_total): (Vec<KbArticle>, u64) = match &*resource_snapshot {
         Some(Some((rows, total))) => (rows.clone(), *total),
         _ => (Vec::new(), 0),
@@ -1314,12 +1324,14 @@ pub fn KBArticleListPage(
         PageHeader {
             title: "{heading}",
             actions: rsx! {
-                Link {
-                    to: Route::KBArticleNew { parent_article_id: String::new(), visibility: String::new() },
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                        "New Article"
+                if can_write {
+                    Link {
+                        to: Route::KBArticleNew { parent_article_id: String::new(), visibility: String::new() },
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                            "New Article"
+                        }
                     }
                 }
             },
@@ -1425,12 +1437,14 @@ pub fn KBArticleListPage(
                                     title: "No articles yet".to_string(),
                                     description: "Write your first knowledge base article.".to_string(),
                                     actions: rsx! {
-                                        Link {
-                                            to: Route::KBArticleNew { parent_article_id: String::new(), visibility: String::new() },
-                                            Button {
-                                                variant: ButtonVariant::Primary,
-                                                PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                                                "New Article"
+                                        if can_write {
+                                            Link {
+                                                to: Route::KBArticleNew { parent_article_id: String::new(), visibility: String::new() },
+                                                Button {
+                                                    variant: ButtonVariant::Primary,
+                                                    PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                                                    "New Article"
+                                                }
                                             }
                                         }
                                     },
@@ -2807,6 +2821,7 @@ fn LinkedTicketsCard(article_id: String) -> Element {
 #[component]
 // SPEC-12.13.7: children list and create link
 fn CompanyVersionsCard(parent_id: uuid::Uuid, versions: Vec<KbArticle>) -> Element {
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         Card { title: "Company versions",
             if versions.is_empty() {
@@ -2842,14 +2857,16 @@ fn CompanyVersionsCard(parent_id: uuid::Uuid, versions: Vec<KbArticle>) -> Eleme
                     }
                 }
             }
-            div { class: "mt-3",
-                Link {
-                    to: Route::KBArticleNew {
-                        parent_article_id: parent_id.to_string(),
-                        visibility: "client_specific".to_string(),
-                    },
-                    class: "text-xs text-accent hover:underline",
-                    "Create a company version"
+            if can_write {
+                div { class: "mt-3",
+                    Link {
+                        to: Route::KBArticleNew {
+                            parent_article_id: parent_id.to_string(),
+                            visibility: "client_specific".to_string(),
+                        },
+                        class: "text-xs text-accent hover:underline",
+                        "Create a company version"
+                    }
                 }
             }
         }
@@ -2984,6 +3001,8 @@ fn VersionHistoryCard(
     // Block version restore while the server is unreachable.
     // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide Restore for ReadOnly callers; Compare stays as a read.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     let current_version = article.current_version;
     let live_title = article.title.clone();
@@ -3059,18 +3078,20 @@ fn VersionHistoryCard(
                                                             onclick: move |_| comparing.set(Some(n)),
                                                             "Compare"
                                                         }
-                                                        Button {
-                                                            variant: ButtonVariant::Link,
-                                                            size: ButtonSize::Small,
-                                                            // Block restore while the server is unreachable.
-                                                            disabled: !can_mutate,
-                                                            title: (!can_mutate).then(|| "Can't restore while the server is unreachable".to_string()),
-                                                            onclick: move |_| {
-                                                                restore_note.set(String::new());
-                                                                restore_error.set(String::new());
-                                                                restore_target.set(Some(n));
-                                                            },
-                                                            "Restore"
+                                                        if can_write {
+                                                            Button {
+                                                                variant: ButtonVariant::Link,
+                                                                size: ButtonSize::Small,
+                                                                // Block restore while the server is unreachable.
+                                                                disabled: !can_mutate,
+                                                                title: (!can_mutate).then(|| "Can't restore while the server is unreachable".to_string()),
+                                                                onclick: move |_| {
+                                                                    restore_note.set(String::new());
+                                                                    restore_error.set(String::new());
+                                                                    restore_target.set(Some(n));
+                                                                },
+                                                                "Restore"
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -3252,6 +3273,17 @@ enum ArticleFormMode {
 // SPEC-12.1.6: create mode with query prefills
 pub fn KBArticleNewPage(parent_article_id: String, visibility: String) -> Element {
     use_page_title("New Article");
+    // ReadOnly cannot create; the form is only useful to mutating callers.
+    if !crate::hooks::use_auth().read().can_write() {
+        return rsx! {
+            PageHeader { title: "New Article" }
+            Card {
+                p { class: "text-sm text-muted",
+                    "You don't have permission to create articles."
+                }
+            }
+        };
+    }
     // SPEC-12.1.6: blank visibility seeds internal
     let seeded_visibility = if visibility.trim().is_empty() {
         "internal".to_string()
@@ -3287,6 +3319,17 @@ pub struct KBArticleEditPageProps {
 // SPEC-12.1.6: edit mode
 pub fn KBArticleEditPage(props: KBArticleEditPageProps) -> Element {
     use_page_title("Edit Article");
+    // ReadOnly cannot edit; the form is only useful to mutating callers.
+    if !crate::hooks::use_auth().read().can_write() {
+        return rsx! {
+            PageHeader { title: "Edit Article" }
+            Card {
+                p { class: "text-sm text-muted",
+                    "You don't have permission to edit articles."
+                }
+            }
+        };
+    }
     let id_for_resource = props.id.clone();
     let id_for_form = props.id.clone();
     let article_resource = use_resource(move || {
@@ -5253,6 +5296,8 @@ fn ArticleActions(
     // Block delete while the server is unreachable.
     // SPEC-12.4.1: disabled while the server is unreachable
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide Edit + Delete affordances for ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     // "Open ticket about this article" carries the article id + title + URL
     // on the query string; the ticket-new form pre-fills its title /
     // description and stamps `source_kb_article_id` on the create body.
@@ -5276,8 +5321,10 @@ fn ArticleActions(
     // accent.
     rsx! {
         div { class: "flex flex-col gap-2",
+            if can_write {
             Link { to: Route::KBArticleEdit { id: article_id.clone() }, class: "block",
                 Button { variant: ButtonVariant::Primary, class: "w-full".to_string(), "Edit" }
+            }
             }
             Link { to: format!("{}?{qs}", Route::TicketNew {}), class: "block",
                 Button { variant: ButtonVariant::Secondary, class: "w-full".to_string(), "Open ticket about this article" }
@@ -5285,6 +5332,7 @@ fn ArticleActions(
             // Delete affordance. Gated by the `ConfirmDialog`
             // rendered at the page root; success navigates back to the KB
             // landing.
+            if can_write {
             Button {
                 variant: ButtonVariant::Ghost,
                 class: "w-full text-red-600 dark:text-red-400".to_string(),
@@ -5295,6 +5343,7 @@ fn ArticleActions(
                     confirming_delete.set(true);
                 },
                 "Delete"
+            }
             }
         }
     }

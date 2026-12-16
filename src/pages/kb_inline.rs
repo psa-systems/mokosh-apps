@@ -153,6 +153,8 @@ pub fn InlineComments(
     let mut pending = use_signal(|| None::<Anchor>);
     let mut hint = use_signal(String::new);
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide "Comment on selection" and composer for ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let mut orphans = orphans;
     let mention_directory = crate::hooks::use_mention_directory(true);
     let people = crate::hooks::mention_people(&mention_directory);
@@ -235,6 +237,7 @@ pub fn InlineComments(
                 // mousedown on a button collapses the selection, and it is
                 // decided after the event has bubbled here.
                 // SPEC-12.4.6: keep the selection alive until it is captured.
+                if can_write {
                 span { onmousedown: move |e: MouseEvent| e.prevent_default(),
                 Button {
                     variant: ButtonVariant::Secondary,
@@ -268,6 +271,7 @@ pub fn InlineComments(
                         });
                     },
                     "Comment on selection"
+                }
                 }
                 }
                 if !hint().is_empty() {
@@ -322,7 +326,7 @@ pub fn InlineComments(
 
             // The composer for a captured passage.
             // SPEC-12.1.15, SPEC-12.21.4: composer for the captured passage.
-            if let Some(a) = pending() {
+            if let Some(a) = pending().filter(|_| can_write) {
                 div { class: "rounded-md border border-accent/40 bg-surface-2 p-3",
                     p { class: "text-xs text-muted", "Commenting on:" }
                     blockquote { class: "mt-1 border-l-2 border-amber-400 pl-2 text-sm italic text-content", "\u{201c}{a.exact}\u{201d}" }

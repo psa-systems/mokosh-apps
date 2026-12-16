@@ -331,6 +331,8 @@ fn CompanyRoleEditForm(props: CompanyRoleEditFormProps) -> Element {
     let mut error = use_signal(String::new);
 
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide save affordance from ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let nav = use_navigator();
 
     let title = if is_new { "New Role" } else { "Edit Role" };
@@ -591,13 +593,15 @@ fn CompanyRoleEditForm(props: CompanyRoleEditFormProps) -> Element {
                         to: back_route.clone(),
                         Button { variant: ButtonVariant::Secondary, "Cancel" }
                     }
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        disabled: !can_mutate || *saving.read(),
-                        loading: *saving.read(),
-                        title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
-                        onclick: submit,
-                        if is_new { "Create role" } else { "Save Changes" }
+                    if can_write {
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            disabled: !can_mutate || *saving.read(),
+                            loading: *saving.read(),
+                            title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
+                            onclick: submit,
+                            if is_new { "Create role" } else { "Save Changes" }
+                        }
                     }
                 }
             }
