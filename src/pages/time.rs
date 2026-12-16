@@ -976,6 +976,7 @@ pub fn TimeEntryNewPage() -> Element {
     // SPEC-14.1.36: every time-tracking write (create, edit, delete, submit,
     // withdraw, approve, reject) is blocked while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     rsx! {
         PageHeader { title: "Log Time", subtitle: "Record time spent on work" }
@@ -1336,8 +1337,8 @@ pub fn TimeEntryNewPage() -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // Block submit while the server is down.
-                        disabled: !can_mutate,
+                        // Block submit while the server is down or the caller is ReadOnly.
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         "Save Time Entry"
                     }
@@ -1418,6 +1419,7 @@ pub fn TimesheetsPage() -> Element {
     // blocked while down; `can_mutate` disables Submit / Withdraw.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if load_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Timesheets".to_string() }
@@ -1480,8 +1482,8 @@ pub fn TimesheetsPage() -> Element {
                         Button {
                             variant: ButtonVariant::Secondary,
                             loading: withdrawing,
-                            // Block withdraw while the server is down.
-                            disabled: !can_mutate,
+                            // Block withdraw while the server is down or the caller is ReadOnly.
+                            disabled: !can_mutate || !can_write,
                             title: (!can_mutate).then(|| "Can't withdraw while the server is unreachable".to_string()),
                             onclick: move |_| {
                                 action_msg.set(String::new());
@@ -2123,6 +2125,7 @@ pub fn TimesheetApprovalsPage() -> Element {
     // signals and take no post-return state.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // SPEC-14.1.24: a non-manager sees a notice in place of the queue.
     if !can_manage {
@@ -2465,7 +2468,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                                                     Button {
                                                         variant: ButtonVariant::Secondary,
                                                         // Also block while the server is down.
-                                                        disabled: row_busy || !can_mutate,
+                                                        disabled: row_busy || !can_mutate || !can_write,
                                                         title: (!can_mutate).then(|| "Can't reject while the server is unreachable".to_string()),
                                                         onclick: move |_| {
                                                             action_msg.set(String::new());
@@ -2479,7 +2482,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                                                         variant: ButtonVariant::Primary,
                                                         loading: approving_id == Some(uid),
                                                         // Also block while the server is down.
-                                                        disabled: row_busy || !can_mutate,
+                                                        disabled: row_busy || !can_mutate || !can_write,
                                                         title: (!can_mutate).then(|| "Can't approve while the server is unreachable".to_string()),
                                                         onclick: move |_| {
                                                             action_msg.set(String::new());
@@ -2595,7 +2598,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                             variant: ButtonVariant::Danger,
                             loading: rejecting,
                             // Also block while the server is down.
-                            disabled: reason_empty || !can_mutate,
+                            disabled: reason_empty || !can_mutate || !can_write,
                             title: if !can_mutate {
                                 Some("Can't reject while the server is unreachable".to_string())
                             } else {
