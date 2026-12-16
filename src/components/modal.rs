@@ -658,8 +658,14 @@ pub fn ToastContainer(props: ToastContainerProps) -> Element {
     // SPEC-5.63.3: fixed bottom-right stack keyed by toast id.
     let position_class = props.position.class();
 
+    // `pointer-events-none` on the wrapper is paired with
+    // `pointer-events-auto` on each toast row (see `ToastRow`). Without
+    // it, the fixed container keeps intercepting clicks even on its
+    // empty area; a sticky error toast would then permanently block
+    // every control inside its bounding rectangle until the user
+    // dismissed it by hand.
     rsx! {
-        div { class: "fixed z-50 {position_class} space-y-2 w-80",
+        div { class: "pointer-events-none fixed z-50 {position_class} space-y-2 w-80",
             for toast in props.toasts.iter() {
                 ToastRow {
                     key: "{toast.id}",
@@ -712,7 +718,7 @@ fn ToastRow(props: ToastRowProps) -> Element {
     let retry_handler = props.toast.retry;
     rsx! {
         div {
-            class: "transform transition-all duration-300 ease-in-out",
+            class: "pointer-events-auto transform transition-all duration-300 ease-in-out",
             Alert {
                 alert_type: props.toast.toast_type,
                 title: props.toast.title.clone().unwrap_or_default(),
