@@ -73,6 +73,8 @@ pub struct AssetDrawerProps {
 pub fn AssetDrawer(props: AssetDrawerProps) -> Element {
     let asset_id = props.asset_id;
     let onclose = props.onclose;
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
     // SPEC-13.7.3: GET /assets/{id} loads the drawer's snapshot; each field
     // save goes through InlineFieldEditor's own PATCH /assets/{id}, not
     // reimplemented in this file.
@@ -133,12 +135,15 @@ pub fn AssetDrawer(props: AssetDrawerProps) -> Element {
                 } else if load_failed {
                     ErrorBanner { "Could not load this asset." }
                 } else if let Some(a) = asset {
-                    DrawerBody {
-                        asset: a.clone(),
-                        path: path.clone(),
-                    }
-                    div { class: "mt-6 pt-4 border-t border-line text-xs text-subtle",
-                        "Destructive actions (delete, retire) are on the full detail page."
+                    // ReadOnly: no PATCH surface, hide the inline editors.
+                    if can_write() {
+                        DrawerBody {
+                            asset: a.clone(),
+                            path: path.clone(),
+                        }
+                        div { class: "mt-6 pt-4 border-t border-line text-xs text-subtle",
+                            "Destructive actions (delete, retire) are on the full detail page."
+                        }
                     }
                     div { class: "mt-3",
                         // SPEC-13.1.5: link out to the full detail page for the

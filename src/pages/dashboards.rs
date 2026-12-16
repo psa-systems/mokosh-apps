@@ -81,6 +81,8 @@ pub fn SavedDashboardsPage() -> Element {
     // server is unreachable; `can_mutate` disables their buttons below.
     // SPEC-14.4.16: create, pin, and delete are all blocked while unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide dashboard write affordances for ReadOnly callers; server also refuses.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // Early return placed AFTER every use_* hook so hook order is
     // preserved (rules of hooks). A fetch that fails while the server is still
@@ -195,13 +197,15 @@ pub fn SavedDashboardsPage() -> Element {
             subtitle: "Pin one as your post-login landing page. Widgets coming soon."
                 .to_string(),
             actions: rsx! {
-                Button {
-                    variant: ButtonVariant::Primary,
-                    // Block the create entry point while down.
-                    disabled: !can_mutate,
-                    title: (!can_mutate).then(|| "Can't create a dashboard while the server is unreachable".to_string()),
-                    onclick: move |_| show_create.set(true),
-                    "New dashboard"
+                if can_write {
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        // Block the create entry point while down.
+                        disabled: !can_mutate,
+                        title: (!can_mutate).then(|| "Can't create a dashboard while the server is unreachable".to_string()),
+                        onclick: move |_| show_create.set(true),
+                        "New dashboard"
+                    }
                 }
             },
         }
@@ -240,12 +244,14 @@ pub fn SavedDashboardsPage() -> Element {
                         description: "Create one to pin as your post-login landing page."
                             .to_string(),
                         actions: rsx! {
-                            Button {
-                                variant: ButtonVariant::Primary,
-                                disabled: !can_mutate,
-                                title: (!can_mutate).then(|| "Can't create a dashboard while the server is unreachable".to_string()),
-                                onclick: move |_| show_create.set(true),
-                                "New dashboard"
+                            if can_write {
+                                Button {
+                                    variant: ButtonVariant::Primary,
+                                    disabled: !can_mutate,
+                                    title: (!can_mutate).then(|| "Can't create a dashboard while the server is unreachable".to_string()),
+                                    onclick: move |_| show_create.set(true),
+                                    "New dashboard"
+                                }
                             }
                         },
                     }
@@ -295,7 +301,7 @@ pub fn SavedDashboardsPage() -> Element {
                                                         "View"
                                                     }
                                                 }
-                                                if !row_default {
+                                                if can_write && !row_default {
                                                     Button {
                                                         variant: ButtonVariant::Secondary,
                                                         // Block pin while down.
@@ -305,15 +311,17 @@ pub fn SavedDashboardsPage() -> Element {
                                                         "Pin default"
                                                     }
                                                 }
-                                                Button {
-                                                    variant: ButtonVariant::Danger,
-                                                    // Block delete while down.
-                                                    disabled: !can_mutate,
-                                                    title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
-                                                    onclick: move |_| {
-                                                        pending_delete.set(Some((id, del_label.clone())));
-                                                    },
-                                                    "Delete"
+                                                if can_write {
+                                                    Button {
+                                                        variant: ButtonVariant::Danger,
+                                                        // Block delete while down.
+                                                        disabled: !can_mutate,
+                                                        title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
+                                                        onclick: move |_| {
+                                                            pending_delete.set(Some((id, del_label.clone())));
+                                                        },
+                                                        "Delete"
+                                                    }
                                                 }
                                             }
                                         }

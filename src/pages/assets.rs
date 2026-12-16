@@ -1300,6 +1300,8 @@ pub fn AssetListPage() -> Element {
     // keyed on reachability.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
     if load_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Assets".to_string() }
@@ -1333,20 +1335,22 @@ pub fn AssetListPage() -> Element {
             title: "Assets",
             subtitle: "Configuration items and customer assets",
             actions: rsx! {
-                if catalog_enabled {
-                    Button {
-                        variant: ButtonVariant::Secondary,
-                        class: "mr-2".to_string(),
-                        onclick: move |_| bulk_catalog_open.set(true),
-                        "Bulk create"
+                if can_write() {
+                    if catalog_enabled {
+                        Button {
+                            variant: ButtonVariant::Secondary,
+                            class: "mr-2".to_string(),
+                            onclick: move |_| bulk_catalog_open.set(true),
+                            "Bulk create"
+                        }
                     }
-                }
-                Link {
-                    to: Route::AssetNew {},
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                        "New Asset"
+                    Link {
+                        to: Route::AssetNew {},
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                            "New Asset"
+                        }
                     }
                 }
             },
@@ -1559,39 +1563,41 @@ pub fn AssetListPage() -> Element {
 
         // Bulk-edit + bulk-delete affordances.
         // Both render only when at least one asset is selected.
-        crate::components::BulkActionsBar {
-            selection,
-            label: "asset".to_string(),
-            Button {
-                variant: ButtonVariant::Primary,
-                // Block bulk edit while the server is down.
-                // SPEC-13.4.9: disable the mutating control while
-                // `use_can_mutate()` reports the server unreachable.
-                disabled: !can_mutate,
-                title: (!can_mutate).then(|| "Can't bulk edit while the server is unreachable".to_string()),
-                onclick: move |_| {
-                    // Reset per-open form state.
-                    bulk_change_status.set(false);
-                    bulk_change_company.set(false);
-                    bulk_company_id.set(String::new());
-                    bulk_company_name.set(String::new());
-                    bulk_error.set(String::new());
-                    bulk_modal_open.set(true);
-                },
-                "Bulk edit"
-            }
-            Button {
-                variant: ButtonVariant::Danger,
-                // Block bulk delete while the server is down.
-                disabled: bulk_delete_running() || !can_mutate,
-                title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
-                onclick: move |_| {
-                    let ids: Vec<String> = selection.read().iter().cloned().collect();
-                    if !ids.is_empty() {
-                        bulk_delete_confirm.set(Some(ids));
-                    }
-                },
-                "Delete selected"
+        if can_write() {
+            crate::components::BulkActionsBar {
+                selection,
+                label: "asset".to_string(),
+                Button {
+                    variant: ButtonVariant::Primary,
+                    // Block bulk edit while the server is down.
+                    // SPEC-13.4.9: disable the mutating control while
+                    // `use_can_mutate()` reports the server unreachable.
+                    disabled: !can_mutate,
+                    title: (!can_mutate).then(|| "Can't bulk edit while the server is unreachable".to_string()),
+                    onclick: move |_| {
+                        // Reset per-open form state.
+                        bulk_change_status.set(false);
+                        bulk_change_company.set(false);
+                        bulk_company_id.set(String::new());
+                        bulk_company_name.set(String::new());
+                        bulk_error.set(String::new());
+                        bulk_modal_open.set(true);
+                    },
+                    "Bulk edit"
+                }
+                Button {
+                    variant: ButtonVariant::Danger,
+                    // Block bulk delete while the server is down.
+                    disabled: bulk_delete_running() || !can_mutate,
+                    title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
+                    onclick: move |_| {
+                        let ids: Vec<String> = selection.read().iter().cloned().collect();
+                        if !ids.is_empty() {
+                            bulk_delete_confirm.set(Some(ids));
+                        }
+                    },
+                    "Delete selected"
+                }
             }
         }
         // Confirmation dialog for the bulk delete.
@@ -2124,8 +2130,15 @@ pub fn AssetNewPage() -> Element {
     // is blocked via `can_mutate` so a POST is not attempted against a server
     // that is known to be unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
 
     use_page_title("New Asset");
+
+    // Whole route is mutating-only; a ReadOnly viewer sees nothing.
+    if !can_write() {
+        return rsx! {};
+    }
 
     rsx! {
         PageHeader {
@@ -2823,6 +2836,8 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
     // inline notice below. `can_mutate` disables the write controls while down.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Asset".to_string() }
@@ -2830,22 +2845,24 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
     }
 
     rsx! {
-        crate::components::ConfirmDialog {
-            open: confirming_delete(),
-            title: "Delete asset".to_string(),
-            message: "Delete this asset? This cannot be undone.".to_string(),
-            confirm_text: "Delete".to_string(),
-            cancel_text: "Cancel".to_string(),
-            destructive: true,
-            error: delete_error.read().clone(),
-            loading: *deleting.read(),
-            onconfirm: on_confirm_delete,
-            oncancel: move |_| {
-                if !*deleting.read() {
-                    confirming_delete.set(false);
-                    delete_error.set(String::new());
-                }
-            },
+        if can_write() {
+            crate::components::ConfirmDialog {
+                open: confirming_delete(),
+                title: "Delete asset".to_string(),
+                message: "Delete this asset? This cannot be undone.".to_string(),
+                confirm_text: "Delete".to_string(),
+                cancel_text: "Cancel".to_string(),
+                destructive: true,
+                error: delete_error.read().clone(),
+                loading: *deleting.read(),
+                onconfirm: on_confirm_delete,
+                oncancel: move |_| {
+                    if !*deleting.read() {
+                        confirming_delete.set(false);
+                        delete_error.set(String::new());
+                    }
+                },
+            }
         }
         PageHeader {
             title: "{header_title}",
@@ -2859,39 +2876,41 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                 }
             },
             actions: rsx! {
-                // SPEC-13.1.4: the "Report an issue" action, gated on
-                // `assets:report_issue` above.
-                if can_report_issue {
+                if can_write() {
+                    // SPEC-13.1.4: the "Report an issue" action, gated on
+                    // `assets:report_issue` above.
+                    if can_report_issue {
+                        Button {
+                            variant: ButtonVariant::Secondary,
+                            // Block issue reporting while the server is down.
+                            // SPEC-13.4.9: disable while the server is unreachable.
+                            disabled: !can_mutate,
+                            title: (!can_mutate).then(|| "Can't report an issue while the server is unreachable".to_string()),
+                            onclick: move |_| {
+                                report_summary.set(String::new());
+                                report_description.set(String::new());
+                                report_summary_error.set(String::new());
+                                report_description_error.set(String::new());
+                                report_error.set(String::new());
+                                show_report.set(true);
+                            },
+                            "Report an issue"
+                        }
+                    }
                     Button {
-                        variant: ButtonVariant::Secondary,
-                        // Block issue reporting while the server is down.
+                        variant: ButtonVariant::Danger,
+                        loading: *deleting.read(),
+                        // Block delete while the server is down.
                         // SPEC-13.4.9: disable while the server is unreachable.
                         disabled: !can_mutate,
-                        title: (!can_mutate).then(|| "Can't report an issue while the server is unreachable".to_string()),
+                        title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                         onclick: move |_| {
-                            report_summary.set(String::new());
-                            report_description.set(String::new());
-                            report_summary_error.set(String::new());
-                            report_description_error.set(String::new());
-                            report_error.set(String::new());
-                            show_report.set(true);
+                            if !*deleting.read() {
+                                confirming_delete.set(true);
+                            }
                         },
-                        "Report an issue"
+                        "Delete"
                     }
-                }
-                Button {
-                    variant: ButtonVariant::Danger,
-                    loading: *deleting.read(),
-                    // Block delete while the server is down.
-                    // SPEC-13.4.9: disable while the server is unreachable.
-                    disabled: !can_mutate,
-                    title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
-                    onclick: move |_| {
-                        if !*deleting.read() {
-                            confirming_delete.set(true);
-                        }
-                    },
-                    "Delete"
                 }
             },
         }
@@ -2992,14 +3011,16 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                             Card {
                                 title: "Asset Information",
                                 actions: rsx! {
-                                    Button {
-                                        variant: ButtonVariant::Secondary,
-                                        // Block edit while the server is down.
-                                        disabled: !can_mutate,
-                                        title: (!can_mutate).then(|| "Can't edit while the server is unreachable".to_string()),
-                                        onclick: open_edit,
-                                        PencilIcon { size: IconSize::Small, class: "mr-1.5".to_string() }
-                                        "Edit"
+                                    if can_write() {
+                                        Button {
+                                            variant: ButtonVariant::Secondary,
+                                            // Block edit while the server is down.
+                                            disabled: !can_mutate,
+                                            title: (!can_mutate).then(|| "Can't edit while the server is unreachable".to_string()),
+                                            onclick: open_edit,
+                                            PencilIcon { size: IconSize::Small, class: "mr-1.5".to_string() }
+                                            "Edit"
+                                        }
                                     }
                                 },
                                 if let Some(marker) = edited_marker {
@@ -3111,22 +3132,24 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                             Card {
                                 title: "Relationships",
                                 actions: rsx! {
-                                    Button {
-                                        variant: ButtonVariant::Secondary,
-                                        // Block adding while the server is down.
-                                        disabled: !can_mutate,
-                                        title: (!can_mutate).then(|| "Can't add a relationship while the server is unreachable".to_string()),
-                                        onclick: move |_| {
-                                            nr_child_id.set(String::new());
-                                            nr_child_name.set(String::new());
-                                            nr_type.set(String::new());
-                                            nr_child_err.set(String::new());
-                                            nr_type_err.set(String::new());
-                                            nr_error.set(String::new());
-                                            rel_adding.set(true);
-                                        },
-                                        PlusIcon { size: IconSize::Small, class: "mr-1.5".to_string() }
-                                        "Add"
+                                    if can_write() {
+                                        Button {
+                                            variant: ButtonVariant::Secondary,
+                                            // Block adding while the server is down.
+                                            disabled: !can_mutate,
+                                            title: (!can_mutate).then(|| "Can't add a relationship while the server is unreachable".to_string()),
+                                            onclick: move |_| {
+                                                nr_child_id.set(String::new());
+                                                nr_child_name.set(String::new());
+                                                nr_type.set(String::new());
+                                                nr_child_err.set(String::new());
+                                                nr_type_err.set(String::new());
+                                                nr_error.set(String::new());
+                                                rel_adding.set(true);
+                                            },
+                                            PlusIcon { size: IconSize::Small, class: "mr-1.5".to_string() }
+                                            "Add"
+                                        }
                                     }
                                 },
                                 if relationships.is_empty() {
@@ -3153,14 +3176,16 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                             }
                                                         }
                                                         if let Some(rid) = rid {
-                                                            Button {
-                                                                variant: ButtonVariant::Danger,
-                                                                // Block removal while the server is down.
-                                                                // SPEC-13.4.9: disable while the server is unreachable.
-                                                                disabled: !can_mutate,
-                                                                title: (!can_mutate).then(|| "Can't remove a relationship while the server is unreachable".to_string()),
-                                                                onclick: move |_| confirming_rel_delete.set(Some(rid)),
-                                                                TrashIcon { size: IconSize::Small }
+                                                            if can_write() {
+                                                                Button {
+                                                                    variant: ButtonVariant::Danger,
+                                                                    // Block removal while the server is down.
+                                                                    // SPEC-13.4.9: disable while the server is unreachable.
+                                                                    disabled: !can_mutate,
+                                                                    title: (!can_mutate).then(|| "Can't remove a relationship while the server is unreachable".to_string()),
+                                                                    onclick: move |_| confirming_rel_delete.set(Some(rid)),
+                                                                    TrashIcon { size: IconSize::Small }
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -3274,24 +3299,26 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                             Card {
                                 title: "Credentials",
                                 actions: rsx! {
-                                    Button {
-                                        variant: ButtonVariant::Secondary,
-                                        // Block adding a credential while the server is down.
-                                        disabled: !can_mutate,
-                                        title: (!can_mutate).then(|| "Can't add a credential while the server is unreachable".to_string()),
-                                        onclick: move |_| {
-                                            nc_name.set(String::new());
-                                            nc_type.set(String::new());
-                                            nc_username.set(String::new());
-                                            nc_password.set(String::new());
-                                            nc_url.set(String::new());
-                                            nc_notes.set(String::new());
-                                            nc_name_err.set(String::new());
-                                            nc_error.set(String::new());
-                                            cred_adding.set(true);
-                                        },
-                                        PlusIcon { size: IconSize::Small, class: "mr-1.5".to_string() }
-                                        "Add"
+                                    if can_write() {
+                                        Button {
+                                            variant: ButtonVariant::Secondary,
+                                            // Block adding a credential while the server is down.
+                                            disabled: !can_mutate,
+                                            title: (!can_mutate).then(|| "Can't add a credential while the server is unreachable".to_string()),
+                                            onclick: move |_| {
+                                                nc_name.set(String::new());
+                                                nc_type.set(String::new());
+                                                nc_username.set(String::new());
+                                                nc_password.set(String::new());
+                                                nc_url.set(String::new());
+                                                nc_notes.set(String::new());
+                                                nc_name_err.set(String::new());
+                                                nc_error.set(String::new());
+                                                cred_adding.set(true);
+                                            },
+                                            PlusIcon { size: IconSize::Small, class: "mr-1.5".to_string() }
+                                            "Add"
+                                        }
                                     }
                                 },
                                 if credentials.is_empty() {
@@ -3332,13 +3359,15 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                                     },
                                                                     "Reveal"
                                                                 }
-                                                                Button {
-                                                                    variant: ButtonVariant::Danger,
-                                                                    // Block credential removal while the server is down.
-                                                                    disabled: !can_mutate,
-                                                                    title: (!can_mutate).then(|| "Can't remove a credential while the server is unreachable".to_string()),
-                                                                    onclick: move |_| confirming_cred_delete.set(Some(crid)),
-                                                                    TrashIcon { size: IconSize::Small }
+                                                                if can_write() {
+                                                                    Button {
+                                                                        variant: ButtonVariant::Danger,
+                                                                        // Block credential removal while the server is down.
+                                                                        disabled: !can_mutate,
+                                                                        title: (!can_mutate).then(|| "Can't remove a credential while the server is unreachable".to_string()),
+                                                                        onclick: move |_| confirming_cred_delete.set(Some(crid)),
+                                                                        TrashIcon { size: IconSize::Small }
+                                                                    }
                                                                 }
                                                             }
                                                         }
@@ -3653,6 +3682,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                 });
             };
             rsx! {
+                if can_write() {
                 Modal {
                     open: editing(),
                     title: "Edit Asset",
@@ -3906,6 +3936,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                         }
                     }
                 }
+                }
             }
         }
 
@@ -3915,6 +3946,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             let mut cred_res = cred_resource;
             let mut audit_res = audit_resource;
             rsx! {
+                if can_write() {
                 // SPEC-13.9.1: carries the same "cannot be undone" wording.
                 crate::components::ConfirmDialog {
                     open: confirming_cred_delete().is_some(),
@@ -3963,6 +3995,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                             cred_delete_error.set(String::new());
                         }
                     },
+                }
                 }
             }
         }
@@ -4074,6 +4107,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                 });
             };
             rsx! {
+                if can_write() {
                 Modal {
                     open: cred_adding(),
                     title: "Add Credential",
@@ -4165,6 +4199,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                         }
                     }
                 }
+                }
             }
         }
 
@@ -4174,6 +4209,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             let mut rel_res = rel_resource;
             let mut audit_res = audit_resource;
             rsx! {
+                if can_write() {
                 // SPEC-13.9.1: carries the same "cannot be undone" wording.
                 crate::components::ConfirmDialog {
                     open: confirming_rel_delete().is_some(),
@@ -4222,6 +4258,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                             rel_delete_error.set(String::new());
                         }
                     },
+                }
                 }
             }
         }
@@ -4307,6 +4344,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
             };
             let child_selected = nr_child_id();
             rsx! {
+                if can_write() {
                 Modal {
                     open: rel_adding(),
                     title: "Add Relationship",
@@ -4367,6 +4405,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                             },
                         }
                     }
+                }
                 }
             }
         }
@@ -4455,6 +4494,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                 });
             };
             rsx! {
+                if can_write() {
                 Modal {
                     open: show_report(),
                     title: "Report an issue",
@@ -4504,6 +4544,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                             },
                         }
                     }
+                }
                 }
             }
         }

@@ -150,6 +150,16 @@ impl AuthContext {
             .is_some_and(|u| u.role.can_manage_users())
     }
 
+    /// Shorthand for "current user meets the server's
+    /// `RequireWriteAccess` floor" (every role except `ReadOnly`). Mirrors
+    /// `UserRole::can_write` in `mokosh-types`, which is the authoritative
+    /// check the server's `require_write_for_mutations` middleware runs.
+    /// Signed-out callers read `false`; they have no session and no page
+    /// renders a mutating control for them anyway.
+    pub fn can_write(&self) -> bool {
+        self.user.as_ref().is_some_and(|u| u.role.can_write())
+    }
+
     /// True when the caller's tenant is a
     /// multi-user org tenant. Empty tenant_kind (older server) reads as
     /// org (fail-open UI; server still gates the actual endpoints).

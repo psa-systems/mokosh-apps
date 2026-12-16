@@ -521,6 +521,8 @@ struct ProjectSummary {
 // SPEC-13.1.15: project list page
 pub fn ProjectListPage() -> Element {
     use_page_title("Projects");
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
     let mut search = use_signal(String::new);
     let mut page = use_signal(|| 1usize);
     let mut status_filter = use_signal(String::new);
@@ -665,12 +667,14 @@ pub fn ProjectListPage() -> Element {
             title: "Projects",
             subtitle: "Manage projects and track progress",
             actions: rsx! {
-                Link {
-                    to: Route::ProjectNew {},
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                        "New Project"
+                if can_write() {
+                    Link {
+                        to: Route::ProjectNew {},
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                            "New Project"
+                        }
                     }
                 }
             },
@@ -732,12 +736,14 @@ pub fn ProjectListPage() -> Element {
                         title: "No projects yet".to_string(),
                         description: "Create your first project to plan and track work.".to_string(),
                         actions: rsx! {
-                            Link {
-                                to: Route::ProjectNew {},
-                                Button {
-                                    variant: ButtonVariant::Primary,
-                                    PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                                    "New Project"
+                            if can_write() {
+                                Link {
+                                    to: Route::ProjectNew {},
+                                    Button {
+                                        variant: ButtonVariant::Primary,
+                                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                                        "New Project"
+                                    }
                                 }
                             }
                         },
@@ -935,6 +941,12 @@ pub fn ProjectNewPage() -> Element {
     let err = error.read().clone();
     // Block the create submit while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
+    // Whole page is a mutation surface; hide for ReadOnly after every hook has run.
+    if !can_write() {
+        return rsx! {};
+    }
 
     rsx! {
         PageHeader {
@@ -1477,6 +1489,8 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
     // disables the Add Task / Edit / Delete / save controls while down.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
     // SPEC-13.12.1: unreachable server shows the unavailable state
     if fetch_failed && !reachable {
         return rsx! {
@@ -1539,6 +1553,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                     to: Route::ProjectTasks { id: props.id.clone() },
                     Button { variant: ButtonVariant::Secondary, "View Tasks" }
                 }
+                if can_write() {
                 Button {
                     variant: ButtonVariant::Primary,
                     // Disable on a cancelled project so the Add
@@ -1613,6 +1628,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                     },
                     "Delete"
                 }
+                }
               }
             },
         }
@@ -1685,7 +1701,7 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
                                                 // PUT, so make the checkboxes non-interactive while
                                                 // the server is unreachable (no silent failed write).
                                                 // SPEC-13.12.9, SPEC-13.4.9: checkboxes inert while the server is unreachable
-                                                interactive: can_mutate,
+                                                interactive: can_mutate && can_write(),
                                                 on_toggle: move |i: usize| {
                                                     // SPEC-13.12.9: no-op when the index does not exist
                                                     let Some(new_desc) =
@@ -2312,6 +2328,8 @@ struct ProjectTaskTableProps {
 #[component]
 // SPEC-13.13.2: shared task table for the detail and tasks pages
 fn ProjectTaskTable(props: ProjectTaskTableProps) -> Element {
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
     let tasks = props.tasks;
     let statuses = props.statuses;
     let users = props.users;
@@ -2319,6 +2337,8 @@ fn ProjectTaskTable(props: ProjectTaskTableProps) -> Element {
     let load_failed = props.load_failed;
     let onselect = props.onselect;
     let total = tasks.len();
+    // Row click opens the edit modal; without write, rows stay read-only.
+    let rows_clickable = can_write();
 
     rsx! {
         DataTable {
@@ -2379,15 +2399,15 @@ fn ProjectTaskTable(props: ProjectTaskTableProps) -> Element {
                                 let task = t.clone();
                                 rsx! {
                                     TableRow {
-                                        clickable: true,
+                                        clickable: rows_clickable,
                                         onclick: {
                                             let task = task.clone();
-                                            move |_| onselect.call(task.clone())
+                                            move |_| if rows_clickable { onselect.call(task.clone()) }
                                         },
                                         TableCell {
                                             // The row's click opens a modal, so there is no
                                             // route to link to; this cell is the keyboard path instead.
-                                            onactivate: move |_| onselect.call(task.clone()),
+                                            onactivate: move |_| if rows_clickable { onselect.call(task.clone()) },
                                             "{t.title}"
                                         }
                                         TableCell { Badge { variant: tv, "{tl}" } }
@@ -2588,6 +2608,8 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
     // edit cannot be submitted into a downed server. History is a secondary
     // lookup that keeps degrading to a default.
     let can_mutate = crate::hooks::use_can_mutate();
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
 
     let mut te_title = use_signal(|| task.title.clone());
     let mut te_description = use_signal(|| task.description.clone().unwrap_or_default());
@@ -2759,6 +2781,11 @@ fn TaskEditModal(props: TaskEditModalProps) -> Element {
             }
         });
     };
+
+    // Whole modal is a mutation surface; hide for ReadOnly after every hook has run.
+    if !can_write() {
+        return rsx! {};
+    }
 
     rsx! {
         crate::components::ConfirmDialog {
