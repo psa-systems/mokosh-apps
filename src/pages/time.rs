@@ -1533,8 +1533,8 @@ pub fn TimesheetsPage() -> Element {
                         div { class: "flex flex-col items-end gap-1",
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // Also block while the server is down.
-                                disabled: already_approved || !has_entries || !can_mutate,
+                                // Also block while the server is down or the caller is ReadOnly.
+                                disabled: already_approved || !has_entries || !can_mutate || !can_write,
                                 title: if already_approved {
                                     Some("This timesheet has already been approved.".to_string())
                                 } else if !has_entries {
@@ -1784,8 +1784,8 @@ pub fn TimesheetsPage() -> Element {
                         Button {
                             variant: ButtonVariant::Primary,
                             loading: submitting,
-                            // Also block while the server is down.
-                            disabled: !certified() || !can_mutate,
+                            // Also block while the server is down or the caller is ReadOnly.
+                            disabled: !certified() || !can_mutate || !can_write,
                             title: if !can_mutate {
                                 Some("Can't submit while the server is unreachable".to_string())
                             } else {
@@ -4229,6 +4229,21 @@ mod readonly_gate_tests {
                 .count(),
             1,
             "the reject-confirm button must combine can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches(
+                "disabled: already_approved || !has_entries || !can_mutate || !can_write,"
+            )
+            .count(),
+            1,
+            "the Submit Timesheet trigger button must combine can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !certified() || !can_mutate || !can_write,")
+                .count(),
+            1,
+            "the submit-confirmation modal's Submit for Approval button must \
+             combine can_mutate with can_write"
         );
     }
 }

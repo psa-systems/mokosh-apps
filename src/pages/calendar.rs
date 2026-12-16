@@ -3284,10 +3284,12 @@ struct TemplateFormModalProps {
 
 #[component]
 fn TemplateFormModal(props: TemplateFormModalProps) -> Element {
-    // Gate the write actions (Save / Delete) on server reachability,
-    // mirroring the appointment form. The modal opens from the Edit button even
-    // during an outage, so the mutating buttons carry the guard.
+    // Gate the write actions (Save / Delete) on server reachability and on
+    // role, mirroring the appointment form. The modal opens from the Edit
+    // button even during an outage or for a ReadOnly caller, so the
+    // mutating buttons carry both guards.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     let existing = props.existing.clone();
     let is_edit = existing.is_some();
     let modal_title = if is_edit {
@@ -3502,8 +3504,8 @@ fn TemplateFormModal(props: TemplateFormModalProps) -> Element {
             Button {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
-                // Block delete while the server is unreachable.
-                disabled: !can_mutate,
+                // Block delete while the server is unreachable or the caller is ReadOnly.
+                disabled: !can_mutate || !can_write,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: handle_delete,
                 "Delete"
@@ -3518,8 +3520,8 @@ fn TemplateFormModal(props: TemplateFormModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // Block save (create/update) while the server is unreachable.
-            disabled: !can_mutate,
+            // Block save (create/update) while the server is unreachable or the caller is ReadOnly.
+            disabled: !can_mutate || !can_write,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             onclick: handle_save,
             if is_edit { "Save Changes" } else { "Create Template" }
@@ -4139,16 +4141,18 @@ mod readonly_gate_tests {
         assert_eq!(
             code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
                 .count(),
-            4,
-            "CalendarPage, AppointmentFormModal, DispatchBoardPage and \
-             SchedulingTemplatesPage must each read can_write"
+            5,
+            "CalendarPage, AppointmentFormModal, DispatchBoardPage, \
+             SchedulingTemplatesPage and TemplateFormModal must each read \
+             can_write"
         );
         assert_eq!(
             code.matches("disabled: !can_mutate || !can_write,").count(),
-            6,
+            8,
             "New Appointment, Delete, Save/Create Appointment, Schedule \
-             Appointment, and both New Template buttons must combine \
-             can_mutate with can_write"
+             Appointment, both New Template buttons, and TemplateFormModal's \
+             Delete/Save Changes buttons must combine can_mutate with \
+             can_write"
         );
     }
 }
