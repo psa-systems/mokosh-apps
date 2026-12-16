@@ -1942,9 +1942,11 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
                 }
             },
             actions: rsx! {
-                Link {
-                    to: Route::ContractEdit { id: edit_id },
-                    Button { variant: ButtonVariant::Secondary, "Edit" }
+                if can_write {
+                    Link {
+                        to: Route::ContractEdit { id: edit_id },
+                        Button { variant: ButtonVariant::Secondary, "Edit" }
+                    }
                 }
                 Button {
                     variant: ButtonVariant::Danger,
@@ -4297,6 +4299,13 @@ mod readonly_gate_tests {
              edit-allotment, two new-rate-card, edit-card) must combine \
              can_mutate with can_write"
         );
+        assert_eq!(
+            code.matches("if can_write { Link { to: Route::ContractEdit { id: edit_id },")
+                .count(),
+            1,
+            "ContractDetailPage's Edit link must be hidden entirely for a \
+             ReadOnly caller, not merely disabled"
+        );
     }
 
     /// Renders `ContractDetailPage`'s own Delete button for a real
@@ -4380,6 +4389,24 @@ mod readonly_gate_tests {
                 !out.contains("disabled=\"true\""),
                 "an Admin caller (server reachable) must not see the Delete button \
                  disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn readonly_caller_does_not_see_edit_link() {
+            let out = render(UserRole::ReadOnly);
+            assert!(
+                !out.contains(">Edit<"),
+                "a ReadOnly caller must not see the Edit link at all; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_edit_link() {
+            let out = render(UserRole::Admin);
+            assert!(
+                out.contains(">Edit<"),
+                "an Admin caller must see the Edit link; got: {out}"
             );
         }
     }

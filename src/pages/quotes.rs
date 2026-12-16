@@ -933,7 +933,7 @@ fn QuoteDetailBody(id: String) -> Element {
                 // this state" rather than "this might 409".
                 // SPEC-13.1.14: content editing is offered only while the
                 // status is one `status::allows_content_edit` accepts.
-                let can_edit = status::allows_content_edit(&st) && can_mutate;
+                let can_edit = status::allows_content_edit(&st) && can_mutate && can_write;
                 // A quote still open for content edits renders
                 // live, like a draft invoice, so its PDF previews rather
                 // than downloads (`status::allows_content_edit` alone, not
@@ -2529,6 +2529,15 @@ mod readonly_gate_tests {
             6,
             "Submit for Approval, Mark approved, Reject, Send to client, \
              Convert to project and Cancel quote must each combine \
+             can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches(
+                "let can_edit = status::allows_content_edit(&st) && can_mutate && can_write;"
+            )
+            .count(),
+            1,
+            "the Edit link's can_edit predicate must also combine \
              can_mutate with can_write"
         );
     }

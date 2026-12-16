@@ -118,9 +118,22 @@ fn PlatformPasswordCard() -> Element {
     let mut error = use_signal(String::new);
     let mut saved = use_signal(|| false);
     let can_mutate = crate::hooks::use_can_mutate();
+    // Unlike every other page's `can_write`, this cannot reuse
+    // `AuthContext::can_write()` directly: this page also renders for a
+    // caller who holds only a platform bearer and has no tenant
+    // `AuthContext` at all, and `can_write()` reads `false` for that
+    // case. Disabling only when a *tenant* user is present and that
+    // user's role lacks write access leaves the platform-bearer path
+    // untouched while still gating a ReadOnly tenant caller who
+    // navigates here directly.
+    let readonly_tenant_user = crate::hooks::use_auth()
+        .read()
+        .user
+        .as_ref()
+        .is_some_and(|u| !u.role.can_write());
 
     let handle_save = move |_| {
-        if saving() || !can_mutate {
+        if saving() || !can_mutate || readonly_tenant_user {
             return;
         }
         if new_password() != confirm_password() {
@@ -204,6 +217,7 @@ fn PlatformPasswordCard() -> Element {
                         onclick: handle_save,
                         disabled: saving()
                             || !can_mutate
+                            || readonly_tenant_user
                             || current_password().is_empty()
                             || new_password().is_empty()
                             || confirm_password().is_empty(),
@@ -640,10 +654,11 @@ fn PlatformMfaDisableModal(props: PlatformMfaDisableModalProps) -> Element {
 
 #[cfg(test)]
 mod readonly_gate_tests {
-    /// Both MFA controls in `PlatformMfaCard` must be disabled for a
-    /// ReadOnly tenant caller who navigates here directly, without
-    /// disabling them for a platform-bearer-only caller who holds no
-    /// tenant `AuthContext` at all (the page's intended caller).
+    /// Both MFA controls in `PlatformMfaCard`, and the Change password
+    /// control in `PlatformPasswordCard`, must be disabled for a ReadOnly
+    /// tenant caller who navigates here directly, without disabling them
+    /// for a platform-bearer-only caller who holds no tenant
+    /// `AuthContext` at all (the page's intended caller).
     /// `AuthContext::can_write()` cannot be reused as-is here because it
     /// reads `false` for "no tenant user", which this page's
     /// platform-bearer path legitimately hits. Slices off this module's
@@ -662,8 +677,9 @@ mod readonly_gate_tests {
                 "let readonly_tenant_user = crate::hooks::use_auth() .read() .user .as_ref() .is_some_and(|u| !u.role.can_write());"
             )
             .count(),
-            1,
-            "PlatformMfaCard must read readonly_tenant_user, not can_write()"
+            2,
+            "both PlatformPasswordCard and PlatformMfaCard must read \
+             readonly_tenant_user, not can_write()"
         );
         assert_eq!(
             code.matches("disabled: !can_mutate || readonly_tenant_user,")

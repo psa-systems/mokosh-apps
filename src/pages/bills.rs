@@ -1127,6 +1127,7 @@ fn BillDetailBody(id: String) -> Element {
         .map(|c| (c.id, c.name))
         .collect();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // SPEC-10.33.8: approve fires with no confirmation; void goes through the dialog.
     let approve_id = bill_id.clone();
@@ -1161,9 +1162,9 @@ fn BillDetailBody(id: String) -> Element {
                 let provider = bill.external_provider.clone();
                 let external_id = bill.external_bill_id.clone();
                 // SPEC-10.33.6
-                let approvable = can_approve(&bill.status) && can_mutate;
-                let voidable = can_void(&bill.status) && can_mutate;
-                let payable = can_record_payment(&bill.status) && can_mutate;
+                let approvable = can_approve(&bill.status) && can_mutate && can_write;
+                let voidable = can_void(&bill.status) && can_mutate && can_write;
+                let payable = can_record_payment(&bill.status) && can_mutate && can_write;
                 let remaining_minor = (bill.total_minor - bill.paid_minor).max(0);
                 rsx! {
                     Card {
@@ -1977,11 +1978,12 @@ mod bill_finding_tests {
 
 #[cfg(test)]
 mod readonly_gate_tests {
-    /// the New Bill affordance in `BillListBody` must gate
-    /// on `can_write` in addition to `can_mutate`, so a ReadOnly caller
-    /// sees it disabled even while the server is reachable. Slices off
-    /// this module's own source first, since it quotes the exact
-    /// pattern it checks for.
+    /// the New Bill affordance in `BillListBody`, and the
+    /// Approve/Void/Record Payment controls in `BillDetailBody`, must each
+    /// gate on `can_write` in addition to `can_mutate`, so a ReadOnly
+    /// caller sees them disabled or hidden even while the server is
+    /// reachable. Slices off this module's own source first, since it
+    /// quotes the exact pattern it checks for.
     fn code() -> String {
         let src = include_str!("bills.rs");
         let end = src.find("mod readonly_gate_tests").unwrap();
@@ -1994,13 +1996,20 @@ mod readonly_gate_tests {
         assert_eq!(
             code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
                 .count(),
-            1,
-            "BillListBody must read can_write"
+            2,
+            "both BillListBody and BillDetailBody must read can_write"
         );
         assert_eq!(
             code.matches("disabled: !can_mutate || !can_write,").count(),
             2,
             "both New Bill buttons must combine can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches("&& can_mutate && can_write;").count(),
+            3,
+            "BillDetailPage's approvable, voidable and payable predicates \
+             must each combine can_mutate with can_write, so Approve/Void/\
+             Record Payment are hidden for a ReadOnly caller"
         );
     }
 
