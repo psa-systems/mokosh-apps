@@ -2486,3 +2486,39 @@ mod quote_sent_line_tests {
         assert_eq!(sent_line(None, None, None, None), None);
     }
 }
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// every staff quote-lifecycle control in
+    /// `QuoteDetailBody` must gate on `can_write` in addition to
+    /// `can_mutate`, so a ReadOnly caller sees it disabled even while
+    /// the server is reachable. The customer-facing Accept / Decline in
+    /// `CustomerQuoteView` are a separate auth surface (no staff
+    /// `AuthContext`) and are deliberately left untouched. Slices off
+    /// this module's own source first, since it quotes the exact
+    /// patterns it checks for.
+    fn code() -> String {
+        let src = include_str!("quotes.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_every_staff_lifecycle_control() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            1,
+            "QuoteDetailBody must read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || *busy.read() || !can_write,")
+                .count(),
+            6,
+            "Submit for Approval, Mark approved, Reject, Send to client, \
+             Convert to project and Cancel quote must each combine \
+             can_mutate with can_write"
+        );
+    }
+}

@@ -1974,3 +1974,33 @@ mod bill_finding_tests {
         assert!(head.contains("`POST /bills/{id}/payments`"));
     }
 }
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// the New Bill affordance in `BillListBody` must gate
+    /// on `can_write` in addition to `can_mutate`, so a ReadOnly caller
+    /// sees it disabled even while the server is reachable. Slices off
+    /// this module's own source first, since it quotes the exact
+    /// pattern it checks for.
+    fn code() -> String {
+        let src = include_str!("bills.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_new_bill_affordance() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            1,
+            "BillListBody must read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            2,
+            "both New Bill buttons must combine can_mutate with can_write"
+        );
+    }
+}

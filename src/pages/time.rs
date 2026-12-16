@@ -4188,3 +4188,47 @@ mod pivot_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// every mutate control this file gates on `can_mutate`
+    /// must also gate on `can_write`, so a ReadOnly caller sees it
+    /// disabled even while the server is reachable. Slices off this
+    /// module's own source first, since it quotes the exact patterns it
+    /// checks for.
+    fn code() -> String {
+        let src = include_str!("time.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_every_target_control() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            3,
+            "TimeEntryNewPage, TimesheetsPage and TimesheetApprovalsPage \
+             must each read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            2,
+            "Save Time Entry and Withdraw must combine can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: row_busy || !can_mutate || !can_write,")
+                .count(),
+            2,
+            "the row-level Approve and Reject buttons must combine \
+             can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: reason_empty || !can_mutate || !can_write,")
+                .count(),
+            1,
+            "the reject-confirm button must combine can_mutate with can_write"
+        );
+    }
+}

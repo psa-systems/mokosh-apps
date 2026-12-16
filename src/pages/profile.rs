@@ -2068,3 +2068,33 @@ mod read_only_profile_tests {
         assert_eq!(profile_value(Some("+1 555 0100")), "+1 555 0100");
     }
 }
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// both own-MFA controls in `MfaCard` must gate on
+    /// `can_write` in addition to `can_mutate`, so a ReadOnly caller
+    /// sees them disabled even while the server is reachable. Slices
+    /// off this module's own source first, since it quotes the exact
+    /// pattern it checks for.
+    fn code() -> String {
+        let src = include_str!("profile.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_own_mfa_controls() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            1,
+            "MfaCard must read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            2,
+            "the Disable and Set up buttons must combine can_mutate with can_write"
+        );
+    }
+}

@@ -1773,3 +1773,35 @@ mod credit_note_tests {
         assert!(!head().contains("three independent statements"));
     }
 }
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// the Void button in `CreditNoteDetailBody` and the
+    /// Issue Credit Note submit in `CreditNoteFormModal` must each gate
+    /// on `can_write` in addition to `can_mutate`, so a ReadOnly caller
+    /// sees them disabled even while the server is reachable. Slices
+    /// off this module's own source first, since it quotes the exact
+    /// pattern it checks for.
+    fn code() -> String {
+        let src = include_str!("credit_notes.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_void_and_issue_controls() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            2,
+            "CreditNoteDetailBody and CreditNoteFormModal must each read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            2,
+            "the Void button and the Issue Credit Note submit must \
+             combine can_mutate with can_write"
+        );
+    }
+}
