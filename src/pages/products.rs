@@ -182,6 +182,7 @@ fn ProductsSettingsBody() -> Element {
 
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     // SPEC-10.50.6: an outage replaces the page; otherwise the banner below shows.
     if fetch_failed && !reachable {
         return rsx! {
@@ -209,7 +210,7 @@ fn ProductsSettingsBody() -> Element {
                     variant: ButtonVariant::Primary,
                     // Block creates while the server is unreachable.
                     // SPEC-10.50.10
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(ProductFormState::new())),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -290,7 +291,7 @@ fn ProductsSettingsBody() -> Element {
                                 Button {
                                     variant: ButtonVariant::Primary,
                                     // Same unreachable guard as the header button.
-                                    disabled: !can_mutate,
+                                    disabled: !can_mutate || !can_write,
                                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                     onclick: move |_| editing.set(Some(ProductFormState::new())),
                                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
