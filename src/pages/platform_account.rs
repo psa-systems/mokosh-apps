@@ -229,6 +229,20 @@ fn PlatformMfaCard(props: PlatformMfaCardProps) -> Element {
     let mut show_setup = use_signal(|| false);
     let mut show_disable = use_signal(|| false);
     let can_mutate = crate::hooks::use_can_mutate();
+    // Unlike every other page's `can_write`, this cannot reuse
+    // `AuthContext::can_write()` directly: this page also renders for a
+    // caller who holds only a platform bearer and has no tenant
+    // `AuthContext` at all, and `can_write()` reads `false` for that
+    // case (its own doc comment assumes "no session" there, which does
+    // not hold here). Disabling only when a *tenant* user is present
+    // and that user's role lacks write access leaves the platform-bearer
+    // path untouched while still gating a ReadOnly tenant caller who
+    // navigates here directly.
+    let readonly_tenant_user = crate::hooks::use_auth()
+        .read()
+        .user
+        .as_ref()
+        .is_some_and(|u| !u.role.can_write());
 
     let on_enabled = move |_| {
         show_setup.set(false);
@@ -259,7 +273,7 @@ fn PlatformMfaCard(props: PlatformMfaCardProps) -> Element {
                 if enabled() {
                     Button {
                         variant: ButtonVariant::Danger,
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || readonly_tenant_user,
                         title: (!can_mutate).then(|| "Can't change MFA while the server is unreachable".to_string()),
                         onclick: move |_| show_disable.set(true),
                         "Disable"
@@ -267,7 +281,7 @@ fn PlatformMfaCard(props: PlatformMfaCardProps) -> Element {
                 } else {
                     Button {
                         variant: ButtonVariant::Primary,
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || readonly_tenant_user,
                         title: (!can_mutate).then(|| "Can't change MFA while the server is unreachable".to_string()),
                         onclick: move |_| show_setup.set(true),
                         "Set up"
@@ -621,5 +635,48 @@ fn PlatformMfaDisableModal(props: PlatformMfaDisableModalProps) -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// Both MFA controls in `PlatformMfaCard` must be disabled for a
+    /// ReadOnly tenant caller who navigates here directly, without
+    /// disabling them for a platform-bearer-only caller who holds no
+    /// tenant `AuthContext` at all (the page's intended caller).
+    /// `AuthContext::can_write()` cannot be reused as-is here because it
+    /// reads `false` for "no tenant user", which this page's
+    /// platform-bearer path legitimately hits. Slices off this module's
+    /// own source first, since it quotes the exact pattern it checks for.
+    fn code() -> String {
+        let src = include_str!("platform_account.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_tenant_caller_disables_mfa_controls_without_breaking_platform_bearer() {
+        let code = code();
+        assert_eq!(
+            code.matches(
+                "let readonly_tenant_user = crate::hooks::use_auth() .read() .user .as_ref() .is_some_and(|u| !u.role.can_write());"
+            )
+            .count(),
+            1,
+            "PlatformMfaCard must read readonly_tenant_user, not can_write()"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || readonly_tenant_user,")
+                .count(),
+            2,
+            "both the Disable and Set up buttons must combine can_mutate \
+             with readonly_tenant_user"
+        );
+        assert!(
+            !code.contains("disabled: !can_mutate || !can_write,"),
+            "this page must not reuse the bare can_write() idiom, which \
+             would disable MFA management for a legitimate platform-bearer \
+             caller with no tenant user"
+        );
     }
 }
