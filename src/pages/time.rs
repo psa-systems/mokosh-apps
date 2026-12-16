@@ -3104,6 +3104,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
     // is a write surface with no primary resource of its own, so it only gates
     // the writes (`can_mutate` re-enables itself on reconnect).
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     rsx! {
         Modal {
@@ -3115,8 +3116,8 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: *deleting.read(),
-                    // Block delete while the server is down.
-                    disabled: !can_mutate,
+                    // Block delete while the server is down or the caller lacks write access.
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                     onclick: handle_delete,
                     "Delete"
@@ -3130,8 +3131,8 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     loading: *saving.read(),
-                    // Block save while the server is down.
-                    disabled: !can_mutate,
+                    // Block save while the server is down or the caller lacks write access.
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                     onclick: handle_save,
                     "Save Changes"
@@ -4208,14 +4209,15 @@ mod readonly_gate_tests {
         assert_eq!(
             code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
                 .count(),
-            3,
-            "TimeEntryNewPage, TimesheetsPage and TimesheetApprovalsPage \
-             must each read can_write"
+            4,
+            "TimeEntryNewPage, TimesheetsPage, TimesheetApprovalsPage and \
+             TimeEntryEditModal must each read can_write"
         );
         assert_eq!(
             code.matches("disabled: !can_mutate || !can_write,").count(),
-            2,
-            "Save Time Entry and Withdraw must combine can_mutate with can_write"
+            4,
+            "Save Time Entry, Withdraw, and the edit modal's Delete and Save \
+             Changes buttons must combine can_mutate with can_write"
         );
         assert_eq!(
             code.matches("disabled: row_busy || !can_mutate || !can_write,")
