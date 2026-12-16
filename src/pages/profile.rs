@@ -676,6 +676,7 @@ fn MfaCard(props: MfaCardProps) -> Element {
     let mut show_setup = use_signal(|| false);
     let mut show_disable = use_signal(|| false);
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     rsx! {
         Card {
@@ -690,7 +691,7 @@ fn MfaCard(props: MfaCardProps) -> Element {
                 if props.mfa_enabled {
                     Button {
                         variant: ButtonVariant::Danger,
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't change MFA while the server is unreachable".to_string()),
                         onclick: move |_| show_disable.set(true),
                         "Disable"
@@ -698,7 +699,7 @@ fn MfaCard(props: MfaCardProps) -> Element {
                 } else {
                     Button {
                         variant: ButtonVariant::Primary,
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't change MFA while the server is unreachable".to_string()),
                         onclick: move |_| show_setup.set(true),
                         "Set up"
