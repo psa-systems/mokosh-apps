@@ -568,6 +568,7 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
     // Save cannot silently fail (edits are discarded, not queued). Reactive:
     // the button re-enables itself on reconnect.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     let handle_save = move |_| {
         if saving() {
@@ -650,7 +651,7 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
                     Button {
                         variant: ButtonVariant::Primary,
                         onclick: handle_save,
-                        disabled: saving() || !can_mutate,
+                        disabled: saving() || !can_mutate || !can_write,
                         loading: saving(),
                         title: (!can_mutate).then(|| "Can't save changes while the server is unreachable".to_string()),
                         "Save Changes"
@@ -2088,13 +2089,22 @@ mod readonly_gate_tests {
         assert_eq!(
             code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
                 .count(),
-            1,
-            "MfaCard must read can_write"
+            2,
+            "MfaCard and PersonalInfoForm must each read can_write"
         );
         assert_eq!(
             code.matches("disabled: !can_mutate || !can_write,").count(),
             2,
             "the Disable and Set up buttons must combine can_mutate with can_write"
+        );
+    }
+
+    #[test]
+    fn readonly_role_disables_personal_info_save() {
+        let code = code();
+        assert!(
+            code.contains("disabled: saving() || !can_mutate || !can_write,"),
+            "PersonalInfoForm's Save Changes button must combine can_mutate with can_write"
         );
     }
 
@@ -2171,6 +2181,90 @@ mod readonly_gate_tests {
             assert!(
                 !out.contains("disabled=\"true\""),
                 "an Admin caller (server reachable) must not see the Set up button \
+                 disabled; got: {out}"
+            );
+        }
+    }
+
+    /// Renders `PersonalInfoForm` for a real `ReadOnly` fixture and asserts
+    /// the Save Changes button's `disabled` attribute actually lands in the
+    /// output.
+    mod personal_info_form_render_tests {
+        use super::super::{MeResponse, PersonalInfoForm};
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        fn fixture_me() -> MeResponse {
+            serde_json::from_value(serde_json::json!({
+                "mobile": null,
+                "title": null,
+                "timezone": "UTC",
+                "date_format_string": null,
+                "mfa_enabled": false,
+            }))
+            .expect("fixture MeResponse must deserialize")
+        }
+
+        thread_local! {
+            static FIXTURE_ROLE: std::cell::Cell<UserRole> = const { std::cell::Cell::new(UserRole::Technician) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let role = FIXTURE_ROLE.with(|r| r.get());
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            rsx! { PersonalInfoForm { initial: fixture_me() } }
+        }
+
+        fn render(role: UserRole) -> String {
+            FIXTURE_ROLE.with(|r| r.set(role));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_caller_sees_save_changes_disabled() {
+            let out = render(UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see the Save Changes button rendered disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_save_changes_enabled() {
+            let out = render(UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller (server reachable) must not see the Save Changes button \
                  disabled; got: {out}"
             );
         }
