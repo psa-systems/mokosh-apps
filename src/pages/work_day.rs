@@ -1995,7 +1995,7 @@ mod readonly_gate_tests {
     /// `Some(Some(DayLoad::Day(..)))` (the happy path of a real
     /// `GET /workday`), with no synchronous fallback. Until the first poll
     /// resolves, `WorkDayStrip` returns `rsx! {}`. This crate has no HTTP
-    /// mock harness (`get_authed_typed` hits a real `reqwest`/`ehttp`
+    /// mock harness (`get_authed_typed` hits a real `reqwest`/`gloo-net`
     /// request through `ensure_fresh_access_token`), so a unit test cannot
     /// reach the "Day" state without a live server.
     fn code() -> String {
