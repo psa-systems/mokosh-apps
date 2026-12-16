@@ -4248,4 +4248,146 @@ mod readonly_gate_tests {
              combine can_mutate with can_write"
         );
     }
+
+    /// Renders real fixtures for a ReadOnly role and checks the `disabled`
+    /// attribute actually lands in the output, rather than trusting only the
+    /// source-string check above. Covers the controls that render on the
+    /// very first synchronous pass, with no resource needing to resolve:
+    /// `TimeEntryNewPage`'s Save button, `TimesheetsPage`'s Submit Timesheet
+    /// trigger (reached by the default "not pending, not approved" state a
+    /// failed/loading summary fetch also produces), and the self-contained
+    /// `TimeEntryEditModal`'s Delete and Save Changes buttons. Withdraw (only
+    /// drawn once the week's approval status resolves to "pending") and the
+    /// submit-confirmation modal's own Submit for Approval button (only drawn
+    /// after a click opens it) need state this static-render harness cannot
+    /// reach without a mocked server, so they stay on the grep check above.
+    mod render_tests {
+        use super::super::{TimeEntryEditModal, TimeEntryNewPage, TimesheetsPage};
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        fn fixture_entry() -> super::super::RemoteTimeEntry {
+            serde_json::from_value(serde_json::json!({
+                "id": "33333333-3333-3333-3333-333333333333",
+                "date": "2026-01-05",
+            }))
+            .expect("fixture RemoteTimeEntry must deserialize")
+        }
+
+        thread_local! {
+            static FIXTURE_ROLE: std::cell::Cell<UserRole> = const { std::cell::Cell::new(UserRole::Technician) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[derive(Clone, Copy, PartialEq)]
+        enum Target {
+            NewPage,
+            TimesheetsPage,
+            EditModal,
+        }
+
+        thread_local! {
+            static FIXTURE_TARGET: std::cell::Cell<Target> = const { std::cell::Cell::new(Target::NewPage) };
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let role = FIXTURE_ROLE.with(|r| r.get());
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            crate::hooks::use_work_types_provider();
+            match FIXTURE_TARGET.with(|t| t.get()) {
+                Target::NewPage => rsx! { TimeEntryNewPage {} },
+                Target::TimesheetsPage => rsx! { TimesheetsPage {} },
+                Target::EditModal => rsx! {
+                    TimeEntryEditModal {
+                        entry: fixture_entry(),
+                        onclose: move |_| {},
+                        onsaved: move |_| {},
+                    }
+                },
+            }
+        }
+
+        fn render(target: Target, role: UserRole) -> String {
+            FIXTURE_TARGET.with(|t| t.set(target));
+            FIXTURE_ROLE.with(|r| r.set(role));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_caller_sees_save_time_entry_disabled() {
+            let out = render(Target::NewPage, UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see Save Time Entry rendered disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_save_time_entry_enabled() {
+            let out = render(Target::NewPage, UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller must not see Save Time Entry disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn readonly_caller_sees_submit_timesheet_disabled() {
+            let out = render(Target::TimesheetsPage, UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see Submit Timesheet rendered disabled \
+                 even with no time logged for the week; got: {out}"
+            );
+        }
+
+        #[test]
+        fn readonly_caller_sees_edit_modal_buttons_disabled() {
+            let out = render(Target::EditModal, UserRole::ReadOnly);
+            assert_eq!(
+                out.matches("disabled=\"true\"").count(),
+                2,
+                "a ReadOnly caller must see both Delete and Save Changes \
+                 rendered disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_edit_modal_buttons_enabled() {
+            let out = render(Target::EditModal, UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller must not see either edit-modal button disabled; got: {out}"
+            );
+        }
+    }
 }

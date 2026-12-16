@@ -679,4 +679,102 @@ mod readonly_gate_tests {
              caller with no tenant user"
         );
     }
+
+    /// Renders `PlatformMfaCard`'s Disable button for a real ReadOnly
+    /// tenant fixture and a platform-bearer-only fixture (no tenant user
+    /// at all, `AuthContext::default()`), asserting `readonly_tenant_user`
+    /// actually disables the button in the first case and leaves it
+    /// enabled in the second, the exact distinction this page exists to draw.
+    mod platform_mfa_card_render_tests {
+        use super::super::PlatformMfaCard;
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        #[derive(Clone, Copy, PartialEq)]
+        enum FixtureCaller {
+            /// A tenant user holding the given role.
+            Tenant(UserRole),
+            /// No tenant `AuthContext` at all: a platform-bearer-only caller.
+            PlatformBearerOnly,
+        }
+
+        thread_local! {
+            static FIXTURE_CALLER: std::cell::Cell<FixtureCaller> =
+                const { std::cell::Cell::new(FixtureCaller::PlatformBearerOnly) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let caller = FIXTURE_CALLER.with(|c| c.get());
+            use_context_provider(|| {
+                let mut ctx = AuthContext::default();
+                if let FixtureCaller::Tenant(role) = caller {
+                    ctx.user = Some(fixture_user(role));
+                }
+                Signal::new(ctx)
+            });
+            crate::components::use_page_title_provider();
+            rsx! {
+                PlatformMfaCard { mfa_enabled: true }
+            }
+        }
+
+        fn render(caller: FixtureCaller) -> String {
+            FIXTURE_CALLER.with(|c| c.set(caller));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_tenant_caller_sees_disable_button_disabled() {
+            let out = render(FixtureCaller::Tenant(UserRole::ReadOnly));
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly tenant caller must see the Disable button rendered \
+                 disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_tenant_caller_sees_disable_button_enabled() {
+            let out = render(FixtureCaller::Tenant(UserRole::Admin));
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin tenant caller (server reachable) must not see the \
+                 Disable button disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn platform_bearer_only_caller_sees_disable_button_enabled() {
+            let out = render(FixtureCaller::PlatformBearerOnly);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "a platform-bearer-only caller (no tenant user at all) must not \
+                 be disabled by readonly_tenant_user; got: {out}"
+            );
+        }
+    }
 }

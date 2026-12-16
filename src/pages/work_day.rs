@@ -1988,6 +1988,16 @@ mod readonly_gate_tests {
     /// on `can_write`, so a ReadOnly caller sees it disabled even while the
     /// server is reachable. Slices off this module's own source first,
     /// since it quotes the exact pattern it checks for.
+    ///
+    /// This stays a source check rather than a real render, unlike the
+    /// render-based coverage added for contracts.rs, time.rs and bills.rs:
+    /// every one of these 8 controls sits behind `day_resource` resolving to
+    /// `Some(Some(DayLoad::Day(..)))` (the happy path of a real
+    /// `GET /workday`), with no synchronous fallback. Until the first poll
+    /// resolves, `WorkDayStrip` returns `rsx! {}`. This crate has no HTTP
+    /// mock harness (`get_authed_typed` hits a real `reqwest`/`ehttp`
+    /// request through `ensure_fresh_access_token`), so a unit test cannot
+    /// reach the "Day" state without a live server.
     fn code() -> String {
         let src = include_str!("work_day.rs");
         let end = src.find("mod readonly_gate_tests").unwrap();

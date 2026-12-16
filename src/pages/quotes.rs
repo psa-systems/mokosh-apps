@@ -2497,6 +2497,17 @@ mod readonly_gate_tests {
     /// `AuthContext`) and are deliberately left untouched. Slices off
     /// this module's own source first, since it quotes the exact
     /// patterns it checks for.
+    ///
+    /// Unlike the header-level affordances on sibling settings pages,
+    /// every one of these six controls renders only inside
+    /// `else if let Some(q) = quote.clone()`, which needs
+    /// `quote_resource` to resolve to a loaded quote first. A VirtualDom
+    /// render harness with no server to answer the fetch either stalls
+    /// on "Loading quote..." or lands on the `fetch_failed`
+    /// `ContentUnavailable` branch, never the target branch, and this
+    /// codebase has no HTTP mock seam to force the happy path. The grep
+    /// check below is this file's only coverage for these six controls
+    /// until such a seam exists.
     fn code() -> String {
         let src = include_str!("quotes.rs");
         let end = src.find("mod readonly_gate_tests").unwrap();
