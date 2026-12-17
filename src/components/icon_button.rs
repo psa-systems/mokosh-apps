@@ -39,7 +39,8 @@ pub struct IconButtonProps {
 /// Reusable icon-only button that always carries an accessible name + tooltip.
 #[component]
 pub fn IconButton(props: IconButtonProps) -> Element {
-    let base_class = "inline-flex items-center justify-center rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent disabled:opacity-50 disabled:cursor-not-allowed";
+    // 44x44 touch target floor (P2-17).
+    let base_class = "inline-flex items-center justify-center min-h-11 min-w-11 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent disabled:opacity-50 disabled:cursor-not-allowed";
     let class = format!("{} {}", base_class, props.class);
 
     // SPEC-5.25.1, SPEC-5.25.2, SPEC-5.25.3, SPEC-5.25.4, SPEC-5.25.5: label, type, disabled, testid, click.
@@ -54,5 +55,22 @@ pub fn IconButton(props: IconButtonProps) -> Element {
             onclick: move |e| props.onclick.call(e),
             {props.children}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Icon-only controls are often rendered small; the hit area must still
+    /// floor at 44x44 (P2-17).
+    #[test]
+    fn icon_button_meets_the_44x44_touch_target_floor() {
+        let src = include_str!("icon_button.rs");
+        let base_class = src
+            .split("let base_class = \"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .expect("IconButton defines base_class as a string literal");
+        assert!(base_class.contains("min-h-11"), "got: {base_class}");
+        assert!(base_class.contains("min-w-11"), "got: {base_class}");
     }
 }

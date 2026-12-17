@@ -724,7 +724,15 @@ pub fn Checkbox(props: CheckboxProps) -> Element {
 
     rsx! {
         div { class: "flex items-start",
-            div { class: "flex items-center h-5",
+            // 44x44 touch target floor around the 16x16 box
+            // (P2-17). A `label` wrapping the input, not a `div`, so the
+            // padded area actually toggles the checkbox (native label/input
+            // association) rather than just drawing a bigger box around a
+            // still-tiny hit region. The negative margin keeps the extra
+            // padding from shifting surrounding layout.
+            label {
+                r#for: "{props.name}",
+                class: "flex items-center justify-center min-h-11 min-w-11 -m-3 cursor-pointer",
                 input {
                     id: "{props.name}",
                     name: "{props.name}",
@@ -1262,6 +1270,17 @@ mod tests {
         assert!(
             checkbox.contains("rounded") && !checkbox.contains("rounded-full"),
             "a checkbox keeps its square corners: {checkbox}"
+        );
+    }
+
+    /// The visible box stays 16x16, but the `label` wrapping it must carry a
+    /// 44x44 floor so the tap target meets WCAG 2.5.5 without growing the box.
+    #[test]
+    fn checkbox_label_carries_a_44x44_touch_target() {
+        let src = component_source();
+        assert!(
+            src.contains(r#"class: "flex items-center justify-center min-h-11 min-w-11 -m-3 cursor-pointer""#),
+            "the label wrapping the checkbox input must float the hit area to 44x44; got: {src}"
         );
     }
 }

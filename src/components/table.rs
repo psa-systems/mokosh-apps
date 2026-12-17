@@ -530,13 +530,13 @@ pub fn Pagination(props: PaginationProps) -> Element {
             // Mobile view
             div { class: "flex flex-1 justify-between sm:hidden",
                 button {
-                    class: "relative inline-flex items-center rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
+                    class: "relative inline-flex items-center rounded-md border border-line bg-surface px-4 py-2 min-h-11 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
                     disabled: props.current_page <= 1,
                     onclick: move |_| props.onpagechange.call(props.current_page - 1),
                     "Previous"
                 }
                 button {
-                    class: "relative ml-3 inline-flex items-center rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
+                    class: "relative ml-3 inline-flex items-center rounded-md border border-line bg-surface px-4 py-2 min-h-11 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
                     disabled: props.current_page >= total_pages,
                     onclick: move |_| props.onpagechange.call(props.current_page + 1),
                     "Next"
@@ -585,7 +585,7 @@ pub fn Pagination(props: PaginationProps) -> Element {
                                 }
                             } else {
                                 button {
-                                    class: "relative inline-flex items-center px-4 py-2 text-sm font-semibold text-content ring-1 ring-inset ring-line hover:bg-surface-2 focus:z-20 focus:outline-offset-0",
+                                    class: "relative inline-flex items-center px-4 py-2 min-h-11 min-w-11 justify-center text-sm font-semibold text-content ring-1 ring-inset ring-line hover:bg-surface-2 focus:z-20 focus:outline-offset-0",
                                     onclick: {
                                         let page = *page;
                                         move |_| props.onpagechange.call(page)
@@ -921,6 +921,30 @@ mod tests {
         assert!(
             !code_only.contains("onclick:"),
             "the th must not carry onclick; the button inside it does. Found: {code_only}"
+        );
+    }
+
+    /// Every tappable pagination control floors at 44x44 (P2-17): the mobile
+    /// Previous/Next buttons and the desktop numbered-page buttons. The
+    /// desktop Previous/Next controls are `IconButton`s, which carry the
+    /// floor themselves and so are not re-asserted here.
+    #[test]
+    fn pagination_controls_meet_the_44x44_touch_target_floor() {
+        const SRC: &str = include_str!("table.rs");
+        let production = SRC.split_once("#[cfg(test)]").map_or(SRC, |(a, _)| a);
+        let pagination = production
+            .split_once("pub fn Pagination")
+            .expect("Pagination exists")
+            .1;
+        assert_eq!(
+            pagination.matches("min-h-11").count(),
+            3,
+            "expected the mobile Previous, mobile Next, and numbered-page buttons \
+             to each carry min-h-11; got: {pagination}"
+        );
+        assert!(
+            pagination.contains("px-4 py-2 min-h-11 min-w-11 justify-center"),
+            "the numbered-page button must also floor its width at 44px"
         );
     }
 }

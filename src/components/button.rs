@@ -42,7 +42,8 @@ impl ButtonSize {
     fn class(&self) -> &'static str {
         match self {
             ButtonSize::Small => "px-2.5 py-1.5 text-xs",
-            ButtonSize::Medium => "px-4 py-2 text-sm",
+            // 44x44 touch target floor (P2-17).
+            ButtonSize::Medium => "px-4 py-2 text-sm min-h-11 min-w-11",
             ButtonSize::Large => "px-6 py-3 text-base",
         }
     }
@@ -160,5 +161,19 @@ pub fn Spinner() -> Element {
                 d: "M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z",
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The default (Medium) size floors every button at 44x44 (P2-17), since
+    /// size is the only prop most call sites set.
+    #[test]
+    fn medium_button_meets_the_44x44_touch_target_floor() {
+        let class = button_class(ButtonVariant::Primary, ButtonSize::Medium);
+        assert!(class.contains("min-h-11"), "got: {class}");
+        assert!(class.contains("min-w-11"), "got: {class}");
     }
 }

@@ -2194,7 +2194,7 @@ pub fn Breadcrumbs(props: BreadcrumbsProps) -> Element {
                             ChevronRightIcon { size: IconSize::Small, class: "text-subtle mx-2".to_string() }
                         }
                         // The last crumb is the page the user is already on.
-                        // SPEC-5.50.6: aria-current=page on the last crumb.
+                        // aria-current=page on the last crumb.
                         if let Some(route) = &item.route {
                             Link {
                                 to: route.clone(),
