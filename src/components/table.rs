@@ -68,8 +68,11 @@ pub struct TableBodyProps {
 #[component]
 pub fn TableBody(props: TableBodyProps) -> Element {
     // SPEC-5.64.2: body surface and dividers.
+    // P2-13: rows mutate in place (filter/sort/page/CRUD) without a page
+    // navigation, so a screen reader needs `aria-live=polite` to hear the
+    // change.
     rsx! {
-        tbody { class: "bg-surface divide-y divide-line",
+        tbody { class: "bg-surface divide-y divide-line", aria_live: "polite",
             {props.children}
         }
     }
@@ -716,7 +719,7 @@ pub fn Badge(props: BadgeProps) -> Element {
 
 #[cfg(test)]
 mod tests {
-    use super::{TableCell, TableEmptyRow, TableRow};
+    use super::{TableBody, TableCell, TableEmptyRow, TableRow};
     use dioxus::prelude::*;
 
     #[component]
@@ -724,6 +727,29 @@ mod tests {
         rsx! {
             TableEmptyRow { columns: 6, class: "text-subtle italic", "No time logged yet." }
         }
+    }
+
+    #[component]
+    fn BodyHarness() -> Element {
+        rsx! {
+            TableBody {
+                TableRow { TableCell { "x" } }
+            }
+        }
+    }
+
+    /// P2-13: every `TableBody`-based list (tickets, contacts, assets, ...)
+    /// mutates its rows in place on filter/sort/page/CRUD without a page
+    /// navigation, so a screen reader needs `aria-live=polite` to hear it.
+    #[test]
+    fn table_body_is_a_live_region() {
+        let mut dom = VirtualDom::new(BodyHarness);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(
+            html.contains(r#"aria-live="polite""#),
+            "TableBody must announce row changes; got: {html}"
+        );
     }
 
     #[component]

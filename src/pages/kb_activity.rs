@@ -329,7 +329,9 @@ pub fn ArticleActivity(
                         p { class: "text-sm text-subtle italic", "{text}" }
                     }
                 } else {
-                    ul { class: "space-y-4",
+                    // P2-13: the comments/history stream mutates in place as
+                    // the active tab or data changes.
+                    ul { class: "space-y-4", aria_live: "polite",
                         for entry in stream.iter() {
                             match entry {
                                 Entry::Thread(root) => rsx! {
