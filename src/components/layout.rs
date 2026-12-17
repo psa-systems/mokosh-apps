@@ -2193,14 +2193,19 @@ pub fn Breadcrumbs(props: BreadcrumbsProps) -> Element {
                         if i > 0 {
                             ChevronRightIcon { size: IconSize::Small, class: "text-subtle mx-2".to_string() }
                         }
+                        // The last crumb is the page the user is already on.
+                        // SPEC-5.50.6: aria-current=page on the last crumb.
                         if let Some(route) = &item.route {
                             Link {
                                 to: route.clone(),
                                 class: "text-sm font-medium text-muted hover:text-content",
+                                aria_current: if i == props.items.len() - 1 { "page" },
                                 "{item.label}"
                             }
                         } else {
-                            span { class: "text-sm font-medium text-content",
+                            span {
+                                class: "text-sm font-medium text-content",
+                                aria_current: if i == props.items.len() - 1 { "page" },
                                 "{item.label}"
                             }
                         }
@@ -2369,6 +2374,27 @@ mod tests {
         assert_eq!(labels, vec!["Tickets", "TCK-1001"]);
         assert_eq!(crumbs[0].route, Some(Route::TicketList {}));
         assert_eq!(crumbs[1].route, None);
+    }
+
+    /// The last crumb is the page the reader is already on, so it must
+    /// announce as such: without `aria-current=page`, a screen reader
+    /// reads the trail as a flat list of links with no indication of
+    /// which one is "here". Scans `Breadcrumbs`'s own source rather than
+    /// rendering it, since `Link` needs a mounted `Router`.
+    #[test]
+    fn last_breadcrumb_carries_aria_current_page() {
+        let body = LAYOUT_SRC
+            .split_once("pub fn Breadcrumbs(")
+            .expect("Breadcrumbs exists")
+            .1
+            .split_once("fn EmptyState")
+            .expect("EmptyState follows Breadcrumbs")
+            .0;
+        let hits = body.matches(r#"aria_current: if i == props.items.len() - 1 { "page" }"#).count();
+        assert_eq!(
+            hits, 2,
+            "both the linked and inert crumb branches must set aria-current=page on the last item"
+        );
     }
 
     /// The sidebar source, scanned rather than mirrored. See
