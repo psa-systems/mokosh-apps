@@ -33,10 +33,46 @@
     <!-- auto-hiding scrollbars. Same-origin for the same CSP reason; `defer` so the
          DOM is parsed first. Without it the bars stay visible (input.css fails visible). -->
     <script src="/assets/scrollbar-autohide.js" defer></script>
+
+    <!-- Crash-overlay button wiring. The Rust panic hook writes the
+         panic text and unhides the overlay below; this script only
+         attaches the Reload and Copy handlers so both work without any
+         WASM participation once the overlay is visible. Same-origin for
+         the CSP, `defer` so the overlay DOM is parsed first. -->
+    <script src="/assets/panic-overlay.js" defer></script>
 </head>
 <body>
     <!-- App root -->
     <div id="main"></div>
+
+    <!-- Crash overlay. Static, lives outside #main so a Dioxus
+         render-loop freeze cannot reach it. The Rust wasm panic hook
+         (src/platform/panic_hook.rs) writes window.__mokosh_last_panic
+         and removes `hidden` from this element in the panicking
+         callstack, before the WASM instance can be destroyed. Inline
+         styles so the overlay paints correctly even if styles.css has
+         not yet loaded (the Dioxus Stylesheet is mounted inside #main);
+         the CSP `style-src 'self' 'unsafe-inline'` permits them. -->
+    <div id="panic-overlay"
+         hidden
+         role="alertdialog"
+         aria-labelledby="panic-overlay-title"
+         aria-describedby="panic-overlay-body"
+         style="position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.85);display:flex;align-items:center;justify-content:center;padding:1rem;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;">
+        <div style="max-width:40rem;width:100%;background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:0.5rem;padding:1.5rem;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+            <h1 id="panic-overlay-title" style="margin:0 0 0.5rem;font-size:1.25rem;font-weight:600;">Something went wrong</h1>
+            <p id="panic-overlay-body" style="margin:0 0 1rem;color:#cbd5e1;">The app hit an unexpected error and cannot continue. Reload to recover; the error below helps us find the cause.</p>
+            <div style="display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap;">
+                <button id="panic-overlay-reload" type="button" style="background:#2dd4bf;color:#0f172a;border:0;border-radius:0.375rem;padding:0.5rem 1rem;font-weight:600;cursor:pointer;">Reload</button>
+                <button id="panic-overlay-copy" type="button" style="background:transparent;color:#f8fafc;border:1px solid #475569;border-radius:0.375rem;padding:0.5rem 1rem;cursor:pointer;">Copy error</button>
+                <span id="panic-overlay-copy-status" aria-live="polite" style="align-self:center;color:#94a3b8;font-size:0.875rem;"></span>
+            </div>
+            <details>
+                <summary style="cursor:pointer;color:#94a3b8;font-size:0.875rem;">Details</summary>
+                <pre id="panic-overlay-text" style="white-space:pre-wrap;word-break:break-word;margin:0.5rem 0 0;padding:0.75rem;background:#0f172a;border-radius:0.25rem;color:#e2e8f0;font-size:0.8125rem;font-family:ui-monospace,SFMono-Regular,'Menlo',monospace;max-height:16rem;overflow:auto;"></pre>
+            </details>
+        </div>
+    </div>
 
     <!-- Dioxus will inject scripts here -->
 </body>
