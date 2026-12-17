@@ -282,45 +282,16 @@ pub fn InlineComments(
             // The threads at the activated passage.
             // SPEC-12.1.14, SPEC-12.21.2: dialog listing the threads at the passage.
             if let Some(ids) = open_at() {
-                div { class: "rounded-md border border-line bg-surface p-3 shadow-sm", role: "dialog", "aria-label": "Comments on this passage",
-                    div { class: "flex items-center justify-between",
-                        p { class: "text-sm font-medium text-content",
-                            if open_ids.len() == 1 { "Comment on this passage" } else { "Comments on this passage" }
-                        }
-                        Button { variant: ButtonVariant::Ghost, size: ButtonSize::Small, onclick: move |_| open_at.set(None), "Close" }
-                    }
-                    if open_ids.is_empty() {
-                        // SPEC-12.5.7: stale ids render a message, not an empty list.
-                        p { class: "mt-1 text-xs text-subtle", "These comments are no longer in the list ({ids.len()})." }
-                    }
-                    ul { class: "mt-2 divide-y divide-line",
-                        for c in open_ids.iter() {
-                            {
-                                // SPEC-12.1.14: body excerpt capped at 120 characters.
-                                let excerpt: String = c.body.chars().take(120).collect();
-                                let id = c.id;
-                                rsx! {
-                                    li { key: "{c.id}", class: "flex items-start justify-between gap-3 py-2 text-sm",
-                                        div { class: "min-w-0",
-                                            span { class: "font-medium text-content", "{c.author_name}" }
-                                            p { class: "truncate text-muted", "{excerpt}" }
-                                        }
-                                        Button {
-                                            variant: ButtonVariant::Link,
-                                            size: ButtonSize::Small,
-                                            onclick: move |_| {
-                                                // SPEC-12.21.2: Open thread focuses the stream row.
-                                                focus_thread.set(Some(id));
-                                                open_at.set(None);
-                                                crate::platform::dom::scroll_into_view(&format!("kb-comment-{id}"), true);
-                                            },
-                                            "Open thread"
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                PassageThreadsPanel {
+                    ids: ids.clone(),
+                    open_ids: open_ids.clone(),
+                    onclose: move |_| open_at.set(None),
+                    onopen_thread: move |id: uuid::Uuid| {
+                        // SPEC-12.21.2: Open thread focuses the stream row.
+                        focus_thread.set(Some(id));
+                        open_at.set(None);
+                        crate::platform::dom::scroll_into_view(&format!("kb-comment-{id}"), true);
+                    },
                 }
             }
 
@@ -347,6 +318,116 @@ pub fn InlineComments(
                             },
                             // SPEC-12.9.5: cancel clears only local state.
                             on_cancel: Some(EventHandler::new(move |_: ()| pending.set(None))),
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Props for [`PassageThreadsPanel`].
+#[derive(Props, Clone, PartialEq)]
+struct PassageThreadsPanelProps {
+    /// The ids the activated mark carried, including any that no longer
+    /// resolve to a live comment (reported in `open_ids`'s absence).
+    ids: Vec<String>,
+    /// The live comments among `ids`, in display order.
+    open_ids: Vec<KbComment>,
+    /// Escape, or the panel's own "Close" button.
+    onclose: EventHandler<()>,
+    /// A thread's "Open thread" button.
+    onopen_thread: EventHandler<uuid::Uuid>,
+}
+
+/// The threads listed at an activated passage: a focus-trapped
+/// `role="dialog"` that takes focus on mount and restores it to whatever
+/// activated the passage on unmount, the same contract [`SideDialog`]
+/// gives the asset drawer. Rendered only while a passage is activated (the
+/// `if let` at the call site), so mount and unmount line up with open and
+/// close.
+///
+/// [`SideDialog`]: crate::components::SideDialog
+#[component]
+fn PassageThreadsPanel(props: PassageThreadsPanelProps) -> Element {
+    let trigger = use_hook(crate::platform::dom::capture_focus);
+    use_drop(move || trigger.restore());
+
+    let panel_id = use_hook(|| {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        format!(
+            "kb-inline-threads-panel-{}",
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        )
+    });
+
+    let onclose = props.onclose;
+    let onopen_thread = props.onopen_thread;
+    let ids = props.ids;
+    let open_ids = props.open_ids;
+
+    rsx! {
+        div {
+            id: "{panel_id}",
+            class: "rounded-md border border-line bg-surface p-3 shadow-sm",
+            tabindex: "-1",
+            role: "dialog",
+            aria_modal: "true",
+            "aria-label": "Comments on this passage",
+            onmounted: {
+                let panel_id = panel_id.clone();
+                move |e: MountedEvent| {
+                    let panel_id = panel_id.clone();
+                    spawn(async move {
+                        // A dialog that did not take focus also does not
+                        // get the Escape key, so say so.
+                        if let Err(err) = e.set_focus(true).await {
+                            tracing::warn!("passage threads panel could not take focus: {err:?}");
+                        }
+                        // Keep Tab inside the panel once it has focus.
+                        crate::platform::dom::trap_focus(&panel_id);
+                    });
+                }
+            },
+            onkeydown: move |e: KeyboardEvent| {
+                if e.key() == Key::Named(NamedKey::Escape) {
+                    // Mirrors SideDialog: stop the innermost dialog's Esc
+                    // from also closing a dialog it happens to be nested in.
+                    e.stop_propagation();
+                    onclose.call(());
+                }
+            },
+
+            div { class: "flex items-center justify-between",
+                p { class: "text-sm font-medium text-content",
+                    if open_ids.len() == 1 { "Comment on this passage" } else { "Comments on this passage" }
+                }
+                Button { variant: ButtonVariant::Ghost, size: ButtonSize::Small, onclick: move |_| onclose.call(()), "Close" }
+            }
+            if open_ids.is_empty() {
+                // SPEC-12.5.7: stale ids render a message, not an empty list.
+                p { class: "mt-1 text-xs text-subtle", "These comments are no longer in the list ({ids.len()})." }
+            }
+            ul { class: "mt-2 divide-y divide-line",
+                for c in open_ids.iter() {
+                    {
+                        // SPEC-12.1.14: body excerpt capped at 120 characters.
+                        let excerpt: String = c.body.chars().take(120).collect();
+                        let id = c.id;
+                        rsx! {
+                            li { key: "{c.id}", class: "flex items-start justify-between gap-3 py-2 text-sm",
+                                div { class: "min-w-0",
+                                    span { class: "font-medium text-content", "{c.author_name}" }
+                                    p { class: "truncate text-muted", "{excerpt}" }
+                                }
+                                Button {
+                                    variant: ButtonVariant::Link,
+                                    size: ButtonSize::Small,
+                                    onclick: move |_| onopen_thread.call(id),
+                                    "Open thread"
+                                }
+                            }
                         }
                     }
                 }
@@ -515,5 +596,89 @@ Then call the customer back.
         let mut c = a.clone();
         c.deleted = true;
         assert_ne!(k1, placement_key("body", &[c]));
+    }
+}
+
+/// [`PassageThreadsPanel`] carries the same accessibility contract as
+/// [`SideDialog`](crate::components::SideDialog): a labelled, modal
+/// `role="dialog"`, a Tab trap, and focus handed to the panel on mount and
+/// back to the trigger on unmount.
+#[cfg(test)]
+mod passage_threads_panel_tests {
+    use super::*;
+
+    fn render(app: fn() -> Element) -> String {
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    fn comment(body: &str) -> KbComment {
+        KbComment {
+            id: uuid::Uuid::new_v4(),
+            article_id: uuid::Uuid::new_v4(),
+            parent_id: None,
+            author_id: uuid::Uuid::new_v4(),
+            author_name: "Ada".into(),
+            author_avatar_url: None,
+            body: body.into(),
+            anchor: None,
+            anchor_version: None,
+            created_at: chrono::Utc::now(),
+            edited_at: None,
+            resolved_at: None,
+            resolved_by_name: None,
+            deleted: false,
+            replies: Vec::new(),
+        }
+    }
+
+    #[component]
+    fn WithOneThread() -> Element {
+        let c = comment("BODY-MARKER");
+        rsx! {
+            PassageThreadsPanel {
+                ids: vec![c.id.to_string()],
+                open_ids: vec![c],
+                onclose: move |_| {},
+                onopen_thread: move |_: uuid::Uuid| {},
+            }
+        }
+    }
+
+    #[test]
+    fn panel_is_a_labelled_modal_dialog_with_its_threads() {
+        let html = render(WithOneThread);
+        assert!(html.contains(r#"role="dialog""#), "got: {html}");
+        assert!(html.contains(r#"aria-modal="true""#), "got: {html}");
+        assert!(
+            html.contains(r#"aria-label="Comments on this passage""#),
+            "got: {html}"
+        );
+        assert!(html.contains("BODY-MARKER"), "got: {html}");
+    }
+
+    #[test]
+    fn mount_takes_focus_installs_the_tab_trap_and_escape_closes() {
+        let src = include_str!("kb_inline.rs");
+        let component = src
+            .split_once("fn PassageThreadsPanel(")
+            .expect("PassageThreadsPanel exists")
+            .1
+            .split_once("#[cfg(test)]")
+            .map_or_else(|| src, |(before, _)| before);
+        assert!(
+            component.contains("e.set_focus(true).await"),
+            "the panel must take focus on mount"
+        );
+        assert!(
+            component.contains("crate::platform::dom::trap_focus(&panel_id)"),
+            "Tab must be trapped inside the panel once it has focus"
+        );
+        assert!(
+            component.contains("Key::Named(NamedKey::Escape)")
+                && component.contains("onclose.call(())"),
+            "Escape must close the panel"
+        );
     }
 }
