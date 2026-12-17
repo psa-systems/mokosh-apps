@@ -1429,6 +1429,7 @@ fn ContractForm(props: ContractFormProps) -> Element {
     // SPEC-13.4.9: mutating control disabled while use_can_mutate() reports
     // the server unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // Feed the create-flow CompanyPicker its "already selected"
     // state. Some(id) renders the selected-chip view; a non-UUID (empty)
@@ -1745,8 +1746,8 @@ fn ContractForm(props: ContractFormProps) -> Element {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // Disable while the server is unreachable.
-                        disabled: !can_mutate,
+                        // Disable while the server is unreachable or the caller is ReadOnly.
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         "{submit_label}"
                     }
@@ -1867,6 +1868,7 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
     // re-runs and swaps in the outage body.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     let fetch_failed = matches!(*contract_snapshot, Some(None));
     if fetch_failed && !reachable {
         return rsx! {
@@ -1940,16 +1942,18 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
                 }
             },
             actions: rsx! {
-                Link {
-                    to: Route::ContractEdit { id: edit_id },
-                    Button { variant: ButtonVariant::Secondary, "Edit" }
+                if can_write {
+                    Link {
+                        to: Route::ContractEdit { id: edit_id },
+                        Button { variant: ButtonVariant::Secondary, "Edit" }
+                    }
                 }
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: *deleting.read(),
-                    // Block delete while the server is unreachable.
+                    // Block delete while the server is unreachable or the caller is ReadOnly.
                     // SPEC-13.4.9: mutating control disabled while unreachable.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                     onclick: move |_| {
                         if !*deleting.read() {
@@ -2040,8 +2044,8 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
                             }
 
                             // SPEC-13.1.9: Line Items card and hour-balance card.
-                            ContractItemsCard { items_resource, editing_item, can_mutate }
-                            ContractHourBalanceCard { balance_resource, items_resource, can_mutate }
+                            ContractItemsCard { items_resource, editing_item, can_mutate, can_write }
+                            ContractHourBalanceCard { balance_resource, items_resource, can_mutate, can_write }
                         }
 
                         div { class: "space-y-6",
@@ -2101,6 +2105,8 @@ fn ContractItemsCard(
     // False while the server is unreachable, so the Add line
     // affordance (which opens a POST/PUT/DELETE modal) disables.
     can_mutate: bool,
+    // False for a ReadOnly caller, so the Add line affordance disables.
+    can_write: bool,
 ) -> Element {
     let mut editing_item = editing_item;
     let snap = items_resource.read_unchecked();
@@ -2116,8 +2122,8 @@ fn ContractItemsCard(
             actions: rsx! {
                 Button {
                     variant: ButtonVariant::Primary,
-                    // Block while the server is unreachable.
-                    disabled: !can_mutate,
+                    // Block while the server is unreachable or the caller is ReadOnly.
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't add a line item while the server is unreachable".to_string()),
                     onclick: move |_| editing_item.set(Some(ContractItemFormState::new(next_sort_order))),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -2630,6 +2636,8 @@ fn ContractHourBalanceCard(
     // False while the server is unreachable, so the Edit Allotment
     // affordance (which PUTs the block-hours item) disables.
     can_mutate: bool,
+    // False for a ReadOnly caller, so the Edit Allotment affordance disables.
+    can_write: bool,
 ) -> Element {
     // Rebind so a successful allotment edit can refresh both the
     // balance display and the items table.
@@ -2667,9 +2675,9 @@ fn ContractHourBalanceCard(
         rsx! {
             Button {
                 variant: ButtonVariant::Secondary,
-                // Block while the server is unreachable.
+                // Block while the server is unreachable or the caller is ReadOnly.
                 // SPEC-13.4.9: mutating control disabled while unreachable.
-                disabled: !can_mutate,
+                disabled: !can_mutate || !can_write,
                 title: (!can_mutate).then(|| "Can't edit the allotment while the server is unreachable".to_string()),
                 onclick: move |_| editing_allotment.set(block_item.clone()),
                 "Edit Allotment"
@@ -2985,6 +2993,7 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
     // `can_mutate` gates the New Rate Card affordances.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Rate Cards".to_string() }
@@ -3004,7 +3013,7 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
                     Button {
                         variant: ButtonVariant::Primary,
                         // Block while the server is unreachable.
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't create a rate card while the server is unreachable".to_string()),
                         onclick: move |_| editing.set(Some(RateCardFormState::new())),
                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -3044,8 +3053,8 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
                         actions: can_edit.then(|| rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // Block while the server is unreachable.
-                                disabled: !can_mutate,
+                                // Block while the server is unreachable or the caller is ReadOnly.
+                                disabled: !can_mutate || !can_write,
                                 title: (!can_mutate).then(|| "Can't create a rate card while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(RateCardFormState::new())),
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -3213,6 +3222,7 @@ pub fn RateCardDetailPage(props: RateCardDetailPageProps) -> Element {
     // button above and the Add Rate / row-click affordances below.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     let fetch_failed = matches!(*card_snapshot, Some(None));
     if fetch_failed && !reachable {
         return rsx! {
@@ -3246,8 +3256,8 @@ pub fn RateCardDetailPage(props: RateCardDetailPageProps) -> Element {
                     if let Some(state) = card_for_edit.clone() {
                         Button {
                             variant: ButtonVariant::Secondary,
-                            // Block while the server is unreachable.
-                            disabled: !can_mutate,
+                            // Block while the server is unreachable or the caller is ReadOnly.
+                            disabled: !can_mutate || !can_write,
                             title: (!can_mutate).then(|| "Can't edit while the server is unreachable".to_string()),
                             onclick: move |_| editing_card.set(Some(state.clone())),
                             "Edit Card"
@@ -4256,5 +4266,148 @@ mod tests {
             .unwrap_err()
             .contains("negative"));
         assert_eq!(validate_quantity("2.5", "Qty"), Ok(Decimal::new(25, 1)));
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// every mutate control this file gates on `can_mutate`
+    /// must also gate on `can_write`, so a ReadOnly caller sees it
+    /// disabled even while the server is reachable. Slices off this
+    /// module's own source first, since it quotes the exact patterns it
+    /// checks for.
+    fn code() -> String {
+        let src = include_str!("contracts.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_every_target_control() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            4,
+            "ContractForm, ContractDetailPage, RateCardListBody and \
+             RateCardDetailPage must each read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            7,
+            "all seven target controls (submit, delete, add-line, \
+             edit-allotment, two new-rate-card, edit-card) must combine \
+             can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches("if can_write { Link { to: Route::ContractEdit { id: edit_id },")
+                .count(),
+            1,
+            "ContractDetailPage's Edit link must be hidden entirely for a \
+             ReadOnly caller, not merely disabled"
+        );
+    }
+
+    /// Renders `ContractDetailPage`'s own Delete button for a real
+    /// `ReadOnly` fixture and asserts the `disabled` attribute actually
+    /// lands in the output, rather than trusting the source-string check
+    /// above on its own. The Delete button sits above the
+    /// `contract_snapshot` match (`rsx!` block right after
+    /// `on_confirm_delete`), so it is present on the very first,
+    /// pre-fetch render; this harness never drives the page's three
+    /// `use_resource` fetches to completion; they fail fast (no server
+    /// listening) and are irrelevant to this control.
+    mod contract_detail_page_render_tests {
+        use super::super::ContractDetailPage;
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        thread_local! {
+            static FIXTURE_ROLE: std::cell::Cell<UserRole> = const { std::cell::Cell::new(UserRole::Technician) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let role = FIXTURE_ROLE.with(|r| r.get());
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            rsx! {
+                ContractDetailPage { id: "33333333-3333-3333-3333-333333333333".to_string() }
+            }
+        }
+
+        /// Only this harness's own root may mount a router: the real
+        /// `App` does it once, and a second `Router` in the same
+        /// `VirtualDom` is undefined. Each test gets its own `VirtualDom`,
+        /// so that invariant holds per-test, not globally.
+        fn render(role: UserRole) -> String {
+            FIXTURE_ROLE.with(|r| r.set(role));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_caller_sees_delete_disabled() {
+            let out = render(UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see the Delete button rendered disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_delete_enabled() {
+            let out = render(UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller (server reachable) must not see the Delete button \
+                 disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn readonly_caller_does_not_see_edit_link() {
+            let out = render(UserRole::ReadOnly);
+            assert!(
+                !out.contains(">Edit<"),
+                "a ReadOnly caller must not see the Edit link at all; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_edit_link() {
+            let out = render(UserRole::Admin);
+            assert!(
+                out.contains(">Edit<"),
+                "an Admin caller must see the Edit link; got: {out}"
+            );
+        }
     }
 }
