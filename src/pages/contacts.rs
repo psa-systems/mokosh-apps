@@ -10430,9 +10430,12 @@ mod company_source_tests {
             .find("fn CompanyForm(")
             .expect("CompanyForm is defined in this file");
         let rest = &src[start..];
-        let body = &rest[..rest.find("fn clearable_string").expect("CompanyForm ends before clearable_string")];
+        let body = &rest[..rest
+            .find("fn clearable_string")
+            .expect("CompanyForm ends before clearable_string")];
         assert!(
-            body.contains("\"US\".to_string()") && body.contains("let mut country = use_signal(|| {"),
+            body.contains("\"US\".to_string()")
+                && body.contains("let mut country = use_signal(|| {"),
             "the country signal must default a blank saved value to US"
         );
     }

@@ -1279,7 +1279,9 @@ mod tests {
     fn checkbox_label_carries_a_44x44_touch_target() {
         let src = component_source();
         assert!(
-            src.contains(r#"class: "flex items-center justify-center min-h-11 min-w-11 -m-3 cursor-pointer""#),
+            src.contains(
+                r#"class: "flex items-center justify-center min-h-11 min-w-11 -m-3 cursor-pointer""#
+            ),
             "the label wrapping the checkbox input must float the hit area to 44x44; got: {src}"
         );
     }

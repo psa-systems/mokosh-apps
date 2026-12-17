@@ -2423,7 +2423,9 @@ mod tests {
             .split_once("fn EmptyState")
             .expect("EmptyState follows Breadcrumbs")
             .0;
-        let hits = body.matches(r#"aria_current: if i == props.items.len() - 1 { "page" }"#).count();
+        let hits = body
+            .matches(r#"aria_current: if i == props.items.len() - 1 { "page" }"#)
+            .count();
         assert_eq!(
             hits, 2,
             "both the linked and inert crumb branches must set aria-current=page on the last item"

@@ -452,7 +452,9 @@ pub fn trap_focus(container_id: &str) {
         if len == 0 {
             return;
         }
-        let first = list.get(0).and_then(|n| n.dyn_into::<web_sys::HtmlElement>().ok());
+        let first = list
+            .get(0)
+            .and_then(|n| n.dyn_into::<web_sys::HtmlElement>().ok());
         let last = list
             .get(len - 1)
             .and_then(|n| n.dyn_into::<web_sys::HtmlElement>().ok());
@@ -1346,7 +1348,9 @@ mod desktop_wiring_tests {
             "the desktop installs the same trap the web build does"
         );
         assert!(
-            code.contains("if (document.activeElement === first) {{ last.focus(); evt.preventDefault(); }}"),
+            code.contains(
+                "if (document.activeElement === first) {{ last.focus(); evt.preventDefault(); }}"
+            ),
             "Shift+Tab off the first stop must wrap to the last"
         );
         assert!(

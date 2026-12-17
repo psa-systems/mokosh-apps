@@ -142,7 +142,9 @@ mod tests {
         }
         // chevron_expand renders twice (wide-screen expand toggle, narrow-screen handle).
         assert_eq!(
-            production.matches("span { aria_hidden: \"true\", \"{chevron_expand}\" }").count(),
+            production
+                .matches("span { aria_hidden: \"true\", \"{chevron_expand}\" }")
+                .count(),
             2
         );
     }
