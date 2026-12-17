@@ -292,7 +292,10 @@ pub fn ArticleActivity(
                             label: "Activity settings",
                             role: PopoverRole::None,
                             trigger_class: "text-xs text-muted hover:text-content",
-                            trigger: rsx! { "Activity settings \u{25be}" },
+                            trigger: rsx! {
+                                "Activity settings "
+                                span { aria_hidden: "true", "\u{25be}" }
+                            },
                             width: "w-56",
                             ontoggle: move |_| {
                                 if settings_nav.is_open() {

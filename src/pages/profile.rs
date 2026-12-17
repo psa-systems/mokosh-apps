@@ -1297,7 +1297,8 @@ fn CustomFormatBuilder(value: Signal<String>, open: Signal<bool>) -> Element {
                 }
                 if !warnings.is_empty() {
                     div { class: "rounded-md bg-yellow-50 dark:bg-yellow-900/40 px-3 py-2 text-sm text-yellow-700 dark:text-yellow-200",
-                        "\u{26A0} Unrecognized tokens: "
+                        span { aria_hidden: "true", "\u{26A0} " }
+                        "Unrecognized tokens: "
                         span { class: "font-mono", "{warnings.join(\", \")}" }
                         " -- these will appear as literal text. Fix or remove them to apply."
                     }

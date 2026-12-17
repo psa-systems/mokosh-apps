@@ -3127,7 +3127,7 @@ fn VersionHistoryCard(
                             p { class: "text-sm",
                                 span { class: "text-muted", "Title: " }
                                 span { class: "line-through text-subtle", "{version.title}" }
-                                " → "
+                                span { aria_hidden: "true", " \u{2192} " }
                                 span { "{live_title}" }
                             }
                         }
@@ -3161,7 +3161,7 @@ fn VersionHistoryCard(
                                         p { class: "text-sm",
                                             span { class: "text-muted", "Title: " }
                                             span { class: "line-through text-subtle", "{live_title}" }
-                                            " → "
+                                            span { aria_hidden: "true", " \u{2192} " }
                                             span { "{version.title}" }
                                         }
                                     }

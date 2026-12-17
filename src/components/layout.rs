@@ -1982,7 +1982,10 @@ fn NotificationRow(
             div { class: "mt-1 flex items-center justify-between text-xs text-subtle",
                 time { datetime: "{when_iso}", "{when}" }
                 if has_target {
-                    span { class: "text-accent", "Open \u{203a}" }
+                    span { class: "text-accent",
+                        "Open "
+                        span { aria_hidden: "true", "\u{203a}" }
+                    }
                 }
             }
         }
