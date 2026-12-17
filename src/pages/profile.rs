@@ -632,6 +632,8 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
                         name: "mobile",
                         label: "Mobile",
                         r#type: "tel".to_string(),
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: mobile(),
                         help: "Your own number, stored here. Your name and work phone belong to your account; change those in Account settings above.".to_string(),
                         oninput: move |e: FormEvent| mobile.set(e.value()),
@@ -1817,6 +1819,8 @@ fn ContactPersonalInfoForm(props: ContactPersonalInfoFormProps) -> Element {
                         name: "mobile",
                         label: "Mobile",
                         r#type: "tel".to_string(),
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: mobile(),
                         oninput: move |e: FormEvent| mobile.set(e.value()),
                     }
@@ -1884,6 +1888,39 @@ mod tests {
         // `mobile` IS mokosh's own column, and the distinction is the whole
         // point: it stays.
         assert!(body.contains("mobile"));
+    }
+
+    /// Recurrence guard.
+    ///
+    /// Both "Mobile" fields on this page render `r#type: "tel"` but had
+    /// `inputmode` and `autocomplete` missed in review while their sibling
+    /// "phone"/"Work phone" fields in the same files got all three. A
+    /// source scan so a future `tel` field added without the other two
+    /// attributes fails here instead of in the next review round.
+    #[test]
+    fn every_tel_input_also_carries_inputmode_and_autocomplete() {
+        const PROFILE_SRC: &str = include_str!("profile.rs");
+        // stop before this test module itself, whose own source quotes the
+        // marker below and would otherwise match against itself.
+        let src = &PROFILE_SRC[..PROFILE_SRC.find("mod tests {").expect("this test module")];
+        let marker = r#"r#type: "tel".to_string(),"#;
+        let mut from = 0;
+        let mut found = 0;
+        while let Some(offset) = src[from..].find(marker) {
+            let start = from + offset;
+            let window_end = (start + 400).min(src.len());
+            let window = &src[start..window_end];
+            let block_end = window.find('}').unwrap_or(window.len());
+            let block = &window[..block_end];
+            assert!(
+                block.contains("inputmode: \"tel\"") && block.contains("autocomplete: \"tel\""),
+                "a tel input at byte {start} is missing inputmode=\"tel\" or \
+                 autocomplete=\"tel\""
+            );
+            found += 1;
+            from = start + marker.len();
+        }
+        assert!(found >= 2, "expected to find the Mobile tel inputs");
     }
 
     // ---- Shared-DTO contract ---------------------------------------------

@@ -8333,6 +8333,10 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                     });
                 };
                 rsx! {
+                    // the cards below each render an `h3` (via `Card`'s
+                    // title prop); without this `h2` the page jumps
+                    // straight from the `PageHeader`'s `h1` to that `h3`.
+                    h2 { class: "sr-only", "Contact details" }
                     div { class: "grid grid-cols-1 @5xl:grid-cols-3 gap-6",
                         div { class: "@5xl:col-span-2 space-y-6",
                             ContactTicketsCard { tickets_resource: tickets }
@@ -12629,5 +12633,43 @@ mod portal_role_modal_tests {
         assert!(!super::assign_portal_roles_no_roles_configured(&Some(Err(
             "boom".to_string()
         ))));
+    }
+}
+
+#[cfg(test)]
+mod contact_detail_heading_order_tests {
+    const SRC: &str = include_str!("contacts.rs");
+
+    /// The loaded branch of `ContactDetailPage` renders its first `Card`
+    /// (an `h3`, via `ContactTicketsCard`) right after `PageHeader`'s own
+    /// `h1`. Without an `h2` between them, a screen-reader user navigating
+    /// by heading level sees a skipped level, the same bug the branding
+    /// pages had.
+    #[test]
+    fn the_loaded_branch_has_an_h2_before_its_first_card() {
+        let page_start = SRC
+            .find("pub fn ContactDetailPage(")
+            .expect("the ContactDetailPage function");
+        let page_end = SRC
+            .find("fn humanize_contact_type(")
+            .expect("the function right after ContactDetailPage's definitions");
+        let body = &SRC[page_start..page_end];
+
+        let h1 = body
+            .find("PageHeader {")
+            .expect("the page's PageHeader (h1)");
+        let h2 = body[h1..]
+            .find("h2 {")
+            .map(|i| h1 + i)
+            .expect("an h2 between PageHeader and the first Card");
+        let card = body[h1..]
+            .find("ContactTicketsCard {")
+            .map(|i| h1 + i)
+            .expect("the first Card the loaded branch renders");
+        assert!(
+            h1 < h2 && h2 < card,
+            "expected PageHeader -> h2 -> ContactTicketsCard, got \
+             PageHeader@{h1} h2@{h2} ContactTicketsCard@{card}"
+        );
     }
 }
