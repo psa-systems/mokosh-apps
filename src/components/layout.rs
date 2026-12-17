@@ -273,6 +273,7 @@ pub fn Sidebar(props: SidebarProps) -> Element {
             aria_hidden: if props.open { "false" } else { "true" },
             role: if props.open { "dialog" },
             aria_modal: if props.open { "true" },
+            aria_label: "Navigation",
             onkeydown: move |e: KeyboardEvent| {
                 if props.open && e.key() == Key::Named(NamedKey::Escape) {
                     e.stop_propagation();
@@ -2481,6 +2482,10 @@ mod tests {
         assert!(
             body.contains(r#"aria_modal: if props.open { "true" },"#),
             "the drawer must only claim aria-modal while open"
+        );
+        assert!(
+            body.contains(r#"aria_label: "Navigation","#),
+            "the drawer must expose an accessible name for assistive tech"
         );
         assert!(
             body.contains("e.key() == Key::Named(NamedKey::Escape)")
