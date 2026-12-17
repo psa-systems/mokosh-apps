@@ -5382,6 +5382,9 @@ fn ArticleActionsMenu(
             crate::components::Popover {
                 open: nav.is_open(),
                 label: "More actions",
+                // ArticleActions renders Link/Button toolbar
+                // controls, not `menuitem`s.
+                role: crate::components::PopoverRole::None,
                 title: "More",
                 trigger_class: "px-2 py-1 text-muted hover:text-content",
                 trigger: rsx! { "\u{22EF}" },

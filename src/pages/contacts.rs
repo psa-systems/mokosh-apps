@@ -3345,6 +3345,7 @@ fn RowActions(
             crate::components::Popover {
                 open: nav.is_open(),
                 label: "Row actions",
+                role: crate::components::PopoverRole::Menu,
                 title: "Actions",
                 trigger_class: "px-2 py-1 text-muted hover:text-content rounded",
                 trigger: rsx! { "\u{22EF}" },
@@ -3365,10 +3366,7 @@ fn RowActions(
                     nav.keydown_menu(&e, ROW_ACTION_ROWS);
                 },
                 div { class: "flex flex-col",
-                    button {
-                        r#type: "button",
-                        role: "menuitem",
-                        class: "px-3 py-1.5 text-left text-sm text-content hover:bg-surface-2",
+                    crate::components::MenuItemButton {
                         onclick: move |e: MouseEvent| {
                             e.stop_propagation();
                             nav.close();
@@ -3376,10 +3374,8 @@ fn RowActions(
                         },
                         "Edit"
                     }
-                    button {
-                        r#type: "button",
-                        role: "menuitem",
-                        class: "px-3 py-1.5 text-left text-sm text-red-600 dark:text-red-400 hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
+                    crate::components::MenuItemButton {
+                        class: "text-red-600 dark:text-red-400".to_string(),
                         // block delete while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),

@@ -1538,6 +1538,7 @@ fn UserMenu() -> Element {
             open: nav.is_open(),
             // SPEC-5.46.1
             label: "User menu",
+            role: super::PopoverRole::Menu,
             trigger_class: "p-2 rounded-full text-subtle hover:text-content hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
             trigger: rsx! {
                 // No color class on the icon: it inherits `currentColor` from
@@ -1564,11 +1565,9 @@ fn UserMenu() -> Element {
                     // Profile is a mokosh-side route, served by this
                     // SPA. Use the router `Link` so the SPA does an
                     // internal transition instead of a full reload.
-                    Link {
+                    super::MenuItem {
                         // SPEC-5.46.2
                         to: Route::Profile {},
-                        role: "menuitem",
-                        class: "block w-full text-left rounded-md px-3 py-2 text-sm text-content hover:bg-surface-2",
                         onclick: move |_| nav.close(),
                         "Profile"
                     }
@@ -1587,10 +1586,8 @@ fn UserMenu() -> Element {
                     // System Status is a mokosh-side route (build
                     // versions + live API/dependency health), so route
                     // internally with `Link`.
-                    Link {
+                    super::MenuItem {
                         to: Route::SystemStatus {},
-                        role: "menuitem",
-                        class: "block w-full text-left rounded-md px-3 py-2 text-sm text-content hover:bg-surface-2",
                         onclick: move |_| nav.close(),
                         "System Status"
                     }
@@ -1610,10 +1607,7 @@ fn UserMenu() -> Element {
                     // SPEC-5.46.2
                     if crate::modules::feature_flags::organizations_enabled() {
                         div { class: "border-t border-line my-1", role: "separator" }
-                        button {
-                            r#type: "button",
-                            role: "menuitem",
-                            class: "block w-full text-left rounded-md px-3 py-2 text-sm text-content hover:bg-surface-2",
+                        super::MenuItemButton {
                             onclick: move |_| {
                                 // SPEC-5.46.4
                                 *crate::components::tenant_switcher::SHOW_CREATE_ORG.write() = true;
@@ -1623,9 +1617,8 @@ fn UserMenu() -> Element {
                         }
                     }
                     div { class: "border-t border-line my-1", role: "separator" }
-                    button {
-                        role: "menuitem",
-                        class: "block w-full text-left rounded-md px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-surface-2",
+                    super::MenuItemButton {
+                        class: "text-red-600 dark:text-red-400".to_string(),
                         onclick: logout,
                         "Logout"
                     }
@@ -1752,6 +1745,8 @@ fn NotificationBell() -> Element {
         Popover {
             open: nav.is_open(),
             label: "Notifications",
+            // A feed of notification rows, not a command menu.
+            role: super::PopoverRole::None,
             trigger_class: "p-2 rounded-full text-subtle hover:text-content hover:bg-surface-2 relative",
             trigger: rsx! {
                 BellIcon {}

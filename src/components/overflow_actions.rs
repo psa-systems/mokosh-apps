@@ -35,6 +35,9 @@ pub fn OverflowActions(children: Element) -> Element {
                 open: nav.is_open(),
                 // SPEC-5.52.6: trigger label, tooltip and glyph.
                 label: "More actions",
+                // The children are an arbitrary caller-supplied toolbar
+                // (buttons, links), not `menuitem`s.
+                role: crate::components::PopoverRole::None,
                 title: "More",
                 trigger_class: "px-2 py-1 text-muted hover:text-content",
                 trigger: rsx! { "\u{22EF}" },

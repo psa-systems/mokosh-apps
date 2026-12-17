@@ -2429,6 +2429,10 @@ fn TicketListBody() -> Element {
                     crate::components::Popover {
                         open: views_open(),
                         label: "Views",
+                        // A list of saved views to pick from, not a command
+                        // menu: the rows are plain buttons with no
+                        // `menuitem` semantics.
+                        role: crate::components::PopoverRole::None,
                         trigger_class: "w-full flex items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 py-2 text-sm text-content shadow-sm hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                         trigger: rsx! {
                             span { class: "truncate", "{active_view_label}" }
