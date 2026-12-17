@@ -652,8 +652,8 @@
    both modes, so the uppercase caption passes 4.5:1 for small text instead
    of inheriting a per-hue tint that goes unreadable on white in light mode.
    The per-section hue stays on the row's left accent border (see
-   SectionColor::card_border_class); only the caption text is neutralised.
-   Unlayered so it outranks the `text-<hue>-600 dark:text-<hue>-400`
+   SectionColor::card_border_class); only the caption text is neutralized.
+   Not inside a layer so it outranks the `text-<hue>-600 dark:text-<hue>-400`
    utilities the component emits. */
 aside.bg-surface-2 button.uppercase.tracking-wider.font-semibold {
   color: #64748b;
