@@ -12,9 +12,9 @@ use serde::Deserialize;
 
 use crate::components::{
     asset_status_badge, use_page_title, Badge, BadgeVariant, Button, ButtonVariant, Card,
-    DataTable, ErrorBanner, FilterPill, FilterPillBar, IconSize, Input, Modal, PageHeader,
-    PencilIcon, PlusIcon, SearchInput, Select, SelectOption, Table, TableBody, TableCell,
-    TableEmptyRow, TableHead, TableHeader, TableRow, Textarea, TrashIcon,
+    DataTable, ErrorBanner, FilterPill, FilterPillBar, IconSize, Input, LinkButton, Modal,
+    PageHeader, PencilIcon, PlusIcon, SearchInput, Select, SelectOption, Table, TableBody,
+    TableCell, TableEmptyRow, TableHead, TableHeader, TableRow, Textarea, TrashIcon,
 };
 use crate::components::{ChangeHistoryEntry, ChangeLine};
 use crate::utils::{FormGuard, Paginated, Rule};
@@ -1344,14 +1344,12 @@ pub fn AssetListPage() -> Element {
                             "Bulk create"
                         }
                     }
-                    Link {
+                    LinkButton {
                         to: Route::AssetNew {},
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Asset"
                         }
-                    }
                 }
             },
         }
@@ -2401,10 +2399,8 @@ pub fn AssetNewPage() -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: Route::AssetList {},
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: Route::AssetList {}, variant: ButtonVariant::Secondary, "Cancel" }
                     Button {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,

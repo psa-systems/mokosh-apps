@@ -20,8 +20,8 @@ use uuid::Uuid;
 
 use crate::components::{
     clear_on_edit, contract_status_badge, use_page_title, Badge, BadgeVariant, Button,
-    ButtonVariant, Card, DataTable, ErrorBanner, IconSize, PageHeader, PlusIcon, Select,
-    SelectOption, SettingFormModal, Table, TableBody, TableCell, TableEmpty, TableHead,
+    ButtonVariant, Card, DataTable, ErrorBanner, IconSize, LinkButton, PageHeader, PlusIcon,
+    Select, SelectOption, SettingFormModal, Table, TableBody, TableCell, TableEmpty, TableHead,
     TableHeader, TableLoading, TableRow,
 };
 use crate::modules::contracts::{
@@ -301,18 +301,14 @@ fn ContractListBody() -> Element {
             title: "Contracts",
             subtitle: "Manage customer contracts and agreements",
             actions: rsx! {
-                Link {
-                    to: Route::RateCardList {},
-                    Button { variant: ButtonVariant::Secondary, "Rate Cards" }
-                }
-                Link {
+                LinkButton {
+                    to: Route::RateCardList {}, variant: ButtonVariant::Secondary, "Rate Cards" }
+                LinkButton {
                     to: Route::ContractNew {},
-                    Button {
                         variant: ButtonVariant::Primary,
                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                         "New Contract"
                     }
-                }
             },
         }
 
@@ -411,14 +407,12 @@ fn ContractListBody() -> Element {
                             description: "Create your first contract to track agreements and billing."
                                 .to_string(),
                             actions: rsx! {
-                                Link {
+                                LinkButton {
                                     to: Route::ContractNew {},
-                                    Button {
                                         variant: ButtonVariant::Primary,
                                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                         "New Contract"
                                     }
-                                }
                             },
                         }
                     }
@@ -1738,10 +1732,8 @@ fn ContractForm(props: ContractFormProps) -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: cancel_route.clone(),
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: cancel_route.clone(), variant: ButtonVariant::Secondary, "Cancel" }
                     Button {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
@@ -1943,10 +1935,8 @@ pub fn ContractDetailPage(props: ContractDetailPageProps) -> Element {
             },
             actions: rsx! {
                 if can_write {
-                    Link {
-                        to: Route::ContractEdit { id: edit_id },
-                        Button { variant: ButtonVariant::Secondary, "Edit" }
-                    }
+                    LinkButton {
+                        to: Route::ContractEdit { id: edit_id }, variant: ButtonVariant::Secondary, "Edit" }
                 }
                 Button {
                     variant: ButtonVariant::Danger,
@@ -3005,10 +2995,8 @@ fn RateCardListBody(open_create: bool, can_edit: bool) -> Element {
             title: "Rate Cards",
             subtitle: "Hourly rates by work type",
             actions: rsx! {
-                Link {
-                    to: Route::ContractList {},
-                    Button { variant: ButtonVariant::Secondary, "Contracts" }
-                }
+                LinkButton {
+                    to: Route::ContractList {}, variant: ButtonVariant::Secondary, "Contracts" }
                 if can_edit {
                     Button {
                         variant: ButtonVariant::Primary,
@@ -3248,10 +3236,8 @@ pub fn RateCardDetailPage(props: RateCardDetailPageProps) -> Element {
                 }
             },
             actions: rsx! {
-                Link {
-                    to: Route::RateCardList {},
-                    Button { variant: ButtonVariant::Secondary, "Rate Cards" }
-                }
+                LinkButton {
+                    to: Route::RateCardList {}, variant: ButtonVariant::Secondary, "Rate Cards" }
                 if can_edit {
                     if let Some(state) = card_for_edit.clone() {
                         Button {
@@ -4300,8 +4286,7 @@ mod readonly_gate_tests {
              can_mutate with can_write"
         );
         assert_eq!(
-            code.matches("if can_write { Link { to: Route::ContractEdit { id: edit_id },")
-                .count(),
+            code.matches("if can_write { LinkButton {").count(),
             1,
             "ContractDetailPage's Edit link must be hidden entirely for a \
              ReadOnly caller, not merely disabled"

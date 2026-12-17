@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::components::{
     use_page_title, Badge, BadgeVariant, BannerTone, Button, ButtonSize, ButtonVariant, Card,
     Checkbox, ChevronLeftIcon, ChevronRightIcon, DataTable, ErrorBanner, IconButton, IconSize,
-    Modal, PageHeader, PlusIcon, Select, SelectOption, StatCard, StatusBanner, Table, TableAlign,
-    TableBody, TableCell, TableEmptyRow, TableHead, TableHeader, TableRow,
+    LinkButton, Modal, PageHeader, PlusIcon, Select, SelectOption, StatCard, StatusBanner, Table,
+    TableAlign, TableBody, TableCell, TableEmptyRow, TableHead, TableHeader, TableRow,
 };
 use crate::utils::{FormGuard, Paginated, Rule};
 use crate::Route;
@@ -518,14 +518,12 @@ pub fn TimeEntryListPage() -> Element {
             title: "Time Entries",
             subtitle: "Track and manage time spent on work",
             actions: rsx! {
-                Link {
+                LinkButton {
                     to: Route::TimeEntryNew {},
-                    Button {
                         variant: ButtonVariant::Primary,
                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                         "Log Time"
                     }
-                }
             },
         }
 
@@ -1326,13 +1324,11 @@ pub fn TimeEntryNewPage() -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
+                    LinkButton {
                         to: Route::TimeEntryList {},
-                        Button {
                             variant: ButtonVariant::Secondary,
                             "Cancel"
                         }
-                    }
                     Button {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
@@ -1655,14 +1651,12 @@ pub fn TimesheetsPage() -> Element {
                                     "No time logged this week yet. Select a time to log for this week."
                                 }
                                 div { class: "mt-3",
-                                    Link {
+                                    LinkButton {
                                         to: Route::TimeEntryNew {},
-                                        Button {
                                             variant: ButtonVariant::Primary,
                                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "Log Time"
                                         }
-                                    }
                                 }
                             }
                         }

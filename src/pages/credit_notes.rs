@@ -32,9 +32,9 @@ use std::str::FromStr;
 
 use crate::components::{
     credit_note_status_badge, use_page_title, Badge, Button, ButtonSize, ButtonVariant, Card,
-    DataTable, ErrorBanner, Modal, ModalSize, PageHeader, PickedProduct, ProductPicker, Select,
-    SelectOption, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableLoading,
-    TableRow,
+    DataTable, ErrorBanner, LinkButton, Modal, ModalSize, PageHeader, PickedProduct, ProductPicker,
+    Select, SelectOption, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader,
+    TableLoading, TableRow,
 };
 use crate::utils::money::format_money_str;
 use crate::utils::{FormGuard, Paginated, Rule};
@@ -313,10 +313,8 @@ fn CreditNoteListBody() -> Element {
             // SPEC-10.35.4
             subtitle: "Corrections issued against sent invoices",
             actions: rsx! {
-                Link {
-                    to: Route::InvoiceList {},
-                    Button { variant: ButtonVariant::Secondary, "Invoices" }
-                }
+                LinkButton {
+                    to: Route::InvoiceList {}, variant: ButtonVariant::Secondary, "Invoices" }
             },
         }
 
@@ -380,10 +378,8 @@ fn CreditNoteListBody() -> Element {
                             title: "No credit notes yet".to_string(),
                             description: "A credit note corrects an invoice that has already been sent. Open that invoice to raise one.".to_string(),
                             actions: rsx! {
-                                Link {
-                                    to: Route::InvoiceList {},
-                                    Button { variant: ButtonVariant::Primary, "Go to Invoices" }
-                                }
+                                LinkButton {
+                                    to: Route::InvoiceList {}, variant: ButtonVariant::Primary, "Go to Invoices" }
                             },
                         }
                     }

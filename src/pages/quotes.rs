@@ -34,9 +34,9 @@ use uuid::Uuid;
 
 use crate::components::{
     use_page_title, Badge, BadgeVariant, Button, ButtonVariant, Card, ConfirmDialog, DataTable,
-    ErrorBanner, IconSize, Input, MailIcon, Modal, ModalSize, PageHeader, PlusIcon, SearchInput,
-    Select, SelectOption, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader,
-    TableLoading, TableRow, Textarea,
+    ErrorBanner, IconSize, Input, LinkButton, MailIcon, Modal, ModalSize, PageHeader, PlusIcon,
+    SearchInput, Select, SelectOption, Table, TableBody, TableCell, TableEmpty, TableHead,
+    TableHeader, TableLoading, TableRow, Textarea,
 };
 use crate::hooks::use_can_mutate;
 use crate::modules::quotes::{
@@ -311,14 +311,12 @@ fn QuoteListBody() -> Element {
             subtitle: "Scope and price work, get it signed off, turn it into a project",
             actions: rsx! {
                 if staff_only {
-                    Link {
+                    LinkButton {
                         to: Route::QuoteNew {},
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Quote"
                         }
-                    }
                 }
             },
         }
@@ -412,14 +410,12 @@ fn QuoteListBody() -> Element {
                                 .to_string(),
                             actions: rsx! {
                                 if staff_only {
-                                    Link {
+                                    LinkButton {
                                         to: Route::QuoteNew {},
-                                        Button {
                                             variant: ButtonVariant::Primary,
                                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "New Quote"
                                         }
-                                    }
                                 }
                             },
                         }
@@ -968,10 +964,8 @@ fn QuoteDetailBody(id: String) -> Element {
                                 }
                             }
                             if can_edit && staff_only {
-                                Link {
-                                    to: Route::QuoteEdit { id: quote_id.clone() },
-                                    Button { variant: ButtonVariant::Secondary, "Edit" }
-                                }
+                                LinkButton {
+                                    to: Route::QuoteEdit { id: quote_id.clone() }, variant: ButtonVariant::Secondary, "Edit" }
                             }
                         },
                     }
@@ -2235,10 +2229,8 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
         }
 
         div { class: "flex justify-end space-x-3",
-            Link {
-                to: cancel_route.clone(),
-                Button { variant: ButtonVariant::Secondary, "Cancel" }
-            }
+            LinkButton {
+                to: cancel_route.clone(), variant: ButtonVariant::Secondary, "Cancel" }
             // SPEC-13.6.5: disabled while `submitting` is set, so a
             // second submit while the prior one is still in flight is
             // ignored.

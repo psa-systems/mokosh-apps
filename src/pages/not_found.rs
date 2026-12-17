@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::components::{Button, ButtonVariant};
+use crate::components::{ButtonVariant, LinkButton};
 use crate::Route;
 
 /// 404 Not Found page
@@ -41,18 +41,14 @@ pub fn NotFoundPage(props: NotFoundPageProps) -> Element {
 
                 // Actions
                 div { class: "flex flex-col sm:flex-row items-center justify-center gap-4",
-                    Link {
-                        to: Route::Dashboard {},
-                        Button { variant: ButtonVariant::Primary,
+                    LinkButton {
+                        to: Route::Dashboard {}, variant: ButtonVariant::Primary,
                             "Go to Dashboard"
                         }
-                    }
-                    Link {
-                        to: Route::Home {},
-                        Button { variant: ButtonVariant::Secondary,
+                    LinkButton {
+                        to: Route::Home {}, variant: ButtonVariant::Secondary,
                             "Go to Home"
                         }
-                    }
                     // mokosh-contact-login: "Go to Client Portal" link retired
                     // with the /portal/* route family (prompt 001).
                 }

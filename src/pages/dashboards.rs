@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::components::{
-    use_page_title, AlertType, Button, ButtonVariant, Card, Checkbox, Input, Modal, PageHeader,
-    Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
+    use_page_title, AlertType, Button, ButtonVariant, Card, Checkbox, Input, LinkButton, Modal,
+    PageHeader, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
 };
 use crate::Route;
 
@@ -294,13 +294,11 @@ pub fn SavedDashboardsPage() -> Element {
                                         TableCell { time { datetime: "{updated_iso}", "{updated}" } }
                                         TableCell { class: "text-right".to_string(),
                                             div { class: "inline-flex gap-2",
-                                                Link {
+                                                LinkButton {
                                                     to: Route::SavedDashboardView { id: id.to_string() },
-                                                    Button {
                                                         variant: ButtonVariant::Secondary,
                                                         "View"
                                                     }
-                                                }
                                                 if can_write && !row_default {
                                                     Button {
                                                         variant: ButtonVariant::Secondary,

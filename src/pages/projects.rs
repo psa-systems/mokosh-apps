@@ -5,9 +5,9 @@ use serde::Deserialize;
 
 use crate::components::{
     clear_on_edit, use_page_title, Badge, BadgeVariant, Button, ButtonVariant, Card, DataTable,
-    ErrorBanner, IconSize, Input, Modal, OverflowActions, PageHeader, PencilIcon, PlusIcon,
-    SearchInput, Select, SelectOption, StatCard, Table, TableBody, TableCell, TableEmptyRow,
-    TableHead, TableHeader, TableRow, Textarea,
+    ErrorBanner, IconSize, Input, LinkButton, Modal, OverflowActions, PageHeader, PencilIcon,
+    PlusIcon, SearchInput, Select, SelectOption, StatCard, Table, TableBody, TableCell,
+    TableEmptyRow, TableHead, TableHeader, TableRow, Textarea,
 };
 use crate::components::{ChangeHistoryEntry, ChangeLine};
 // The change-history wording lives in one place now; these were
@@ -668,14 +668,12 @@ pub fn ProjectListPage() -> Element {
             subtitle: "Manage projects and track progress",
             actions: rsx! {
                 if can_write() {
-                    Link {
+                    LinkButton {
                         to: Route::ProjectNew {},
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Project"
                         }
-                    }
                 }
             },
         }
@@ -737,14 +735,12 @@ pub fn ProjectListPage() -> Element {
                         description: "Create your first project to plan and track work.".to_string(),
                         actions: rsx! {
                             if can_write() {
-                                Link {
+                                LinkButton {
                                     to: Route::ProjectNew {},
-                                    Button {
                                         variant: ButtonVariant::Primary,
                                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                         "New Project"
                                     }
-                                }
                             }
                         },
                     }
@@ -1227,10 +1223,8 @@ pub fn ProjectNewPage() -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: Route::ProjectList {},
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: Route::ProjectList {}, variant: ButtonVariant::Secondary, "Cancel" }
                     Button {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
@@ -1549,10 +1543,8 @@ pub fn ProjectDetailPage(props: ProjectDetailPageProps) -> Element {
               // `...` menu on narrow screens instead of letting four
               // buttons overflow the header row.
               OverflowActions {
-                Link {
-                    to: Route::ProjectTasks { id: props.id.clone() },
-                    Button { variant: ButtonVariant::Secondary, "View Tasks" }
-                }
+                LinkButton {
+                    to: Route::ProjectTasks { id: props.id.clone() }, variant: ButtonVariant::Secondary, "View Tasks" }
                 if can_write() {
                 Button {
                     variant: ButtonVariant::Primary,
@@ -2532,10 +2524,8 @@ pub fn ProjectTasksPage(props: ProjectTasksPageProps) -> Element {
                 crate::components::Breadcrumbs { items: crumbs }
             },
             actions: rsx! {
-                Link {
-                    to: Route::ProjectDetail { id: props.id.clone() },
-                    Button { variant: ButtonVariant::Secondary, "Back to Project" }
-                }
+                LinkButton {
+                    to: Route::ProjectDetail { id: props.id.clone() }, variant: ButtonVariant::Secondary, "Back to Project" }
             },
         }
 

@@ -595,19 +595,14 @@ pub fn ContactPickerPage(token: String) -> Element {
                             }
                         }
                         div { class: "pt-2",
-                            // navigation-flavoured Primary action.
-                            // Route the accent recipe through Button so it is
-                            // not hand-rolled here; the Link wrapper is what
-                            // The shared routed-button pattern is used for a
-                            // routed control that should look like a button.
-                            Link {
+                            // navigation-flavoured Primary action, styled
+                            // like `Button` via `LinkButton` rather than
+                            // nesting a `<button>` inside the `<a>`.
+                            crate::components::LinkButton {
                                 to: Route::ContactGenericLogin {},
-                                class: "block w-full",
-                                crate::components::Button {
-                                    variant: crate::components::ButtonVariant::Primary,
-                                    class: "w-full".to_string(),
-                                    "Enter my Company ID"
-                                }
+                                variant: crate::components::ButtonVariant::Primary,
+                                class: "block w-full".to_string(),
+                                "Enter my Company ID"
                             }
                         }
                         if !error().is_empty() {

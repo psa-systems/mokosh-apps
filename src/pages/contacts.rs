@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 use crate::components::{
     asset_status_badge, clear_on_edit, contract_status_badge, invoice_status_badge,
     project_status_badge, use_page_title, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant,
-    Card, Checkbox, CollapsibleCard, DataTable, ErrorBanner, IconSize, Modal, PageHeader, PlusIcon,
-    SearchInput, Select, SelectOption, SortDirection, Table, TableBody, TableCell, TableEmpty,
-    TableHead, TableHeader, TableLoading, TableRow,
+    Card, Checkbox, CollapsibleCard, DataTable, ErrorBanner, IconSize, LinkButton, Modal,
+    PageHeader, PlusIcon, SearchInput, Select, SelectOption, SortDirection, Table, TableBody,
+    TableCell, TableEmpty, TableHead, TableHeader, TableLoading, TableRow,
 };
 use crate::modules::contacts::{Address, CompanyStatus, CompanyType, ContactType, PhoneType};
 // the invoices list's own wording for an overdue badge, reused
@@ -702,14 +702,12 @@ pub fn CompanyListPage() -> Element {
             subtitle: "Manage customer and vendor accounts",
             actions: rsx! {
                 if can_write {
-                    Link {
+                    LinkButton {
                         to: Route::CompanyNew {},
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Company"
                         }
-                    }
                 }
             },
         }
@@ -809,14 +807,12 @@ pub fn CompanyListPage() -> Element {
                             description: "Add your first company to start managing clients.".to_string(),
                             actions: rsx! {
                                 if can_write {
-                                    Link {
+                                    LinkButton {
                                         to: Route::CompanyNew {},
-                                        Button {
                                             variant: ButtonVariant::Primary,
                                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "New Company"
                                         }
-                                    }
                                 }
                             },
                         }
@@ -1729,10 +1725,8 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: cancel_route.clone(),
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: cancel_route.clone(), variant: ButtonVariant::Secondary, "Cancel" }
                     if can_write {
                         Button {
                             r#type: "submit",
@@ -2761,21 +2755,17 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                 // assets, credential references and runbooks on one
                 // screen so a technician working a ticket does not
                 // have to visit three pages for the same question.
-                Link {
+                LinkButton {
                     to: Route::CompanyDocumentation { company_id: documentation_company_id },
-                    Button {
                         variant: ButtonVariant::Secondary,
                         "Documentation"
                     }
-                }
                 if can_write {
-                    Link {
+                    LinkButton {
                         to: Route::CompanyEdit { id: edit_id },
-                        Button {
                             variant: ButtonVariant::Secondary,
                             "Edit"
                         }
-                    }
                     Button {
                         variant: ButtonVariant::Danger,
                         loading: *deleting.read(),
@@ -6472,14 +6462,12 @@ pub fn ContactListPage() -> Element {
                     // shown only while Google contacts wait for review.
                     div { class: "flex flex-wrap items-center gap-3",
                         crate::pages::contact_sync_review::ImportReviewLink {}
-                        Link {
+                        LinkButton {
                             to: Route::ContactNew {},
-                            Button {
                                 variant: ButtonVariant::Primary,
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                 "New Contact"
                             }
-                        }
                     }
                 }
             },
@@ -6592,14 +6580,12 @@ pub fn ContactListPage() -> Element {
                             description: "Add your first contact to a company.".to_string(),
                             actions: rsx! {
                                 if can_write {
-                                    Link {
+                                    LinkButton {
                                         to: Route::ContactNew {},
-                                        Button {
                                             variant: ButtonVariant::Primary,
                                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "New Contact"
                                         }
-                                    }
                                 }
                             },
                         }
@@ -7959,10 +7945,8 @@ fn ContactForm(props: ContactFormProps) -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: cancel_route.clone(),
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: cancel_route.clone(), variant: ButtonVariant::Secondary, "Cancel" }
                     if can_write {
                         Button {
                             r#type: "submit",
@@ -8194,10 +8178,8 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
             },
             actions: rsx! {
                 if can_write {
-                    Link {
-                        to: Route::ContactEdit { id: edit_id },
-                        Button { variant: ButtonVariant::Secondary, "Edit" }
-                    }
+                    LinkButton {
+                        to: Route::ContactEdit { id: edit_id }, variant: ButtonVariant::Secondary, "Edit" }
                     Button {
                         variant: ButtonVariant::Danger,
                         loading: *deleting.read(),
