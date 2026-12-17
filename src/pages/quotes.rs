@@ -913,6 +913,7 @@ fn QuoteDetailBody(id: String) -> Element {
     // Read this before the outage early return so every hook in
     // this component runs unconditionally; it only reads a global signal.
     let can_mutate = use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     if fetch_failed {
         return rsx! {
@@ -932,7 +933,7 @@ fn QuoteDetailBody(id: String) -> Element {
                 // this state" rather than "this might 409".
                 // SPEC-13.1.14: content editing is offered only while the
                 // status is one `status::allows_content_edit` accepts.
-                let can_edit = status::allows_content_edit(&st) && can_mutate;
+                let can_edit = status::allows_content_edit(&st) && can_mutate && can_write;
                 // A quote still open for content edits renders
                 // live, like a draft invoice, so its PDF previews rather
                 // than downloads (`status::allows_content_edit` alone, not
@@ -1132,7 +1133,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                     if status::can_submit(&st) {
                                         Button {
                                             variant: ButtonVariant::Secondary,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: {
                                                 let qid = quote_id.clone();
                                                 move |_| {
@@ -1145,7 +1146,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                     if status::can_approve(&st) {
                                         Button {
                                             variant: ButtonVariant::Primary,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: {
                                                 let qid = quote_id.clone();
                                                 move |_| {
@@ -1156,7 +1157,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                         }
                                         Button {
                                             variant: ButtonVariant::Secondary,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: {
                                                 let qid = quote_id.clone();
                                                 move |_| {
@@ -1169,7 +1170,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                     if status::can_send(&st) {
                                         Button {
                                             variant: ButtonVariant::Primary,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: move |_| confirming_send.set(true),
                                             MailIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "Send to client"
@@ -1359,7 +1360,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                     if status::can_convert(&st) {
                                         Button {
                                             variant: ButtonVariant::Primary,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: move |_| show_convert.set(true),
                                             "Convert to project"
                                         }
@@ -1367,7 +1368,7 @@ fn QuoteDetailBody(id: String) -> Element {
                                     if status::can_cancel(&st) {
                                         Button {
                                             variant: ButtonVariant::Danger,
-                                            disabled: !can_mutate || *busy.read(),
+                                            disabled: !can_mutate || *busy.read() || !can_write,
                                             onclick: move |_| confirming_cancel.set(true),
                                             "Cancel quote"
                                         }
@@ -2483,5 +2484,61 @@ mod quote_sent_line_tests {
     #[test]
     fn a_draft_renders_no_row() {
         assert_eq!(sent_line(None, None, None, None), None);
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// every staff quote-lifecycle control in
+    /// `QuoteDetailBody` must gate on `can_write` in addition to
+    /// `can_mutate`, so a ReadOnly caller sees it disabled even while
+    /// the server is reachable. The customer-facing Accept / Decline in
+    /// `CustomerQuoteView` are a separate auth surface (no staff
+    /// `AuthContext`) and are deliberately left untouched. Slices off
+    /// this module's own source first, since it quotes the exact
+    /// patterns it checks for.
+    ///
+    /// Unlike the header-level affordances on sibling settings pages,
+    /// every one of these six controls renders only inside
+    /// `else if let Some(q) = quote.clone()`, which needs
+    /// `quote_resource` to resolve to a loaded quote first. A VirtualDom
+    /// render harness with no server to answer the fetch either stalls
+    /// on "Loading quote..." or lands on the `fetch_failed`
+    /// `ContentUnavailable` branch, never the target branch, and this
+    /// codebase has no HTTP mock seam to force the happy path. The grep
+    /// check below is this file's only coverage for these six controls
+    /// until such a seam exists.
+    fn code() -> String {
+        let src = include_str!("quotes.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_every_staff_lifecycle_control() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            1,
+            "QuoteDetailBody must read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || *busy.read() || !can_write,")
+                .count(),
+            6,
+            "Submit for Approval, Mark approved, Reject, Send to client, \
+             Convert to project and Cancel quote must each combine \
+             can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches(
+                "let can_edit = status::allows_content_edit(&st) && can_mutate && can_write;"
+            )
+            .count(),
+            1,
+            "the Edit link's can_edit predicate must also combine \
+             can_mutate with can_write"
+        );
     }
 }

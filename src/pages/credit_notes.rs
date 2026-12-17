@@ -583,6 +583,7 @@ fn CreditNoteDetailBody(id: String) -> Element {
     let mut confirming_void = use_signal(|| false);
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // SPEC-10.37.3
     let header_title = match &note {
@@ -708,8 +709,8 @@ fn CreditNoteDetailBody(id: String) -> Element {
                     Button {
                         variant: ButtonVariant::Danger,
                         loading: *busy.read(),
-                        // Block voiding while the server is down.
-                        disabled: !can_mutate,
+                        // Block voiding while the server is down or the caller is ReadOnly.
+                        disabled: !can_mutate || !can_write,
                         title: if can_mutate {
                             VOID_BUTTON_TOOLTIP.to_string()
                         } else {
@@ -1066,6 +1067,7 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
     let mut reason_err = use_signal(String::new);
     let mut tax_err = use_signal(String::new);
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     let onclose = props.onclose;
     let oncreated = props.oncreated;
@@ -1259,8 +1261,8 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // Block the save while the server is unreachable.
-            disabled: !can_mutate,
+            // Block the save while the server is unreachable or the caller is ReadOnly.
+            disabled: !can_mutate || !can_write,
             title: (!can_mutate).then(|| "Can't issue a credit note while the server is unreachable".to_string()),
             onclick: handle_save,
             "Issue Credit Note"
@@ -1769,5 +1771,123 @@ mod credit_note_tests {
     #[test]
     fn the_comment_counts_its_statements() {
         assert!(!head().contains("three independent statements"));
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// the Void button in `CreditNoteDetailBody` and the
+    /// Issue Credit Note submit in `CreditNoteFormModal` must each gate
+    /// on `can_write` in addition to `can_mutate`, so a ReadOnly caller
+    /// sees them disabled even while the server is reachable. Slices
+    /// off this module's own source first, since it quotes the exact
+    /// pattern it checks for.
+    fn code() -> String {
+        let src = include_str!("credit_notes.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_void_and_issue_controls() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            2,
+            "CreditNoteDetailBody and CreditNoteFormModal must each read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            2,
+            "the Void button and the Issue Credit Note submit must \
+             combine can_mutate with can_write"
+        );
+    }
+
+    /// Renders `CreditNoteFormModal`'s Issue Credit Note button for a real
+    /// `ReadOnly` fixture and asserts the `disabled` attribute actually
+    /// lands in the output. The Void button in `CreditNoteDetailBody` is
+    /// not covered here: it only renders once its note resource resolves
+    /// and `is_issued` is true, which this harness cannot drive without a
+    /// live backend, so that control stays on the source-pattern check above.
+    mod credit_note_form_modal_render_tests {
+        use super::super::CreditNoteFormModal;
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        thread_local! {
+            static FIXTURE_ROLE: std::cell::Cell<UserRole> = const { std::cell::Cell::new(UserRole::Technician) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let role = FIXTURE_ROLE.with(|r| r.get());
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            rsx! {
+                CreditNoteFormModal {
+                    invoice_id: "33333333-3333-3333-3333-333333333333".to_string(),
+                    invoice_number: "INV-1".to_string(),
+                    invoice_total: "100.00".to_string(),
+                    amount_credited: "0.00".to_string(),
+                    onclose: move |_| {},
+                    oncreated: move |_: String| {},
+                }
+            }
+        }
+
+        fn render(role: UserRole) -> String {
+            FIXTURE_ROLE.with(|r| r.set(role));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_caller_sees_issue_button_disabled() {
+            let out = render(UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see the Issue Credit Note button rendered \
+                 disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_issue_button_enabled() {
+            let out = render(UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller (server reachable) must not see the Issue Credit \
+                 Note button disabled; got: {out}"
+            );
+        }
     }
 }
