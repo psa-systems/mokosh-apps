@@ -131,9 +131,9 @@ impl NavRows {
 /// Fold a name down to what makes two spellings of it the same contact or
 /// company: trim, lowercase, and drop whitespace and the punctuation marks
 /// a duplicate is most likely to vary on (space, hyphen, underscore, dot),
-/// so `"O'Brien & Sons"`, `"obrien and sons"`'s near-miss aside, `"Smith
-/// Jones"`, `"smith-jones"`, `"Smith_Jones"` and `"Smith.Jones"` all fold to
-/// the same key.
+/// so `"Smith Jones"`, `"smith-jones"`, `"Smith_Jones"` and `"Smith.Jones"`
+/// all fold to the same key. The apostrophe is not in the drop set, so a
+/// name like `"O'Hara"` only matches another spelling that keeps it too.
 fn normalise(s: &str) -> String {
     s.trim()
         .to_lowercase()

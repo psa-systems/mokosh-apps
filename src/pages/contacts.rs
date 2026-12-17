@@ -1083,6 +1083,156 @@ struct CompanyFormProps {
     mode: CompanyFormMode,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+struct CompanyDuplicateCandidate {
+    id: uuid::Uuid,
+    name: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct CompanyDuplicateCandidatePage {
+    data: Vec<CompanyDuplicateCandidate>,
+}
+
+/// Looks for an existing active company whose name matches `name`, modulo
+/// case, punctuation and whitespace (the same fold `find_match_in_rows`
+/// uses), so the New Company form can offer "Use existing" before POSTing a
+/// duplicate, the same guard the company picker's own inline-create modal
+/// already applies against its loaded search results.
+#[cfg(feature = "app")]
+async fn find_existing_company(name: &str) -> Result<Option<(String, String)>, String> {
+    let path = format!(
+        "/contacts/companies?q={}&status=active&per_page=20",
+        urlencoding_minimal(name)
+    );
+    let page = crate::hooks::fetch::api::get_authed::<CompanyDuplicateCandidatePage>(&path).await?;
+    Ok(
+        crate::hooks::find_match_in_rows(name, &page.data, |c| c.name.as_str()).map(|index| {
+            (
+                page.data[index].id.to_string(),
+                page.data[index].name.clone(),
+            )
+        }),
+    )
+}
+
+/// The signals [`submit_company_mutation`] writes into on success or on a
+/// mapped error.
+#[cfg(feature = "app")]
+#[derive(Clone, Copy)]
+struct CompanySubmitSignals {
+    error: Signal<String>,
+    name_err: Signal<String>,
+    website_err: Signal<String>,
+    phone_err: Signal<String>,
+    fax_err: Signal<String>,
+    postal_err: Signal<String>,
+}
+
+/// Sends the create/update request and routes the outcome: a success toast
+/// and navigation, or a server-side field error (including the name-conflict
+/// 409) onto its inline slot. Shared by the form's normal submit and the
+/// duplicate-save prompt's "Create anyway" button, both of which already
+/// have a fully-validated body in hand by the time they call this.
+#[cfg(feature = "app")]
+async fn submit_company_mutation(
+    body: CompanyFormBody,
+    mode: CompanyFormMode,
+    navigator: dioxus::router::Navigator,
+    mut is_submitting: Signal<bool>,
+    signals: CompanySubmitSignals,
+) {
+    let CompanySubmitSignals {
+        mut error,
+        mut name_err,
+        mut website_err,
+        mut phone_err,
+        mut fax_err,
+        mut postal_err,
+    } = signals;
+    #[derive(serde::Deserialize)]
+    struct CompanyId {
+        id: uuid::Uuid,
+    }
+    let result = match &mode {
+        CompanyFormMode::Create => crate::hooks::fetch::api::post_authed_typed::<CompanyId, _>(
+            "/contacts/companies",
+            &body,
+        )
+        .await
+        .map(|c| c.id.to_string()),
+        CompanyFormMode::Edit { id } => {
+            let path = format!("/contacts/companies/{id}");
+            crate::hooks::fetch::api::put_authed_typed::<CompanyId, _>(&path, &body)
+                .await
+                .map(|_| id.clone())
+        }
+    };
+    match result {
+        Ok(id) => {
+            // confirming success toast. The mode tells
+            // us whether the user created vs. saved an edit.
+            let msg = match mode {
+                CompanyFormMode::Create => "Company created.",
+                CompanyFormMode::Edit { .. } => "Company saved.",
+            };
+            crate::hooks::toast::push_toast(crate::components::AlertType::Success, msg);
+            navigator.push(Route::CompanyDetail { id });
+        }
+        Err(err) => {
+            // a duplicate company name comes back as a
+            // 409 from the create/edit endpoint (b3 work). Route the
+            // server's conflict message onto the Company Name field
+            // inline instead of the generic banner. Detect it by
+            // status code when available, otherwise fall back to the
+            // conflict message text so the cue still lands if the
+            // helper ever drops the code. Either way the normal
+            // success / other-error paths stay intact.
+            let is_name_conflict = err.status_code() == Some(409)
+                || (err.status_code().is_none() && {
+                    let m = err.user_message().to_ascii_lowercase();
+                    m.contains("already")
+                        || m.contains("duplicate")
+                        || m.contains("taken")
+                        || m.contains("exists")
+                });
+            if is_name_conflict {
+                name_err.set(err.user_message());
+                is_submitting.set(false);
+                return;
+            }
+            // map every server-side field error from the
+            // 422 `errors[]` envelope back onto its own inline field
+            // (e.g. a Website scheme rule the client did not mirror,
+            // /) so each cue persists after the
+            // failed submit. Unmatched fields, or a non-422 failure,
+            // fall back to the top-of-form banner.
+            // SPEC-7.5.3: a named 422 field routes inline; an
+            // unmapped error routes to the top banner.
+            let fields = err.field_errors();
+            if fields.is_empty() {
+                error.set(format!("Could not save company: {}", err.user_message()));
+            } else {
+                let mut leftover = Vec::new();
+                for fe in fields {
+                    match fe.field.as_str() {
+                        "name" => name_err.set(fe.message.clone()),
+                        "website" => website_err.set(fe.message.clone()),
+                        "phone" => phone_err.set(fe.message.clone()),
+                        "fax" => fax_err.set(fe.message.clone()),
+                        "postal_code" | "address.postal_code" => postal_err.set(fe.message.clone()),
+                        _ => leftover.push(fe.message.clone()),
+                    }
+                }
+                if !leftover.is_empty() {
+                    error.set(format!("Could not save company: {}", leftover.join("; ")));
+                }
+            }
+        }
+    }
+    is_submitting.set(false);
+}
+
 #[component]
 fn CompanyForm(props: CompanyFormProps) -> Element {
     let initial = props.initial.clone();
@@ -1140,6 +1290,12 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     let mut notes = use_signal(|| initial.notes.clone());
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
+    // Duplicate-save guard (Create only): the matched existing company's
+    // `(id, name)`, shown as a "Use existing" prompt before the POST
+    // fires, and the drafted body a "Create anyway" click resubmits
+    // unchecked.
+    let mut duplicate_match = use_signal(|| None::<(String, String)>);
+    let mut pending_create = use_signal(|| None::<CompanyFormBody>);
     // Per-field inline validation errors.
     let mut name_err = use_signal(String::new);
     // the two selects whose value is an enum on the request DTO.
@@ -1452,103 +1608,105 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
             notes: clearable_string(&notes.read()),
         };
         let mode = mode.clone();
-        // clone the mode again for the post-success toast so the
-        // outer `mode` is still available in case of an Err branch.
-        let mode_for_toast = mode.clone();
+        let signals = CompanySubmitSignals {
+            error,
+            name_err,
+            website_err,
+            phone_err,
+            fax_err,
+            postal_err,
+        };
         spawn(async move {
             #[cfg(feature = "app")]
             {
-                #[derive(serde::Deserialize)]
-                struct CompanyId {
-                    id: uuid::Uuid,
-                }
-                let result = match &mode {
-                    CompanyFormMode::Create => crate::hooks::fetch::api::post_authed_typed::<
-                        CompanyId,
-                        _,
-                    >("/contacts/companies", &body)
-                    .await
-                    .map(|c| c.id.to_string()),
-                    CompanyFormMode::Edit { id } => {
-                        let path = format!("/contacts/companies/{id}");
-                        crate::hooks::fetch::api::put_authed_typed::<CompanyId, _>(&path, &body)
-                            .await
-                            .map(|_| id.clone())
-                    }
-                };
-                match result {
-                    Ok(id) => {
-                        // confirming success toast. The mode tells
-                        // us whether the user created vs. saved an edit.
-                        let msg = match mode_for_toast {
-                            CompanyFormMode::Create => "Company created.",
-                            CompanyFormMode::Edit { .. } => "Company saved.",
-                        };
-                        crate::hooks::toast::push_toast(crate::components::AlertType::Success, msg);
-                        navigator.push(Route::CompanyDetail { id });
-                    }
-                    Err(err) => {
-                        // a duplicate company name comes back as a
-                        // 409 from the create/edit endpoint (b3 work). Route the
-                        // server's conflict message onto the Company Name field
-                        // inline instead of the generic banner. Detect it by
-                        // status code when available, otherwise fall back to the
-                        // conflict message text so the cue still lands if the
-                        // helper ever drops the code. Either way the normal
-                        // success / other-error paths stay intact.
-                        let is_name_conflict = err.status_code() == Some(409)
-                            || (err.status_code().is_none() && {
-                                let m = err.user_message().to_ascii_lowercase();
-                                m.contains("already")
-                                    || m.contains("duplicate")
-                                    || m.contains("taken")
-                                    || m.contains("exists")
-                            });
-                        if is_name_conflict {
-                            name_err.set(err.user_message());
+                // Duplicate-save guard (Create only): a typed name
+                // matching an existing active company is offered as "Use
+                // existing" before the POST fires, instead of relying
+                // solely on the server's 409 to catch it after the fact.
+                if matches!(mode, CompanyFormMode::Create) {
+                    match find_existing_company(&body.name).await {
+                        Ok(Some(found)) => {
+                            duplicate_match.set(Some(found));
+                            pending_create.set(Some(body));
                             is_submitting.set(false);
                             return;
                         }
-                        // map every server-side field error from the
-                        // 422 `errors[]` envelope back onto its own inline field
-                        // (e.g. a Website scheme rule the client did not mirror,
-                        // /) so each cue persists after the
-                        // failed submit. Unmatched fields, or a non-422 failure,
-                        // fall back to the top-of-form banner.
-                        // SPEC-7.5.3: a named 422 field routes inline; an
-                        // unmapped error routes to the top banner.
-                        let fields = err.field_errors();
-                        if fields.is_empty() {
-                            error.set(format!("Could not save company: {}", err.user_message()));
-                        } else {
-                            let mut leftover = Vec::new();
-                            for fe in fields {
-                                match fe.field.as_str() {
-                                    "name" => name_err.set(fe.message.clone()),
-                                    "website" => website_err.set(fe.message.clone()),
-                                    "phone" => phone_err.set(fe.message.clone()),
-                                    "fax" => fax_err.set(fe.message.clone()),
-                                    "postal_code" | "address.postal_code" => {
-                                        postal_err.set(fe.message.clone())
-                                    }
-                                    _ => leftover.push(fe.message.clone()),
-                                }
-                            }
-                            if !leftover.is_empty() {
-                                error.set(format!(
-                                    "Could not save company: {}",
-                                    leftover.join("; ")
-                                ));
-                            }
+                        Ok(None) => {}
+                        Err(err) => {
+                            tracing::warn!("duplicate company lookup failed: {err}");
                         }
                     }
                 }
+                submit_company_mutation(body, mode, navigator, is_submitting, signals).await;
             }
             is_submitting.set(false);
         });
     };
 
     rsx! {
+        if let Some((existing_id, existing_name)) = duplicate_match.read().clone() {
+            Modal {
+                open: true,
+                title: "Use existing company?".to_string(),
+                onclose: move |_| {
+                    duplicate_match.set(None);
+                    pending_create.set(None);
+                },
+                footer: rsx! {
+                    Button {
+                        variant: ButtonVariant::Secondary,
+                        onclick: move |_| {
+                            duplicate_match.set(None);
+                            pending_create.set(None);
+                        },
+                        "Cancel"
+                    }
+                    Button {
+                        variant: ButtonVariant::Secondary,
+                        onclick: move |_| {
+                            duplicate_match.set(None);
+                            let taken = pending_create.write().take();
+                            if let Some(body) = taken {
+                                is_submitting.set(true);
+                                let signals = CompanySubmitSignals {
+                                    error,
+                                    name_err,
+                                    website_err,
+                                    phone_err,
+                                    fax_err,
+                                    postal_err,
+                                };
+                                spawn(async move {
+                                    #[cfg(feature = "app")]
+                                    submit_company_mutation(
+                                        body,
+                                        CompanyFormMode::Create,
+                                        navigator,
+                                        is_submitting,
+                                        signals,
+                                    )
+                                    .await;
+                                    is_submitting.set(false);
+                                });
+                            }
+                        },
+                        "Create anyway"
+                    }
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        onclick: move |_| {
+                            pending_create.set(None);
+                            duplicate_match.set(None);
+                            navigator.push(Route::CompanyDetail { id: existing_id.clone() });
+                        },
+                        "Use existing"
+                    }
+                },
+                p { class: "text-sm text-content",
+                    "A company named \"{existing_name}\" already exists. Use the existing company instead of creating a duplicate?"
+                }
+            }
+        }
         Card {
             form {
                 class: "space-y-6",
@@ -12872,6 +13030,20 @@ mod duplicate_save_guard_tests {
             body.contains("err.status_code() == Some(409)"),
             "submit_contact_mutation no longer distinguishes a 409 from \
              any other failed save",
+        );
+    }
+
+    #[test]
+    fn the_company_form_checks_for_an_existing_match_before_posting() {
+        assert!(
+            SRC.contains("find_existing_company(&body.name).await"),
+            "the New Company form's Create submit path no longer checks \
+             for an existing company before POSTing",
+        );
+        assert!(
+            SRC.contains("\"Use existing company?\""),
+            "a matched duplicate company no longer surfaces the \"Use \
+             existing\" prompt",
         );
     }
 }
