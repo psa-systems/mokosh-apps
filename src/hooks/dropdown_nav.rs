@@ -128,6 +128,38 @@ impl NavRows {
     }
 }
 
+/// Fold a name down to what makes two spellings of it the same contact or
+/// company: trim, lowercase, and drop whitespace and the punctuation marks
+/// a duplicate is most likely to vary on (space, hyphen, underscore, dot),
+/// so `"O'Brien & Sons"`, `"obrien and sons"`'s near-miss aside, `"Smith
+/// Jones"`, `"smith-jones"`, `"Smith_Jones"` and `"Smith.Jones"` all fold to
+/// the same key.
+fn normalise(s: &str) -> String {
+    s.trim()
+        .to_lowercase()
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '-' | '_' | '.'))
+        .collect()
+}
+
+/// Find a row whose name, folded through [`normalise`], matches `query`
+/// exactly. Used by a picker's inline-create path and a New-X form's submit
+/// guard to offer "Use existing" instead of silently creating a duplicate
+/// that only differs from an existing row by case, whitespace or
+/// punctuation. An empty (post-trim) query never matches, so an empty-named
+/// row cannot false-positive against a blank query.
+pub fn find_match_in_rows<T>(
+    query: &str,
+    rows: &[T],
+    extract_name: impl Fn(&T) -> &str,
+) -> Option<usize> {
+    let key = normalise(query);
+    if key.is_empty() {
+        return None;
+    }
+    rows.iter().position(|row| normalise(extract_name(row)) == key)
+}
+
 /// Which contract [`decide`] follows. A picker (a field of values to
 /// commit into a form) and a menu (a floating panel of actions) share
 /// most of the key shape - Escape closes, arrows move a highlight - but
@@ -1452,5 +1484,67 @@ mod tests {
              its own write re-runs it (an endless `/tenants/current` \
              refetch). Read it with `.peek()` instead: {offenders:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod find_match_in_rows_tests {
+    use super::find_match_in_rows;
+
+    #[test]
+    fn whitespace_variants_match() {
+        let rows = vec!["John  Smith".to_string()];
+        assert_eq!(
+            find_match_in_rows("  john smith ", &rows, |s| s.as_str()),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn case_variants_match() {
+        let rows = vec!["John Smith".to_string()];
+        assert_eq!(find_match_in_rows("JOHN SMITH", &rows, |s| s.as_str()), Some(0));
+    }
+
+    #[test]
+    fn hyphen_variants_match() {
+        let rows = vec!["Smith-Jones".to_string()];
+        assert_eq!(find_match_in_rows("Smith Jones", &rows, |s| s.as_str()), Some(0));
+    }
+
+    #[test]
+    fn underscore_variants_match() {
+        let rows = vec!["Smith_Jones".to_string()];
+        assert_eq!(find_match_in_rows("Smith Jones", &rows, |s| s.as_str()), Some(0));
+    }
+
+    #[test]
+    fn period_variants_match() {
+        let rows = vec!["Smith.Jones".to_string()];
+        assert_eq!(find_match_in_rows("Smith Jones", &rows, |s| s.as_str()), Some(0));
+    }
+
+    #[test]
+    fn a_substring_is_not_a_match() {
+        let rows = vec!["John Smithson".to_string()];
+        assert_eq!(find_match_in_rows("John Smith", &rows, |s| s.as_str()), None);
+    }
+
+    #[test]
+    fn an_empty_query_never_matches_an_empty_named_row() {
+        let rows = vec![String::new()];
+        assert_eq!(find_match_in_rows("   ", &rows, |s| s.as_str()), None);
+    }
+
+    #[test]
+    fn the_first_exact_match_wins_its_own_index() {
+        let rows = vec!["Acme Corp".to_string(), "Acme Corp.".to_string()];
+        assert_eq!(find_match_in_rows("acme corp", &rows, |s| s.as_str()), Some(0));
+    }
+
+    #[test]
+    fn no_match_is_none() {
+        let rows = vec!["Acme Corp".to_string()];
+        assert_eq!(find_match_in_rows("Widget Co", &rows, |s| s.as_str()), None);
     }
 }
