@@ -40,7 +40,7 @@ pub fn OverflowActions(children: Element) -> Element {
                 role: crate::components::PopoverRole::None,
                 title: "More",
                 trigger_class: "px-2 py-1 text-muted hover:text-content",
-                trigger: rsx! { "\u{22EF}" },
+                trigger: rsx! { span { aria_hidden: "true", "\u{22EF}" } },
                 width: "w-48",
                 ontoggle: move |_| {
                     if nav.is_open() {

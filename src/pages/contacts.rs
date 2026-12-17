@@ -3351,7 +3351,7 @@ fn RowActions(
                 role: crate::components::PopoverRole::Menu,
                 title: "Actions",
                 trigger_class: "px-2 py-1 text-muted hover:text-content rounded",
-                trigger: rsx! { "\u{22EF}" },
+                trigger: rsx! { span { aria_hidden: "true", "\u{22EF}" } },
                 width: "w-32",
                 ontoggle: move |e: MouseEvent| {
                     e.stop_propagation();

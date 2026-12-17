@@ -5387,7 +5387,7 @@ fn ArticleActionsMenu(
                 role: crate::components::PopoverRole::None,
                 title: "More",
                 trigger_class: "px-2 py-1 text-muted hover:text-content",
-                trigger: rsx! { "\u{22EF}" },
+                trigger: rsx! { span { aria_hidden: "true", "\u{22EF}" } },
                 width: "w-56",
                 ontoggle: move |_| {
                     if nav.is_open() {
@@ -5449,6 +5449,7 @@ fn RatingBar(
             button {
                 class: "{helpful_class}",
                 disabled: busy() || !can_mutate,
+                aria_label: "Mark as helpful ({h} so far)",
                 title: (!can_mutate).then(|| "Can't vote while the server is unreachable".to_string()),
                 onclick: move |_| {
                     // SPEC-12.6.3: ignore a second concurrent vote
@@ -5478,12 +5479,13 @@ fn RatingBar(
                         busy.set(false);
                     });
                 },
-                span { "\u{1F44D}" }
+                span { aria_hidden: "true", "\u{1F44D}" }
                 span { class: "tabular-nums", "{h}" }
             }
             button {
                 class: "{not_helpful_class}",
                 disabled: busy() || !can_mutate,
+                aria_label: "Mark as not helpful ({n} so far)",
                 title: (!can_mutate).then(|| "Can't vote while the server is unreachable".to_string()),
                 onclick: move |_| {
                     // SPEC-12.6.3: ignore a second concurrent vote
@@ -5513,7 +5515,7 @@ fn RatingBar(
                         busy.set(false);
                     });
                 },
-                span { "\u{1F44E}" }
+                span { aria_hidden: "true", "\u{1F44E}" }
                 span { class: "tabular-nums", "{n}" }
             }
         }
