@@ -147,6 +147,15 @@ pub fn AppShell() -> Element {
 
     rsx! {
         div { class: "h-screen flex flex-col bg-app overflow-hidden",
+            // First focusable element on every authenticated page, so a
+            // keyboard user does not have to Tab through the sidebar and
+            // top bar (47 presses on New Ticket, P1-17) to reach the page's
+            // own content. Hidden until it receives focus.
+            a {
+                href: "#main-content",
+                class: "sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:text-content focus:shadow-lg",
+                "Skip to content"
+            }
             // Topmost row. Renders nothing until a new SPA build
             // is detected, so the healthy path reserves no height.
             super::UpdateAvailableBanner {}
@@ -176,7 +185,10 @@ pub fn AppShell() -> Element {
                 // renders is that page's own choice; `KBArticleDetail` is the
                 // first to opt out and fill the window.
                 // SPEC-5.41.2
-                main { class: "flex-1 overflow-y-auto overscroll-contain py-6 px-4 sm:px-6 lg:px-8 @container",
+                main {
+                    id: "main-content",
+                    tabindex: "-1",
+                    class: "flex-1 overflow-y-auto overscroll-contain py-6 px-4 sm:px-6 lg:px-8 @container",
                     Outlet::<crate::Route> {}
                 }
             }
@@ -2362,6 +2374,30 @@ mod tests {
     /// The sidebar source, scanned rather than mirrored. See
     /// [`every_sidebar_row_has_its_own_icon`].
     const LAYOUT_SRC: &str = include_str!("layout.rs");
+
+    /// A keyboard user landing on any authenticated page must be able to
+    /// skip the sidebar and top bar in one Tab press rather than walking
+    /// every nav row first (P1-17: 47 presses to reach the first field on
+    /// New Ticket). Scans `AppShell`'s own source so the link's target and
+    /// the `main` it jumps to cannot drift apart.
+    #[test]
+    fn app_shell_has_a_skip_link_to_main_content() {
+        let shell = LAYOUT_SRC
+            .split_once("pub fn AppShell()")
+            .expect("AppShell exists")
+            .1
+            .split_once("fn TopBar")
+            .expect("TopBar follows AppShell")
+            .0;
+        assert!(
+            shell.contains(r##"href: "#main-content""##),
+            "AppShell must render a skip link targeting #main-content"
+        );
+        assert!(
+            shell.contains(r#"id: "main-content""#),
+            "the routed outlet's `main` must carry id=main-content for the skip link to reach"
+        );
+    }
 
     /// AC1: every sidebar row renders a distinct icon.
     ///
