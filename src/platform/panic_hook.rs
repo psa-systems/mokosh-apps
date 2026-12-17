@@ -3,7 +3,7 @@
 //! Dioxus's render loop can go silent on a panic and leave the page
 //! looking alive while every click and keypress is ignored; the panic
 //! message is only visible in DevTools Console. This hook writes the
-//! panic to `window.__mokosh_last_panic` and unhides a static overlay
+//! panic to `window.__mokosh_last_panic` and reveals a static overlay
 //! declared in `index.html`, both outside the Dioxus tree, so the user
 //! gets a reload card instead of a frozen page.
 //!

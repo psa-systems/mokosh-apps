@@ -39,7 +39,7 @@ pub mod http;
 pub mod location;
 pub mod log;
 // Crash overlay: a WASM panic writes `window.__mokosh_last_panic` and
-// unhides a static `#panic-overlay` in index.html so a user sees a
+// reveals a static `#panic-overlay` in index.html so a user sees a
 // reload card instead of the Dioxus-frozen page the panic leaves
 // behind. Native builds rely on the default Rust panic handler and
 // this module is a no-op.
