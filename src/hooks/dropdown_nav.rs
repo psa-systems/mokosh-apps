@@ -208,9 +208,7 @@ pub fn decide(
         // on (static P0, live P1-12). It now closes unconditionally; a
         // menu has no field to move on to either way, so the arm still
         // excludes menu mode.
-        Key::Named(NamedKey::Tab) if open && shift && mode == NavMode::Combobox => {
-            NavAction::Close
-        }
+        Key::Named(NamedKey::Tab) if open && shift && mode == NavMode::Combobox => NavAction::Close,
         // Tab in an open combobox. Three new rules relative to v1:
         //   - Nothing to commit is Close (not Ignore): the old arm left
         //     the full-viewport backdrop mounted, which then ate every
@@ -970,15 +968,15 @@ mod tests {
             NavAction::Close
         );
         // Highlighted create row, no opt-in: same answer.
-        let withmatches = NavRows::new(2, true);
+        let with_matches = NavRows::new(2, true);
         assert_eq!(
             decide(
                 &Key::Named(NamedKey::Tab),
                 false,
                 true,
-                withmatches.create_index,
-                withmatches.len,
-                withmatches.create_index,
+                with_matches.create_index,
+                with_matches.len,
+                with_matches.create_index,
                 RECORD,
                 false,
                 false,
