@@ -213,6 +213,25 @@ pub fn Sidebar(props: SidebarProps) -> Element {
         "-translate-x-full"
     };
 
+    // The mobile drawer is a dialog while open, but (unlike `Modal` and
+    // `SideDialog`) it never unmounts: it stays in the DOM, off-canvas,
+    // for the slide-in animation. So its focus trap and its focus
+    // capture/restore are driven off `props.open` changing rather than
+    // off mount/unmount, and the trigger element has to be stashed in a
+    // signal here instead of a `use_drop` closure.
+    let mut mobile_focus_trigger: Signal<Option<crate::platform::dom::FocusToken>> =
+        use_signal(|| None);
+    let is_open = props.open;
+    use_effect(use_reactive!(|is_open| {
+        if is_open {
+            mobile_focus_trigger.set(Some(crate::platform::dom::capture_focus()));
+            crate::platform::dom::focus_by_id(MOBILE_SIDEBAR_ID);
+            crate::platform::dom::trap_focus(MOBILE_SIDEBAR_ID);
+        } else if let Some(trigger) = mobile_focus_trigger.write().take() {
+            trigger.restore();
+        }
+    }));
+
     // Outer-level rail collapse. App-root-owned so the choice
     // survives the per-navigation AppLayout re-mount, exactly like the
     // scroll offset and per-section collapse. Only the desktop rail honors
@@ -247,9 +266,19 @@ pub fn Sidebar(props: SidebarProps) -> Element {
         // the user has actually opened it. Same pattern Material UI's
         // `Drawer` and HeadlessUI's `Dialog.Panel` use.
         aside {
+            id: MOBILE_SIDEBAR_ID,
             class: "fixed inset-y-0 left-0 z-50 w-64 bg-surface-2 border-r border-line transform transition-transform duration-300 ease-in-out flex flex-col lg:hidden {mobile_class}",
+            tabindex: "-1",
             // SPEC-5.42.2
             aria_hidden: if props.open { "false" } else { "true" },
+            role: if props.open { "dialog" },
+            aria_modal: if props.open { "true" },
+            onkeydown: move |e: KeyboardEvent| {
+                if props.open && e.key() == Key::Named(NamedKey::Escape) {
+                    e.stop_propagation();
+                    props.onclose.call(());
+                }
+            },
             div { class: "flex items-center justify-end h-12 px-2",
                 button {
                     class: "p-2 text-subtle hover:text-content",
@@ -308,6 +337,10 @@ pub fn Sidebar(props: SidebarProps) -> Element {
         }
     }
 }
+
+/// DOM id of the mobile sidebar drawer, used to focus the panel when it
+/// opens and to scope the Tab trap to it while it is open.
+const MOBILE_SIDEBAR_ID: &str = "mokosh-mobile-sidebar";
 
 /// DOM id of the desktop sidebar's scroll container, used to restore and
 /// record its scroll offset across re-mounts. Only the
@@ -2422,6 +2455,44 @@ mod tests {
         assert!(
             shell.contains(r#"id: "main-content""#),
             "the routed outlet's `main` must carry id=main-content for the skip link to reach"
+        );
+    }
+
+    /// The mobile drawer never unmounts, so it must announce itself as a
+    /// dialog only while actually open, trap Tab inside itself, and give
+    /// focus back to whatever opened it on close. Scans `Sidebar`'s own
+    /// source rather than rendering it, since the drawer's focus effects
+    /// need a mounted document.
+    #[test]
+    fn mobile_sidebar_is_a_dialog_only_while_open_and_traps_focus() {
+        let body = LAYOUT_SRC
+            .split_once("pub fn Sidebar(")
+            .expect("Sidebar exists")
+            .1
+            .split_once("fn SidebarContent")
+            .expect("SidebarContent follows Sidebar")
+            .0;
+        assert!(
+            body.contains(r#"role: if props.open { "dialog" },"#),
+            "the drawer must only claim role=dialog while open"
+        );
+        assert!(
+            body.contains(r#"aria_modal: if props.open { "true" },"#),
+            "the drawer must only claim aria-modal while open"
+        );
+        assert!(
+            body.contains("e.key() == Key::Named(NamedKey::Escape)")
+                && body.contains("props.onclose.call(())"),
+            "Escape must close the drawer"
+        );
+        assert!(
+            body.contains("crate::platform::dom::capture_focus()")
+                && body.contains("crate::platform::dom::trap_focus(MOBILE_SIDEBAR_ID)"),
+            "opening the drawer must capture the trigger and trap focus inside it"
+        );
+        assert!(
+            body.contains("trigger.restore()"),
+            "closing the drawer must restore focus to whatever opened it"
         );
     }
 
