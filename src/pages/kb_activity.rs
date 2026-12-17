@@ -18,8 +18,10 @@ use chrono::{DateTime, Utc};
 use dioxus::prelude::*;
 
 use crate::components::{
-    Avatar, Button, ButtonSize, ButtonVariant, Card, ConfirmDialog, ErrorBanner,
+    Avatar, Button, ButtonSize, ButtonVariant, Card, ConfirmDialog, ErrorBanner, Popover,
+    PopoverRole,
 };
+use crate::hooks::dropdown_nav::use_dropdown_nav;
 use crate::modules::kb::{
     CreateKbCommentRequest, KbArticle, KbArticleVersion, KbComment, UpdateKbCommentRequest,
 };
@@ -183,7 +185,10 @@ pub fn ArticleActivity(
     // SPEC-12.1.11, SPEC-12.20.1: restore the persisted tab and resolved preference.
     let mut tab = use_signal(|| Tab::from_key(&crate::utils::prefs::get_str(TAB_PREF, "all")));
     let mut show_resolved = use_signal(|| crate::utils::prefs::get_bool(RESOLVED_PREF, false));
-    let mut settings_open = use_signal(|| false);
+    // Disclosure of a plain checkbox, not a command menu, so it goes
+    // through Popover's menu-less role and gets Escape-to-close from
+    // use_dropdown_nav the same way OverflowActions does.
+    let mut settings_nav = use_dropdown_nav("kb-activity-settings").menu();
     let mut error = use_signal(String::new);
     use_effect(move || {
         if let Some(Some(versions)) = &*versions_resource.read() {
@@ -282,29 +287,36 @@ pub fn ArticleActivity(
                     }
                     // "Activity settings": what stays folded.
                     div { class: "relative",
-                        button {
-                            r#type: "button",
-                            class: "text-xs text-muted hover:text-content",
-                            "aria-expanded": if settings_open() { "true" } else { "false" },
-                            onclick: move |_| settings_open.toggle(),
-                            "Activity settings \u{25be}"
-                        }
-                        if settings_open() {
-                            div { class: "fixed inset-0 z-10", onclick: move |_| settings_open.set(false) }
-                            div { class: "dropdown-panel absolute right-0 z-20 mt-1 w-56 p-3",
-                                label { class: "flex items-center gap-2 text-sm text-content",
-                                    input {
-                                        r#type: "checkbox",
-                                        checked: show_resolved(),
-                                        onchange: move |e: FormEvent| {
-                                            let on = e.checked();
-                                            // SPEC-12.20.1: persist the resolved-thread visibility.
-                                            show_resolved.set(on);
-                                            crate::utils::prefs::set_bool(RESOLVED_PREF, on);
-                                        },
-                                    }
-                                    "Show resolved threads"
+                        Popover {
+                            open: settings_nav.is_open(),
+                            label: "Activity settings",
+                            role: PopoverRole::None,
+                            trigger_class: "text-xs text-muted hover:text-content",
+                            trigger: rsx! { "Activity settings \u{25be}" },
+                            width: "w-56",
+                            ontoggle: move |_| {
+                                if settings_nav.is_open() {
+                                    settings_nav.close();
+                                } else {
+                                    settings_nav.open();
                                 }
+                            },
+                            onclose: move |_| settings_nav.close(),
+                            onkeydown: move |e: KeyboardEvent| {
+                                settings_nav.keydown_menu(&e, 1);
+                            },
+                            label { class: "flex items-center gap-2 text-sm text-content",
+                                input {
+                                    r#type: "checkbox",
+                                    checked: show_resolved(),
+                                    onchange: move |e: FormEvent| {
+                                        let on = e.checked();
+                                        // SPEC-12.20.1: persist the resolved-thread visibility.
+                                        show_resolved.set(on);
+                                        crate::utils::prefs::set_bool(RESOLVED_PREF, on);
+                                    },
+                                }
+                                "Show resolved threads"
                             }
                         }
                     }

@@ -7700,6 +7700,9 @@ fn ContactForm(props: ContactFormProps) -> Element {
                                     crate::components::Input {
                                         name: "phone_number_{index}",
                                         label: "Number",
+                                        r#type: "tel",
+                                        inputmode: "tel",
+                                        autocomplete: "tel",
                                         value: row.number.clone(),
                                         error: row.error.clone(),
                                         oninput: move |e: FormEvent| {
