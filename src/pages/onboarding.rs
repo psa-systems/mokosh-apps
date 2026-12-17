@@ -452,6 +452,9 @@ pub fn Onboarding() -> Element {
                         Input {
                             name: "contact_phone",
                             label: "Contact phone",
+                            r#type: "tel",
+                            inputmode: "tel",
+                            autocomplete: "tel",
                             value: contact_phone(),
                             required: true,
                             rules: vec![Rule::Required],

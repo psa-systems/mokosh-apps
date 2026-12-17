@@ -1628,6 +1628,9 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                     crate::components::Input {
                         name: "phone",
                         label: "Phone",
+                        r#type: "tel",
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         placeholder: "(555) 555-5555",
                         value: phone.read().clone(),
                         error: phone_err(),
@@ -5276,6 +5279,9 @@ fn SiteFormModal(props: SiteFormModalProps) -> Element {
                     crate::components::Input {
                         name: "site_phone",
                         label: "Phone",
+                        r#type: "tel",
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: phone.read().clone(),
                         error: phone_err(),
                         oninput: clear_on_edit(phone, phone_err),

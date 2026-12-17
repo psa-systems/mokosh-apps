@@ -120,6 +120,16 @@ pub struct InputProps {
     /// Input type (text, email, password, etc.)
     #[props(default = "text".to_string())]
     r#type: String,
+    /// `inputmode` attribute, for a field whose `type` stays "text" but
+    /// should still raise the matching on-screen keyboard (e.g. a phone
+    /// field, which keeps `type="tel"` for its own on-screen keyboard but a
+    /// field entering digits only might set `inputmode="numeric"`).
+    #[props(default)]
+    inputmode: Option<String>,
+    /// `autocomplete` attribute (e.g. "tel" on a phone field), so a browser
+    /// or password manager can offer to fill the field from a saved profile.
+    #[props(default)]
+    autocomplete: Option<String>,
     /// `step` attribute for `type="number"` inputs. Without it the browser
     /// defaults to `step=1` and rejects fractional values (e.g. `2.5`).
     /// No-op for non-number inputs.
@@ -261,6 +271,8 @@ pub fn Input(props: InputProps) -> Element {
                 id: "{props.name}",
                 name: "{props.name}",
                 r#type: "{props.r#type}",
+                inputmode: props.inputmode.as_deref(),
+                autocomplete: props.autocomplete.as_deref(),
                 step: props.step.as_deref(),
                 min: props.min.as_deref(),
                 max: props.max.as_deref(),
@@ -1167,6 +1179,29 @@ mod tests {
         rsx! {
             Input { name: "company_search", label: "Company" }
         }
+    }
+
+    #[component]
+    fn PhoneField() -> Element {
+        rsx! {
+            Input {
+                name: "phone",
+                label: "Phone",
+                r#type: "tel",
+                inputmode: "tel",
+                autocomplete: "tel",
+            }
+        }
+    }
+
+    /// A phone field raises the matching on-screen keyboard and can be
+    /// filled from a saved contact, not just typed character by character.
+    #[test]
+    fn phone_field_carries_tel_type_inputmode_and_autocomplete() {
+        let html = render(PhoneField);
+        assert!(html.contains(r#"type="tel""#), "got: {html}");
+        assert!(html.contains(r#"inputmode="tel""#), "got: {html}");
+        assert!(html.contains(r#"autocomplete="tel""#), "got: {html}");
     }
 
     /// The field a modal opens on says so in the markup, and every

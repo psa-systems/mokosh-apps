@@ -2339,6 +2339,9 @@ fn OrganizationSettingsBody() -> Element {
                     Input {
                         name: "contact_phone",
                         label: "Contact phone",
+                        r#type: "tel",
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: contact_phone(),
                         required: true,
                         disabled: is_loading || saving(),

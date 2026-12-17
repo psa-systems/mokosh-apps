@@ -1808,6 +1808,8 @@ fn ContactPersonalInfoForm(props: ContactPersonalInfoFormProps) -> Element {
                         name: "phone",
                         label: "Work phone",
                         r#type: "tel".to_string(),
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: phone(),
                         oninput: move |e: FormEvent| phone.set(e.value()),
                     }
