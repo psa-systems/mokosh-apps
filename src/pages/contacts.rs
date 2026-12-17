@@ -1136,7 +1136,18 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     let city = use_signal(|| initial.address_city.clone());
     let mut state = use_signal(|| initial.address_state.clone());
     let postal = use_signal(|| initial.address_postal_code.clone());
-    let mut country = use_signal(|| initial.address_country.clone());
+    // A blank country defaults to the only option a new company can pick
+    // (US-only, see `country_options` below), so the select must start
+    // on "US" rather than its disabled placeholder: otherwise a screen
+    // reader announces no country chosen when one is already implied.
+    let mut country = use_signal(|| {
+        let c = initial.address_country.clone();
+        if c.trim().is_empty() {
+            "US".to_string()
+        } else {
+            c
+        }
+    });
     let mut notes = use_signal(|| initial.notes.clone());
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
@@ -10405,6 +10416,26 @@ mod role_summary_tests {
 #[cfg(test)]
 mod company_source_tests {
     use super::{COMPANY_SEARCH_HELP, FREEFORM_COMPANY_NOTE};
+
+    /// The Country select is US-only (`country_options` offers no other
+    /// choice on a fresh company), so a blank saved value must not leave
+    /// the control sitting on its disabled placeholder: that reads to a
+    /// screen reader as no country chosen when one is already implied.
+    /// Scanned from `CompanyForm`'s own body since the signal needs a
+    /// mounted form to actually observe.
+    #[test]
+    fn a_blank_country_initializes_to_the_only_option() {
+        let src = include_str!("contacts.rs");
+        let start = src
+            .find("fn CompanyForm(")
+            .expect("CompanyForm is defined in this file");
+        let rest = &src[start..];
+        let body = &rest[..rest.find("fn clearable_string").expect("CompanyForm ends before clearable_string")];
+        assert!(
+            body.contains("\"US\".to_string()") && body.contains("let mut country = use_signal(|| {"),
+            "the country signal must default a blank saved value to US"
+        );
+    }
 
     /// The read side says what the name is rather than leaving link colour as
     /// the only signal.
