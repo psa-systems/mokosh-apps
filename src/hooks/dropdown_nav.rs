@@ -157,7 +157,8 @@ pub fn find_match_in_rows<T>(
     if key.is_empty() {
         return None;
     }
-    rows.iter().position(|row| normalise(extract_name(row)) == key)
+    rows.iter()
+        .position(|row| normalise(extract_name(row)) == key)
 }
 
 /// Which contract [`decide`] follows. A picker (a field of values to
@@ -1503,31 +1504,46 @@ mod find_match_in_rows_tests {
     #[test]
     fn case_variants_match() {
         let rows = vec!["John Smith".to_string()];
-        assert_eq!(find_match_in_rows("JOHN SMITH", &rows, |s| s.as_str()), Some(0));
+        assert_eq!(
+            find_match_in_rows("JOHN SMITH", &rows, |s| s.as_str()),
+            Some(0)
+        );
     }
 
     #[test]
     fn hyphen_variants_match() {
         let rows = vec!["Smith-Jones".to_string()];
-        assert_eq!(find_match_in_rows("Smith Jones", &rows, |s| s.as_str()), Some(0));
+        assert_eq!(
+            find_match_in_rows("Smith Jones", &rows, |s| s.as_str()),
+            Some(0)
+        );
     }
 
     #[test]
     fn underscore_variants_match() {
         let rows = vec!["Smith_Jones".to_string()];
-        assert_eq!(find_match_in_rows("Smith Jones", &rows, |s| s.as_str()), Some(0));
+        assert_eq!(
+            find_match_in_rows("Smith Jones", &rows, |s| s.as_str()),
+            Some(0)
+        );
     }
 
     #[test]
     fn period_variants_match() {
         let rows = vec!["Smith.Jones".to_string()];
-        assert_eq!(find_match_in_rows("Smith Jones", &rows, |s| s.as_str()), Some(0));
+        assert_eq!(
+            find_match_in_rows("Smith Jones", &rows, |s| s.as_str()),
+            Some(0)
+        );
     }
 
     #[test]
     fn a_substring_is_not_a_match() {
         let rows = vec!["John Smithson".to_string()];
-        assert_eq!(find_match_in_rows("John Smith", &rows, |s| s.as_str()), None);
+        assert_eq!(
+            find_match_in_rows("John Smith", &rows, |s| s.as_str()),
+            None
+        );
     }
 
     #[test]
@@ -1539,7 +1555,10 @@ mod find_match_in_rows_tests {
     #[test]
     fn the_first_exact_match_wins_its_own_index() {
         let rows = vec!["Acme Corp".to_string(), "Acme Corp.".to_string()];
-        assert_eq!(find_match_in_rows("acme corp", &rows, |s| s.as_str()), Some(0));
+        assert_eq!(
+            find_match_in_rows("acme corp", &rows, |s| s.as_str()),
+            Some(0)
+        );
     }
 
     #[test]
