@@ -4028,6 +4028,28 @@ pub fn InvoiceNewPage() -> Element {
     // (Create / Generate) while the server is unreachable via `can_mutate`.
     let can_mutate = crate::hooks::use_can_mutate();
 
+    // Any non-empty field on this create form is a user edit. The
+    // `company_id` URL seed and the payment-term lookup seed are server
+    // / URL defaults, not edits. `line_quantity` ships with "1" by
+    // default; any other value is an edit. SPEC-4.46 covers the
+    // OS-level prompt; the in-app router-transition arm MAPPS-1380 also
+    // asked for is out of scope here (SPEC-4.46.7).
+    let dirty = use_memo(move || {
+        !billing_contact_id.read().is_empty()
+            || !invoice_date.read().is_empty()
+            || !due_date.read().is_empty()
+            || !po_number.read().is_empty()
+            || !notes.read().is_empty()
+            || !line_description.read().is_empty()
+            || *line_quantity.read() != "1"
+            || !line_unit_price.read().is_empty()
+            || !line_product_id.read().is_empty()
+            || !tax_rate_id.read().is_empty()
+            || tax_override.read().is_some()
+            || !discount_amount.read().is_empty()
+    });
+    crate::hooks::use_unsaved_guard(dirty.into());
+
     // Manual create: POST /invoices with a single service line.
     let handle_create = move |e: FormEvent| {
         e.prevent_default();

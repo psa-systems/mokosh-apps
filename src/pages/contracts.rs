@@ -1030,6 +1030,35 @@ fn ContractForm(props: ContractFormProps) -> Element {
     let notes = use_signal(|| initial.notes.clone());
     let mut items = use_signal(|| initial.items.clone());
     let mut is_submitting = use_signal(|| false);
+
+    // Any field diverging from its initial value is a user edit. The
+    // status/type/billing-cycle defaults ("draft"/"managed_services"/
+    // "monthly") apply only when the server sent us a blank, so a blank
+    // -> default on first render is not dirty. The guard here raises
+    // the OS-level unsaved-changes prompt (SPEC-4.46); the in-app
+    // router-transition arm MAPPS-1380 asked for is out of scope,
+    // SPEC-4.46.7.
+    let initial_for_dirty = initial.clone();
+    let dirty = use_memo(move || {
+        let same_type_default = initial_for_dirty.contract_type.is_empty()
+            && *contract_type.read() == "managed_services";
+        let same_status_default = initial_for_dirty.status.is_empty() && *status.read() == "draft";
+        let same_cycle_default =
+            initial_for_dirty.billing_cycle.is_empty() && *billing_cycle.read() == "monthly";
+        *name.read() != initial_for_dirty.name
+            || *company_id.read() != initial_for_dirty.company_id
+            || (*contract_type.read() != initial_for_dirty.contract_type && !same_type_default)
+            || (*status.read() != initial_for_dirty.status && !same_status_default)
+            || (*billing_cycle.read() != initial_for_dirty.billing_cycle && !same_cycle_default)
+            || *billing_amount.read() != initial_for_dirty.billing_amount
+            || *start_date.read() != initial_for_dirty.start_date
+            || *end_date.read() != initial_for_dirty.end_date
+            || *auto_renew.read() != initial_for_dirty.auto_renew
+            || *contract_number.read() != initial_for_dirty.contract_number
+            || *notes.read() != initial_for_dirty.notes
+            || *items.read() != initial_for_dirty.items
+    });
+    crate::hooks::use_unsaved_guard(dirty.into());
     // Server/submit-time errors only (e.g. a failed POST). Field validation
     // no longer routes through this banner.
     let mut error = use_signal(String::new);

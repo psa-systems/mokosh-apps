@@ -939,6 +939,22 @@ pub fn ProjectNewPage() -> Element {
     let can_mutate = crate::hooks::use_can_mutate();
     let auth = crate::hooks::use_auth();
     let can_write = use_memo(move || auth.read().can_write());
+    // The page is a create form, so any non-empty field is a user edit.
+    // The company pre-fill from the URL is a seed, not an edit, so skip it.
+    // Guard both hosts' unsaved-changes prompts (SPEC-4.46; the in-app
+    // router transition piece MAPPS-1380 asked for is out of scope here,
+    // SPEC-4.46.7).
+    let dirty = use_memo(move || {
+        !name.read().is_empty()
+            || !description.read().is_empty()
+            || !budget_amount.read().is_empty()
+            || !budget_hours.read().is_empty()
+            || *status.read() != "planning"
+            || !project_manager.read().is_empty()
+            || !start_date.read().is_empty()
+            || !target_end_date.read().is_empty()
+    });
+    crate::hooks::use_unsaved_guard(dirty.into());
     // Whole page is a mutation surface; hide for ReadOnly after every hook has run.
     if !can_write() {
         return rsx! {};
