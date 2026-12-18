@@ -4395,10 +4395,7 @@ mod add_existing_contact_decision_tests {
     #[test]
     fn a_contact_already_on_the_target_company_attaches_without_asking() {
         let same = uuid_from(0x11);
-        assert_eq!(
-            decide_attach(Some(same), Some(same)),
-            AttachOutcome::Attach
-        );
+        assert_eq!(decide_attach(Some(same), Some(same)), AttachOutcome::Attach);
     }
 
     #[test]
@@ -4441,7 +4438,9 @@ mod contact_picker_empty_query_tests {
         // cross-company first-focus list, so the short-circuit stays
         // here rather than in the caller.
         assert!(
-            SRC.contains("if q.is_empty() {\n                return Ok(Vec::new());\n            }"),
+            SRC.contains(
+                "if q.is_empty() {\n                return Ok(Vec::new());\n            }"
+            ),
             "contact picker still fires a fetch on an empty query"
         );
     }
