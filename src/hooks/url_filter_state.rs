@@ -33,11 +33,7 @@ use dioxus::prelude::*;
 /// Call this ONCE per (signal, key) pair, at the top of the list page's
 /// component. The seed-from-URL only fires on the first render; later
 /// renders only write.
-pub fn use_url_filter_state(
-    mut signal: Signal<String>,
-    key: &'static str,
-    default: &'static str,
-) {
+pub fn use_url_filter_state(mut signal: Signal<String>, key: &'static str, default: &'static str) {
     // Seed from the URL on the first render, before any user input
     // reaches the signal.
     let seeded = use_signal(|| false);
