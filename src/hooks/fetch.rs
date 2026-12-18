@@ -1544,9 +1544,10 @@ pub mod api {
                 fields: Vec::new(),
                 envelope_code: String::new(),
                 envelope_body: None,
+                existing_contact_id: None,
             };
         }
-        let (message, fields, envelope_code, envelope_body) =
+        let (message, fields, envelope_code, envelope_body, existing_contact_id) =
             match serde_json::from_str::<crate::utils::error::ErrorResponse>(body) {
                 Ok(env) => {
                     let code = env.error.code.clone();
@@ -1560,12 +1561,14 @@ pub mod api {
                         env.error.errors.unwrap_or_default(),
                         code,
                         raw,
+                        env.error.existing_contact_id,
                     )
                 }
                 Err(_) => (
                     body.chars().take(200).collect(),
                     Vec::new(),
                     String::new(),
+                    None,
                     None,
                 ),
             };
@@ -1575,6 +1578,7 @@ pub mod api {
             fields,
             envelope_code,
             envelope_body,
+            existing_contact_id,
         }
     }
 
@@ -2087,6 +2091,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         })?;
         let url = format!("{}{}", api_base(), path);
         let resp = Request::post(&url)
@@ -2117,6 +2122,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         })?;
         let url = format!("{}{}", api_base(), path);
         let resp = Request::post(&url)
@@ -2146,6 +2152,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         })?;
         let url = format!("{}{}", api_base(), path);
         let resp = Request::put(&url)
@@ -2196,6 +2203,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         })?;
         let url = format!("{}{}", api_base(), path);
         let resp = Request::put(&url)
@@ -2234,6 +2242,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         })?;
         let url = format!("{}{}", api_base(), path);
         let resp = Request::patch(&url)
@@ -2268,6 +2277,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         })?;
         let url = format!("{}{}", api_base(), path);
         let resp = Request::post(&url)
@@ -2388,6 +2398,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         }
     }
 
@@ -2782,6 +2793,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         }
     }
 
@@ -3034,6 +3046,11 @@ pub mod api {
             /// (e.g. the portal-login CAPTCHA `error.captcha.site_key`).
             /// Empty when the body did not parse as JSON.
             envelope_body: Option<serde_json::Value>,
+            /// `error.existing_contact_id` from a `DUPLICATE_CONTACT` 409,
+            /// when present, so a caller can offer "Use existing" by
+            /// fetching that one contact instead of re-deriving a match
+            /// client-side.
+            existing_contact_id: Option<uuid::Uuid>,
         },
         /// Response was 2xx but the body could not be decoded into the
         /// target type.
@@ -3120,6 +3137,19 @@ pub mod api {
                 .iter()
                 .find(|fe| fe.field == field)
                 .map(|fe| fe.message.clone())
+        }
+
+        /// `error.existing_contact_id` from a `DUPLICATE_CONTACT` 409, when
+        /// present. `None` for every other status, and for a 409 that did
+        /// not carry the field.
+        pub fn existing_contact_id(&self) -> Option<uuid::Uuid> {
+            match self {
+                Self::Status {
+                    existing_contact_id,
+                    ..
+                } => *existing_contact_id,
+                _ => None,
+            }
         }
     }
 
@@ -3497,6 +3527,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         })?;
         let url = format!("{}{}", api_base(), path);
         let resp = Request::put(&url)
@@ -3529,6 +3560,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         })?;
         let url = format!("{}{}", api_base(), path);
         let resp = Request::patch(&url)
@@ -3554,6 +3586,7 @@ pub mod api {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         })?;
         let url = format!("{}{}", api_base(), path);
         let resp = Request::delete(&url)
@@ -3756,6 +3789,23 @@ mod response_handling_tests {
             panic!("Status");
         };
         assert_eq!(message.chars().count(), 200, "the raw body is capped");
+    }
+
+    /// Parity: a `DUPLICATE_CONTACT` 409 carries
+    /// `existing_contact_id` so the client can offer "Use existing" without
+    /// re-querying; a 409 that omits it (any other conflict) still decodes.
+    #[test]
+    fn a_409_s_existing_contact_id_is_read_when_present() {
+        let id = uuid::Uuid::new_v4();
+        let env = format!(
+            r#"{{"error":{{"code":"DUPLICATE_CONTACT","message":"dup","existing_contact_id":"{id}"}}}}"#
+        );
+        let err = api_error_from_body(409, &env);
+        assert_eq!(err.existing_contact_id(), Some(id));
+
+        let other = r#"{"error":{"code":"CONFLICT","message":"already exists"}}"#;
+        let err = api_error_from_body(409, other);
+        assert_eq!(err.existing_contact_id(), None);
     }
 
     #[test]
