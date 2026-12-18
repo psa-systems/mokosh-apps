@@ -25,6 +25,12 @@ use crate::components::{
 use crate::hooks::{find_match_in_rows, use_dropdown_nav, NavRows};
 use crate::utils::url::urlencoding_minimal;
 
+/// Callback payload for [`ContactPickerProps::onselect_with_company`]: the
+/// picked contact's id and name plus its current company id and name, when
+/// the server carried both for the row.
+pub type ContactPickerCompanyHandler =
+    EventHandler<(String, String, Option<uuid::Uuid>, Option<String>)>;
+
 #[derive(Clone, Debug, Deserialize)]
 struct PickerContact {
     id: uuid::Uuid,
@@ -90,8 +96,7 @@ pub struct ContactPickerProps {
     /// prompt). Fires alongside `onselect`. `None` on both company
     /// fields means the server did not carry them for this row.
     #[props(default)]
-    pub onselect_with_company:
-        Option<EventHandler<(String, String, Option<uuid::Uuid>, Option<String>)>>,
+    pub onselect_with_company: Option<ContactPickerCompanyHandler>,
     /// Fires when the user clears the selection (Change button).
     pub onclear: EventHandler<()>,
     /// Opt-in inline "+ Create new contact" affordance.
