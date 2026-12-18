@@ -1359,7 +1359,11 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
             || *postal.read() != initial_for_dirty.address_postal_code
             || (*country.read() != initial_for_dirty.address_country && !same_country_default)
     });
-    crate::hooks::use_unsaved_guard(dirty.into());
+    // Install the OS-level guard and get a `FormDirty` handle. A page
+    // form has no modal backdrop to consult, so the handle's
+    // `prompt_discard` is unused here; the hook call is what satisfies
+    // the "every *NewPage runs the dirty guard" invariant.
+    let _form_dirty = crate::hooks::use_form_dirty_guard_memo(dirty);
 
     // `CompanyType::Internal` is provisioned server-side for the
     // tenant's own company and is not user-selectable, but editing such a
