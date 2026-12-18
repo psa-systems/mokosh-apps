@@ -976,8 +976,25 @@ pub fn TimeEntryNewPage() -> Element {
     let can_mutate = crate::hooks::use_can_mutate();
     let can_write = crate::hooks::use_auth().read().can_write();
 
+    let crumbs = vec![
+        crate::components::BreadcrumbItem {
+            label: "Time".to_string(),
+            route: Some(Route::TimeEntryList {}),
+        },
+        crate::components::BreadcrumbItem {
+            label: "Log Time".to_string(),
+            route: None,
+        },
+    ];
+
     rsx! {
-        PageHeader { title: "Log Time", subtitle: "Record time spent on work" }
+        PageHeader {
+            title: "Log Time",
+            subtitle: "Record time spent on work",
+            breadcrumbs: rsx! {
+                crate::components::Breadcrumbs { items: crumbs }
+            },
+        }
 
         Card {
             form {

@@ -4242,10 +4242,24 @@ pub fn InvoiceNewPage() -> Element {
         return rsx! { NoFinancePermission { title: "New Invoice" } };
     }
 
+    let crumbs = vec![
+        crate::components::BreadcrumbItem {
+            label: "Invoices".to_string(),
+            route: Some(Route::InvoiceList {}),
+        },
+        crate::components::BreadcrumbItem {
+            label: "New".to_string(),
+            route: None,
+        },
+    ];
+
     rsx! {
         PageHeader {
             title: "New Invoice",
             subtitle: "Create an invoice manually or generate one from billable time entries",
+            breadcrumbs: rsx! {
+                crate::components::Breadcrumbs { items: crumbs }
+            },
         }
 
         Card {

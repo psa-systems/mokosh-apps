@@ -904,9 +904,28 @@ pub fn CompanyNewPage() -> Element {
     // Create submit) is disabled while the server is down inside `CompanyForm`,
     // which owns the button and is shared with the edit page.
     use_page_title("New Company");
+    // The matching Edit page carries this same two-level trail. New
+    // used to drop it, leaving the only exit on this form the back
+    // button in the browser chrome.
+    let crumbs = vec![
+        crate::components::BreadcrumbItem {
+            label: "Companies".to_string(),
+            route: Some(Route::CompanyList {}),
+        },
+        crate::components::BreadcrumbItem {
+            label: "New".to_string(),
+            route: None,
+        },
+    ];
 
     rsx! {
-        PageHeader { title: "New Company", subtitle: "Add a new company account" }
+        PageHeader {
+            title: "New Company",
+            subtitle: "Add a new company account",
+            breadcrumbs: rsx! {
+                crate::components::Breadcrumbs { items: crumbs }
+            },
+        }
         CompanyForm {
             initial: CompanyFormValues::default(),
             mode: CompanyFormMode::Create,
@@ -8574,7 +8593,11 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                 }
             },
             actions: rsx! {
-                if can_write {
+                // Only offer Edit / Delete when the contact loaded. A
+                // Not-Found header still carries can_write=true, so the
+                // buttons used to render and would route to an edit page
+                // that could not find its own row.
+                if can_write && matches!(*snap, Some(Some(_))) {
                     LinkButton {
                         to: Route::ContactEdit { id: edit_id }, variant: ButtonVariant::Secondary, "Edit" }
                     Button {
