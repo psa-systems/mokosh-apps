@@ -10842,14 +10842,23 @@ mod lookup_and_rmm_tests {
     }
 
     /// Finding 3: Save and Delete stayed live while the server was unreachable.
+    /// The current modal computes one `let disabled = !can_mutate || !can_write;`
+    /// local and wires it into both the Save and Delete buttons through the
+    /// `disabled,` shorthand; a later ReadOnly pass added `!can_write` to the
+    /// expression, so the write-while-unreachable guard now rides the same
+    /// disabled signal the ReadOnly gate uses.
     #[test]
     fn the_shared_modal_blocks_writes_while_unreachable() {
         let modal = include_str!("../components/setting_form_modal.rs");
         assert!(modal.contains("let can_mutate = crate::hooks::use_can_mutate();"));
+        assert!(
+            modal.contains("let disabled = !can_mutate || !can_write;"),
+            "the modal computes one shared `disabled` local that factors in `!can_mutate`"
+        );
         assert_eq!(
-            modal.matches("disabled: !can_mutate,").count(),
+            modal.matches("disabled,\n").count(),
             2,
-            "Save and Delete"
+            "Save and Delete each wire the shared `disabled` local via the shorthand"
         );
     }
 
