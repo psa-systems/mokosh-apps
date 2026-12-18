@@ -2459,6 +2459,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
     let reachable = crate::hooks::use_server_reachable();
     // SPEC-10.6.15
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     // every staff action on this invoice now states its own
     // availability, so the row is the same row whatever the status and each
     // control answers "why not" on hover instead of vanishing. The reasons are
@@ -2618,7 +2619,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                         variant: ButtonVariant::Danger,
                         loading: *busy.read(),
                         // SPEC-10.9.5
-                        disabled: !can_mutate || write_off_reason.read().trim().is_empty(),
+                        disabled: !can_mutate || !can_write || write_off_reason.read().trim().is_empty(),
                         title: (!can_mutate).then(|| "Can't write off while the server is unreachable".to_string()),
                         onclick: move |_| on_confirm_write_off(()),
                         "Write off"
@@ -2900,7 +2901,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                     label: "Amount to pay",
                                     r#type: "text".to_string(),
                                     placeholder: balance_due_display.clone(),
-                                    disabled: !can_mutate || *pay_saving.read(),
+                                    disabled: !can_mutate || !can_write || *pay_saving.read(),
                                     value: pay_amount.read().clone(),
                                     error: pay_amount_error.read().clone(),
                                     oninput: move |e: FormEvent| {
@@ -2956,7 +2957,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                                         // not a thing to offer.
                                         loading: is_pending,
                                         // SPEC-10.10.3
-                                        disabled: !can_mutate || !gateway_ready || *pay_saving.read(),
+                                        disabled: !can_mutate || !can_write || !gateway_ready || *pay_saving.read(),
                                         title: if !can_mutate {
                                             Some("Can't start a payment while the server is unreachable".to_string())
                                         } else if !gateway_ready {
@@ -3173,7 +3174,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                         variant: ButtonVariant::Primary,
                         loading: *busy.read(),
                         // block sending while the server is down.
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't send while the server is unreachable".to_string()),
                         // only opens the confirmation; the actual
                         // send request moved to `on_confirm_send`.
@@ -3191,7 +3192,7 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
                     Button {
                         variant: ButtonVariant::Secondary,
                         // block recording a payment while down.
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't record a payment while the server is unreachable".to_string()),
                         onclick: move |_| {
                             action_error.set(String::new());
@@ -4027,6 +4028,7 @@ pub fn InvoiceNewPage() -> Element {
     // that degrades to an empty dropdown). We still block the write controls
     // (Create / Generate) while the server is unreachable via `can_mutate`.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // Any non-empty field on this create form is a user edit. The
     // `company_id` URL seed and the payment-term lookup seed are server
@@ -4564,7 +4566,7 @@ pub fn InvoiceNewPage() -> Element {
                         variant: ButtonVariant::Secondary,
                         loading: *is_generating.read(),
                         // block generation while the server is down.
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         // SPEC-10.12.9
                         title: (!can_mutate).then(|| "Can't generate an invoice while the server is unreachable".to_string()),
                         onclick: handle_generate,
@@ -4575,7 +4577,7 @@ pub fn InvoiceNewPage() -> Element {
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
                         // block creation while the server is down.
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         // SPEC-10.12.9
                         title: (!can_mutate).then(|| "Can't create an invoice while the server is unreachable".to_string()),
                         "Create Invoice"
@@ -4677,6 +4679,7 @@ fn PaymentListBody() -> Element {
     // inline banner below. Writes are blocked while down via `can_mutate`.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     // SPEC-10.13.2
     if fetch_failed && !reachable {
         return rsx! {
@@ -4692,7 +4695,7 @@ fn PaymentListBody() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // block recording a payment while down.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't record a payment while the server is unreachable".to_string()),
                     // SPEC-10.13.4
                     onclick: move |_| recording.set(true),
@@ -4739,7 +4742,7 @@ fn PaymentListBody() -> Element {
                             Button {
                                 variant: ButtonVariant::Primary,
                                 // block recording a payment while down.
-                                disabled: !can_mutate,
+                                disabled: !can_mutate || !can_write,
                                 title: (!can_mutate).then(|| "Can't record a payment while the server is unreachable".to_string()),
                                 onclick: move |_| recording.set(true),
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -4828,6 +4831,7 @@ fn PaymentRow(props: PaymentRowProps) -> Element {
     let mut error = use_signal(String::new);
     // block edit / delete on this row while the server is down.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     let on_edit = props.on_edit;
     let on_deleted = props.on_deleted;
     let delete_id = props.id.clone();
@@ -4908,7 +4912,7 @@ fn PaymentRow(props: PaymentRowProps) -> Element {
                         variant: ButtonVariant::Ghost,
                         size: ButtonSize::Small,
                         // SPEC-10.14.4
-                        disabled: *deleting.read() || !can_mutate,
+                        disabled: *deleting.read() || !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't edit while the server is unreachable".to_string()),
                         onclick: move |_| on_edit.call(()),
                         "Edit"
@@ -4917,7 +4921,7 @@ fn PaymentRow(props: PaymentRowProps) -> Element {
                         variant: ButtonVariant::Danger,
                         // SPEC-10.14.5
                         loading: *deleting.read(),
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                         onclick: move |_| {
                             if !*deleting.read() {
@@ -5051,6 +5055,7 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
     let mut error = use_signal(String::new);
     // block the save while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     // Per-field inline validation errors: shown beneath the field
     // they belong to instead of collapsing into the single form-level banner.
     let mut amount_err = use_signal(String::new);
@@ -5276,7 +5281,7 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
             // block the save while the server is unreachable.
-            disabled: !can_mutate,
+            disabled: !can_mutate || !can_write,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             // SPEC-10.15.10
             onclick: handle_save,
@@ -5514,6 +5519,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
     let mut error = use_signal(String::new);
     // block the save while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     // per-field inline slots for the required dates (previously a single
     // shared banner). Line-item errors live on each `EditableLine` row.
     let mut invoice_date_err = use_signal(String::new);
@@ -5752,7 +5758,7 @@ fn InvoiceEditModal(props: InvoiceEditModalProps) -> Element {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
             // block the save while the server is unreachable.
-            disabled: !can_mutate,
+            disabled: !can_mutate || !can_write,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             // SPEC-10.17.1
             onclick: handle_save,
@@ -6141,6 +6147,7 @@ fn TaxRateListBody() -> Element {
     // inline banner below. Writes are blocked while down via `can_mutate`.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             // SPEC-10.22.4
@@ -6159,7 +6166,7 @@ fn TaxRateListBody() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // block creating a tax rate while down.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't add a tax rate while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(TaxRateFormState::new())),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -6202,7 +6209,7 @@ fn TaxRateListBody() -> Element {
                             Button {
                                 variant: ButtonVariant::Primary,
                                 // block creating a tax rate while down.
-                                disabled: !can_mutate,
+                                disabled: !can_mutate || !can_write,
                                 title: (!can_mutate).then(|| "Can't add a tax rate while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(TaxRateFormState::new())),
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -6328,6 +6335,7 @@ fn TaxRateFormModal(props: TaxRateFormModalProps) -> Element {
     let mut error = use_signal(String::new);
     // block save / delete while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     // per-field inline slots, previously presence-only on the banner.
     let mut name_err = use_signal(String::new);
     let mut rate_err = use_signal(String::new);
@@ -6449,7 +6457,7 @@ fn TaxRateFormModal(props: TaxRateFormModalProps) -> Element {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
                 // block the delete while the server is unreachable.
-                disabled: !can_mutate,
+                disabled: !can_mutate || !can_write,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: handle_delete,
                 "Delete"
@@ -6465,7 +6473,7 @@ fn TaxRateFormModal(props: TaxRateFormModalProps) -> Element {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
             // block the save while the server is unreachable.
-            disabled: !can_mutate,
+            disabled: !can_mutate || !can_write,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             onclick: handle_save,
             // SPEC-10.23.11
@@ -6691,6 +6699,7 @@ fn PaymentGatewayConfigBody() -> Element {
     // inline banner below. Writes are blocked while down via `can_mutate`.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     // Every hook runs BEFORE the first early return: a `use_*` call that
     // follows a conditional `return` runs on some renders and not others,
     // which poisons the dioxus hook index on the next render.
@@ -6726,7 +6735,7 @@ fn PaymentGatewayConfigBody() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // block configuring a gateway while down.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't configure a gateway while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(GatewayFormState::new())),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -6763,7 +6772,7 @@ fn PaymentGatewayConfigBody() -> Element {
                             Button {
                                 variant: ButtonVariant::Primary,
                                 // block configuring a gateway while down.
-                                disabled: !can_mutate,
+                                disabled: !can_mutate || !can_write,
                                 title: (!can_mutate).then(|| "Can't configure a gateway while the server is unreachable".to_string()),
                                 onclick: move |_| editing.set(Some(GatewayFormState::new())),
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -7308,6 +7317,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
     let mut error = use_signal(String::new);
     // block save / remove while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     // where this deployment receives webhooks, answered
     // per provider and independently of whether a gateway is configured. It
     // has to be on screen BEFORE the first save: creating the endpoint in the
@@ -7506,7 +7516,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
                 // block the remove while the server is unreachable.
-                disabled: !can_mutate,
+                disabled: !can_mutate || !can_write,
                 title: (!can_mutate).then(|| "Can't remove while the server is unreachable".to_string()),
                 onclick: handle_delete,
                 "Remove"
@@ -7522,7 +7532,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
             // block the save while the server is unreachable.
-            disabled: !can_mutate,
+            disabled: !can_mutate || !can_write,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             onclick: handle_save,
             // SPEC-10.29.6
@@ -7655,7 +7665,7 @@ fn GatewayFormModal(props: GatewayFormModalProps) -> Element {
                                                 variant: ButtonVariant::Secondary,
                                                 loading: *checking.read(),
                                                 // SPEC-10.27.5
-                                                disabled: !can_mutate || *checking.read(),
+                                                disabled: !can_mutate || !can_write || *checking.read(),
                                                 title: (!can_mutate).then(|| "Can't reach the server to run a check".to_string()),
                                                 onclick: handle_check,
                                                 "Run check"
@@ -9601,5 +9611,160 @@ mod invoice_finding_tests {
         let code = code();
         assert!(code.contains("error: pay_amount_error.read().clone(),"));
         assert!(!code.contains("error: pay_error.read().clone(),"));
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// Every mutating control in billing.rs (Send, Record Payment, Write
+    /// off, Create / Generate Invoice, save / delete on the various forms,
+    /// the New Tax Rate button, the webhook form controls) must gate on
+    /// `can_write` in addition to `can_mutate`, so a ReadOnly caller sees
+    /// them disabled even while the server is reachable. Slices off this
+    /// module's own source first, since it quotes the exact pattern it
+    /// checks for.
+    fn code() -> String {
+        let src = include_str!("billing.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn every_mutating_control_combines_can_mutate_with_can_write() {
+        let code = code();
+        let bindings = code
+            .matches("let can_write = crate::hooks::use_auth().read().can_write();")
+            .count();
+        assert_eq!(
+            bindings, 10,
+            "each of the ten `let can_mutate = ...;` scopes must read can_write"
+        );
+        let simple = code.matches("disabled: !can_mutate || !can_write,").count();
+        assert_eq!(
+            simple, 17,
+            "every simple `disabled: !can_mutate,` site must combine can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches(
+                "disabled: !can_mutate || !can_write || write_off_reason.read().trim().is_empty(),"
+            )
+            .count(),
+            1,
+            "the Write off button must gate on can_mutate + can_write + reason"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write || *pay_saving.read(),")
+                .count(),
+            1,
+            "the save-payment-method button must gate on can_mutate + can_write + pay_saving"
+        );
+        assert_eq!(
+            code.matches(
+                "disabled: !can_mutate || !can_write || !gateway_ready || *pay_saving.read(),"
+            )
+            .count(),
+            1,
+            "the start-payment button must gate on can_mutate + can_write + gateway_ready + pay_saving"
+        );
+        assert_eq!(
+            code.matches("disabled: *deleting.read() || !can_mutate || !can_write,")
+                .count(),
+            1,
+            "the inline Edit control on invoice rows must gate on deleting + can_mutate + can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write || *checking.read(),")
+                .count(),
+            1,
+            "the webhook Run check button must gate on can_mutate + can_write + checking"
+        );
+    }
+
+    /// Pins the outer page-level gate already present on
+    /// `TaxRateListPage`: a `ReadOnly` caller sees a "Billing access
+    /// required" card instead of the page body, so the New Tax Rate
+    /// button (and every other mutating control inside it) never
+    /// renders. This is defence-in-depth on top of the source-pattern
+    /// check above, which independently pins the `can_write` combinator
+    /// on each `disabled:` expression inside the body itself. A
+    /// live-render test for InvoiceDetailBody's Send and Record Payment
+    /// buttons is not practical here: both render only after their
+    /// per-invoice resource resolves against a live backend, which this
+    /// test harness cannot drive.
+    mod outer_billing_gate_render_tests {
+        use super::super::TaxRateListPage;
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        thread_local! {
+            static FIXTURE_ROLE: std::cell::Cell<UserRole> =
+                const { std::cell::Cell::new(UserRole::Technician) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let role = FIXTURE_ROLE.with(|r| r.get());
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            rsx! { TaxRateListPage {} }
+        }
+
+        fn render(role: UserRole) -> String {
+            FIXTURE_ROLE.with(|r| r.set(role));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_caller_sees_billing_access_required_card() {
+            let out = render(UserRole::ReadOnly);
+            assert!(
+                out.contains("Billing access required"),
+                "a ReadOnly caller must see the outer billing gate instead of \
+                 any mutating control; got: {out}"
+            );
+            assert!(
+                !out.contains("New Tax Rate"),
+                "the New Tax Rate button must not even render for a ReadOnly \
+                 caller; got: {out}"
+            );
+        }
+
+        #[test]
+        fn admin_caller_sees_the_tax_rates_body() {
+            let out = render(UserRole::Admin);
+            assert!(
+                !out.contains("Billing access required"),
+                "an Admin caller must see the Tax Rates body, not the outer \
+                 gate; got: {out}"
+            );
+        }
     }
 }
