@@ -243,15 +243,17 @@ pub fn UpdateBanner() -> Element {
                                             " "
                                             if client_update {
                                                 span {
-                                                    "Client: {client_running}"
-                                                    span { aria_hidden: "true", " \u{2192} " }
+                                                    // Whitespace outside the aria-hidden span so AT
+                                                    // reads "1.2.3 2.0.0", not "1.2.32.0.0".
+                                                    "Client: {client_running} "
+                                                    span { aria_hidden: "true", "\u{2192} " }
                                                     "{client_latest}. "
                                                 }
                                             }
                                             if server_update {
                                                 span {
-                                                    "Server: {server_running}"
-                                                    span { aria_hidden: "true", " \u{2192} " }
+                                                    "Server: {server_running} "
+                                                    span { aria_hidden: "true", "\u{2192} " }
                                                     "{server_latest}. "
                                                 }
                                             }

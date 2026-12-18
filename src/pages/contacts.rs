@@ -1340,6 +1340,11 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
         // Same shape as the type default above: a blank incoming status renders
         // as "active", which is not an edit.
         let same_status_default = initial_for_dirty.status.is_empty() && *status.read() == "active";
+        // Same shape: a blank incoming country seeds the signal to "US"
+        // (the sole legal value today), which is a render-time default,
+        // not an edit.
+        let same_country_default =
+            initial_for_dirty.address_country.trim().is_empty() && *country.read() == "US";
         *name.read() != initial_for_dirty.name
             || (*company_type.read() != initial_for_dirty.company_type && !same_type_default)
             || (*status.read() != initial_for_dirty.status && !same_status_default)
@@ -1352,7 +1357,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
             || *city.read() != initial_for_dirty.address_city
             || *state.read() != initial_for_dirty.address_state
             || *postal.read() != initial_for_dirty.address_postal_code
-            || *country.read() != initial_for_dirty.address_country
+            || (*country.read() != initial_for_dirty.address_country && !same_country_default)
     });
     crate::hooks::use_unsaved_guard(dirty.into());
 

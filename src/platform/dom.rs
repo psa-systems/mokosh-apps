@@ -420,11 +420,10 @@ input:not([disabled]), select:not([disabled]), textarea:not([disabled]), \
 [tabindex]:not([tabindex='-1'])";
 
 /// Keep Tab cycling inside `container_id` instead of leaving it for the
-/// rest of the page. Installed once per mount (the dialog element is
-/// recreated on every open), and never explicitly removed: the listener is
-/// attached to the dialog panel itself, so it is garbage-collected along
-/// with it when the panel unmounts, the same lifetime `watch_mark_activation`
-/// relies on in `platform::anchor_dom`.
+/// rest of the page. A data-attribute guard makes a repeat call on the same
+/// element a no-op, so a never-unmounted container (the mobile aside's
+/// drawer, which the caller re-opens rather than re-mounting) does not
+/// accumulate listeners and leaked closures on every open.
 ///
 /// Only Tab at the first or last tabbable element is intercepted; every Tab
 /// in between is left to the browser's native order, so nothing here has to
@@ -440,6 +439,12 @@ pub fn trap_focus(container_id: &str) {
     else {
         return;
     };
+    // Already installed? Bail. `forget()` below pins the closure for the
+    // element's lifetime; a second call would leak another one.
+    if root.has_attribute("data-focus-trap") {
+        return;
+    }
+    let _ = root.set_attribute("data-focus-trap", "1");
     let bound = root.clone();
     let keydown = Closure::wrap(Box::new(move |evt: web_sys::KeyboardEvent| {
         if evt.key() != "Tab" {
@@ -487,11 +492,15 @@ pub fn trap_focus(container_id: &str) {
 
 /// Desktop twin: same trap, installed as a script in the webview rather
 /// than a Rust closure, since Rust has no DOM to attach a listener to.
+/// Same per-element guard as the wasm variant: a re-open on the same
+/// container does not stack another listener.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn trap_focus(container_id: &str) {
     eval(&format!(
         "{{ const el = document.getElementById({id}); \
            if (!el) return; \
+           if (el.hasAttribute('data-focus-trap')) return; \
+           el.setAttribute('data-focus-trap', '1'); \
            const selector = {selector}; \
            el.addEventListener('keydown', (evt) => {{ \
              if (evt.key !== 'Tab') return; \
