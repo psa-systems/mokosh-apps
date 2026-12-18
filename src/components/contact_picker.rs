@@ -22,7 +22,7 @@ use crate::components::form::submit_on_enter;
 use crate::components::{
     Button, ButtonSize, ButtonVariant, ErrorBanner, IconSize, Input, Modal, ModalSize, PlusIcon,
 };
-use crate::hooks::{use_dropdown_nav, NavRows};
+use crate::hooks::{find_match_in_rows, use_dropdown_nav, NavRows};
 use crate::utils::url::urlencoding_minimal;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -288,10 +288,16 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
         _ => Vec::new(),
     };
     let loaded = matches!(&*snap, Some(Ok(_)));
+    // The debounce has not caught up to the latest keystroke: `rows` is
+    // still the OLD query's result set. Offering the create row here would
+    // let a fast typist hit Create on a row that is about to be replaced by
+    // a real match the server just hasn't answered yet, so the create
+    // action stays hidden until the row set matches what was typed.
+    let stale = query_text != query_debounced.read().trim();
     // With nothing matching the typed text, the create action is
     // row 0, which is what makes Enter on a no-match query start a new contact.
     // SPEC-5.16.8
-    let list = NavRows::new(rows.len(), allow_inline_create && loaded);
+    let list = NavRows::new(rows.len(), allow_inline_create && loaded && !stale);
     let rows_for_keys = rows.clone();
     let query_for_keys = query_text.clone();
     rsx! {
@@ -507,6 +513,31 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                         if company_filter_invalid {
                             create_error.set(INVALID_COMPANY_FILTER.to_string());
                             return;
+                        }
+                        // Duplicate-save guard: the typed first + last name
+                        // may already exactly match (modulo case, punctuation
+                        // and whitespace) a contact the search already
+                        // loaded, so hand that one back through `onselect`
+                        // instead of POSTing a second row with the same name.
+                        if let Some(Ok(current_rows)) = &*results_resource.read_unchecked() {
+                            let full_name = format!("{first} {last}");
+                            let names: Vec<String> =
+                                current_rows.iter().map(PickerContact::display_name).collect();
+                            if let Some(index) =
+                                find_match_in_rows(&full_name, &names, |n| n.as_str())
+                            {
+                                let row = &current_rows[index];
+                                let name = names[index].clone();
+                                onselect.call((row.id.to_string(), name.clone()));
+                                editing.set(false);
+                                query.set(name);
+                                new_first.set(String::new());
+                                new_last.set(String::new());
+                                new_email.set(String::new());
+                                create_error.set(String::new());
+                                show_create_modal.set(false);
+                                return;
+                            }
                         }
                         creating.set(true);
                         create_error.set(String::new());
@@ -792,5 +823,43 @@ mod company_scope_tests {
     #[test]
     fn a_failed_create_is_logged() {
         assert!(code().contains("contact picker could not create {first:?} {last:?}: {err}"));
+    }
+}
+
+/// The create row disappears while the debounce has not caught up, and
+/// `on_create` checks for an existing exact match before POSTing.
+#[cfg(test)]
+mod duplicate_save_guard_tests {
+    fn code() -> String {
+        include_str!("contact_picker.rs")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap()
+            .to_string()
+    }
+
+    #[test]
+    fn the_create_row_is_gated_off_while_the_query_is_stale() {
+        let code = code();
+        assert!(
+            code.contains("NavRows::new(rows.len(), allow_inline_create && loaded && !stale)"),
+            "create_index must be None whenever the debounced query has not \
+             caught up to what was typed"
+        );
+    }
+
+    #[test]
+    fn on_create_checks_for_an_existing_match_before_posting() {
+        let code = code();
+        let guard = code
+            .find("find_match_in_rows(&full_name, &names")
+            .expect("on_create calls find_match_in_rows");
+        let creating = code
+            .find("creating.set(true);")
+            .expect("on_create flips creating before the POST");
+        assert!(
+            guard < creating,
+            "the duplicate check must run before the POST is issued"
+        );
     }
 }
