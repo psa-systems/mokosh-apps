@@ -90,14 +90,8 @@ pub struct ContactPickerProps {
     /// prompt). Fires alongside `onselect`. `None` on both company
     /// fields means the server did not carry them for this row.
     #[props(default)]
-    pub onselect_with_company: Option<
-        EventHandler<(
-            String,
-            String,
-            Option<uuid::Uuid>,
-            Option<String>,
-        )>,
-    >,
+    pub onselect_with_company:
+        Option<EventHandler<(String, String, Option<uuid::Uuid>, Option<String>)>>,
     /// Fires when the user clears the selection (Change button).
     pub onclear: EventHandler<()>,
     /// Opt-in inline "+ Create new contact" affordance.
