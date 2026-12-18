@@ -283,6 +283,7 @@ mod refresh_policy_tests {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         }
     }
 

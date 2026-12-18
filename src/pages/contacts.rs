@@ -7662,6 +7662,20 @@ async fn find_existing_contact(
     )
 }
 
+/// Fetches the single contact `existing_contact_id` named on a
+/// `DUPLICATE_CONTACT` 409, so the "Use existing" prompt can be populated
+/// straight from the id the server already resolved, with no dependency on
+/// that contact being inside any page the company's contact list returns.
+/// Decodes into [`DuplicateCandidate`] (the same shape `find_existing_contact`
+/// already uses for this resource) rather than the full [`RemoteContact`]:
+/// only `(id, display name)` is needed here.
+#[cfg(feature = "app")]
+async fn fetch_duplicate_contact(id: uuid::Uuid) -> Result<(String, String), String> {
+    let path = format!("/contacts/contacts/{id}");
+    let found = crate::hooks::fetch::api::get_authed::<DuplicateCandidate>(&path).await?;
+    Ok((found.id.to_string(), found.display_name()))
+}
+
 /// marks a company name that is a typed string rather than a
 /// `companies` row, so link colour is not the only signal.
 ///
@@ -7705,9 +7719,12 @@ struct ContactSubmitSignals {
 
 /// Sends the create/update request and routes the outcome: a success
 /// toast and navigation, server-side field errors onto their inline slots,
-/// or (Create only) a 409 re-running the duplicate lookup so a race with
-/// another tab lands on the same "Use existing" prompt as the client-side
-/// check instead of a raw banner.
+/// or (Create only) a 409 landing on the same "Use existing" prompt as the
+/// client-side check instead of a raw banner. The 409 body's
+/// `existing_contact_id` (set on both the pre-check and the race-condition
+/// fallback) is read directly and that one contact fetched by id;
+/// `find_existing_contact`'s page-capped re-query only runs as a fallback
+/// for a 409 that, for some reason, did not carry the field.
 #[cfg(feature = "app")]
 async fn submit_contact_mutation(
     body: ContactFormBody,
@@ -7757,7 +7774,13 @@ async fn submit_contact_mutation(
         }
         Err(err) => {
             if matches!(mode, ContactFormMode::Create) && err.status_code() == Some(409) {
-                if let Some(company_id) = dup_company_id {
+                if let Some(existing_id) = err.existing_contact_id() {
+                    if let Ok(found) = fetch_duplicate_contact(existing_id).await {
+                        duplicate_match.set(Some(found));
+                        pending_create.set(Some((body, phone_row_indexes)));
+                        return;
+                    }
+                } else if let Some(company_id) = dup_company_id {
                     if let Ok(Some(found)) = find_existing_contact(company_id, &body).await {
                         duplicate_match.set(Some(found));
                         pending_create.set(Some((body, phone_row_indexes)));
@@ -13211,8 +13234,9 @@ mod contact_detail_heading_order_tests {
 }
 
 /// The New Contact form checks for an existing contact of the picked
-/// company before POSTing, and falls back to the same check on a 409 so a
-/// race with another tab lands on the same prompt instead of a raw banner.
+/// company before POSTing, and on a 409 reads `existing_contact_id` off the
+/// error body to fetch that one contact directly, falling back to the
+/// same pre-POST check only when the 409 did not carry the field.
 #[cfg(test)]
 mod duplicate_save_guard_tests {
     const SRC: &str = include_str!("contacts.rs");
@@ -13240,6 +13264,29 @@ mod duplicate_save_guard_tests {
             body.contains("err.status_code() == Some(409)"),
             "submit_contact_mutation no longer distinguishes a 409 from \
              any other failed save",
+        );
+    }
+
+    /// Parity: a 409 reads `existing_contact_id` off the error
+    /// body and fetches that contact directly, instead of only re-running
+    /// the page-capped company lookup `find_existing_contact` uses.
+    #[test]
+    fn a_409_reads_existing_contact_id_off_the_error_body_before_falling_back() {
+        let start = SRC
+            .find("async fn submit_contact_mutation(")
+            .expect("submit_contact_mutation is still a free fn in this file");
+        let body = &SRC[start..];
+        let id_pos = body.find("err.existing_contact_id()").expect(
+            "submit_contact_mutation's 409 branch no longer reads \
+                 existing_contact_id off the error body",
+        );
+        let fallback_pos = body
+            .find("find_existing_contact(company_id, &body).await")
+            .expect("the 409 branch's find_existing_contact fallback is gone");
+        assert!(
+            id_pos < fallback_pos,
+            "existing_contact_id must be tried before the page-capped \
+             find_existing_contact fallback",
         );
     }
 
