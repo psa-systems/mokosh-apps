@@ -1042,10 +1042,9 @@ fn ContractForm(props: ContractFormProps) -> Element {
     let dirty = use_memo(move || {
         let same_type_default = initial_for_dirty.contract_type.is_empty()
             && *contract_type.read() == "managed_services";
-        let same_status_default =
-            initial_for_dirty.status.is_empty() && *status.read() == "draft";
-        let same_cycle_default = initial_for_dirty.billing_cycle.is_empty()
-            && *billing_cycle.read() == "monthly";
+        let same_status_default = initial_for_dirty.status.is_empty() && *status.read() == "draft";
+        let same_cycle_default =
+            initial_for_dirty.billing_cycle.is_empty() && *billing_cycle.read() == "monthly";
         *name.read() != initial_for_dirty.name
             || *company_id.read() != initial_for_dirty.company_id
             || (*contract_type.read() != initial_for_dirty.contract_type && !same_type_default)
