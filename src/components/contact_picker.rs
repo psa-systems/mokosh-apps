@@ -36,6 +36,11 @@ struct PickerContact {
     first_name: String,
     #[serde(default)]
     last_name: String,
+    /// The contact's current primary company. The caller passes this
+    /// through `onselect` so a flow like "Add Existing" can warn before
+    /// moving the contact away from a different company.
+    #[serde(default)]
+    company_id: Option<uuid::Uuid>,
     #[serde(default)]
     company_name: Option<String>,
     #[serde(default)]
@@ -80,6 +85,19 @@ pub struct ContactPickerProps {
     pub company_filter: Option<String>,
     /// Fires once when the user picks a row. Receives `(id, name)`.
     pub onselect: EventHandler<(String, String)>,
+    /// Secondary selection callback for flows that need the picked
+    /// contact's current company (e.g. Add Existing's move-or-cancel
+    /// prompt). Fires alongside `onselect`. `None` on both company
+    /// fields means the server did not carry them for this row.
+    #[props(default)]
+    pub onselect_with_company: Option<
+        EventHandler<(
+            String,
+            String,
+            Option<uuid::Uuid>,
+            Option<String>,
+        )>,
+    >,
     /// Fires when the user clears the selection (Change button).
     pub onclear: EventHandler<()>,
     /// Opt-in inline "+ Create new contact" affordance.
@@ -197,12 +215,20 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
         let company_filter = company_filter.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            let _gen_c = crate::hooks::fetch::active_contacts_generation();
             let q = query_debounced.read().trim().to_string();
-            // SPEC-5.16.1
-            let mut path = String::from("/contacts/contacts?per_page=20");
-            if !q.is_empty() {
-                path.push_str(&format!("&q={}", urlencoding_minimal(&q)));
+            // Require at least one typed character before firing, so a
+            // user who tabs into the picker and tabs back out does not
+            // trigger a cross-company list of every contact in the
+            // tenant on first focus.
+            if q.is_empty() {
+                return Ok(Vec::new());
             }
+            // SPEC-5.16.1
+            let mut path = format!(
+                "/contacts/contacts?per_page=20&q={}",
+                urlencoding_minimal(&q)
+            );
             match classify_company_filter(company_filter.as_deref()) {
                 CompanyFilter::Company(cid) => {
                     path.push_str(&format!("&company_id={cid}"));
@@ -380,7 +406,14 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                             if rows.is_empty() {
                                 div { class: "px-3 py-2 text-sm text-muted",
                                     if query_text.is_empty() {
-                                        "No contacts yet."
+                                        // Empty-query state: the resource short-circuits before
+                                        // the fetch, so the panel now prompts the user rather
+                                        // than showing a pre-loaded, often cross-company list.
+                                        if matches!(company_filter_state, CompanyFilter::Company(_)) {
+                                            "Type to search this company's contacts."
+                                        } else {
+                                            "Type to search contacts."
+                                        }
                                     } else {
                                         "No matches."
                                     }
@@ -399,6 +432,8 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                                                 .company_name
                                                 .clone()
                                                 .filter(|s| !s.trim().is_empty());
+                                            let row_company_id = row.company_id;
+                                            let row_company_name = company.clone();
                                             let email = row
                                                 .email
                                                 .clone()
@@ -420,6 +455,14 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                                                         class: nav.row_class(index, "w-full text-left px-3 py-2 text-sm hover:bg-surface-2"),
                                                         onclick: move |_| {
                                                             onselect.call((id_for_click.clone(), name_for_click.clone()));
+                                                            if let Some(cb) = props.onselect_with_company.as_ref() {
+                                                                cb.call((
+                                                                    id_for_click.clone(),
+                                                                    name_for_click.clone(),
+                                                                    row_company_id,
+                                                                    row_company_name.clone(),
+                                                                ));
+                                                            }
                                                             nav.close();
                                                             editing.set(false);
                                                             query.set(name_for_click.clone());

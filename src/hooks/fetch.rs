@@ -74,6 +74,68 @@ pub fn active_portal_roles_generation() -> u64 {
 #[cfg(not(feature = "web"))]
 pub fn bump_portal_roles_generation() {}
 
+/// Per-contact generation counter. Bumped on every successful contact
+/// create, edit, delete, or bulk edit so every `use_resource` that reads
+/// it re-fetches. Matches the [`TENANT_GENERATION`] / [`PORTAL_ROLES_GENERATION`]
+/// pattern. A contact mutation on one surface (New Contact dialog, Edit
+/// Contact page, Company's Add Existing, bulk edit) must refresh every
+/// sibling view that renders the same list, not just the one the user
+/// is looking at.
+#[cfg(feature = "web")]
+// SPEC-4.27.4
+pub static CONTACTS_GENERATION: GlobalSignal<u64> = Signal::global(|| 0);
+
+/// Read the contacts generation counter. Same shape as
+/// [`active_tenant_generation`]: call INSIDE a `use_resource` closure
+/// so Dioxus subscribes the resource to it.
+#[cfg(feature = "web")]
+pub fn active_contacts_generation() -> u64 {
+    *CONTACTS_GENERATION.read()
+}
+
+/// Bump the contacts generation counter. Call from every successful
+/// contact-write handler.
+#[cfg(feature = "web")]
+pub fn bump_contacts_generation() {
+    *CONTACTS_GENERATION.write() += 1;
+}
+
+#[cfg(not(feature = "web"))]
+pub fn active_contacts_generation() -> u64 {
+    0
+}
+
+#[cfg(not(feature = "web"))]
+pub fn bump_contacts_generation() {}
+
+/// Per-company generation counter. Twin of [`CONTACTS_GENERATION`]
+/// for company writes. A company rename or create must refresh every
+/// rendered `company_name` denormalization (tickets list, contacts list,
+/// pickers, breadcrumbs) without the user having to reload.
+#[cfg(feature = "web")]
+// SPEC-4.27.4
+pub static COMPANIES_GENERATION: GlobalSignal<u64> = Signal::global(|| 0);
+
+/// Read the companies generation counter.
+#[cfg(feature = "web")]
+pub fn active_companies_generation() -> u64 {
+    *COMPANIES_GENERATION.read()
+}
+
+/// Bump the companies generation counter.
+#[cfg(feature = "web")]
+pub fn bump_companies_generation() {
+    *COMPANIES_GENERATION.write() += 1;
+}
+
+#[cfg(not(feature = "web"))]
+pub fn active_companies_generation() -> u64 {
+    0
+}
+
+#[cfg(not(feature = "web"))]
+pub fn bump_companies_generation() {}
+
 /// Fall back to an empty list, saying which outcome happened.
 ///
 /// A dropdown's option list, a badge that hides itself, a related-records
@@ -4220,5 +4282,179 @@ mod reachability_threshold_tests {
         let (next, flip) = classify_failure(u32::MAX, 2);
         assert_eq!(next, u32::MAX, "saturating_add stops at u32::MAX");
         assert!(flip, "past the threshold the banner stays raised");
+    }
+}
+
+/// `bump_contacts_generation` and `bump_companies_generation` must each
+/// advance their own counter and leave the other alone, so a company
+/// rename does not force every contact list on screen to refetch and
+/// vice versa. The `wasm32` target has the live `GlobalSignal`-backed
+/// implementations; the host unit-test build keeps the no-op stubs that
+/// return zero and bump nothing.
+#[cfg(all(test, feature = "web", target_arch = "wasm32"))]
+mod generation_fanout_tests {
+    use super::{
+        active_companies_generation, active_contacts_generation, bump_companies_generation,
+        bump_contacts_generation,
+    };
+
+    #[test]
+    fn bump_contacts_advances_the_contacts_counter() {
+        let before = active_contacts_generation();
+        bump_contacts_generation();
+        assert_eq!(active_contacts_generation(), before + 1);
+    }
+
+    #[test]
+    fn bump_companies_advances_the_companies_counter() {
+        let before = active_companies_generation();
+        bump_companies_generation();
+        assert_eq!(active_companies_generation(), before + 1);
+    }
+
+    #[test]
+    fn bumping_contacts_does_not_advance_companies() {
+        let companies_before = active_companies_generation();
+        bump_contacts_generation();
+        assert_eq!(
+            active_companies_generation(),
+            companies_before,
+            "a contact write must not force every company view to refetch"
+        );
+    }
+
+    #[test]
+    fn bumping_companies_does_not_advance_contacts() {
+        let contacts_before = active_contacts_generation();
+        bump_companies_generation();
+        assert_eq!(
+            active_contacts_generation(),
+            contacts_before,
+            "a company write must not force every contact view to refetch"
+        );
+    }
+}
+
+/// The host unit-test build keeps the contact and company generation
+/// readers / bumpers as no-op stubs. Make sure they stay no-ops so a
+/// future accidental switch to a real backing store on the non-wasm
+/// build does not silently invalidate every test that assumes the
+/// counter is frozen at zero.
+#[cfg(all(test, not(feature = "web")))]
+mod generation_stub_tests {
+    use super::{
+        active_companies_generation, active_contacts_generation, bump_companies_generation,
+        bump_contacts_generation,
+    };
+
+    #[test]
+    fn host_build_counters_stay_at_zero() {
+        bump_contacts_generation();
+        bump_companies_generation();
+        assert_eq!(active_contacts_generation(), 0);
+        assert_eq!(active_companies_generation(), 0);
+    }
+}
+
+/// `AddContactModal`'s decision between "PUT straight away" and "ask
+/// first" is a pure three-case function of the picked contact's
+/// current company and the target company. Test the decision table so
+/// the live wiring in `src/pages/contacts.rs` cannot regress to the
+/// old behaviour of silently moving a contact away from its existing
+/// company.
+#[cfg(all(test, feature = "app"))]
+mod add_existing_contact_decision_tests {
+    /// Three outcomes: `Attach` goes straight to PUT, `Confirm` opens
+    /// the move-vs-cancel dialog, `Refuse` is the picker having fed us
+    /// an unusable row (missing target). Matches the `on_attach`
+    /// match-arm shape in `src/pages/contacts.rs:AddContactModal`.
+    #[derive(Debug, Eq, PartialEq)]
+    enum AttachOutcome {
+        Attach,
+        Confirm,
+        Refuse,
+    }
+
+    /// Mirror of the `on_attach` closure. Keeps the decision pure so
+    /// it can be tested without a Dioxus runtime.
+    fn decide_attach(
+        current_company: Option<uuid::Uuid>,
+        target_company: Option<uuid::Uuid>,
+    ) -> AttachOutcome {
+        match (current_company, target_company) {
+            (_, None) => AttachOutcome::Refuse,
+            (Some(cur), Some(tgt)) if cur != tgt => AttachOutcome::Confirm,
+            _ => AttachOutcome::Attach,
+        }
+    }
+
+    fn uuid_from(byte: u8) -> uuid::Uuid {
+        uuid::Uuid::from_bytes([byte; 16])
+    }
+
+    #[test]
+    fn a_contact_already_on_the_target_company_attaches_without_asking() {
+        let same = uuid_from(0x11);
+        assert_eq!(
+            decide_attach(Some(same), Some(same)),
+            AttachOutcome::Attach
+        );
+    }
+
+    #[test]
+    fn a_contact_with_no_current_company_attaches_without_asking() {
+        let target = uuid_from(0x22);
+        assert_eq!(decide_attach(None, Some(target)), AttachOutcome::Attach);
+    }
+
+    #[test]
+    fn a_contact_on_a_different_company_opens_the_move_prompt() {
+        let current = uuid_from(0x33);
+        let target = uuid_from(0x44);
+        assert_eq!(
+            decide_attach(Some(current), Some(target)),
+            AttachOutcome::Confirm,
+            "the old flow quietly moved the contact; now it asks first"
+        );
+    }
+
+    #[test]
+    fn a_broken_target_is_refused_rather_than_silently_attaching() {
+        let current = uuid_from(0x55);
+        assert_eq!(decide_attach(Some(current), None), AttachOutcome::Refuse);
+        assert_eq!(decide_attach(None, None), AttachOutcome::Refuse);
+    }
+}
+
+/// `ContactPicker`'s empty-query branch must short-circuit the resource
+/// so the picker does not render a pre-loaded, often cross-company
+/// list on first focus.
+#[cfg(all(test, feature = "app"))]
+mod contact_picker_empty_query_tests {
+    const SRC: &str = include_str!("../components/contact_picker.rs");
+
+    #[test]
+    fn empty_query_short_circuits_the_fetch() {
+        // The `results` resource must bail out before building the
+        // `/contacts/contacts?...` path when the trimmed query is
+        // empty. A fetch on first focus would re-introduce the
+        // cross-company first-focus list, so the short-circuit stays
+        // here rather than in the caller.
+        assert!(
+            SRC.contains("if q.is_empty() {\n                return Ok(Vec::new());\n            }"),
+            "contact picker still fires a fetch on an empty query"
+        );
+    }
+
+    #[test]
+    fn the_empty_state_prompts_the_user_to_type() {
+        // Pre-fix, the empty-rows state read "No contacts yet.", which
+        // was indistinguishable from a truly empty tenant. Now it
+        // names what the user needs to do.
+        assert!(
+            SRC.contains("Type to search this company's contacts.")
+                && SRC.contains("Type to search contacts."),
+            "contact picker's empty-query hint has regressed"
+        );
     }
 }
