@@ -13,6 +13,7 @@ pub mod capabilities;
 pub mod contact_auth;
 pub mod dashboard_report;
 pub mod debounce;
+pub mod form_guard;
 pub mod kb_categories;
 pub mod modules;
 // `fetch` is `pub` (not `mod`) because its inner `api` submodule is
@@ -53,6 +54,7 @@ pub use dashboard_report::{
     provide_dashboard_report, use_dashboard_report, DashboardReportLite, ReportBucket,
 };
 pub use debounce::use_debounced_signal;
+pub use form_guard::{use_form_dirty_guard, use_form_dirty_guard_memo, FormDirty};
 pub use dropdown_nav::{find_match_in_rows, use_dropdown_nav, DropdownNav, NavAction, NavRows};
 pub use edit_queue::{use_replay_pending_edits, PendingEdit};
 // SPEC-4.20.10: the re-exports below are the public hooks surface.
