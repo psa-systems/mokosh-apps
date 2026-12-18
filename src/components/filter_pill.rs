@@ -118,12 +118,29 @@ fn FilterChip(props: FilterChipProps) -> Element {
             "{props.label}"
             button {
                 r#type: "button",
-                class: "ml-0.5 rounded-full p-0.5 hover:bg-accent-100 dark:hover:bg-accent-900/70",
+                // 44x44 touch target (P2-17), via an invisible `::before`
+                // overlay rather than growing the visible chip - the pill
+                // stays compact while the tappable area does not.
+                class: "relative ml-0.5 rounded-full p-0.5 hover:bg-accent-100 dark:hover:bg-accent-900/70 before:absolute before:inset-1/2 before:h-11 before:w-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']",
                 // SPEC-5.24.4
                 "aria-label": "Remove filter",
                 onclick: move |_| props.onclose.call(()),
                 crate::components::XMarkIcon { size: IconSize::Small }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The close button stays visually small, but its tappable area must
+    /// still floor at 44x44 (P2-17) via the invisible `::before` overlay.
+    #[test]
+    fn filter_chip_close_button_has_a_44x44_touch_overlay() {
+        let src = include_str!("filter_pill.rs");
+        assert!(
+            src.contains("before:h-11 before:w-11"),
+            "the close button's `::before` overlay must floor at 44x44"
+        );
     }
 }

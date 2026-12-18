@@ -195,7 +195,7 @@ fn FeatureCard(props: FeatureCardProps) -> Element {
     rsx! {
         div { class: "bg-surface-2 rounded-lg p-6 hover:shadow-lg transition-shadow",
             div { class: "w-12 h-12 bg-accent-100 rounded-lg flex items-center justify-center mb-4",
-                span { class: "text-2xl text-accent",
+                span { class: "text-2xl text-accent", aria_hidden: "true",
                     match props.icon.as_str() {
                         "ticket" => "🎫",
                         "clock" => "⏱️",

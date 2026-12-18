@@ -7,10 +7,10 @@ use serde::{Deserialize, Serialize};
 use crate::components::{
     clear_selection, ticket_status_badge, use_bulk_selection, use_page_title, AlertType, Badge,
     BadgeVariant, BulkActionsBar, BulkSelection, Button, ButtonVariant, Card, Checkbox, ClockIcon,
-    DataTable, ErrorBanner, FilterPill, FilterPillBar, IconSize, Input, MailIcon, Modal, ModalSize,
-    PageHeader, PencilIcon, PlusIcon, SearchInput, Select, SelectAllHeader, SelectOption,
-    SelectRowCell, SortDirection, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader,
-    TableLoading, TableRow, Textarea,
+    DataTable, ErrorBanner, FilterPill, FilterPillBar, IconSize, Input, LinkButton, MailIcon,
+    Modal, ModalSize, PageHeader, PencilIcon, PlusIcon, SearchInput, Select, SelectAllHeader,
+    SelectOption, SelectRowCell, SortDirection, Table, TableBody, TableCell, TableEmpty, TableHead,
+    TableHeader, TableLoading, TableRow, Textarea,
 };
 use crate::components::{ChangeDetails, ChangeLine};
 // shared with the project, task and asset change-history panes.
@@ -2398,14 +2398,12 @@ fn TicketListBody() -> Element {
             subtitle: "Manage support tickets and service requests",
             actions: rsx! {
                 if can_create_ticket && can_write() {
-                    Link {
+                    LinkButton {
                         to: Route::TicketNew {},
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Ticket"
                         }
-                    }
                 }
             },
         }
@@ -2429,6 +2427,10 @@ fn TicketListBody() -> Element {
                     crate::components::Popover {
                         open: views_open(),
                         label: "Views",
+                        // A list of saved views to pick from, not a command
+                        // menu: the rows are plain buttons with no
+                        // `menuitem` semantics.
+                        role: crate::components::PopoverRole::None,
                         trigger_class: "w-full flex items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 py-2 text-sm text-content shadow-sm hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                         trigger: rsx! {
                             span { class: "truncate", "{active_view_label}" }
@@ -2944,14 +2946,12 @@ fn TicketListBody() -> Element {
                                 .to_string(),
                             actions: rsx! {
                                 if can_create_ticket && can_write() {
-                                    Link {
+                                    LinkButton {
                                         to: Route::TicketNew {},
-                                        Button {
                                             variant: ButtonVariant::Primary,
                                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "New Ticket"
                                         }
-                                    }
                                 }
                             },
                         }
@@ -3917,13 +3917,11 @@ pub fn TicketNewPage() -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
+                    LinkButton {
                         to: Route::TicketList {},
-                        Button {
                             variant: ButtonVariant::Secondary,
                             "Cancel"
                         }
-                    }
                     if can_write() {
                     Button {
                         r#type: "submit",
@@ -5026,14 +5024,12 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                 if staff_only && can_write() {
                     // a routed `Link`, not a raw anchor - see the
                     // note on `log_time_href` above.
-                    Link {
+                    LinkButton {
                         to: log_time_href.clone(),
-                        Button {
                             variant: ButtonVariant::Primary,
                             ClockIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "Log Time"
                         }
-                    }
                     // per-ticket Delete affordance, matching
                     // the pattern on Company / Contract / Asset detail.
                     {

@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::components::{
     use_page_title, BreadcrumbItem, Breadcrumbs, Button, ButtonVariant, Card, ErrorBanner, Input,
-    PageHeader,
+    LinkButton, PageHeader,
 };
 use crate::Route;
 
@@ -504,9 +504,7 @@ fn CompanyRoleEditForm(props: CompanyRoleEditFormProps) -> Element {
                 }
             },
             actions: rsx! {
-                Link { to: back_route.clone(),
-                    Button { variant: ButtonVariant::Secondary, "Back" }
-                }
+                LinkButton { to: back_route.clone(), variant: ButtonVariant::Secondary, "Back" }
             },
         }
 
@@ -589,10 +587,8 @@ fn CompanyRoleEditForm(props: CompanyRoleEditFormProps) -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: back_route.clone(),
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: back_route.clone(), variant: ButtonVariant::Secondary, "Cancel" }
                     if can_write {
                         Button {
                             variant: ButtonVariant::Primary,

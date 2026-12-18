@@ -11,12 +11,14 @@ use dioxus::prelude::*;
 use serde::Deserialize;
 
 use crate::components::{
-    asset_status_badge, use_page_title, Badge, BadgeVariant, Button, ButtonVariant, Card,
-    DataTable, ErrorBanner, FilterPill, FilterPillBar, IconSize, Input, Modal, PageHeader,
-    PencilIcon, PlusIcon, SearchInput, Select, SelectOption, Table, TableBody, TableCell,
-    TableEmptyRow, TableHead, TableHeader, TableRow, Textarea, TrashIcon,
+    asset_status_badge, button_class, use_page_title, Badge, BadgeVariant, Button, ButtonSize,
+    ButtonVariant, Card, DataTable, ErrorBanner, FilterPill, FilterPillBar, IconSize, Input,
+    LinkButton, Modal, PageHeader, PencilIcon, PlusIcon, Popover, PopoverRole, SearchInput, Select,
+    SelectOption, Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeader, TableRow,
+    Textarea, TrashIcon,
 };
 use crate::components::{ChangeHistoryEntry, ChangeLine};
+use crate::hooks::dropdown_nav::use_dropdown_nav;
 use crate::utils::{FormGuard, Paginated, Rule};
 use crate::Route;
 
@@ -993,43 +995,55 @@ struct ColumnVisibilityPopoverProps {
 
 #[component]
 fn ColumnVisibilityPopover(props: ColumnVisibilityPopoverProps) -> Element {
-    let mut open = use_signal(|| false);
+    // Disclosure of ordinary checkboxes, not a command menu, so it goes
+    // through Popover's menu-less role and gets Escape-to-close from
+    // use_dropdown_nav the same way OverflowActions does.
+    let mut nav = use_dropdown_nav("column-visibility").menu();
+    let row_count = AssetColumn::ALL.len();
     rsx! {
         div { class: "relative inline-block",
-            Button {
-                variant: ButtonVariant::Secondary,
-                onclick: move |_| open.set(!open()),
-                "Columns"
-            }
-            if open() {
-                div {
-                    class: "absolute right-0 z-10 mt-1 w-48 rounded-md border border-line \
-                            bg-surface shadow-lg p-2 space-y-1",
-                    for col in AssetColumn::ALL.iter().copied() {
-                        {
-                            let checked = props.visible.contains(&col);
-                            let visible = props.visible.clone();
-                            let onchange = props.onchange;
-                            rsx! {
-                                label {
-                                    key: "col-{col.tag()}",
-                                    class: "flex items-center gap-2 text-sm px-2 py-1 rounded \
-                                            hover:bg-surface-2 cursor-pointer",
-                                    input {
-                                        r#type: "checkbox",
-                                        checked,
-                                        onchange: move |e: FormEvent| {
-                                            let mut next = visible.clone();
-                                            if e.checked() {
-                                                next.insert(col);
-                                            } else {
-                                                next.remove(&col);
-                                            }
-                                            onchange.call(next);
-                                        },
-                                    }
-                                    "{col.label()}"
+            Popover {
+                open: nav.is_open(),
+                label: "Columns",
+                role: PopoverRole::None,
+                trigger_class: button_class(ButtonVariant::Secondary, ButtonSize::Medium),
+                trigger: rsx! { "Columns" },
+                width: "w-48",
+                ontoggle: move |_| {
+                    if nav.is_open() {
+                        nav.close();
+                    } else {
+                        nav.open();
+                    }
+                },
+                onclose: move |_| nav.close(),
+                onkeydown: move |e: KeyboardEvent| {
+                    nav.keydown_menu(&e, row_count);
+                },
+                for col in AssetColumn::ALL.iter().copied() {
+                    {
+                        let checked = props.visible.contains(&col);
+                        let visible = props.visible.clone();
+                        let onchange = props.onchange;
+                        rsx! {
+                            label {
+                                key: "col-{col.tag()}",
+                                class: "flex items-center gap-2 text-sm px-2 py-1 rounded \
+                                        hover:bg-surface-2 cursor-pointer",
+                                input {
+                                    r#type: "checkbox",
+                                    checked,
+                                    onchange: move |e: FormEvent| {
+                                        let mut next = visible.clone();
+                                        if e.checked() {
+                                            next.insert(col);
+                                        } else {
+                                            next.remove(&col);
+                                        }
+                                        onchange.call(next);
+                                    },
                                 }
+                                "{col.label()}"
                             }
                         }
                     }
@@ -1344,14 +1358,12 @@ pub fn AssetListPage() -> Element {
                             "Bulk create"
                         }
                     }
-                    Link {
+                    LinkButton {
                         to: Route::AssetNew {},
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Asset"
                         }
-                    }
                 }
             },
         }
@@ -2401,10 +2413,8 @@ pub fn AssetNewPage() -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: Route::AssetList {},
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: Route::AssetList {}, variant: ButtonVariant::Secondary, "Cancel" }
                     Button {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,

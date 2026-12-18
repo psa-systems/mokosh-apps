@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 use crate::components::{
     asset_status_badge, clear_on_edit, contract_status_badge, invoice_status_badge,
     project_status_badge, use_page_title, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant,
-    Card, Checkbox, CollapsibleCard, DataTable, ErrorBanner, IconSize, Modal, PageHeader, PlusIcon,
-    SearchInput, Select, SelectOption, SortDirection, Table, TableBody, TableCell, TableEmpty,
-    TableHead, TableHeader, TableLoading, TableRow,
+    Card, Checkbox, CollapsibleCard, DataTable, ErrorBanner, IconSize, LinkButton, Modal,
+    PageHeader, PlusIcon, SearchInput, Select, SelectOption, SortDirection, Table, TableBody,
+    TableCell, TableEmpty, TableHead, TableHeader, TableLoading, TableRow,
 };
 use crate::modules::contacts::{Address, CompanyStatus, CompanyType, ContactType, PhoneType};
 // the invoices list's own wording for an overdue badge, reused
@@ -702,14 +702,12 @@ pub fn CompanyListPage() -> Element {
             subtitle: "Manage customer and vendor accounts",
             actions: rsx! {
                 if can_write {
-                    Link {
+                    LinkButton {
                         to: Route::CompanyNew {},
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Company"
                         }
-                    }
                 }
             },
         }
@@ -809,14 +807,12 @@ pub fn CompanyListPage() -> Element {
                             description: "Add your first company to start managing clients.".to_string(),
                             actions: rsx! {
                                 if can_write {
-                                    Link {
+                                    LinkButton {
                                         to: Route::CompanyNew {},
-                                        Button {
                                             variant: ButtonVariant::Primary,
                                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "New Company"
                                         }
-                                    }
                                 }
                             },
                         }
@@ -1286,7 +1282,18 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     let city = use_signal(|| initial.address_city.clone());
     let mut state = use_signal(|| initial.address_state.clone());
     let postal = use_signal(|| initial.address_postal_code.clone());
-    let mut country = use_signal(|| initial.address_country.clone());
+    // A blank country defaults to the only option a new company can pick
+    // (US-only, see `country_options` below), so the select must start
+    // on "US" rather than its disabled placeholder: otherwise a screen
+    // reader announces no country chosen when one is already implied.
+    let mut country = use_signal(|| {
+        let c = initial.address_country.clone();
+        if c.trim().is_empty() {
+            "US".to_string()
+        } else {
+            c
+        }
+    });
     let mut notes = use_signal(|| initial.notes.clone());
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
@@ -1333,6 +1340,11 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
         // Same shape as the type default above: a blank incoming status renders
         // as "active", which is not an edit.
         let same_status_default = initial_for_dirty.status.is_empty() && *status.read() == "active";
+        // Same shape: a blank incoming country seeds the signal to "US"
+        // (the sole legal value today), which is a render-time default,
+        // not an edit.
+        let same_country_default =
+            initial_for_dirty.address_country.trim().is_empty() && *country.read() == "US";
         *name.read() != initial_for_dirty.name
             || (*company_type.read() != initial_for_dirty.company_type && !same_type_default)
             || (*status.read() != initial_for_dirty.status && !same_status_default)
@@ -1345,7 +1357,7 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
             || *city.read() != initial_for_dirty.address_city
             || *state.read() != initial_for_dirty.address_state
             || *postal.read() != initial_for_dirty.address_postal_code
-            || *country.read() != initial_for_dirty.address_country
+            || (*country.read() != initial_for_dirty.address_country && !same_country_default)
     });
     crate::hooks::use_unsaved_guard(dirty.into());
 
@@ -1786,6 +1798,9 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                     crate::components::Input {
                         name: "phone",
                         label: "Phone",
+                        r#type: "tel",
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         placeholder: "(555) 555-5555",
                         value: phone.read().clone(),
                         error: phone_err(),
@@ -1873,10 +1888,8 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: cancel_route.clone(),
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: cancel_route.clone(), variant: ButtonVariant::Secondary, "Cancel" }
                     if can_write {
                         Button {
                             r#type: "submit",
@@ -2905,21 +2918,17 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                 // assets, credential references and runbooks on one
                 // screen so a technician working a ticket does not
                 // have to visit three pages for the same question.
-                Link {
+                LinkButton {
                     to: Route::CompanyDocumentation { company_id: documentation_company_id },
-                    Button {
                         variant: ButtonVariant::Secondary,
                         "Documentation"
                     }
-                }
                 if can_write {
-                    Link {
+                    LinkButton {
                         to: Route::CompanyEdit { id: edit_id },
-                        Button {
                             variant: ButtonVariant::Secondary,
                             "Edit"
                         }
-                    }
                     Button {
                         variant: ButtonVariant::Danger,
                         loading: *deleting.read(),
@@ -3503,9 +3512,10 @@ fn RowActions(
             crate::components::Popover {
                 open: nav.is_open(),
                 label: "Row actions",
+                role: crate::components::PopoverRole::Menu,
                 title: "Actions",
                 trigger_class: "px-2 py-1 text-muted hover:text-content rounded",
-                trigger: rsx! { "\u{22EF}" },
+                trigger: rsx! { span { aria_hidden: "true", "\u{22EF}" } },
                 width: "w-32",
                 ontoggle: move |e: MouseEvent| {
                     e.stop_propagation();
@@ -3523,10 +3533,7 @@ fn RowActions(
                     nav.keydown_menu(&e, ROW_ACTION_ROWS);
                 },
                 div { class: "flex flex-col",
-                    button {
-                        r#type: "button",
-                        role: "menuitem",
-                        class: "px-3 py-1.5 text-left text-sm text-content hover:bg-surface-2",
+                    crate::components::MenuItemButton {
                         onclick: move |e: MouseEvent| {
                             e.stop_propagation();
                             nav.close();
@@ -3534,10 +3541,8 @@ fn RowActions(
                         },
                         "Edit"
                     }
-                    button {
-                        r#type: "button",
-                        role: "menuitem",
-                        class: "px-3 py-1.5 text-left text-sm text-red-600 dark:text-red-400 hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
+                    crate::components::MenuItemButton {
+                        class: "text-red-600 dark:text-red-400".to_string(),
                         // block delete while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
@@ -5438,6 +5443,9 @@ fn SiteFormModal(props: SiteFormModalProps) -> Element {
                     crate::components::Input {
                         name: "site_phone",
                         label: "Phone",
+                        r#type: "tel",
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: phone.read().clone(),
                         error: phone_err(),
                         oninput: clear_on_edit(phone, phone_err),
@@ -6617,14 +6625,12 @@ pub fn ContactListPage() -> Element {
                     // shown only while Google contacts wait for review.
                     div { class: "flex flex-wrap items-center gap-3",
                         crate::pages::contact_sync_review::ImportReviewLink {}
-                        Link {
+                        LinkButton {
                             to: Route::ContactNew {},
-                            Button {
                                 variant: ButtonVariant::Primary,
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                 "New Contact"
                             }
-                        }
                     }
                 }
             },
@@ -6737,14 +6743,12 @@ pub fn ContactListPage() -> Element {
                             description: "Add your first contact to a company.".to_string(),
                             actions: rsx! {
                                 if can_write {
-                                    Link {
+                                    LinkButton {
                                         to: Route::ContactNew {},
-                                        Button {
                                             variant: ButtonVariant::Primary,
                                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "New Contact"
                                         }
-                                    }
                                 }
                             },
                         }
@@ -8090,6 +8094,9 @@ fn ContactForm(props: ContactFormProps) -> Element {
                                     crate::components::Input {
                                         name: "phone_number_{index}",
                                         label: "Number",
+                                        r#type: "tel",
+                                        inputmode: "tel",
+                                        autocomplete: "tel",
                                         value: row.number.clone(),
                                         error: row.error.clone(),
                                         oninput: move |e: FormEvent| {
@@ -8335,10 +8342,8 @@ fn ContactForm(props: ContactFormProps) -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: cancel_route.clone(),
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: cancel_route.clone(), variant: ButtonVariant::Secondary, "Cancel" }
                     if can_write {
                         Button {
                             r#type: "submit",
@@ -8570,10 +8575,8 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
             },
             actions: rsx! {
                 if can_write {
-                    Link {
-                        to: Route::ContactEdit { id: edit_id },
-                        Button { variant: ButtonVariant::Secondary, "Edit" }
-                    }
+                    LinkButton {
+                        to: Route::ContactEdit { id: edit_id }, variant: ButtonVariant::Secondary, "Edit" }
                     Button {
                         variant: ButtonVariant::Danger,
                         loading: *deleting.read(),
@@ -8724,6 +8727,10 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                     });
                 };
                 rsx! {
+                    // the cards below each render an `h3` (via `Card`'s
+                    // title prop); without this `h2` the page jumps
+                    // straight from the `PageHeader`'s `h1` to that `h3`.
+                    h2 { class: "sr-only", "Contact details" }
                     div { class: "grid grid-cols-1 @5xl:grid-cols-3 gap-6",
                         div { class: "@5xl:col-span-2 space-y-6",
                             ContactTicketsCard { tickets_resource: tickets }
@@ -10792,6 +10799,29 @@ mod role_summary_tests {
 #[cfg(test)]
 mod company_source_tests {
     use super::{COMPANY_SEARCH_HELP, FREEFORM_COMPANY_NOTE};
+
+    /// The Country select is US-only (`country_options` offers no other
+    /// choice on a fresh company), so a blank saved value must not leave
+    /// the control sitting on its disabled placeholder: that reads to a
+    /// screen reader as no country chosen when one is already implied.
+    /// Scanned from `CompanyForm`'s own body since the signal needs a
+    /// mounted form to actually observe.
+    #[test]
+    fn a_blank_country_initializes_to_the_only_option() {
+        let src = include_str!("contacts.rs");
+        let start = src
+            .find("fn CompanyForm(")
+            .expect("CompanyForm is defined in this file");
+        let rest = &src[start..];
+        let body = &rest[..rest
+            .find("fn clearable_string")
+            .expect("CompanyForm ends before clearable_string")];
+        assert!(
+            body.contains("\"US\".to_string()")
+                && body.contains("let mut country = use_signal(|| {"),
+            "the country signal must default a blank saved value to US"
+        );
+    }
 
     /// The read side says what the name is rather than leaving link colour as
     /// the only signal.
@@ -12997,6 +13027,44 @@ mod portal_role_modal_tests {
         assert!(!super::assign_portal_roles_no_roles_configured(&Some(Err(
             "boom".to_string()
         ))));
+    }
+}
+
+#[cfg(test)]
+mod contact_detail_heading_order_tests {
+    const SRC: &str = include_str!("contacts.rs");
+
+    /// The loaded branch of `ContactDetailPage` renders its first `Card`
+    /// (an `h3`, via `ContactTicketsCard`) right after `PageHeader`'s own
+    /// `h1`. Without an `h2` between them, a screen-reader user navigating
+    /// by heading level sees a skipped level, the same bug the branding
+    /// pages had.
+    #[test]
+    fn the_loaded_branch_has_an_h2_before_its_first_card() {
+        let page_start = SRC
+            .find("pub fn ContactDetailPage(")
+            .expect("the ContactDetailPage function");
+        let page_end = SRC
+            .find("fn humanize_contact_type(")
+            .expect("the function right after ContactDetailPage's definitions");
+        let body = &SRC[page_start..page_end];
+
+        let h1 = body
+            .find("PageHeader {")
+            .expect("the page's PageHeader (h1)");
+        let h2 = body[h1..]
+            .find("h2 {")
+            .map(|i| h1 + i)
+            .expect("an h2 between PageHeader and the first Card");
+        let card = body[h1..]
+            .find("ContactTicketsCard {")
+            .map(|i| h1 + i)
+            .expect("the first Card the loaded branch renders");
+        assert!(
+            h1 < h2 && h2 < card,
+            "expected PageHeader -> h2 -> ContactTicketsCard, got \
+             PageHeader@{h1} h2@{h2} ContactTicketsCard@{card}"
+        );
     }
 }
 

@@ -29,9 +29,9 @@ use dioxus::prelude::*;
 use crate::components::{
     kb_article_status_badge, use_page_title, Badge, BadgeVariant, Button, ButtonSize,
     ButtonVariant, Card, ChevronRightIcon, CollapsibleRail, ConfirmDialog, ContextualHelpLink,
-    DataTable, ErrorBanner, IconSize, Modal, ModalSize, PageHeader, PencilIcon, PlusIcon, RailSide,
-    SearchInput, Select, SelectOption, Table, TableBody, TableCell, TableEmpty, TableHead,
-    TableHeader, TableLoading, TableRow, TrashIcon,
+    DataTable, ErrorBanner, IconSize, LinkButton, Modal, ModalSize, PageHeader, PencilIcon,
+    PlusIcon, RailSide, SearchInput, Select, SelectOption, Table, TableBody, TableCell, TableEmpty,
+    TableHead, TableHeader, TableLoading, TableRow, TrashIcon,
 };
 use crate::modules::kb::{
     ArticleMeasuredDuration, CreateKbArticleRequest, CreateKbCategoryRequest, KbArticle,
@@ -781,14 +781,12 @@ pub fn KBHomePage() -> Element {
                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                         "New Category"
                     }
-                    Link {
+                    LinkButton {
                         to: Route::KBArticleNew { parent_article_id: String::new(), visibility: String::new() },
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Article"
                         }
-                    }
                 }
             },
         }
@@ -1325,14 +1323,12 @@ pub fn KBArticleListPage(
             title: "{heading}",
             actions: rsx! {
                 if can_write {
-                    Link {
+                    LinkButton {
                         to: Route::KBArticleNew { parent_article_id: String::new(), visibility: String::new() },
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Article"
                         }
-                    }
                 }
             },
         }
@@ -1438,14 +1434,12 @@ pub fn KBArticleListPage(
                                     description: "Write your first knowledge base article.".to_string(),
                                     actions: rsx! {
                                         if can_write {
-                                            Link {
+                                            LinkButton {
                                                 to: Route::KBArticleNew { parent_article_id: String::new(), visibility: String::new() },
-                                                Button {
                                                     variant: ButtonVariant::Primary,
                                                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                                     "New Article"
                                                 }
-                                            }
                                         }
                                     },
                                 }
@@ -3132,8 +3126,10 @@ fn VersionHistoryCard(
                         if version.title != live_title {
                             p { class: "text-sm",
                                 span { class: "text-muted", "Title: " }
-                                span { class: "line-through text-subtle", "{version.title}" }
-                                " → "
+                                // Trailing space on the visible old value, so
+                                // assistive tech reads the two titles with a gap.
+                                span { class: "line-through text-subtle", "{version.title} " }
+                                span { aria_hidden: "true", "\u{2192} " }
                                 span { "{live_title}" }
                             }
                         }
@@ -3166,8 +3162,8 @@ fn VersionHistoryCard(
                                     if version.title != live_title {
                                         p { class: "text-sm",
                                             span { class: "text-muted", "Title: " }
-                                            span { class: "line-through text-subtle", "{live_title}" }
-                                            " → "
+                                            span { class: "line-through text-subtle", "{live_title} " }
+                                            span { aria_hidden: "true", "\u{2192} " }
                                             span { "{version.title}" }
                                         }
                                     }
@@ -5325,13 +5321,9 @@ fn ArticleActions(
     rsx! {
         div { class: "flex flex-col gap-2",
             if can_write {
-            Link { to: Route::KBArticleEdit { id: article_id.clone() }, class: "block",
-                Button { variant: ButtonVariant::Primary, class: "w-full".to_string(), "Edit" }
+            LinkButton { to: Route::KBArticleEdit { id: article_id.clone() }, variant: ButtonVariant::Primary, class: "block w-full".to_string(), "Edit" }
             }
-            }
-            Link { to: format!("{}?{qs}", Route::TicketNew {}), class: "block",
-                Button { variant: ButtonVariant::Secondary, class: "w-full".to_string(), "Open ticket about this article" }
-            }
+            LinkButton { to: format!("{}?{qs}", Route::TicketNew {}), variant: ButtonVariant::Secondary, class: "block w-full".to_string(), "Open ticket about this article" }
             // Delete affordance. Gated by the `ConfirmDialog`
             // rendered at the page root; success navigates back to the KB
             // landing.
@@ -5382,9 +5374,12 @@ fn ArticleActionsMenu(
             crate::components::Popover {
                 open: nav.is_open(),
                 label: "More actions",
+                // ArticleActions renders Link/Button toolbar
+                // controls, not `menuitem`s.
+                role: crate::components::PopoverRole::None,
                 title: "More",
                 trigger_class: "px-2 py-1 text-muted hover:text-content",
-                trigger: rsx! { "\u{22EF}" },
+                trigger: rsx! { span { aria_hidden: "true", "\u{22EF}" } },
                 width: "w-56",
                 ontoggle: move |_| {
                     if nav.is_open() {
@@ -5446,6 +5441,7 @@ fn RatingBar(
             button {
                 class: "{helpful_class}",
                 disabled: busy() || !can_mutate,
+                aria_label: "Mark as helpful ({h} so far)",
                 title: (!can_mutate).then(|| "Can't vote while the server is unreachable".to_string()),
                 onclick: move |_| {
                     // SPEC-12.6.3: ignore a second concurrent vote
@@ -5475,12 +5471,13 @@ fn RatingBar(
                         busy.set(false);
                     });
                 },
-                span { "\u{1F44D}" }
+                span { aria_hidden: "true", "\u{1F44D}" }
                 span { class: "tabular-nums", "{h}" }
             }
             button {
                 class: "{not_helpful_class}",
                 disabled: busy() || !can_mutate,
+                aria_label: "Mark as not helpful ({n} so far)",
                 title: (!can_mutate).then(|| "Can't vote while the server is unreachable".to_string()),
                 onclick: move |_| {
                     // SPEC-12.6.3: ignore a second concurrent vote
@@ -5510,7 +5507,7 @@ fn RatingBar(
                         busy.set(false);
                     });
                 },
-                span { "\u{1F44E}" }
+                span { aria_hidden: "true", "\u{1F44E}" }
                 span { class: "tabular-nums", "{n}" }
             }
         }
@@ -6320,11 +6317,11 @@ mod page_hygiene_tests {
             "order: Edit, Open ticket, Delete"
         );
         assert!(
-            actions.contains("Button { variant: ButtonVariant::Primary, class: \"w-full\".to_string(), \"Edit\" }"),
+            actions.contains("LinkButton { to: Route::KBArticleEdit { id: article_id.clone() }, variant: ButtonVariant::Primary, class: \"block w-full\".to_string(), \"Edit\" }"),
             "Edit is the primary action"
         );
         assert!(
-            actions.contains("Button { variant: ButtonVariant::Secondary, class: \"w-full\".to_string(), \"Open ticket about this article\" }"),
+            actions.contains("LinkButton { to: format!(\"{}?{qs}\", Route::TicketNew {}), variant: ButtonVariant::Secondary, class: \"block w-full\".to_string(), \"Open ticket about this article\" }"),
             "Open ticket is a real secondary button"
         );
         assert!(
