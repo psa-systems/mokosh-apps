@@ -597,8 +597,13 @@ pub fn TimeEntryListPage() -> Element {
                                     })
                                     .unwrap_or_else(|| "-".to_string());
                                 let entry = e.clone();
+                                let row_key = e.id.to_string();
                                 rsx! {
                                     TableRow {
+                                        // Stable id per entry, so a re-render
+                                        // from a sibling edit does not force
+                                        // every row to re-mount.
+                                        key: "{row_key}",
                                         clickable: true,
                                         onclick: move |_| selected_entry.set(Some(entry.clone())),
                                         TableCell { class: "text-muted", "{e.date}" }
