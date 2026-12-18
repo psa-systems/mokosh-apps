@@ -44,6 +44,7 @@ pub mod unsaved_guard;
 pub mod update_check;
 pub mod user_roster;
 pub mod version_cache;
+pub mod ticket_lookups;
 pub mod work_types;
 
 pub use asset_types::{use_asset_types, use_asset_types_provider, AssetTypeRow};
@@ -74,4 +75,9 @@ pub use unsaved_guard::use_unsaved_guard;
 pub use update_check::use_update_check;
 pub use user_roster::{use_user_roster, use_user_roster_provider, UserRow};
 pub use version_cache::{use_version_cache, use_version_cache_provider, CachedVersion};
+pub use ticket_lookups::{
+    use_ticket_categories, use_ticket_lookups_provider, use_ticket_priorities,
+    use_ticket_queues, use_ticket_statuses, use_ticket_types, TicketCategory, TicketPriority,
+    TicketQueue, TicketStatus, TicketType,
+};
 pub use work_types::{use_work_types, use_work_types_provider, WorkTypeRow};
