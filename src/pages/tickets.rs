@@ -303,6 +303,10 @@ struct RemoteTicketStatus {
 struct RemoteTicketPriority {
     id: uuid::Uuid,
     name: String,
+    // The detail-page priority editor does not need the default flag;
+    // the New Ticket form reads it off the shared `TicketPriorityRow`
+    // instead.
+    #[allow(dead_code)]
     #[serde(default)]
     is_default: bool,
 }
@@ -3303,31 +3307,15 @@ pub fn TicketNewPage() -> Element {
     // CompanyPicker's own inline slot instead of the form-level banner.
     let mut company_error = use_signal(String::new);
 
-    // tenant lookups for Type + Category + Assignee. Each
-    // hits its own endpoint and falls back to an empty list on a 403 /
-    // network drop so the form mounts even when the lookups are
-    // unavailable; the matching signal stays empty and the server
-    // applies its defaults.
+    // Shared, session-scoped lookups for Type + Category + Priority.
+    // First page to ask kicks the one shared fetch; every page after
+    // reads the same resource. The empty-list fallback stays the
+    // shared-list provider's own, so the form still mounts on a 403 /
+    // network drop with empty options.
     // SPEC-9.4.4
-    let types_resource = use_resource(|| async move {
-        crate::hooks::fetch::api::get_all_authed::<RemoteTicketLookup>("/tickets/types")
-            .await
-            .unwrap_or_else(|e| {
-                // Best-effort: the server applies its default type.
-                tracing::warn!("ticket-type lookup failed: {e}");
-                Vec::new()
-            })
-    });
+    let types_resource = crate::hooks::use_ticket_types(true);
     // SPEC-9.4.4
-    let categories_resource = use_resource(|| async move {
-        crate::hooks::fetch::api::get_all_authed::<RemoteTicketLookup>("/tickets/categories")
-            .await
-            .unwrap_or_else(|e| {
-                // Best-effort: the server applies its default category.
-                tracing::warn!("ticket-category lookup failed: {e}");
-                Vec::new()
-            })
-    });
+    let categories_resource = crate::hooks::use_ticket_categories(true);
     // shared roster cache, not a per-page fetch.
     let users_resource = crate::hooks::use_user_roster(true);
 
@@ -3336,7 +3324,7 @@ pub fn TicketNewPage() -> Element {
         let mut opts = vec![SelectOption::new("", "(none)")];
         if let Some(rows) = types_resource.read().as_ref() {
             for r in rows.iter() {
-                opts.push(SelectOption::new(r.id.to_string(), r.name.clone()));
+                opts.push(SelectOption::new(r.0.id.to_string(), r.0.name.clone()));
             }
         }
         opts
@@ -3345,7 +3333,7 @@ pub fn TicketNewPage() -> Element {
         let mut opts = vec![SelectOption::new("", "(none)")];
         if let Some(rows) = categories_resource.read().as_ref() {
             for r in rows.iter() {
-                opts.push(SelectOption::new(r.id.to_string(), r.name.clone()));
+                opts.push(SelectOption::new(r.0.id.to_string(), r.0.name.clone()));
             }
         }
         opts
@@ -3366,17 +3354,11 @@ pub fn TicketNewPage() -> Element {
         opts
     };
 
-    // Fetch the tenant's ticket priorities on mount. The Paginated envelope
-    // matches the server's PaginatedResponse wire shape; meta is ignored
-    // here (lookup tables are short enough to fit one page).
+    // Shared priorities cache. First ask (on this form or on the
+    // detail page's priority editor) kicks the one fetch; everyone
+    // after reads the same resource.
     // SPEC-9.4.4
-    let priorities_resource = use_resource(|| async move {
-        crate::hooks::fetch::list_or_empty(
-            "new ticket priority option",
-            crate::hooks::fetch::api::get_all_authed::<RemoteTicketPriority>("/tickets/priorities")
-                .await,
-        )
-    });
+    let priorities_resource = crate::hooks::use_ticket_priorities(true);
 
     // Once priorities load, seed the signal with the tenant's default row
     // (or the first row if none is flagged default). use_effect re-runs
@@ -3393,9 +3375,9 @@ pub fn TicketNewPage() -> Element {
         if let Some(rows) = priorities_resource.read().as_ref() {
             let chosen = rows
                 .iter()
-                .find(|p| p.is_default)
+                .find(|p| p.0.is_default)
                 .or_else(|| rows.first())
-                .map(|p| p.id.to_string())
+                .map(|p| p.0.id.to_string())
                 .unwrap_or_default();
             if !chosen.is_empty() {
                 priority_id.set(chosen);
@@ -3406,7 +3388,7 @@ pub fn TicketNewPage() -> Element {
     let priority_options: Vec<SelectOption> = match priorities_resource.read().as_ref() {
         Some(rows) => rows
             .iter()
-            .map(|p| SelectOption::new(p.id.to_string(), p.name.clone()))
+            .map(|p| SelectOption::new(p.0.id.to_string(), p.0.name.clone()))
             .collect(),
         // While the fetch is in flight, render an empty single-option
         // placeholder so the Select component does not blow up; the
