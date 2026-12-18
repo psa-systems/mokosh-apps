@@ -3642,7 +3642,7 @@ mod editing_surface_width {
             "the rail's width is the only thing the collapse changes"
         );
         assert!(
-            LAYOUT.contains(r#"main { class: "flex-1 overflow-y-auto overscroll-contain py-6"#),
+            LAYOUT.contains(r#"class: "flex-1 overflow-y-auto overscroll-contain py-6"#),
             "and `main` takes whatever it releases"
         );
         for name in EDITING_ROUTES {

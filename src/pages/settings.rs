@@ -33,9 +33,9 @@ use uuid::Uuid;
 use crate::components::{
     use_page_title, Badge, BadgeVariant, BannerTone, BreadcrumbItem, Breadcrumbs, Button,
     ButtonVariant, Card, Checkbox, ChevronDownIcon, DataTable, ErrorBanner, FileField, IconSize,
-    Input, PageHeader, PlusIcon, SearchInput, Select, SelectOption, SettingFormModal, StatusBanner,
-    Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableLoading, TableRow,
-    Textarea, ThemePicker,
+    Input, LinkButton, PageHeader, PlusIcon, SearchInput, Select, SelectOption, SettingFormModal,
+    StatusBanner, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableLoading,
+    TableRow, Textarea, ThemePicker,
 };
 use crate::utils::money::format_money_str;
 use crate::utils::Paginated;
@@ -1320,9 +1320,7 @@ fn SettingsGroupLanding(group: SettingsGroupKey) -> Element {
                 }
             },
             actions: rsx! {
-                Link { to: Route::SettingsHome {},
-                    Button { variant: ButtonVariant::Secondary, "Back to Settings" }
-                }
+                LinkButton { to: Route::SettingsHome {}, variant: ButtonVariant::Secondary, "Back to Settings" }
             },
         }
         // No "go back and turn on the toggle" notice any more. A group
@@ -2339,6 +2337,9 @@ fn OrganizationSettingsBody() -> Element {
                     Input {
                         name: "contact_phone",
                         label: "Contact phone",
+                        r#type: "tel",
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: contact_phone(),
                         required: true,
                         disabled: is_loading || saving(),

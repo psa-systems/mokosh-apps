@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 use super::button::{Button, ButtonSize, ButtonVariant};
 use super::error_banner::ErrorBanner;
 use super::icon_button::IconButton;
-use super::icons::XMarkIcon;
+use super::icons::{IconSize, XMarkIcon};
 
 /// Modal size options
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -245,6 +245,107 @@ fn ModalChrome(
                     }
                 }
             }
+        }
+    }
+}
+
+/// Right-side slide-over panel props.
+#[derive(Props, Clone, PartialEq)]
+pub struct SideDialogProps {
+    /// Panel content.
+    children: Element,
+    /// Heading text; also exposed as the dialog's accessible name via
+    /// `aria-labelledby`.
+    title: String,
+    /// Close handler: Escape, the backdrop, or the header's close button.
+    onclose: EventHandler<()>,
+    /// Tailwind width classes for the panel. Callers size their own
+    /// drawer; the asset drawer's `w-full sm:w-[32rem]` is the default
+    /// because it was the first (and so far only) caller.
+    #[props(default = "w-full sm:w-[32rem]".to_string())]
+    width_class: String,
+}
+
+/// Right-side slide-over panel: a focus-trapped `role="dialog"` with its
+/// own backdrop, pinned header and close button, and focus restored to
+/// whatever opened it on unmount - the same contract [`Modal`] gives a
+/// centered dialog, for a drawer that slides in from the edge instead.
+///
+/// Like [`Modal`], render this ONLY while open (an `if` at the call
+/// site, as `AssetDrawer` does): mounting is what captures focus to
+/// restore later, and unmounting is what restores it.
+#[component]
+pub fn SideDialog(props: SideDialogProps) -> Element {
+    let trigger = use_hook(crate::platform::dom::capture_focus);
+    use_drop(move || trigger.restore());
+
+    let title_id = use_hook(|| {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        format!("side-dialog-title-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+    });
+    let panel_id = use_hook(|| {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        format!("side-dialog-panel-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+    });
+
+    let onclose = props.onclose;
+    let width_class = props.width_class;
+
+    rsx! {
+        // Backdrop. A click outside the panel closes it, same as Modal's.
+        div {
+            class: "fixed inset-0 z-40 bg-content/20",
+            onclick: move |_| onclose.call(()),
+        }
+        aside {
+            id: "{panel_id}",
+            class: "fixed inset-y-0 right-0 z-50 {width_class} bg-surface border-l border-line shadow-xl overflow-y-auto",
+            tabindex: "-1",
+            role: "dialog",
+            aria_modal: "true",
+            aria_labelledby: "{title_id}",
+            onmounted: {
+                let panel_id = panel_id.clone();
+                move |e: MountedEvent| {
+                    let panel_id = panel_id.clone();
+                    spawn(async move {
+                        // A dialog that did not take focus also does not
+                        // get the Escape key, so say so.
+                        if let Err(err) = e.set_focus(true).await {
+                            tracing::warn!("side dialog could not take focus: {err:?}");
+                        }
+                        // Keep Tab inside the panel once it has focus.
+                        crate::platform::dom::trap_focus(&panel_id);
+                    });
+                }
+            },
+            onkeydown: move |e: KeyboardEvent| {
+                if e.key() == Key::Named(NamedKey::Escape) {
+                    // Mirrors ModalChrome: stop the innermost dialog's Esc
+                    // from also closing a dialog it happens to be nested in.
+                    e.stop_propagation();
+                    onclose.call(());
+                }
+            },
+            onclick: |e| e.stop_propagation(),
+
+            div {
+                class: "sticky top-0 z-10 bg-surface border-b border-line px-4 py-3 flex items-center justify-between",
+                h2 {
+                    id: "{title_id}",
+                    class: "text-base font-semibold text-content",
+                    "{props.title}"
+                }
+                IconButton {
+                    label: "Close dialog",
+                    class: "rounded text-subtle hover:text-content",
+                    onclick: move |_| onclose.call(()),
+                    XMarkIcon { size: IconSize::Small }
+                }
+            }
+            {props.children}
         }
     }
 }
@@ -658,8 +759,14 @@ pub fn ToastContainer(props: ToastContainerProps) -> Element {
     // SPEC-5.63.3: fixed bottom-right stack keyed by toast id.
     let position_class = props.position.class();
 
+    // `pointer-events-none` on the wrapper is paired with
+    // `pointer-events-auto` on each toast row (see `ToastRow`). Without
+    // it, the fixed container keeps intercepting clicks even on its
+    // empty area; a sticky error toast would then permanently block
+    // every control inside its bounding rectangle until the user
+    // dismissed it by hand.
     rsx! {
-        div { class: "fixed z-50 {position_class} space-y-2 w-80",
+        div { class: "pointer-events-none fixed z-50 {position_class} space-y-2 w-80",
             for toast in props.toasts.iter() {
                 ToastRow {
                     key: "{toast.id}",
@@ -712,7 +819,7 @@ fn ToastRow(props: ToastRowProps) -> Element {
     let retry_handler = props.toast.retry;
     rsx! {
         div {
-            class: "transform transition-all duration-300 ease-in-out",
+            class: "pointer-events-auto transform transition-all duration-300 ease-in-out",
             Alert {
                 alert_type: props.toast.toast_type,
                 title: props.toast.title.clone().unwrap_or_default(),
@@ -1142,5 +1249,66 @@ mod tests {
         // Exact match (with surrounding whitespace / different case) passes.
         assert!(confirm_phrase_satisfied("Acme Corp", "Acme Corp"));
         assert!(confirm_phrase_satisfied("  acme corp  ", "Acme Corp"));
+    }
+}
+
+/// [`SideDialog`] carries the same accessibility contract as [`Modal`]:
+/// a labelled `role="dialog"`, a Tab trap, and focus handed to the panel
+/// on mount and back to the trigger on unmount.
+#[cfg(test)]
+mod side_dialog_tests {
+    use super::*;
+
+    fn render(app: fn() -> Element) -> String {
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    #[component]
+    fn WithBody() -> Element {
+        rsx! {
+            SideDialog { title: "Asset".to_string(), onclose: move |_| {},
+                "BODY-MARKER"
+            }
+        }
+    }
+
+    #[test]
+    fn panel_is_a_labelled_dialog_with_its_body() {
+        let html = render(WithBody);
+        assert!(html.contains(r#"role="dialog""#), "got: {html}");
+        assert!(html.contains(r#"aria-modal="true""#), "got: {html}");
+        // The `aria-labelledby` id and the `h2`'s id must be the same string,
+        // not just both present, or a screen reader announces no name at all.
+        let labelledby = html
+            .split("aria-labelledby=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .expect("aria-labelledby is set");
+        assert!(
+            html.contains(&format!(r#"id="{labelledby}""#)),
+            "the h2 must carry the id aria-labelledby points at; got: {html}"
+        );
+        assert!(html.contains("BODY-MARKER"), "got: {html}");
+    }
+
+    #[test]
+    fn mount_takes_focus_and_installs_the_tab_trap() {
+        let src = include_str!("modal.rs");
+        let component = src
+            .split_once("pub fn SideDialog(")
+            .expect("SideDialog exists")
+            .1
+            .split_once("/// Confirmation dialog props")
+            .map_or_else(|| src, |(before, _)| before);
+        assert!(
+            component.contains("e.set_focus(true).await"),
+            "the panel must take focus on mount"
+        );
+        assert!(
+            component.contains("crate::platform::dom::trap_focus(&panel_id)"),
+            "Tab must be trapped inside the panel once it has focus"
+        );
     }
 }

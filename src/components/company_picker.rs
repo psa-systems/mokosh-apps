@@ -20,7 +20,7 @@ use crate::components::form::submit_on_enter;
 use crate::components::{
     Button, ButtonSize, ButtonVariant, ErrorBanner, IconSize, Input, Modal, ModalSize, PlusIcon,
 };
-use crate::hooks::{use_dropdown_nav, NavRows};
+use crate::hooks::{find_match_in_rows, use_dropdown_nav, NavRows};
 use crate::utils::url::urlencoding_minimal;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -185,10 +185,16 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
         _ => Vec::new(),
     };
     let loaded = matches!(&*snap, Some(Ok(_)));
+    // The debounce has not caught up to the latest keystroke: `rows` is
+    // still the OLD query's result set. Offering the create row here would
+    // let a fast typist hit Create on a row that is about to be replaced by
+    // a real match the server just hasn't answered yet, so the create
+    // action stays hidden until the row set matches what was typed.
+    let stale = query_text != query_debounced.read().trim();
     // With nothing matching the typed text, the create action is
     // row 0, which is what makes Enter on a no-match query start a new company.
     // SPEC-5.15.8
-    let list = NavRows::new(rows.len(), allow_inline_create && loaded);
+    let list = NavRows::new(rows.len(), allow_inline_create && loaded && !stale);
     let rows_for_keys = rows.clone();
     let query_for_keys = query_text.clone();
     rsx! {
@@ -403,6 +409,23 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
                         if creating() {
                             return;
                         }
+                        // Duplicate-save guard: the typed name may already
+                        // exactly match (modulo case, punctuation and
+                        // whitespace) a company the search already loaded, so
+                        // hand that one back through `onselect` instead of
+                        // POSTing a second row with the same name.
+                        if let Some(Ok(current_rows)) = &*results_resource.read_unchecked() {
+                            if let Some(index) =
+                                find_match_in_rows(&name_v, current_rows, |row| row.name.as_str())
+                            {
+                                let row = &current_rows[index];
+                                onselect.call((row.id.to_string(), row.name.clone()));
+                                query.set(row.name.clone());
+                                new_name.set(String::new());
+                                show_create_modal.set(false);
+                                return;
+                            }
+                        }
                         creating.set(true);
                         create_error.set(String::new());
                         spawn(async move {
@@ -606,5 +629,43 @@ mod create_failure_tests {
         }
         let src = include_str!("company_picker.rs");
         assert!(src.contains("company picker could not create {name_v:?}: {err}"));
+    }
+}
+
+/// The create row disappears while the debounce has not caught up, and
+/// `on_create` checks for an existing exact match before POSTing.
+#[cfg(test)]
+mod duplicate_save_guard_tests {
+    fn code() -> String {
+        include_str!("company_picker.rs")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap()
+            .to_string()
+    }
+
+    #[test]
+    fn the_create_row_is_gated_off_while_the_query_is_stale() {
+        let code = code();
+        assert!(
+            code.contains("NavRows::new(rows.len(), allow_inline_create && loaded && !stale)"),
+            "create_index must be None whenever the debounced query has not \
+             caught up to what was typed"
+        );
+    }
+
+    #[test]
+    fn on_create_checks_for_an_existing_match_before_posting() {
+        let code = code();
+        let guard = code
+            .find("find_match_in_rows(&name_v, current_rows")
+            .expect("on_create calls find_match_in_rows");
+        let creating = code
+            .find("creating.set(true);")
+            .expect("on_create flips creating before the POST");
+        assert!(
+            guard < creating,
+            "the duplicate check must run before the POST is issued"
+        );
     }
 }

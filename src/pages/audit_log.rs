@@ -941,7 +941,7 @@ fn AuditRow(props: AuditRowProps) -> Element {
                                             div { class: "flex flex-wrap items-baseline gap-x-2 gap-y-0.5",
                                                 span { class: "font-medium text-content", "{label}" }
                                                 span { class: "text-muted line-through break-all", "{oldv}" }
-                                                span { class: "text-subtle", "\u{2192}" }
+                                                span { class: "text-subtle", aria_hidden: "true", "\u{2192}" }
                                                 span { class: "text-content break-all", "{newv}" }
                                             }
                                         }

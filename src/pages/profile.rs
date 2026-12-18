@@ -568,6 +568,7 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
     // Save cannot silently fail (edits are discarded, not queued). Reactive:
     // the button re-enables itself on reconnect.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     let handle_save = move |_| {
         if saving() {
@@ -631,6 +632,8 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
                         name: "mobile",
                         label: "Mobile",
                         r#type: "tel".to_string(),
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: mobile(),
                         help: "Your own number, stored here. Your name and work phone belong to your account; change those in Account settings above.".to_string(),
                         oninput: move |e: FormEvent| mobile.set(e.value()),
@@ -650,7 +653,7 @@ fn PersonalInfoForm(props: PersonalInfoFormProps) -> Element {
                     Button {
                         variant: ButtonVariant::Primary,
                         onclick: handle_save,
-                        disabled: saving() || !can_mutate,
+                        disabled: saving() || !can_mutate || !can_write,
                         loading: saving(),
                         title: (!can_mutate).then(|| "Can't save changes while the server is unreachable".to_string()),
                         "Save Changes"
@@ -676,6 +679,7 @@ fn MfaCard(props: MfaCardProps) -> Element {
     let mut show_setup = use_signal(|| false);
     let mut show_disable = use_signal(|| false);
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     rsx! {
         Card {
@@ -690,7 +694,7 @@ fn MfaCard(props: MfaCardProps) -> Element {
                 if props.mfa_enabled {
                     Button {
                         variant: ButtonVariant::Danger,
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't change MFA while the server is unreachable".to_string()),
                         onclick: move |_| show_disable.set(true),
                         "Disable"
@@ -698,7 +702,7 @@ fn MfaCard(props: MfaCardProps) -> Element {
                 } else {
                     Button {
                         variant: ButtonVariant::Primary,
-                        disabled: !can_mutate,
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't change MFA while the server is unreachable".to_string()),
                         onclick: move |_| show_setup.set(true),
                         "Set up"
@@ -1293,7 +1297,8 @@ fn CustomFormatBuilder(value: Signal<String>, open: Signal<bool>) -> Element {
                 }
                 if !warnings.is_empty() {
                     div { class: "rounded-md bg-yellow-50 dark:bg-yellow-900/40 px-3 py-2 text-sm text-yellow-700 dark:text-yellow-200",
-                        "\u{26A0} Unrecognized tokens: "
+                        span { aria_hidden: "true", "\u{26A0} " }
+                        "Unrecognized tokens: "
                         span { class: "font-mono", "{warnings.join(\", \")}" }
                         " -- these will appear as literal text. Fix or remove them to apply."
                     }
@@ -1806,6 +1811,8 @@ fn ContactPersonalInfoForm(props: ContactPersonalInfoFormProps) -> Element {
                         name: "phone",
                         label: "Work phone",
                         r#type: "tel".to_string(),
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: phone(),
                         oninput: move |e: FormEvent| phone.set(e.value()),
                     }
@@ -1813,6 +1820,8 @@ fn ContactPersonalInfoForm(props: ContactPersonalInfoFormProps) -> Element {
                         name: "mobile",
                         label: "Mobile",
                         r#type: "tel".to_string(),
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: mobile(),
                         oninput: move |e: FormEvent| mobile.set(e.value()),
                     }
@@ -1880,6 +1889,39 @@ mod tests {
         // `mobile` IS mokosh's own column, and the distinction is the whole
         // point: it stays.
         assert!(body.contains("mobile"));
+    }
+
+    /// Recurrence guard.
+    ///
+    /// Both "Mobile" fields on this page render `r#type: "tel"` but had
+    /// `inputmode` and `autocomplete` missed in review while their sibling
+    /// "phone"/"Work phone" fields in the same files got all three. A
+    /// source scan so a future `tel` field added without the other two
+    /// attributes fails here instead of in the next review round.
+    #[test]
+    fn every_tel_input_also_carries_inputmode_and_autocomplete() {
+        const PROFILE_SRC: &str = include_str!("profile.rs");
+        // stop before this test module itself, whose own source quotes the
+        // marker below and would otherwise match against itself.
+        let src = &PROFILE_SRC[..PROFILE_SRC.find("mod tests {").expect("this test module")];
+        let marker = r#"r#type: "tel".to_string(),"#;
+        let mut from = 0;
+        let mut found = 0;
+        while let Some(offset) = src[from..].find(marker) {
+            let start = from + offset;
+            let window_end = (start + 400).min(src.len());
+            let window = &src[start..window_end];
+            let block_end = window.find('}').unwrap_or(window.len());
+            let block = &window[..block_end];
+            assert!(
+                block.contains("inputmode: \"tel\"") && block.contains("autocomplete: \"tel\""),
+                "a tel input at byte {start} is missing inputmode=\"tel\" or \
+                 autocomplete=\"tel\""
+            );
+            found += 1;
+            from = start + marker.len();
+        }
+        assert!(found >= 2, "expected to find the Mobile tel inputs");
     }
 
     // ---- Shared-DTO contract ---------------------------------------------
@@ -2065,5 +2107,206 @@ mod read_only_profile_tests {
         assert_eq!(profile_value(None), "Not set");
         assert_eq!(profile_value(Some("   ")), "Not set");
         assert_eq!(profile_value(Some("+1 555 0100")), "+1 555 0100");
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// both own-MFA controls in `MfaCard` must gate on
+    /// `can_write` in addition to `can_mutate`, so a ReadOnly caller
+    /// sees them disabled even while the server is reachable. Slices
+    /// off this module's own source first, since it quotes the exact
+    /// pattern it checks for.
+    fn code() -> String {
+        let src = include_str!("profile.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_own_mfa_controls() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            2,
+            "MfaCard and PersonalInfoForm must each read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            2,
+            "the Disable and Set up buttons must combine can_mutate with can_write"
+        );
+    }
+
+    #[test]
+    fn readonly_role_disables_personal_info_save() {
+        let code = code();
+        assert!(
+            code.contains("disabled: saving() || !can_mutate || !can_write,"),
+            "PersonalInfoForm's Save Changes button must combine can_mutate with can_write"
+        );
+    }
+
+    /// Renders `MfaCard` for a real `ReadOnly` fixture and asserts the
+    /// `disabled` attribute actually lands in the output, rather than
+    /// trusting the source-string check above on its own.
+    mod mfa_card_render_tests {
+        use super::super::MfaCard;
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        thread_local! {
+            static FIXTURE_ROLE: std::cell::Cell<UserRole> = const { std::cell::Cell::new(UserRole::Technician) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let role = FIXTURE_ROLE.with(|r| r.get());
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            rsx! {
+                MfaCard {
+                    mfa_enabled: false,
+                    onchange: move |_| {},
+                }
+            }
+        }
+
+        fn render(role: UserRole) -> String {
+            FIXTURE_ROLE.with(|r| r.set(role));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_caller_sees_set_up_disabled() {
+            let out = render(UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see the Set up button rendered disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_set_up_enabled() {
+            let out = render(UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller (server reachable) must not see the Set up button \
+                 disabled; got: {out}"
+            );
+        }
+    }
+
+    /// Renders `PersonalInfoForm` for a real `ReadOnly` fixture and asserts
+    /// the Save Changes button's `disabled` attribute actually lands in the
+    /// output.
+    mod personal_info_form_render_tests {
+        use super::super::{MeResponse, PersonalInfoForm};
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        fn fixture_me() -> MeResponse {
+            serde_json::from_value(serde_json::json!({
+                "mobile": null,
+                "title": null,
+                "timezone": "UTC",
+                "date_format_string": null,
+                "mfa_enabled": false,
+            }))
+            .expect("fixture MeResponse must deserialize")
+        }
+
+        thread_local! {
+            static FIXTURE_ROLE: std::cell::Cell<UserRole> = const { std::cell::Cell::new(UserRole::Technician) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let role = FIXTURE_ROLE.with(|r| r.get());
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            rsx! { PersonalInfoForm { initial: fixture_me() } }
+        }
+
+        fn render(role: UserRole) -> String {
+            FIXTURE_ROLE.with(|r| r.set(role));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_caller_sees_save_changes_disabled() {
+            let out = render(UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see the Save Changes button rendered disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_save_changes_enabled() {
+            let out = render(UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller (server reachable) must not see the Save Changes button \
+                 disabled; got: {out}"
+            );
+        }
     }
 }

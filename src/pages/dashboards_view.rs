@@ -126,6 +126,9 @@ pub fn SavedDashboardViewPage(id: String) -> Element {
     // editor's Save re-enables itself on reconnect. Read before any early
     // return, per the rules of hooks.
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide the editor for a ReadOnly caller; the server also refuses the
+    // PATCH, but the editor should never render for a role that can't save.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let id_for_fetch = id.clone();
     // The saved dashboard row is this page's PRIMARY resource - if
     // it fails to load, there is nothing meaningful to render. Move to
@@ -164,7 +167,7 @@ pub fn SavedDashboardViewPage(id: String) -> Element {
 
     rsx! {
         match row {
-            Some(d) => render_with_editor(d, version, can_mutate),
+            Some(d) => render_saved_dashboard_body(d, version, can_mutate, can_write),
             None => rsx! {
                 PageHeader {
                     // The same trail as the loaded branch, so the crumbs do not
@@ -252,6 +255,25 @@ fn StaffDefaultDashboardBody() -> Element {
     match pinned {
         Some(d) => rsx! { {render_read_only(d)} },
         None => rsx! { crate::pages::dashboard::DashboardPage {} },
+    }
+}
+
+/// `SavedDashboardViewPage`'s body dispatch: a `ReadOnly` caller (no
+/// `can_write`) gets the same `render_read_only` the pinned-default path
+/// already uses, since the server would refuse their PATCH anyway; everyone
+/// else keeps the editor behind the existing `can_mutate` reachability gate.
+/// Pulled out of `SavedDashboardViewPage` so the gate is testable with
+/// `dioxus_ssr` without standing up the page's resource fetch.
+fn render_saved_dashboard_body(
+    d: SavedDashboardRow,
+    version: Signal<u32>,
+    can_mutate: bool,
+    can_write: bool,
+) -> Element {
+    if can_write {
+        render_with_editor(d, version, can_mutate)
+    } else {
+        render_read_only(d)
     }
 }
 
@@ -832,6 +854,70 @@ fn monday_of_week(date: chrono::NaiveDate) -> chrono::NaiveDate {
         Weekday::Sun => 6,
     };
     date - Duration::days(offset)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[cfg(test)]
+mod readonly_gate_tests {
+    use super::{render_saved_dashboard_body, SavedDashboardRow};
+    use dioxus::prelude::*;
+    use uuid::Uuid;
+
+    // A non-empty layout, so `render_grid`'s own "Click 'Edit layout' to add
+    // some." empty-state copy (shown in BOTH branches) can never be mistaken
+    // for the editor toggle button the assertions below look for.
+    fn sample_row() -> SavedDashboardRow {
+        SavedDashboardRow {
+            id: Uuid::nil(),
+            name: "Ops".to_string(),
+            layout: serde_json::json!({
+                "widgets": [
+                    { "widget_key": "tickets_by_status" },
+                ],
+            }),
+        }
+    }
+
+    #[component]
+    fn TestBody(can_write: bool, can_mutate: bool) -> Element {
+        let version = use_signal(|| 0u32);
+        render_saved_dashboard_body(sample_row(), version, can_mutate, can_write)
+    }
+
+    fn render(can_write: bool, can_mutate: bool) -> String {
+        let mut dom = VirtualDom::new_with_props(
+            TestBody,
+            TestBodyProps {
+                can_write,
+                can_mutate,
+            },
+        );
+        dom.rebuild_in_place();
+        dioxus_ssr::render(&dom)
+    }
+
+    /// Pins the acceptance criterion: a `ReadOnly` session (`can_write` is
+    /// false) renders without an "Edit layout" control, via the same
+    /// `render_saved_dashboard_body` dispatch `SavedDashboardViewPage` calls.
+    #[test]
+    fn read_only_session_renders_without_edit_layout_control() {
+        let out = render(false, true);
+        assert!(
+            !out.contains("Edit layout"),
+            "a ReadOnly session must not see the editor toggle: {out}"
+        );
+    }
+
+    /// Companion: a caller who can write still gets the editor toggle, so
+    /// the gate above is not just always rendering `render_read_only`.
+    #[test]
+    fn write_session_still_sees_edit_layout_control() {
+        let out = render(true, true);
+        assert!(
+            out.contains("Edit layout"),
+            "a write-capable session must still see the editor toggle: {out}"
+        );
+    }
 }
 
 #[cfg(test)]

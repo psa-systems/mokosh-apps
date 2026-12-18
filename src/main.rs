@@ -34,12 +34,14 @@ fn main() {
     // Install the wasm panic hook BEFORE anything else runs so
     // a panic during boot (snapshot_initial_search, the first render,
     // hook setup) still produces a readable trace in the browser console
-    // instead of an opaque `RuntimeError: unreachable` at a hex offset.
+    // AND paints the `#panic-overlay` card declared in index.html, so
+    // the user sees a reload affordance instead of the dead page
+    // Dioxus leaves behind when its render loop stops updating.
     // Web-only: the desktop / native builds inherit the default Rust
     // panic handler, which already writes to stderr.
     // SPEC-1.5.2: install before anything else so a boot-time panic is still readable.
     #[cfg(target_arch = "wasm32")]
-    console_error_panic_hook::set_once();
+    mokosh_apps::platform::panic_hook::install();
 
     // reqwest 0.13 ships without a default rustls crypto provider when
     // the `rustls-no-provider` feature is in use (see Cargo.toml). Pick

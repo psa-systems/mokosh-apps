@@ -43,12 +43,32 @@ src/pages/time.rs:Route::TimeEntryList {}
 EOF
 )
 
-# Match the `to:` line of a Link whose body reaches "Cancel" within a few
-# lines, which is the shape every cancel-navigation site uses.
+# Match the `to:` line of a Link or LinkButton whose body reaches "Cancel"
+# within a few lines, which is the shape every cancel-navigation site uses.
+# `LinkButton` is not reformatted by rustfmt (it lives inside an rsx! macro),
+# so its `to:` and "Cancel" can land on the very same line; extract() stops
+# at the first depth-0 comma so trailing props (variant, class, ...) on that
+# line do not get swept into the route expression.
 actual=$(
   for f in src/pages/*.rs; do
     awk -v file="$f" '
-      /to: / { pending = $0; sub(/^[ \t]*to: /, "", pending); sub(/,$/, "", pending); count = 0; next }
+      function extract(s,    depth, i, c, out) {
+        depth = 0
+        for (i = 1; i <= length(s); i++) {
+          c = substr(s, i, 1)
+          if (c == "{" || c == "(") depth++
+          else if (c == "}" || c == ")") depth--
+          else if (c == "," && depth == 0) return substr(s, 1, i - 1)
+        }
+        return s
+      }
+      /to: / {
+        rest = $0
+        sub(/^.*to: /, "", rest)
+        route = extract(rest)
+        if ($0 ~ /"Cancel"/) { print file ":" route; pending = ""; next }
+        pending = route; count = 0; next
+      }
       pending != "" {
         if ($0 ~ /"Cancel"/) { print file ":" pending; pending = ""; next }
         if (++count > 4) pending = ""

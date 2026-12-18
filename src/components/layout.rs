@@ -147,6 +147,15 @@ pub fn AppShell() -> Element {
 
     rsx! {
         div { class: "h-screen flex flex-col bg-app overflow-hidden",
+            // First focusable element on every authenticated page, so a
+            // keyboard user does not have to Tab through the sidebar and
+            // top bar (47 presses on New Ticket, P1-17) to reach the page's
+            // own content. Hidden until it receives focus.
+            a {
+                href: "#main-content",
+                class: "sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:text-content focus:shadow-lg",
+                "Skip to content"
+            }
             // Topmost row. Renders nothing until a new SPA build
             // is detected, so the healthy path reserves no height.
             super::UpdateAvailableBanner {}
@@ -176,7 +185,10 @@ pub fn AppShell() -> Element {
                 // renders is that page's own choice; `KBArticleDetail` is the
                 // first to opt out and fill the window.
                 // SPEC-5.41.2
-                main { class: "flex-1 overflow-y-auto overscroll-contain py-6 px-4 sm:px-6 lg:px-8 @container",
+                main {
+                    id: "main-content",
+                    tabindex: "-1",
+                    class: "flex-1 overflow-y-auto overscroll-contain py-6 px-4 sm:px-6 lg:px-8 @container",
                     Outlet::<crate::Route> {}
                 }
             }
@@ -200,6 +212,25 @@ pub fn Sidebar(props: SidebarProps) -> Element {
     } else {
         "-translate-x-full"
     };
+
+    // The mobile drawer is a dialog while open, but (unlike `Modal` and
+    // `SideDialog`) it never unmounts: it stays in the DOM, off-canvas,
+    // for the slide-in animation. So its focus trap and its focus
+    // capture/restore are driven off `props.open` changing rather than
+    // off mount/unmount, and the trigger element has to be stashed in a
+    // signal here instead of a `use_drop` closure.
+    let mut mobile_focus_trigger: Signal<Option<crate::platform::dom::FocusToken>> =
+        use_signal(|| None);
+    let is_open = props.open;
+    use_effect(use_reactive!(|is_open| {
+        if is_open {
+            mobile_focus_trigger.set(Some(crate::platform::dom::capture_focus()));
+            crate::platform::dom::focus_by_id(MOBILE_SIDEBAR_ID);
+            crate::platform::dom::trap_focus(MOBILE_SIDEBAR_ID);
+        } else if let Some(trigger) = mobile_focus_trigger.write().take() {
+            trigger.restore();
+        }
+    }));
 
     // Outer-level rail collapse. App-root-owned so the choice
     // survives the per-navigation AppLayout re-mount, exactly like the
@@ -235,9 +266,20 @@ pub fn Sidebar(props: SidebarProps) -> Element {
         // the user has actually opened it. Same pattern Material UI's
         // `Drawer` and HeadlessUI's `Dialog.Panel` use.
         aside {
+            id: MOBILE_SIDEBAR_ID,
             class: "fixed inset-y-0 left-0 z-50 w-64 bg-surface-2 border-r border-line transform transition-transform duration-300 ease-in-out flex flex-col lg:hidden {mobile_class}",
+            tabindex: "-1",
             // SPEC-5.42.2
             aria_hidden: if props.open { "false" } else { "true" },
+            role: if props.open { "dialog" },
+            aria_modal: if props.open { "true" },
+            aria_label: "Navigation",
+            onkeydown: move |e: KeyboardEvent| {
+                if props.open && e.key() == Key::Named(NamedKey::Escape) {
+                    e.stop_propagation();
+                    props.onclose.call(());
+                }
+            },
             div { class: "flex items-center justify-end h-12 px-2",
                 button {
                     class: "p-2 text-subtle hover:text-content",
@@ -296,6 +338,10 @@ pub fn Sidebar(props: SidebarProps) -> Element {
         }
     }
 }
+
+/// DOM id of the mobile sidebar drawer, used to focus the panel when it
+/// opens and to scope the Tab trap to it while it is open.
+const MOBILE_SIDEBAR_ID: &str = "mokosh-mobile-sidebar";
 
 /// DOM id of the desktop sidebar's scroll container, used to restore and
 /// record its scroll offset across re-mounts. Only the
@@ -1538,6 +1584,7 @@ fn UserMenu() -> Element {
             open: nav.is_open(),
             // SPEC-5.46.1
             label: "User menu",
+            role: super::PopoverRole::Menu,
             trigger_class: "p-2 rounded-full text-subtle hover:text-content hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
             trigger: rsx! {
                 // No color class on the icon: it inherits `currentColor` from
@@ -1564,11 +1611,9 @@ fn UserMenu() -> Element {
                     // Profile is a mokosh-side route, served by this
                     // SPA. Use the router `Link` so the SPA does an
                     // internal transition instead of a full reload.
-                    Link {
+                    super::MenuItem {
                         // SPEC-5.46.2
                         to: Route::Profile {},
-                        role: "menuitem",
-                        class: "block w-full text-left rounded-md px-3 py-2 text-sm text-content hover:bg-surface-2",
                         onclick: move |_| nav.close(),
                         "Profile"
                     }
@@ -1587,10 +1632,8 @@ fn UserMenu() -> Element {
                     // System Status is a mokosh-side route (build
                     // versions + live API/dependency health), so route
                     // internally with `Link`.
-                    Link {
+                    super::MenuItem {
                         to: Route::SystemStatus {},
-                        role: "menuitem",
-                        class: "block w-full text-left rounded-md px-3 py-2 text-sm text-content hover:bg-surface-2",
                         onclick: move |_| nav.close(),
                         "System Status"
                     }
@@ -1610,10 +1653,7 @@ fn UserMenu() -> Element {
                     // SPEC-5.46.2
                     if crate::modules::feature_flags::organizations_enabled() {
                         div { class: "border-t border-line my-1", role: "separator" }
-                        button {
-                            r#type: "button",
-                            role: "menuitem",
-                            class: "block w-full text-left rounded-md px-3 py-2 text-sm text-content hover:bg-surface-2",
+                        super::MenuItemButton {
                             onclick: move |_| {
                                 // SPEC-5.46.4
                                 *crate::components::tenant_switcher::SHOW_CREATE_ORG.write() = true;
@@ -1623,9 +1663,8 @@ fn UserMenu() -> Element {
                         }
                     }
                     div { class: "border-t border-line my-1", role: "separator" }
-                    button {
-                        role: "menuitem",
-                        class: "block w-full text-left rounded-md px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-surface-2",
+                    super::MenuItemButton {
+                        class: "text-red-600 dark:text-red-400".to_string(),
                         onclick: logout,
                         "Logout"
                     }
@@ -1752,6 +1791,8 @@ fn NotificationBell() -> Element {
         Popover {
             open: nav.is_open(),
             label: "Notifications",
+            // A feed of notification rows, not a command menu.
+            role: super::PopoverRole::None,
             trigger_class: "p-2 rounded-full text-subtle hover:text-content hover:bg-surface-2 relative",
             trigger: rsx! {
                 BellIcon {}
@@ -1941,7 +1982,10 @@ fn NotificationRow(
             div { class: "mt-1 flex items-center justify-between text-xs text-subtle",
                 time { datetime: "{when_iso}", "{when}" }
                 if has_target {
-                    span { class: "text-accent", "Open \u{203a}" }
+                    span { class: "text-accent",
+                        "Open "
+                        span { aria_hidden: "true", "\u{203a}" }
+                    }
                 }
             }
         }
@@ -2186,14 +2230,19 @@ pub fn Breadcrumbs(props: BreadcrumbsProps) -> Element {
                         if i > 0 {
                             ChevronRightIcon { size: IconSize::Small, class: "text-subtle mx-2".to_string() }
                         }
+                        // The last crumb is the page the user is already on.
+                        // aria-current=page on the last crumb.
                         if let Some(route) = &item.route {
                             Link {
                                 to: route.clone(),
                                 class: "text-sm font-medium text-muted hover:text-content",
+                                aria_current: if i == props.items.len() - 1 { "page" },
                                 "{item.label}"
                             }
                         } else {
-                            span { class: "text-sm font-medium text-content",
+                            span {
+                                class: "text-sm font-medium text-content",
+                                aria_current: if i == props.items.len() - 1 { "page" },
                                 "{item.label}"
                             }
                         }
@@ -2364,9 +2413,98 @@ mod tests {
         assert_eq!(crumbs[1].route, None);
     }
 
+    /// The last crumb is the page the reader is already on, so it must
+    /// announce as such: without `aria-current=page`, a screen reader
+    /// reads the trail as a flat list of links with no indication of
+    /// which one is "here". Scans `Breadcrumbs`'s own source rather than
+    /// rendering it, since `Link` needs a mounted `Router`.
+    #[test]
+    fn last_breadcrumb_carries_aria_current_page() {
+        let body = LAYOUT_SRC
+            .split_once("pub fn Breadcrumbs(")
+            .expect("Breadcrumbs exists")
+            .1
+            .split_once("fn EmptyState")
+            .expect("EmptyState follows Breadcrumbs")
+            .0;
+        let hits = body
+            .matches(r#"aria_current: if i == props.items.len() - 1 { "page" }"#)
+            .count();
+        assert_eq!(
+            hits, 2,
+            "both the linked and inert crumb branches must set aria-current=page on the last item"
+        );
+    }
+
     /// The sidebar source, scanned rather than mirrored. See
     /// [`every_sidebar_row_has_its_own_icon`].
     const LAYOUT_SRC: &str = include_str!("layout.rs");
+
+    /// A keyboard user landing on any authenticated page must be able to
+    /// skip the sidebar and top bar in one Tab press rather than walking
+    /// every nav row first (P1-17: 47 presses to reach the first field on
+    /// New Ticket). Scans `AppShell`'s own source so the link's target and
+    /// the `main` it jumps to cannot drift apart.
+    #[test]
+    fn app_shell_has_a_skip_link_to_main_content() {
+        let shell = LAYOUT_SRC
+            .split_once("pub fn AppShell()")
+            .expect("AppShell exists")
+            .1
+            .split_once("fn TopBar")
+            .expect("TopBar follows AppShell")
+            .0;
+        assert!(
+            shell.contains(r##"href: "#main-content""##),
+            "AppShell must render a skip link targeting #main-content"
+        );
+        assert!(
+            shell.contains(r#"id: "main-content""#),
+            "the routed outlet's `main` must carry id=main-content for the skip link to reach"
+        );
+    }
+
+    /// The mobile drawer never unmounts, so it must announce itself as a
+    /// dialog only while actually open, trap Tab inside itself, and give
+    /// focus back to whatever opened it on close. Scans `Sidebar`'s own
+    /// source rather than rendering it, since the drawer's focus effects
+    /// need a mounted document.
+    #[test]
+    fn mobile_sidebar_is_a_dialog_only_while_open_and_traps_focus() {
+        let body = LAYOUT_SRC
+            .split_once("pub fn Sidebar(")
+            .expect("Sidebar exists")
+            .1
+            .split_once("fn SidebarContent")
+            .expect("SidebarContent follows Sidebar")
+            .0;
+        assert!(
+            body.contains(r#"role: if props.open { "dialog" },"#),
+            "the drawer must only claim role=dialog while open"
+        );
+        assert!(
+            body.contains(r#"aria_modal: if props.open { "true" },"#),
+            "the drawer must only claim aria-modal while open"
+        );
+        assert!(
+            body.contains(r#"aria_label: "Navigation","#),
+            "the drawer must expose an accessible name for assistive tech"
+        );
+        assert!(
+            body.contains("e.key() == Key::Named(NamedKey::Escape)")
+                && body.contains("props.onclose.call(())"),
+            "Escape must close the drawer"
+        );
+        assert!(
+            body.contains("crate::platform::dom::capture_focus()")
+                && body.contains("crate::platform::dom::trap_focus(MOBILE_SIDEBAR_ID)"),
+            "opening the drawer must capture the trigger and trap focus inside it"
+        );
+        assert!(
+            body.contains("trigger.restore()"),
+            "closing the drawer must restore focus to whatever opened it"
+        );
+    }
 
     /// AC1: every sidebar row renders a distinct icon.
     ///

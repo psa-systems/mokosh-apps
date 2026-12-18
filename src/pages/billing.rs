@@ -22,9 +22,9 @@ use std::str::FromStr;
 
 use crate::components::{
     clear_on_edit, invoice_status_badge, use_page_title, Badge, BadgeVariant, Button, ButtonSize,
-    ButtonVariant, Card, DataTable, ErrorBanner, IconSize, InformationIcon, Input, MailIcon, Modal,
-    ModalSize, PageHeader, PlusIcon, SearchInput, Select, SelectOption, Table, TableBody,
-    TableCell, TableEmpty, TableHead, TableHeader, TableLoading, TableRow,
+    ButtonVariant, Card, DataTable, ErrorBanner, IconSize, InformationIcon, Input, LinkButton,
+    MailIcon, Modal, ModalSize, PageHeader, PlusIcon, SearchInput, Select, SelectOption, Table,
+    TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableLoading, TableRow,
 };
 use crate::utils::{FormGuard, Paginated, Rule};
 use crate::Route;
@@ -599,22 +599,16 @@ fn InvoiceListBody() -> Element {
             subtitle: "Manage customer invoices and billing",
             actions: rsx! {
                 if staff_only {
-                    Link {
-                        to: Route::TaxRateList {},
-                        Button { variant: ButtonVariant::Secondary, "Tax Rates" }
-                    }
-                    Link {
-                        to: Route::PaymentGatewayConfig {},
-                        Button { variant: ButtonVariant::Secondary, "Gateways" }
-                    }
-                    Link {
+                    LinkButton {
+                        to: Route::TaxRateList {}, variant: ButtonVariant::Secondary, "Tax Rates" }
+                    LinkButton {
+                        to: Route::PaymentGatewayConfig {}, variant: ButtonVariant::Secondary, "Gateways" }
+                    LinkButton {
                         to: Route::InvoiceNew {},
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Invoice"
                         }
-                    }
                 }
             },
         }
@@ -735,14 +729,12 @@ fn InvoiceListBody() -> Element {
                         description: "Create your first invoice to start billing customers.".to_string(),
                         actions: rsx! {
                             if staff_only {
-                                Link {
+                                LinkButton {
                                     to: Route::InvoiceNew {},
-                                    Button {
                                         variant: ButtonVariant::Primary,
                                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                         "New Invoice"
                                     }
-                                }
                             }
                         },
                     }
@@ -3926,6 +3918,13 @@ fn InvoiceDetailBody(props: InvoiceDetailPageProps) -> Element {
 #[component]
 // SPEC-10.12.1
 pub fn InvoiceNewPage() -> Element {
+    let auth = crate::hooks::use_auth();
+    let has_finance = auth
+        .read()
+        .user
+        .as_ref()
+        .map(|u| u.role.can_manage_billing())
+        .unwrap_or(false);
     // pre-fill `company_id` from the URL so the Company detail
     // "New Invoice" CTA lands on a form already scoped to that company.
     let mut company_id =
@@ -4239,6 +4238,10 @@ pub fn InvoiceNewPage() -> Element {
 
     use_page_title("New Invoice");
 
+    if !has_finance {
+        return rsx! { NoFinancePermission { title: "New Invoice" } };
+    }
+
     rsx! {
         PageHeader {
             title: "New Invoice",
@@ -4518,10 +4521,8 @@ pub fn InvoiceNewPage() -> Element {
                 }
 
                 div { class: "flex flex-wrap justify-end gap-3",
-                    Link {
-                        to: Route::InvoiceList {},
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: Route::InvoiceList {}, variant: ButtonVariant::Secondary, "Cancel" }
                     Button {
                         r#type: "button",
                         variant: ButtonVariant::Secondary,
@@ -6117,10 +6118,8 @@ fn TaxRateListBody() -> Element {
             // SPEC-10.22.5
             subtitle: "Manage tax rates applied to invoices",
             actions: rsx! {
-                Link {
-                    to: Route::InvoiceList {},
-                    Button { variant: ButtonVariant::Secondary, "Back to Invoices" }
-                }
+                LinkButton {
+                    to: Route::InvoiceList {}, variant: ButtonVariant::Secondary, "Back to Invoices" }
                 Button {
                     variant: ButtonVariant::Primary,
                     // block creating a tax rate while down.
@@ -6685,10 +6684,8 @@ fn PaymentGatewayConfigBody() -> Element {
             breadcrumbs: header_breadcrumbs,
             actions: rsx! {
                 if !in_settings {
-                    Link {
-                        to: Route::InvoiceList {},
-                        Button { variant: ButtonVariant::Secondary, "Back to Invoices" }
-                    }
+                    LinkButton {
+                        to: Route::InvoiceList {}, variant: ButtonVariant::Secondary, "Back to Invoices" }
                 }
                 Button {
                     variant: ButtonVariant::Primary,

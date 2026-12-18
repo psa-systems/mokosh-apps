@@ -52,7 +52,7 @@ pub use dashboard_report::{
     provide_dashboard_report, use_dashboard_report, DashboardReportLite, ReportBucket,
 };
 pub use debounce::use_debounced_signal;
-pub use dropdown_nav::{use_dropdown_nav, DropdownNav, NavAction, NavRows};
+pub use dropdown_nav::{find_match_in_rows, use_dropdown_nav, DropdownNav, NavAction, NavRows};
 pub use edit_queue::{use_replay_pending_edits, PendingEdit};
 // SPEC-4.20.10: the re-exports below are the public hooks surface.
 pub use fetch::*;
