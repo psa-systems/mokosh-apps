@@ -110,6 +110,7 @@ pub fn CompanyPicker(props: CompanyPickerProps) -> Element {
     let query_debounced = crate::hooks::use_debounced_signal(query, 300);
     let results = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
+        let _gen_co = crate::hooks::fetch::active_companies_generation();
         let q = query_debounced.read().trim().to_string();
         // Active companies only. Archiving is meant to take a
         // company out of day-to-day use, and this picker IS day-to-day use: an

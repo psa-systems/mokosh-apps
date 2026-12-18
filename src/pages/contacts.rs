@@ -618,6 +618,10 @@ pub fn CompanyListPage() -> Element {
         let current_page = (*page.read()).max(1);
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            // Re-fetch after any company mutation on any surface, so a
+            // rename or create in a sibling view updates this list
+            // without a reload.
+            let _gen_co = crate::hooks::fetch::active_companies_generation();
             // subscribe to reachability so the list auto-refetches
             // the instant the server comes back (paired with the recovery poll).
             let _reachable = crate::hooks::use_server_reachable();
@@ -1166,6 +1170,8 @@ async fn submit_company_mutation(
     };
     match result {
         Ok(id) => {
+            // sibling company views must repaint before navigation.
+            crate::hooks::fetch::bump_companies_generation();
             // confirming success toast. The mode tells
             // us whether the user created vs. saved an edit.
             let msg = match mode {
@@ -2424,6 +2430,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
         let id = company_id_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            let _gen_co = crate::hooks::fetch::active_companies_generation();
             let _reachable = crate::hooks::use_server_reachable();
             crate::hooks::fetch::api::get_authed::<CompanyDetail>(&format!(
                 "/contacts/companies/{id}"
@@ -2437,6 +2444,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
         let id = company_id_for_contacts.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            let _gen_c = crate::hooks::fetch::active_contacts_generation();
             // Server returns a paginated envelope `{data, meta}`, not a
             // bare `Vec`. Decoding into `Vec<RemoteContact>` always fails
             // here and `.ok()` swallowed it as `None`, rendering the
@@ -2694,6 +2702,8 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                 // produced it.
                 match crate::hooks::fetch::api::delete_authed(&path).await {
                     Ok(()) => {
+                        // sibling company views must repaint before navigation.
+                        crate::hooks::fetch::bump_companies_generation();
                         crate::hooks::toast::push_toast(
                             crate::components::AlertType::Success,
                             "Company deleted.",
@@ -3496,6 +3506,12 @@ fn RowActions(
                 // decision the server made.
                 match crate::hooks::fetch::api::delete_authed(&path).await {
                     Ok(()) => {
+                        // bump sibling resources before caller refresh fires.
+                        if path.starts_with("/contacts/contacts/") {
+                            crate::hooks::fetch::bump_contacts_generation();
+                        } else if path.starts_with("/contacts/companies/") {
+                            crate::hooks::fetch::bump_companies_generation();
+                        }
                         confirming.set(false);
                         nav.close();
                         on_deleted.call(());
@@ -3774,6 +3790,7 @@ fn CompanyPortalAccessCard(
         let id = id_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            let _gen_c = crate::hooks::fetch::active_contacts_generation();
             let _reachable = crate::hooks::use_server_reachable();
             #[cfg(feature = "app")]
             {
@@ -4797,8 +4814,14 @@ fn AddContactModal(
 ) -> Element {
     let mut selected_id = use_signal(String::new);
     let mut selected_name = use_signal(String::new);
-    let mut saving = use_signal(|| false);
-    let mut error = use_signal(String::new);
+    // The picked contact's current company, carried through from the
+    // picker so the move-vs-cancel prompt knows what to show, without
+    // a second GET.
+    let mut selected_company_id = use_signal(|| None::<uuid::Uuid>);
+    let mut selected_company_name = use_signal(|| None::<String>);
+    let saving = use_signal(|| false);
+    let error = use_signal(String::new);
+    let mut confirming_move = use_signal(|| false);
     // block the attach write while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
@@ -4816,12 +4839,21 @@ fn AddContactModal(
         };
 
     let company_id_for_attach = company_id.clone();
-    let on_attach = move |_| {
+    let company_id_for_confirm = company_id.clone();
+    // The actual PUT. Inlined into both the plain-Add path and the
+    // move-confirm path, since a single closure cannot be reused:
+    // `error`'s String makes the capture non-Copy.
+    let run_attach = move |company_id_str: String,
+                           mut saving: Signal<bool>,
+                           mut error: Signal<String>,
+                           mut confirming_move: Signal<bool>,
+                           selected_id: Signal<String>,
+                           onsaved: EventHandler<()>| {
         let Ok(contact_uuid) = uuid::Uuid::parse_str(selected_id.read().as_str()) else {
             error.set("Pick a contact to attach.".to_string());
             return;
         };
-        let Ok(company_uuid) = uuid::Uuid::parse_str(company_id_for_attach.as_str()) else {
+        let Ok(company_uuid) = uuid::Uuid::parse_str(company_id_str.as_str()) else {
             error.set("Invalid company.".to_string());
             return;
         };
@@ -4833,9 +4865,6 @@ fn AddContactModal(
         spawn(async move {
             #[cfg(feature = "app")]
             {
-                // The server's `UpdateContactRequest` accepts a bare
-                // `company_id`; every other field is optional, so a
-                // single-field PUT re-points the contact at this company.
                 let body = UpdateContactBody {
                     company_id: Some(company_uuid),
                     ..UpdateContactBody::default()
@@ -4848,6 +4877,11 @@ fn AddContactModal(
                 }
                 match crate::hooks::fetch::api::put_authed::<ContactId, _>(&path, &body).await {
                     Ok(_) => {
+                        // Every sibling view of this contact or its old
+                        // and new company must re-render without a reload.
+                        crate::hooks::fetch::bump_contacts_generation();
+                        crate::hooks::fetch::bump_companies_generation();
+                        confirming_move.set(false);
                         onsaved.call(());
                     }
                     Err(err) => {
@@ -4857,6 +4891,27 @@ fn AddContactModal(
             }
             saving.set(false);
         });
+    };
+    let run_attach_for_button = run_attach;
+    let run_attach_for_confirm = run_attach;
+    let on_attach = move |_| {
+        // Picked contact already belongs to a different company? Open
+        // the move-vs-cancel prompt instead of PUTing silently (P1-2).
+        let current = *selected_company_id.read();
+        let target = uuid::Uuid::parse_str(company_id.as_str()).ok();
+        match (current, target) {
+            (Some(cur), Some(tgt)) if cur != tgt => {
+                confirming_move.set(true);
+            }
+            _ => run_attach_for_button(
+                company_id_for_attach.clone(),
+                saving,
+                error,
+                confirming_move,
+                selected_id,
+                onsaved,
+            ),
+        }
     };
 
     rsx! {
@@ -4885,7 +4940,7 @@ fn AddContactModal(
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't attach while the server is unreachable".to_string()),
                     onclick: on_attach,
-                    "Attach Contact"
+                    "Add Contact"
                 }
             },
             div { class: "space-y-4",
@@ -4900,13 +4955,19 @@ fn AddContactModal(
                         selected_id.set(id);
                         selected_name.set(name);
                     },
+                    onselect_with_company: move |(_, _, cid, cname): (String, String, Option<uuid::Uuid>, Option<String>)| {
+                        selected_company_id.set(cid);
+                        selected_company_name.set(cname);
+                    },
                     onclear: move |_| {
                         selected_id.set(String::new());
                         selected_name.set(String::new());
+                        selected_company_id.set(None);
+                        selected_company_name.set(None);
                     },
                 }
                 p { class: "text-xs text-muted",
-                    "Search for a contact to attach to this company. Attaching moves the contact to this company."
+                    "Search for a contact to attach to this company. If the contact already belongs to another company, you will be asked before moving it."
                 }
                 div { class: "border-t border-line pt-3",
                     // a routed `Link`, not a raw `<a href>` - the
@@ -4935,6 +4996,47 @@ fn AddContactModal(
                             }
                         },
                         "+ Create a new contact instead"
+                    }
+                }
+            }
+        }
+        // Move-vs-cancel prompt when the picked contact already belongs
+        // to a different company. P1-2: the old flow quietly moved the
+        // contact with no warning.
+        if confirming_move() {
+            {
+                let old_company = selected_company_name
+                    .read()
+                    .clone()
+                    .unwrap_or_else(|| "another company".to_string());
+                let target_company = company_name.clone();
+                let picked_name = selected_name.read().clone();
+                let message = format!(
+                    "{picked_name} currently belongs to {old_company}. Moving will make {target_company} the contact's company instead."
+                );
+                rsx! {
+                    crate::components::ConfirmDialog {
+                        open: true,
+                        title: "Move contact?".to_string(),
+                        message,
+                        confirm_text: format!("Move to {target_company}"),
+                        cancel_text: "Cancel".to_string(),
+                        destructive: false,
+                        loading: *saving.read(),
+                        error: error.read().clone(),
+                        onconfirm: move |_| run_attach_for_confirm(
+                            company_id_for_confirm.clone(),
+                            saving,
+                            error,
+                            confirming_move,
+                            selected_id,
+                            onsaved,
+                        ),
+                        oncancel: move |_| {
+                            if !saving() {
+                                confirming_move.set(false);
+                            }
+                        },
                     }
                 }
             }
@@ -6548,6 +6650,11 @@ pub fn ContactListPage() -> Element {
         let current_page = (*page.read()).max(1);
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            // Re-fetch on any contact or company mutation (company
+            // rename flows through to the denormalized company_name
+            // column on each row).
+            let _gen_c = crate::hooks::fetch::active_contacts_generation();
+            let _gen_co = crate::hooks::fetch::active_companies_generation();
             // subscribe to reachability so the list auto-refetches
             // the instant the server comes back (paired with the recovery poll).
             let _reachable = crate::hooks::use_server_reachable();
@@ -7615,6 +7722,8 @@ async fn submit_contact_mutation(
     };
     match result {
         Ok(id) => {
+            // sibling contact views must repaint before navigation.
+            crate::hooks::fetch::bump_contacts_generation();
             // confirming success toast.
             let msg = match mode {
                 ContactFormMode::Create => "Contact created.",
@@ -8509,6 +8618,8 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                 let path = format!("/contacts/contacts/{id}");
                 match crate::hooks::fetch::api::delete_authed(&path).await {
                     Ok(()) => {
+                        // sibling contact views must repaint before navigation.
+                        crate::hooks::fetch::bump_contacts_generation();
                         crate::hooks::toast::push_toast(
                             crate::components::AlertType::Success,
                             "Contact deleted.",
@@ -10006,6 +10117,10 @@ fn BillingContactCard(props: BillingContactCardProps) -> Element {
         let cid = company_id_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            // Billing-contact state is a per-company field; a contact
+            // or company write elsewhere might have changed it.
+            let _gen_co = crate::hooks::fetch::active_companies_generation();
+            let _gen_c = crate::hooks::fetch::active_contacts_generation();
             crate::hooks::fetch::api::get_authed::<CompanyBillingContactPayload>(&format!(
                 "/contacts/companies/{cid}"
             ))
