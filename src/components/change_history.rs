@@ -218,8 +218,9 @@ pub fn ChangeDetails(props: ChangeDetailsProps) -> Element {
                         match rendering {
                             // SPEC-5.11.10
                             Rendering::Replacement { old, new } => rsx! {
-                                // Whitespace lives outside the aria-hidden span so
-                                // assistive tech reads "old new", not "oldnew".
+                                // Trailing space on the visible old value, so
+                                // assistive tech reads the two values with a gap.
+                                // Without it the hidden arrow collapses them.
                                 span { class: "line-through text-subtle", "{old} " }
                                 span { aria_hidden: "true", "\u{2192} " }
                                 span { "{new}" }

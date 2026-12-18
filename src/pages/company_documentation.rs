@@ -194,8 +194,9 @@ fn DocAssetsSection(assets: Vec<DocAsset>, total: u64) -> Element {
                                     div { class: "min-w-0",
                                         p { class: "text-sm font-medium text-content", "{a.name}" }
                                         p { class: "mt-0.5 text-xs text-muted",
-                                            // Whitespace outside the aria-hidden separator so AT
-                                            // reads "kind subtitle", not "kindsubtitle".
+                                            // Trailing space on the visible value so assistive
+                                            // tech reads the two parts with a gap. Without it the
+                                            // hidden dot separator collapses them.
                                             "{kind} "
                                             if !subtitle.is_empty() {
                                                 span { aria_hidden: "true", "\u{00b7} " }

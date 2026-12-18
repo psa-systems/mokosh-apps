@@ -3126,8 +3126,8 @@ fn VersionHistoryCard(
                         if version.title != live_title {
                             p { class: "text-sm",
                                 span { class: "text-muted", "Title: " }
-                                // Whitespace outside the aria-hidden span so AT reads
-                                // "old new", not "oldnew".
+                                // Trailing space on the visible old value, so
+                                // assistive tech reads the two titles with a gap.
                                 span { class: "line-through text-subtle", "{version.title} " }
                                 span { aria_hidden: "true", "\u{2192} " }
                                 span { "{live_title}" }
