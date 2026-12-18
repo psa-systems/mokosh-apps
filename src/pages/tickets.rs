@@ -1930,6 +1930,14 @@ fn TicketListBody() -> Element {
     let mut status_filter = use_signal(String::new);
     let mut priority_filter = use_signal(String::new);
     let mut queue_filter = use_signal(String::new);
+    // URL-serialise the four free-text / id filter signals so a shared
+    // link or a browser back lands on the same filtered view. Piece 1
+    // of the SPEC-4.86 roll-out: sort/dir and the saved-view selection
+    // follow in a later piece.
+    crate::hooks::use_url_filter_state(search, "q", "");
+    crate::hooks::use_url_filter_state(status_filter, "status", "");
+    crate::hooks::use_url_filter_state(priority_filter, "priority", "");
+    crate::hooks::use_url_filter_state(queue_filter, "queue", "");
     // SPEC-9.1.9
     // sortable-column state. The list query sends it as
     // `&sort=<key>&sort_dir=<dir>` and the server sorts (this

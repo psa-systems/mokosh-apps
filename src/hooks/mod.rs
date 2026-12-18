@@ -44,6 +44,7 @@ pub mod toast;
 pub mod tv_view;
 pub mod unsaved_guard;
 pub mod update_check;
+pub mod url_filter_state;
 pub mod user_roster;
 pub mod version_cache;
 pub mod work_types;
@@ -80,6 +81,7 @@ pub use ticket_saved_views::{use_ticket_saved_views, use_ticket_saved_views_prov
 pub use toast::*;
 pub use unsaved_guard::use_unsaved_guard;
 pub use update_check::use_update_check;
+pub use url_filter_state::use_url_filter_state;
 pub use user_roster::{use_user_roster, use_user_roster_provider, UserRow};
 pub use version_cache::{use_version_cache, use_version_cache_provider, CachedVersion};
 pub use work_types::{use_work_types, use_work_types_provider, WorkTypeRow};
