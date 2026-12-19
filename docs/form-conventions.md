@@ -53,7 +53,7 @@ too rather than growing its own handlers; five hand-rolled copies is how
 | Focus (tab in) or click on the field | Opens the list, including with an empty query, where the picker's unfiltered fetch supplies the rows.                                     |
 | Down / Up                            | Move the highlight one row, clamped at both ends (never wraps), opening the list first if it is closed. The active row scrolls into view. |
 | Enter                                | Takes the highlighted row, or the first row when none is highlighted in a record picker. Does not submit the form.                        |
-| Tab                                  | Takes the highlighted row, or the first row when none is highlighted, then moves focus to the next field. Shift+Tab takes nothing.        |
+| Tab                                  | Takes the highlighted row, or the first row when none is highlighted, then moves focus to the next field. Shift+Tab closes the list and moves focus to the previous field; it never commits a row. |
 | Escape                               | Closes without committing, leaving the typed text alone, so a following Tab leaves the field with what was typed.                         |
 
 The mechanics that go with it:
