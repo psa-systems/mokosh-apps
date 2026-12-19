@@ -686,7 +686,7 @@ mod tests {
 #[cfg(test)]
 mod review_race_tests {
     use super::*;
-    use dioxus::dioxus_core::NoOpMutations;
+    use dioxus_core::NoOpMutations;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Duration;
