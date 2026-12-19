@@ -1,6 +1,6 @@
 //! Ticket-page checklist panel: start a KB-article execution on a
-//! ticket, and show every execution the ticket has (with togglable
-//! step checkboxes).
+//! ticket, and show every execution the ticket has, with step
+//! checkboxes the user can toggle.
 //!
 //! The server owns the stored state under:
 //!
