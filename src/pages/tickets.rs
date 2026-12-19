@@ -9905,6 +9905,7 @@ mod shared_dto_tests {
             type_id,
             category_id,
             queue_id,
+            company_id,
             contact_id,
             site_id,
             assigned_to_id,
@@ -9944,11 +9945,14 @@ mod shared_dto_tests {
         // does edit is in `UpdateTicketBody` above (added type,
         // category, contact, site, team, contract and SLA; fixed
         // this comment, which still listed four). `queue_id` is routing the
-        // server resolves from the company, not an operator pick; the
-        // schedule, estimate, billable flag, custom fields and tags are not
-        // offered here; and `billing_status` is invoicing's to move.
+        // server resolves from the company, not an operator pick; `company_id`
+        // is reserved for the dedicated Company-row editor on the detail page
+        // (filed under its own ticket); the schedule, estimate, billable flag,
+        // custom fields and tags are not offered here; and `billing_status` is
+        // invoicing's to move.
         let _ = (
             queue_id,
+            company_id,
             scheduled_start,
             scheduled_end,
             estimated_hours,
