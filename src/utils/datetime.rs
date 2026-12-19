@@ -916,7 +916,7 @@ mod effective_timezone_tests {
 /// and lines after an early return, so they must not occupy a hook slot.
 #[cfg(test)]
 mod hook_free_tests {
-    use dioxus::dioxus_core::NoOpMutations;
+    use dioxus_core::NoOpMutations;
     use dioxus::prelude::*;
 
     static CALL_HELPERS: GlobalSignal<bool> = Signal::global(|| false);

@@ -747,7 +747,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     mod reactive_dependency_tests {
         use super::super::list_path;
-        use dioxus::dioxus_core::NoOpMutations;
+        use dioxus_core::NoOpMutations;
         use dioxus::prelude::*;
         use std::cell::RefCell;
         use std::rc::Rc;

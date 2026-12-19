@@ -27,6 +27,13 @@
         "getrandom"
       ],
       "allowedVersions": "<0.5"
+    },
+    {
+      "description": "Dioxus crates move together on the 0.8 alpha track: a split bump (e.g. dioxus-core ahead of dioxus) breaks on re-exports that come and go between alphas, as alpha.4 did with `dioxus::dioxus_core`. Group all dioxus-* crates so a port lands as one PR.",
+      "groupName": "dioxus",
+      "matchPackageNames": [
+        "/^dioxus($|-)/"
+      ]
     }
   ]
 }
