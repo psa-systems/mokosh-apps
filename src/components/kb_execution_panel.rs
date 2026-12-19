@@ -396,7 +396,7 @@ fn KbExecutionCard(props: KbExecutionCardProps) -> Element {
                     if let Some(detail) = detail {
                         KbExecutionSteps { execution_id, steps: detail.steps, reload_tick }
                     } else {
-                        p { class: "text-sm text-subtle", "Loading\u{2026}" }
+                        div { class: "h-4 w-1/3 bg-surface-2 rounded animate-pulse" }
                     }
                 }
             }
