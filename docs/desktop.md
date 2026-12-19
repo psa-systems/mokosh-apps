@@ -234,7 +234,7 @@ focus, so `capture_focus` has the script park the element in the webview under
 a token and `restore` focuses whatever is parked there.
 
 The OS theme comes from the webview's own `prefers-color-scheme`, not from
-tao's `WindowEvent::ThemeChanged`. tao 0.34 emits that event on macOS and
+tao's `WindowEvent::ThemeChanged`. tao 0.37.2 emits that event on macOS and
 Windows only (`platform_impl/{macos,windows}`, verified in the vendored
 source), so a Linux window would go on ignoring theme changes; the media query
 is also exactly what the browser build listens to. The window's tao theme is
