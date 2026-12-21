@@ -180,6 +180,12 @@ version bump rather than the git tag, is in
 | `just main-to-develop` _(common)_       | Merge `main` into a branch cut from `develop` and open its pull request. |
 | `just main-to-specification` _(common)_ | Merge `main` into the specification branch and push it.                  |
 
+[`.forgejo/workflows/branch-flow.yml`](../.forgejo/workflows/branch-flow.yml)
+runs any one of the three from the Actions UI. Dispatch it on `main`: it
+refuses any other ref. It reads the `FORGEJO_PAT` secret, which needs the
+`write:repository` scope. A merge conflict stays in the job's discarded
+checkout, so resolve one by running the recipe in a local clone.
+
 See `common`'s own [README](https://dev.a8n.run/psa-systems/common/src/branch/main/README.md#branch-flow)
 for the full behavior: preflight checks, failure cases, and the pull request
 body format.
