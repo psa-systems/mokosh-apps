@@ -409,6 +409,9 @@ pub fn ContactImportReviewPage() -> Element {
     let mut busy = use_signal(|| false);
     let mut confirm_skip: Signal<Option<usize>> = use_signal(|| None);
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide the Link/Create/Skip controls; the queue stays
+    // visible as a read-only list. The server also refuses the mutation.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     let mut answer = move |index: usize, decision: Decision| {
         let Some(list) = items() else { return };
@@ -560,7 +563,8 @@ pub fn ContactImportReviewPage() -> Element {
                                 // SPEC-8.6.1: `busy` is one page-wide signal,
                                 // so answering one record disables every
                                 // other record's controls too.
-                                disabled: busy() || !can_mutate,
+                                disabled: busy() || !can_mutate || !can_write,
+                                can_write,
                                 onchoose: move |(key, contact_id): (String, Uuid)| {
                                     chosen.write().insert(key, contact_id);
                                 },
@@ -615,6 +619,7 @@ fn ReviewCard(
     shared: HashMap<Uuid, usize>,
     chosen: Option<Uuid>,
     disabled: bool,
+    can_write: bool,
     onchoose: EventHandler<(String, Uuid)>,
     ondecide: EventHandler<Decision>,
 ) -> Element {
@@ -746,29 +751,31 @@ fn ReviewCard(
                     }
                 }
             }
-            div { class: "mt-4 flex flex-wrap gap-3",
-                Button {
-                    disabled: disabled || !can_link,
-                    onclick: move |_| ondecide.call(Decision::Link),
-                    aria_label: "Link to the chosen contact (L)".to_string(),
-                    data_testid: "import-review-link",
-                    span { "aria-keyshortcuts": "L", "Link (L)" }
-                }
-                Button {
-                    variant: ButtonVariant::Secondary,
-                    disabled,
-                    onclick: move |_| ondecide.call(Decision::Create),
-                    aria_label: "Create a new contact (C)".to_string(),
-                    data_testid: "import-review-create",
-                    span { "aria-keyshortcuts": "C", "Create new (C)" }
-                }
-                Button {
-                    variant: ButtonVariant::Ghost,
-                    disabled,
-                    onclick: move |_| ondecide.call(Decision::Skip),
-                    aria_label: "Skip this Google contact (S)".to_string(),
-                    data_testid: "import-review-skip",
-                    span { "aria-keyshortcuts": "S", "Skip (S)" }
+            if can_write {
+                div { class: "mt-4 flex flex-wrap gap-3",
+                    Button {
+                        disabled: disabled || !can_link,
+                        onclick: move |_| ondecide.call(Decision::Link),
+                        aria_label: "Link to the chosen contact (L)".to_string(),
+                        data_testid: "import-review-link",
+                        span { "aria-keyshortcuts": "L", "Link (L)" }
+                    }
+                    Button {
+                        variant: ButtonVariant::Secondary,
+                        disabled,
+                        onclick: move |_| ondecide.call(Decision::Create),
+                        aria_label: "Create a new contact (C)".to_string(),
+                        data_testid: "import-review-create",
+                        span { "aria-keyshortcuts": "C", "Create new (C)" }
+                    }
+                    Button {
+                        variant: ButtonVariant::Ghost,
+                        disabled,
+                        onclick: move |_| ondecide.call(Decision::Skip),
+                        aria_label: "Skip this Google contact (S)".to_string(),
+                        data_testid: "import-review-skip",
+                        span { "aria-keyshortcuts": "S", "Skip (S)" }
+                    }
                 }
             }
         }
@@ -978,5 +985,39 @@ mod tests {
         assert!(!head.contains("json!("), "request bodies are typed");
         assert!(head.contains("\"aria-keyshortcuts\": \"L\""));
         assert!(head.contains("\"aria-live\": \"polite\""));
+    }
+
+    /// A `ReadOnly` session sees the queue but none of the Link/Create/Skip
+    /// decision controls, matching every other mutating page gated by
+    /// `AuthContext::can_write()`.
+    #[test]
+    fn read_only_sessions_see_no_decision_controls() {
+        let src = include_str!("contact_sync_review.rs");
+        let head = &src[..src.find("mod tests").expect("this module")];
+        assert!(
+            head.contains("let can_write = crate::hooks::use_auth().read().can_write();"),
+            "ContactImportReviewPage must compute can_write from AuthContext"
+        );
+        let review_card = &head[head.find("fn ReviewCard(").expect("ReviewCard")..];
+        assert!(
+            review_card.contains("can_write: bool,"),
+            "ReviewCard must take can_write as a prop"
+        );
+        let row_start = review_card
+            .find("mt-4 flex flex-wrap gap-3")
+            .expect("the decision button row");
+        let button_row = &review_card[row_start..];
+        let guard = review_card[..row_start]
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            guard.ends_with("if can_write { div { class: \""),
+            "the Link/Create/Skip button row must be wrapped in `if can_write`, got: ...{}",
+            &guard[guard.len().saturating_sub(60)..]
+        );
+        assert!(button_row.contains("import-review-link"));
+        assert!(button_row.contains("import-review-create"));
+        assert!(button_row.contains("import-review-skip"));
     }
 }

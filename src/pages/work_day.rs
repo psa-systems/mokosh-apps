@@ -473,6 +473,8 @@ pub fn WorkDayStrip() -> Element {
     let mut edit_start = use_signal(String::new);
     let mut edit_end = use_signal(String::new);
     let can_mutate = crate::hooks::use_can_mutate();
+    // Block clock in/out, break, and correction controls for a ReadOnly caller.
+    let can_write = crate::hooks::use_auth().read().can_write();
     // Resolve once for the whole strip, not once per segment chip.
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();
@@ -983,7 +985,7 @@ pub fn WorkDayStrip() -> Element {
                                             Button {
                                                 variant: ButtonVariant::Secondary,
                                                 loading: *busy.read(),
-                                                disabled: !can_mutate,
+                                                disabled: !can_mutate || !can_write,
                                                 title: disabled_title.clone(),
                                                 onclick: move |_| post("/workday/break/end", serde_json::json!({}), "end the break"),
                                                 "End break"
@@ -992,7 +994,7 @@ pub fn WorkDayStrip() -> Element {
                                             Button {
                                                 variant: ButtonVariant::Secondary,
                                                 loading: *busy.read(),
-                                                disabled: !can_mutate,
+                                                disabled: !can_mutate || !can_write,
                                                 title: disabled_title.clone(),
                                                 onclick: move |_| post("/workday/break/start", serde_json::json!({}), "start a break"),
                                                 "Start break"
@@ -1006,7 +1008,7 @@ pub fn WorkDayStrip() -> Element {
                                     Button {
                                         variant: ButtonVariant::Danger,
                                         loading: *busy.read(),
-                                        disabled: !can_mutate,
+                                        disabled: !can_mutate || !can_write,
                                         title: disabled_title.clone(),
                                         onclick: move |_| post("/workday/clock-out", serde_json::json!({}), "clock out"),
                                         "Clock out"
@@ -1040,7 +1042,7 @@ pub fn WorkDayStrip() -> Element {
                                     variant: ButtonVariant::Primary,
                                     size: ButtonSize::Large,
                                     loading: *busy.read(),
-                                    disabled: !can_mutate,
+                                    disabled: !can_mutate || !can_write,
                                     title: disabled_title.clone(),
                                     onclick: {
                                         let body = clock_in_body.clone();
@@ -1154,7 +1156,7 @@ pub fn WorkDayStrip() -> Element {
                                             variant: ButtonVariant::Link,
                                             size: ButtonSize::Small,
                                             class: "px-0".to_string(),
-                                            disabled: !can_mutate,
+                                            disabled: !can_mutate || !can_write,
                                             title: disabled_title.clone(),
                                             onclick: {
                                                 let id = seg.id;
@@ -1205,7 +1207,7 @@ pub fn WorkDayStrip() -> Element {
                                             variant: ButtonVariant::Primary,
                                             size: ButtonSize::Small,
                                             loading: *busy.read(),
-                                            disabled: !can_mutate,
+                                            disabled: !can_mutate || !can_write,
                                             onclick: {
                                                 let id = seg.id;
                                                 let closed = seg.ended_at.is_some();
@@ -1257,7 +1259,7 @@ pub fn WorkDayStrip() -> Element {
                                                 variant: ButtonVariant::Secondary,
                                                 size: ButtonSize::Small,
                                                 loading: *busy.read(),
-                                                disabled: !can_mutate,
+                                                disabled: !can_mutate || !can_write,
                                                 onclick: {
                                                     let id = seg.id;
                                                     // SPEC-9.59.8: an explicit null reopens the segment.
@@ -1275,7 +1277,7 @@ pub fn WorkDayStrip() -> Element {
                                             variant: ButtonVariant::Danger,
                                             size: ButtonSize::Small,
                                             loading: *busy.read(),
-                                            disabled: !can_mutate,
+                                            disabled: !can_mutate || !can_write,
                                             onclick: {
                                                 let id = seg.id;
                                                 // SPEC-9.60.1: opens the confirmation, sends nothing.
@@ -1880,8 +1882,8 @@ mod strip_says_why_tests {
 mod reactive_dependency_tests {
     use super::should_skip_workday;
     use crate::hooks::modules::ModuleFlags;
-    use dioxus::dioxus_core::NoOpMutations;
     use dioxus::prelude::*;
+    use dioxus_core::NoOpMutations;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Duration;
@@ -1976,6 +1978,46 @@ mod hook_placement_tests {
         assert!(
             !body.contains("use_module_flags("),
             "a hook inside the resource future corrupts the hook order"
+        );
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// Every mutate control this strip gates on `can_mutate` must also gate
+    /// on `can_write`, so a ReadOnly caller sees it disabled even while the
+    /// server is reachable. Slices off this module's own source first,
+    /// since it quotes the exact pattern it checks for.
+    ///
+    /// This stays a source check rather than a real render, unlike the
+    /// render-based coverage added for contracts.rs, time.rs and bills.rs:
+    /// every one of these 8 controls sits behind `day_resource` resolving to
+    /// `Some(Some(DayLoad::Day(..)))` (the happy path of a real
+    /// `GET /workday`), with no synchronous fallback. Until the first poll
+    /// resolves, `WorkDayStrip` returns `rsx! {}`. This crate has no HTTP
+    /// mock harness (`get_authed_typed` hits a real `reqwest`/`gloo-net`
+    /// request through `ensure_fresh_access_token`), so a unit test cannot
+    /// reach the "Day" state without a live server.
+    fn code() -> String {
+        let src = include_str!("work_day.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_every_target_control() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            1,
+            "WorkDayStrip must read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            8,
+            "Clock in/out, Start/End break, Correct, Save, Reopen and Remove \
+             must each combine can_mutate with can_write"
         );
     }
 }

@@ -77,7 +77,7 @@ git = "https://dev.a8n.run/psa-systems/mokosh-server.git"
 # comment above says.
 
 [dependencies.dioxus]
-version = "0.8.0-alpha.3"
+version = "0.8.0-alpha.4"
 features = [
     "router",
 ]
@@ -285,7 +285,11 @@ features = [
 # regressions (e.g. an empty-state row losing its colspan / center) are caught
 # on the host `cargo test`. `just check-web` passes `--all-targets`,
 # so this is built for `wasm32-unknown-unknown` too and has to compile there.
-dioxus-ssr = "0.8.0-alpha.3"
+dioxus-ssr = "0.8.0-alpha.4"
+# alpha.4 dropped the `dioxus::dioxus_core` re-export; the test modules
+# below import `Mutation`, `NoOpMutations`, `AttributeValue` directly from
+# `dioxus-core` instead.
+dioxus-core = "0.8.0-alpha.4"
 
 # The loopback listener tests drive `serve_one` to completion, so
 # they need a runtime to drive it ON. The app never builds one - dioxus-desktop

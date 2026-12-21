@@ -38,8 +38,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::components::{
     use_page_title, BreadcrumbItem, Breadcrumbs, Button, ButtonVariant, Card, DataTable,
-    ErrorBanner, IconSize, Input, PageHeader, PlusIcon, Table, TableBody, TableCell, TableEmpty,
-    TableHead, TableHeader, TableLoading, TableRow,
+    ErrorBanner, IconSize, Input, LinkButton, PageHeader, PlusIcon, Table, TableBody, TableCell,
+    TableEmpty, TableHead, TableHeader, TableLoading, TableRow,
 };
 use crate::pages::settings::AdminOnlyNotice;
 use crate::Route;
@@ -229,11 +229,21 @@ fn ContactRolesListBody() -> Element {
                 }
             },
             actions: rsx! {
-                Link { to: Route::ContactRoleEdit { id: "new".to_string() },
+                // Disabled while unreachable, so render a real (non-navigating)
+                // disabled button instead of a `Link` whose `<a>` would still
+                // be reachable by keyboard even with its nested button disabled.
+                if can_mutate {
+                    LinkButton {
+                        to: Route::ContactRoleEdit { id: "new".to_string() },
+                        variant: ButtonVariant::Primary,
+                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                        "New role"
+                    }
+                } else {
                     Button {
                         variant: ButtonVariant::Primary,
-                        disabled: !can_mutate,
-                        title: (!can_mutate).then(|| "Can't create while the server is unreachable".to_string()),
+                        disabled: true,
+                        title: "Can't create while the server is unreachable".to_string(),
                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                         "New role"
                     }
@@ -407,13 +417,11 @@ fn ContactRoleRow(props: ContactRoleRowProps) -> Element {
             TableCell { class: "text-right", "{contacts_display}" }
             TableCell { class: "text-right",
                 div { class: "flex justify-end gap-2",
-                    Link { to: Route::ContactRoleEdit { id: id_str.clone() },
-                        Button {
+                    LinkButton { to: Route::ContactRoleEdit { id: id_str.clone() },
                             variant: ButtonVariant::Secondary,
                             size: crate::components::ButtonSize::Small,
                             "Edit"
                         }
-                    }
                     // SPEC-8.6.1: disabled (and showing its own loading state)
                     // for the duration of an in-flight delete.
                     Button {
@@ -851,9 +859,7 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
                 }
             },
             actions: rsx! {
-                Link { to: Route::ContactRolesList {},
-                    Button { variant: ButtonVariant::Secondary, "Back" }
-                }
+                LinkButton { to: Route::ContactRolesList {}, variant: ButtonVariant::Secondary, "Back" }
             },
         }
 
@@ -946,10 +952,8 @@ fn ContactRoleEditForm(props: ContactRoleEditFormProps) -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: Route::ContactRolesList {},
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
+                    LinkButton {
+                        to: Route::ContactRolesList {}, variant: ButtonVariant::Secondary, "Cancel" }
                     // SPEC-8.6.1: disabled for the duration of an in-flight save.
                     Button {
                         variant: ButtonVariant::Primary,

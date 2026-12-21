@@ -7,10 +7,10 @@ use serde::{Deserialize, Serialize};
 use crate::components::{
     clear_selection, ticket_status_badge, use_bulk_selection, use_page_title, AlertType, Badge,
     BadgeVariant, BulkActionsBar, BulkSelection, Button, ButtonVariant, Card, Checkbox, ClockIcon,
-    DataTable, ErrorBanner, FilterPill, FilterPillBar, IconSize, Input, MailIcon, Modal, ModalSize,
-    PageHeader, PencilIcon, PlusIcon, SearchInput, Select, SelectAllHeader, SelectOption,
-    SelectRowCell, SortDirection, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader,
-    TableLoading, TableRow, Textarea,
+    DataTable, ErrorBanner, FilterPill, FilterPillBar, IconSize, Input, LinkButton, MailIcon,
+    Modal, ModalSize, PageHeader, PencilIcon, PlusIcon, SearchInput, Select, SelectAllHeader,
+    SelectOption, SelectRowCell, SortDirection, Table, TableBody, TableCell, TableEmpty, TableHead,
+    TableHeader, TableLoading, TableRow, Textarea,
 };
 use crate::components::{ChangeDetails, ChangeLine};
 // shared with the project, task and asset change-history panes.
@@ -303,6 +303,10 @@ struct RemoteTicketStatus {
 struct RemoteTicketPriority {
     id: uuid::Uuid,
     name: String,
+    // The detail-page priority editor does not need the default flag;
+    // the New Ticket form reads it off the shared `TicketPriorityRow`
+    // instead.
+    #[allow(dead_code)]
     #[serde(default)]
     is_default: bool,
 }
@@ -1433,6 +1437,7 @@ mod load_failure_tests {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         }
     }
 
@@ -1511,14 +1516,14 @@ mod load_failure_tests {
         // Quotes the stale comment it forbids, not a request.
         assert!(!code.contains("the list query sends no `?sort=` at all")); // sort-key-guard-allow
                                                                             // Finding 2: composer and note type.
-        assert!(code.contains("if can_comment { div { class: \"space-y-4\","));
+        assert!(code.contains("if can_comment && can_write() { div { class: \"space-y-4\","));
         assert!(code.contains("if staff_only { Select { name: \"note_type\","));
         // Finding 3: one Contact row.
         assert!(!code
             .contains("DetailItem { label: \"Contact\", value: rsx!(span { \"{contact}\" }) }"));
         // Finding 4: both pickers gated like the Selects.
         assert_eq!(
-            code.matches("if !can_mutate || !staff_only { span {")
+            code.matches("if !can_mutate || !staff_only || !can_write() { span {")
                 .count(),
             2
         );
@@ -1829,8 +1834,8 @@ fn set_ticket_search(search: &mut Signal<String>, page: &mut Signal<usize>, valu
 #[cfg(test)]
 mod search_resets_page_tests {
     use super::set_ticket_search;
-    use dioxus::dioxus_core::NoOpMutations;
     use dioxus::prelude::*;
+    use dioxus_core::NoOpMutations;
     use std::cell::Cell;
     use std::rc::Rc;
     use std::time::Duration;
@@ -1926,6 +1931,14 @@ fn TicketListBody() -> Element {
     let mut status_filter = use_signal(String::new);
     let mut priority_filter = use_signal(String::new);
     let mut queue_filter = use_signal(String::new);
+    // URL-serialise the four free-text / id filter signals so a shared
+    // link or a browser back lands on the same filtered view. Piece 1
+    // of the SPEC-4.86 roll-out: sort/dir and the saved-view selection
+    // follow in a later piece.
+    crate::hooks::use_url_filter_state(search, "q", "");
+    crate::hooks::use_url_filter_state(status_filter, "status", "");
+    crate::hooks::use_url_filter_state(priority_filter, "priority", "");
+    crate::hooks::use_url_filter_state(queue_filter, "queue", "");
     // SPEC-9.1.9
     // sortable-column state. The list query sends it as
     // `&sort=<key>&sort_dir=<dir>` and the server sorts (this
@@ -2124,6 +2137,8 @@ fn TicketListBody() -> Element {
     // down; `can_mutate` disables the bulk-delete control.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let auth_for_write = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth_for_write.read().can_write());
     // SPEC-9.1.15
     if fetch_failed && !reachable {
         return rsx! {
@@ -2395,15 +2410,13 @@ fn TicketListBody() -> Element {
             // SPEC-9.1.2, SPEC-9.1.3
             subtitle: "Manage support tickets and service requests",
             actions: rsx! {
-                if can_create_ticket {
-                    Link {
+                if can_create_ticket && can_write() {
+                    LinkButton {
                         to: Route::TicketNew {},
-                        Button {
                             variant: ButtonVariant::Primary,
                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "New Ticket"
                         }
-                    }
                 }
             },
         }
@@ -2427,6 +2440,10 @@ fn TicketListBody() -> Element {
                     crate::components::Popover {
                         open: views_open(),
                         label: "Views",
+                        // A list of saved views to pick from, not a command
+                        // menu: the rows are plain buttons with no
+                        // `menuitem` semantics.
+                        role: crate::components::PopoverRole::None,
                         trigger_class: "w-full flex items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 py-2 text-sm text-content shadow-sm hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                         trigger: rsx! {
                             span { class: "truncate", "{active_view_label}" }
@@ -2767,6 +2784,7 @@ fn TicketListBody() -> Element {
             selection,
             // SPEC-9.3.9
             label: "ticket".to_string(),
+            if can_write() {
             Button {
                 variant: ButtonVariant::Danger,
                 // block bulk delete while the server is unreachable.
@@ -2785,6 +2803,7 @@ fn TicketListBody() -> Element {
                     }
                 },
                 "Delete selected"
+            }
             }
         }
 
@@ -2939,15 +2958,13 @@ fn TicketListBody() -> Element {
                             description: "Create your first ticket to start tracking support work."
                                 .to_string(),
                             actions: rsx! {
-                                if can_create_ticket {
-                                    Link {
+                                if can_create_ticket && can_write() {
+                                    LinkButton {
                                         to: Route::TicketNew {},
-                                        Button {
                                             variant: ButtonVariant::Primary,
                                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "New Ticket"
                                         }
-                                    }
                                 }
                             },
                         }
@@ -3299,31 +3316,15 @@ pub fn TicketNewPage() -> Element {
     // CompanyPicker's own inline slot instead of the form-level banner.
     let mut company_error = use_signal(String::new);
 
-    // tenant lookups for Type + Category + Assignee. Each
-    // hits its own endpoint and falls back to an empty list on a 403 /
-    // network drop so the form mounts even when the lookups are
-    // unavailable; the matching signal stays empty and the server
-    // applies its defaults.
+    // Shared, session-scoped lookups for Type + Category + Priority.
+    // First page to ask kicks the one shared fetch; every page after
+    // reads the same resource. The empty-list fallback stays the
+    // shared-list provider's own, so the form still mounts on a 403 /
+    // network drop with empty options.
     // SPEC-9.4.4
-    let types_resource = use_resource(|| async move {
-        crate::hooks::fetch::api::get_all_authed::<RemoteTicketLookup>("/tickets/types")
-            .await
-            .unwrap_or_else(|e| {
-                // Best-effort: the server applies its default type.
-                tracing::warn!("ticket-type lookup failed: {e}");
-                Vec::new()
-            })
-    });
+    let types_resource = crate::hooks::use_ticket_types(true);
     // SPEC-9.4.4
-    let categories_resource = use_resource(|| async move {
-        crate::hooks::fetch::api::get_all_authed::<RemoteTicketLookup>("/tickets/categories")
-            .await
-            .unwrap_or_else(|e| {
-                // Best-effort: the server applies its default category.
-                tracing::warn!("ticket-category lookup failed: {e}");
-                Vec::new()
-            })
-    });
+    let categories_resource = crate::hooks::use_ticket_categories(true);
     // shared roster cache, not a per-page fetch.
     let users_resource = crate::hooks::use_user_roster(true);
 
@@ -3332,7 +3333,7 @@ pub fn TicketNewPage() -> Element {
         let mut opts = vec![SelectOption::new("", "(none)")];
         if let Some(rows) = types_resource.read().as_ref() {
             for r in rows.iter() {
-                opts.push(SelectOption::new(r.id.to_string(), r.name.clone()));
+                opts.push(SelectOption::new(r.0.id.to_string(), r.0.name.clone()));
             }
         }
         opts
@@ -3341,7 +3342,7 @@ pub fn TicketNewPage() -> Element {
         let mut opts = vec![SelectOption::new("", "(none)")];
         if let Some(rows) = categories_resource.read().as_ref() {
             for r in rows.iter() {
-                opts.push(SelectOption::new(r.id.to_string(), r.name.clone()));
+                opts.push(SelectOption::new(r.0.id.to_string(), r.0.name.clone()));
             }
         }
         opts
@@ -3362,17 +3363,11 @@ pub fn TicketNewPage() -> Element {
         opts
     };
 
-    // Fetch the tenant's ticket priorities on mount. The Paginated envelope
-    // matches the server's PaginatedResponse wire shape; meta is ignored
-    // here (lookup tables are short enough to fit one page).
+    // Shared priorities cache. First ask (on this form or on the
+    // detail page's priority editor) kicks the one fetch; everyone
+    // after reads the same resource.
     // SPEC-9.4.4
-    let priorities_resource = use_resource(|| async move {
-        crate::hooks::fetch::list_or_empty(
-            "new ticket priority option",
-            crate::hooks::fetch::api::get_all_authed::<RemoteTicketPriority>("/tickets/priorities")
-                .await,
-        )
-    });
+    let priorities_resource = crate::hooks::use_ticket_priorities(true);
 
     // Once priorities load, seed the signal with the tenant's default row
     // (or the first row if none is flagged default). use_effect re-runs
@@ -3389,9 +3384,9 @@ pub fn TicketNewPage() -> Element {
         if let Some(rows) = priorities_resource.read().as_ref() {
             let chosen = rows
                 .iter()
-                .find(|p| p.is_default)
+                .find(|p| p.0.is_default)
                 .or_else(|| rows.first())
-                .map(|p| p.id.to_string())
+                .map(|p| p.0.id.to_string())
                 .unwrap_or_default();
             if !chosen.is_empty() {
                 priority_id.set(chosen);
@@ -3402,7 +3397,7 @@ pub fn TicketNewPage() -> Element {
     let priority_options: Vec<SelectOption> = match priorities_resource.read().as_ref() {
         Some(rows) => rows
             .iter()
-            .map(|p| SelectOption::new(p.id.to_string(), p.name.clone()))
+            .map(|p| SelectOption::new(p.0.id.to_string(), p.0.name.clone()))
             .collect(),
         // While the fetch is in flight, render an empty single-option
         // placeholder so the Select component does not blow up; the
@@ -3668,6 +3663,8 @@ pub fn TicketNewPage() -> Element {
 
     // gate the create submit while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let auth_for_write = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth_for_write.read().can_write());
 
     rsx! {
         PageHeader {
@@ -3911,13 +3908,12 @@ pub fn TicketNewPage() -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
+                    LinkButton {
                         to: Route::TicketList {},
-                        Button {
                             variant: ButtonVariant::Secondary,
                             "Cancel"
                         }
-                    }
+                    if can_write() {
                     Button {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
@@ -3927,6 +3923,7 @@ pub fn TicketNewPage() -> Element {
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't create a ticket while the server is unreachable".to_string()),
                         "Create Ticket"
+                    }
                     }
                 }
             }
@@ -4583,6 +4580,8 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     };
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let auth_for_write = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth_for_write.read().can_write());
     // set the tab title once, before the early returns (use_page_title
     // is a hook, so it must run on every render path). Mirrors the header label
     // used in the body: the ticket's "number: title" once loaded, "Loading…" in
@@ -4914,7 +4913,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
             // Reopen renders only when the ticket is in a closed
             // state AND the caller holds `tickets:reopen`; staff always pass.
             actions: rsx! {
-                if show_reopen {
+                if show_reopen && can_write() {
                     Button {
                         variant: ButtonVariant::Secondary,
                         // SPEC-9.8.3
@@ -4984,7 +4983,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                 // DOM; a synthesised click on a detached input is
                 // silently swallowed on Safari).
                 // SPEC-9.8.4
-                if can_attach {
+                if can_attach && can_write() {
                     Button {
                         variant: ButtonVariant::Secondary,
                         loading: *attach_submitting.read(),
@@ -5013,17 +5012,15 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     }
                 }
                 // SPEC-9.8.7
-                if staff_only {
+                if staff_only && can_write() {
                     // a routed `Link`, not a raw anchor - see the
                     // note on `log_time_href` above.
-                    Link {
+                    LinkButton {
                         to: log_time_href.clone(),
-                        Button {
                             variant: ButtonVariant::Primary,
                             ClockIcon { size: IconSize::Small, class: "mr-2".to_string() }
                             "Log Time"
                         }
-                    }
                     // per-ticket Delete affordance, matching
                     // the pattern on Company / Contract / Asset detail.
                     {
@@ -5031,17 +5028,19 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                         let (delete_disabled, delete_reason) =
                             ticket_delete_gate(deleting_ticket(), can_mutate, can_manage);
                         rsx! {
-                            Button {
-                                variant: ButtonVariant::Danger,
-                                // block delete while the server is unreachable.
-                                // block delete below the server's manager floor.
-                                disabled: delete_disabled,
-                                title: delete_reason.map(|s| s.to_string()),
-                                onclick: move |_| {
-                                    delete_ticket_error.set(String::new());
-                                    confirming_ticket_delete.set(true);
-                                },
-                                "Delete"
+                            if can_write() {
+                                Button {
+                                    variant: ButtonVariant::Danger,
+                                    // block delete while the server is unreachable.
+                                    // block delete below the server's manager floor.
+                                    disabled: delete_disabled,
+                                    title: delete_reason.map(|s| s.to_string()),
+                                    onclick: move |_| {
+                                        delete_ticket_error.set(String::new());
+                                        confirming_ticket_delete.set(true);
+                                    },
+                                    "Delete"
+                                }
                             }
                         }
                     }
@@ -5065,7 +5064,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         // than created on demand) so the click event actually opens
         // the picker on Safari, which discards synthetic clicks on
         // detached inputs.
-        if can_attach {
+        if can_attach && can_write() {
             crate::components::FileField {
                 name: "ticket-attach-input".to_string(),
                 hidden: true,
@@ -5325,7 +5324,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                             // not being edited" invariant stays legible - see
                             // the test in `in_page_edit_tests`.
                             actions: if ticket_loaded && !editing_desc() {
-                                if show_edit {
+                                if show_edit && can_write() {
                                     Some(rsx! {
                                         Button {
                                             variant: ButtonVariant::Secondary,
@@ -5588,7 +5587,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     // flag was computed and never read, so a contact without the
                     // cap was offered a reply the server refuses. Staff bypass
                     // `use_capability`, so nothing changes for them.
-                    if can_comment {
+                    if can_comment && can_write() {
                     div { class: "space-y-4",
                         if !note_error.read().is_empty() {
                             ErrorBanner { "{note_error}" }
@@ -5999,7 +5998,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                             structured: entry.structured.clone(),
                                             ticket_id: props.id.clone(),
                                             // SPEC-9.9.11
-                                            can_edit: can_mutate,
+                                            can_edit: can_mutate && can_write(),
                                             on_saved: move |()| {
                                                 let mut nr = notes_resource;
                                                 nr.restart();
@@ -6055,7 +6054,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                 // same endpoint, but the reader stays on the page they were
                 // reading.
                 // SPEC-9.14.4
-                if can_request_approval {
+                if can_request_approval && can_write() {
                     Card { title: "Actions",
                         if *show_request_approval.read() {
                             div { class: "space-y-3",
@@ -6248,7 +6247,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 value: current_status,
                                                 // this Select PUTs on change; block it while down.
                                                 // Prompt 006: contacts see the value but cannot mutate it.
-                                                disabled: !can_mutate || !staff_only,
+                                                disabled: !can_mutate || !staff_only || !can_write(),
                                                 onchange,
                                             }
                                         },
@@ -6319,7 +6318,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 value: current_priority,
                                                 // this Select PUTs on change; block it while down.
                                                 // Prompt 006: contacts see the value but cannot mutate it.
-                                                disabled: !can_mutate || !staff_only,
+                                                disabled: !can_mutate || !staff_only || !can_write(),
                                                 onchange,
                                             }
                                         },
@@ -6405,7 +6404,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 value: current_assignee,
                                                 // this Select PUTs on change; block it while down.
                                                 // Prompt 006: contacts see the value but cannot mutate it.
-                                                disabled: !can_mutate || !staff_only,
+                                                disabled: !can_mutate || !staff_only || !can_write(),
                                                 onchange,
                                             }
                                         },
@@ -6477,7 +6476,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                             // !staff_only`) the saved value shows as
                                             // text, so a contact session or a server
                                             // that is down is never offered the write.
-                                            if !can_mutate || !staff_only {
+                                            if !can_mutate || !staff_only || !can_write() {
                                                 span { "{asset_shown}" }
                                             } else {
                                             crate::components::AssetPicker {
@@ -6587,7 +6586,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 label: "",
                                                 options: type_options,
                                                 value: current_type_id,
-                                                disabled: !can_mutate || !staff_only,
+                                                disabled: !can_mutate || !staff_only || !can_write(),
                                                 onchange,
                                             }
                                         },
@@ -6664,7 +6663,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 label: "",
                                                 options: category_options,
                                                 value: current_category_id,
-                                                disabled: !can_mutate || !staff_only,
+                                                disabled: !can_mutate || !staff_only || !can_write(),
                                                 onchange,
                                             }
                                         },
@@ -6728,7 +6727,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                             // SPEC-9.12.8
                                             // gated the same way
                                             // as the AssetPicker above.
-                                            if !can_mutate || !staff_only {
+                                            if !can_mutate || !staff_only || !can_write() {
                                                 span { "{contact_shown}" }
                                             } else {
                                             crate::components::ContactPicker {
@@ -6827,7 +6826,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 label: "",
                                                 options: site_options,
                                                 value: current_site_value,
-                                                disabled: !can_mutate || !staff_only,
+                                                disabled: !can_mutate || !staff_only || !can_write(),
                                                 onchange,
                                             }
                                         },
@@ -6905,7 +6904,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 label: "",
                                                 options: team_options,
                                                 value: current_team_value,
-                                                disabled: !can_mutate || !staff_only,
+                                                disabled: !can_mutate || !staff_only || !can_write(),
                                                 onchange,
                                             }
                                         },
@@ -6983,7 +6982,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 label: "",
                                                 options: contract_options,
                                                 value: current_contract_value,
-                                                disabled: !can_mutate || !staff_only,
+                                                disabled: !can_mutate || !staff_only || !can_write(),
                                                 onchange,
                                             }
                                         },
@@ -7060,7 +7059,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                                 label: "",
                                                 options: sla_options,
                                                 value: current_sla_value,
-                                                disabled: !can_mutate || !staff_only,
+                                                disabled: !can_mutate || !staff_only || !can_write(),
                                                 onchange,
                                             }
                                         },
@@ -7696,6 +7695,8 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
     // controls (Request approval) still get disabled while the server is down so
     // a request cannot silently fail.
     let can_mutate = crate::hooks::use_can_mutate();
+    let auth_for_write = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth_for_write.read().can_write());
 
     let ticket_for_submit = props.entity_id.clone();
     let segment_for_submit = props.entity_segment.clone();
@@ -7813,6 +7814,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
     rsx! {
         // SPEC-9.20.7
         Card { title: "Approvals",
+            if can_write() {
             div { class: "flex justify-end mb-3",
                 Button {
                     variant: ButtonVariant::Primary,
@@ -7823,6 +7825,7 @@ pub fn ApprovalsSection(props: ApprovalsSectionProps) -> Element {
                     onclick: move |_| show_request.set(true),
                     "Request approval"
                 }
+            }
             }
             // SPEC-9.20.4, SPEC-9.20.3, SPEC-9.20.5
             if loading {
@@ -9902,6 +9905,7 @@ mod shared_dto_tests {
             type_id,
             category_id,
             queue_id,
+            company_id,
             contact_id,
             site_id,
             assigned_to_id,
@@ -9941,11 +9945,14 @@ mod shared_dto_tests {
         // does edit is in `UpdateTicketBody` above (added type,
         // category, contact, site, team, contract and SLA; fixed
         // this comment, which still listed four). `queue_id` is routing the
-        // server resolves from the company, not an operator pick; the
-        // schedule, estimate, billable flag, custom fields and tags are not
-        // offered here; and `billing_status` is invoicing's to move.
+        // server resolves from the company, not an operator pick; `company_id`
+        // is reserved for the dedicated Company-row editor on the detail page
+        // (filed under its own ticket); the schedule, estimate, billable flag,
+        // custom fields and tags are not offered here; and `billing_status` is
+        // invoicing's to move.
         let _ = (
             queue_id,
+            company_id,
             scheduled_start,
             scheduled_end,
             estimated_hours,

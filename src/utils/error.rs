@@ -218,6 +218,13 @@ pub struct ErrorDetail {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub errors: Option<Vec<FieldError>>,
+    /// The contact that already exists, sent on a `DUPLICATE_CONTACT` 409 so
+    /// the client can offer "Use existing" without re-querying the company's
+    /// contact list. Mirrors mokosh-server's `ErrorDetail` field of the same
+    /// name; `#[serde(default)]` so a response from any other 409 (which
+    /// omits the field) still decodes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub existing_contact_id: Option<uuid::Uuid>,
 }
 
 impl From<AppError> for ErrorResponse {
@@ -233,6 +240,7 @@ impl From<AppError> for ErrorResponse {
                 code: error.error_code().to_string(),
                 message: error.to_string(),
                 errors,
+                existing_contact_id: None,
             },
         }
     }

@@ -33,9 +33,9 @@ use uuid::Uuid;
 use crate::components::{
     use_page_title, Badge, BadgeVariant, BannerTone, BreadcrumbItem, Breadcrumbs, Button,
     ButtonVariant, Card, Checkbox, ChevronDownIcon, DataTable, ErrorBanner, FileField, IconSize,
-    Input, PageHeader, PlusIcon, SearchInput, Select, SelectOption, SettingFormModal, StatusBanner,
-    Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableLoading, TableRow,
-    Textarea, ThemePicker,
+    Input, LinkButton, PageHeader, PlusIcon, SearchInput, Select, SelectOption, SettingFormModal,
+    StatusBanner, Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableLoading,
+    TableRow, Textarea, ThemePicker,
 };
 use crate::utils::money::format_money_str;
 use crate::utils::Paginated;
@@ -1320,9 +1320,7 @@ fn SettingsGroupLanding(group: SettingsGroupKey) -> Element {
                 }
             },
             actions: rsx! {
-                Link { to: Route::SettingsHome {},
-                    Button { variant: ButtonVariant::Secondary, "Back to Settings" }
-                }
+                LinkButton { to: Route::SettingsHome {}, variant: ButtonVariant::Secondary, "Back to Settings" }
             },
         }
         // No "go back and turn on the toggle" notice any more. A group
@@ -2339,6 +2337,9 @@ fn OrganizationSettingsBody() -> Element {
                     Input {
                         name: "contact_phone",
                         label: "Contact phone",
+                        r#type: "tel",
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: contact_phone(),
                         required: true,
                         disabled: is_loading || saving(),
@@ -10841,14 +10842,23 @@ mod lookup_and_rmm_tests {
     }
 
     /// Finding 3: Save and Delete stayed live while the server was unreachable.
+    /// The current modal computes one `let disabled = !can_mutate || !can_write;`
+    /// local and wires it into both the Save and Delete buttons through the
+    /// `disabled,` shorthand; a later ReadOnly pass added `!can_write` to the
+    /// expression, so the write-while-unreachable guard now rides the same
+    /// disabled signal the ReadOnly gate uses.
     #[test]
     fn the_shared_modal_blocks_writes_while_unreachable() {
         let modal = include_str!("../components/setting_form_modal.rs");
         assert!(modal.contains("let can_mutate = crate::hooks::use_can_mutate();"));
+        assert!(
+            modal.contains("let disabled = !can_mutate || !can_write;"),
+            "the modal computes one shared `disabled` local that factors in `!can_mutate`"
+        );
         assert_eq!(
-            modal.matches("disabled: !can_mutate,").count(),
+            modal.matches("disabled,\n").count(),
             2,
-            "Save and Delete"
+            "Save and Delete each wire the shared `disabled` local via the shorthand"
         );
     }
 

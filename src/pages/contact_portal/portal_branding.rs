@@ -138,6 +138,10 @@ pub fn ContactPortalBrandingPage() -> Element {
             if loading {
                 p { class: "text-sm text-muted", "Loading branding…" }
             } else {
+                // P2-14: the only section on this page is the editor's own
+                // `Card`, which renders an `h3`; without this `h2` the page
+                // jumps straight from `h1` to `h3`.
+                h2 { class: "sr-only", "Editor" }
                 BrandingEditor {
                     current,
                     tenant_defaults: defaults,
@@ -183,6 +187,8 @@ fn NoAccessPanel() -> Element {
     rsx! {
         PageHeader { title: "Portal branding".to_string() }
         div { class: "max-w-2xl mx-auto",
+            // P2-14: avoid an h1 -> h3 jump straight to the empty-state heading.
+            h2 { class: "sr-only", "Access" }
             Card {
                 div { class: "py-10 px-8 flex flex-col items-center text-center gap-4",
                     div { class: "flex h-14 w-14 items-center justify-center rounded-full bg-accent/10 text-accent",
@@ -221,5 +227,40 @@ fn NoAccessPanel() -> Element {
                 }
             }
         }
+    }
+}
+
+/// P2-14: both the editor and the no-access panel render a `Card` heading
+/// (`h3`) under the page's own `h1`, so each branch needs an `h2` between
+/// them or it skips a level.
+#[cfg(test)]
+mod heading_order_tests {
+    #[test]
+    fn each_branch_has_an_h2_before_its_card() {
+        let src = include_str!("portal_branding.rs");
+        let editor_h1 = src.find("h1 {").expect("the editor branch's h1");
+        let editor_h2 = src[editor_h1..]
+            .find("h2 {")
+            .map(|i| editor_h1 + i)
+            .expect("an h2 before the editor");
+        let editor_branding_editor = src.find("BrandingEditor {").expect("the editor component");
+        assert!(
+            editor_h1 < editor_h2 && editor_h2 < editor_branding_editor,
+            "expected h1 -> h2 -> BrandingEditor"
+        );
+
+        let panel_h1 = src.find("PageHeader {").expect("the no-access panel's h1");
+        let panel_h2 = src[panel_h1..]
+            .find("h2 {")
+            .map(|i| panel_h1 + i)
+            .expect("an h2 before the panel's card");
+        let panel_card = src[panel_h1..]
+            .find("Card {")
+            .map(|i| panel_h1 + i)
+            .expect("the panel's card");
+        assert!(
+            panel_h1 < panel_h2 && panel_h2 < panel_card,
+            "expected PageHeader -> h2 -> Card"
+        );
     }
 }
