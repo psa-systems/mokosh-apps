@@ -106,6 +106,16 @@ jobs:
           fetch-depth: 0
           # SPEC-1.8.13: submodules checked out so the common submodule's shared recipes resolve.
           submodules: true
+          # This action's default is `persist-credentials: true`
+          # (confirmed against its own action.yml at this pinned commit, which
+          # documents the same default as upstream actions/checkout), which
+          # writes CLAUDE_BOT_PAT into the job's local git config as an
+          # http.extraheader. The "Run Claude Code" step below runs with
+          # Bash against this same checkout, so a persisted credential here
+          # is on disk for that agent's own shell commands to read. Disable
+          # persistence; the "Commit and push" step supplies its own
+          # short-lived credential for the one `git push` that needs it.
+          persist-credentials: false
 
       # ---------------------------------------------------------------------
       # Step 3: Find and fetch the failed CI run's logs
@@ -177,12 +187,27 @@ jobs:
         # is a generated path; pass both through the environment and reference
         # them as quoted "$VAR" rather than interpolating ${{ ... }} into the
         # script, so untrusted content can never be parsed as shell.
+        #
+        # This step's `run:` script is the parent process of the
+        # `claude` binary, and `claude --bare` runs with `Bash` in its
+        # allowed tools, so any env var still set when `claude` is launched
+        # is inherited by every command the agent's Bash tool spawns,
+        # including commands steered by adversarial PR content. ANTHROPIC_API_KEY
+        # is written once to a file only this job can read and then unset
+        # (below) before `claude` runs, and handed to it via `apiKeyHelper`,
+        # which `claude` invokes itself, out-of-process from the agent's own
+        # tool calls, so the key never reaches the agent's Bash environment.
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CONTEXT_FILE: ${{ steps.logs.outputs.context_file }}
           EXTRA_INSTRUCTIONS: ${{ inputs.extra_instructions }}
         run: |
           set -e
+          API_KEY_FILE="$RUNNER_TEMP/claude-context/api-key"
+          ( umask 177; printf '%s' "$ANTHROPIC_API_KEY" > "$API_KEY_FILE" )
+          unset ANTHROPIC_API_KEY
+          CLAUDE_SETTINGS=$(jq -n --arg cmd "cat $API_KEY_FILE" '{apiKeyHelper: $cmd}')
+
           PROMPT=$(cat <<'EOF'
           You are fixing a failing CI build on a pull request.
 
@@ -216,8 +241,11 @@ jobs:
           RESULT_FILE="$RUNNER_TEMP/claude-result.json"
           claude --bare -p "$PROMPT" \
             --allowedTools "Read,Edit,Write,Bash,Glob,Grep" \
+            --settings "$CLAUDE_SETTINGS" \
             --output-format json \
             > "$RESULT_FILE"
+
+          rm -f "$API_KEY_FILE"
 
           # Pull the summary out for the PR comment
           SUMMARY=$(jq -r '.result // .text // "(no summary returned)"' "$RESULT_FILE")
@@ -237,6 +265,7 @@ jobs:
         if: steps.logs.outputs.skip != 'true'
         id: push
         env:
+          CLAUDE_BOT_PAT: ${{ secrets.CLAUDE_BOT_PAT }}
           CLAUDE_SUMMARY: ${{ steps.claude.outputs.summary }}
           PR_NUMBER: ${{ inputs.pr_number }}
           PR_BRANCH: ${{ steps.pr.outputs.branch }}
@@ -263,7 +292,15 @@ jobs:
           } > "$COMMIT_MSG_FILE"
 
           git commit --file="$COMMIT_MSG_FILE"
-          git push origin "$PR_BRANCH"
+
+          # "Checkout PR branch" sets persist-credentials: false,
+          # so no push credential is left in the job's git config for the
+          # agent's own Bash tool to read. Build the auth header inline and
+          # pass it only to this one `git push` invocation's process
+          # environment via `-c http.extraheader`, which git does not write
+          # back to the repo's config file.
+          AUTH_HEADER="AUTHORIZATION: basic $(printf '%s' "x-access-token:${CLAUDE_BOT_PAT}" | base64 -w0)"
+          git -c http.extraheader="${AUTH_HEADER}" push origin "$PR_BRANCH"
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       # ---------------------------------------------------------------------
@@ -285,8 +322,24 @@ jobs:
             FOOTER=""
           fi
 
+          # $CLAUDE_SUMMARY is the agent's own result text after a
+          # run against untrusted PR content, and this step posts it straight
+          # back onto the public PR, so treat it as untrusted. Drop any line
+          # shaped like a credential (a GitHub/GitLab PAT prefix, a bare
+          # 40-character hex string such as a legacy PAT or SHA-shaped
+          # secret, or an Anthropic API key) and cap the length, so even a
+          # successful prompt-injection attempt cannot round-trip a secret
+          # through this comment.
+          SUMMARY_MAX_CHARS=4000
+          SANITIZED_SUMMARY=$(printf '%s' "$CLAUDE_SUMMARY" \
+            | grep -avE 'ghp_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|\b[0-9a-fA-F]{40}\b' \
+            | head -c "$SUMMARY_MAX_CHARS")
+          if [ "${#CLAUDE_SUMMARY}" -gt "$SUMMARY_MAX_CHARS" ]; then
+            SANITIZED_SUMMARY="${SANITIZED_SUMMARY}"$'\n\n(summary truncated)'
+          fi
+
           # Build the JSON body using jq, which handles escaping properly
-          BODY=$(printf '%s\n\n%s%s' "$HEADER" "$CLAUDE_SUMMARY" "$FOOTER")
+          BODY=$(printf '%s\n\n%s%s' "$HEADER" "$SANITIZED_SUMMARY" "$FOOTER")
           JSON=$(jq -n --arg body "$BODY" '{body: $body}')
 
           curl -sSf \
