@@ -474,7 +474,7 @@ fn reset_page_after_remove(current_page: &mut Signal<usize>) {
 mod remove_resets_page_tests {
     use super::reset_page_after_remove;
     use dioxus::prelude::*;
-    use dioxus_core::NoOpMutations;
+    use dioxus::dioxus_vdom::NoOpMutations;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Duration;

@@ -1883,7 +1883,7 @@ mod reactive_dependency_tests {
     use super::should_skip_workday;
     use crate::hooks::modules::ModuleFlags;
     use dioxus::prelude::*;
-    use dioxus_core::NoOpMutations;
+    use dioxus::dioxus_vdom::NoOpMutations;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Duration;

@@ -1835,7 +1835,7 @@ fn set_ticket_search(search: &mut Signal<String>, page: &mut Signal<usize>, valu
 mod search_resets_page_tests {
     use super::set_ticket_search;
     use dioxus::prelude::*;
-    use dioxus_core::NoOpMutations;
+    use dioxus::dioxus_vdom::NoOpMutations;
     use std::cell::Cell;
     use std::rc::Rc;
     use std::time::Duration;

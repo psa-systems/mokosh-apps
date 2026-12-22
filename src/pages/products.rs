@@ -748,7 +748,7 @@ mod tests {
     mod reactive_dependency_tests {
         use super::super::list_path;
         use dioxus::prelude::*;
-        use dioxus_core::NoOpMutations;
+        use dioxus::dioxus_vdom::NoOpMutations;
         use std::cell::RefCell;
         use std::rc::Rc;
         use std::time::Duration;
