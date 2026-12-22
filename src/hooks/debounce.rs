@@ -52,8 +52,8 @@ pub fn use_debounced_signal(source: Signal<String>, ms: u32) -> Signal<String> {
 #[cfg(test)]
 mod debounce_tests {
     use super::use_debounced_signal;
-    use dioxus::prelude::*;
     use dioxus::dioxus_vdom::NoOpMutations;
+    use dioxus::prelude::*;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Duration;

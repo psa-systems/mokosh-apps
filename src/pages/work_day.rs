@@ -1882,8 +1882,8 @@ mod strip_says_why_tests {
 mod reactive_dependency_tests {
     use super::should_skip_workday;
     use crate::hooks::modules::ModuleFlags;
-    use dioxus::prelude::*;
     use dioxus::dioxus_vdom::NoOpMutations;
+    use dioxus::prelude::*;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Duration;
