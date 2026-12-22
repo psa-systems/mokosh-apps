@@ -4034,8 +4034,8 @@ pub fn InvoiceNewPage() -> Element {
     // `company_id` URL seed and the payment-term lookup seed are server
     // / URL defaults, not edits. `line_quantity` ships with "1" by
     // default; any other value is an edit. SPEC-4.46 covers the
-    // OS-level prompt; the in-app router-transition arm MAPPS-1380 also
-    // asked for is out of scope here (SPEC-4.46.7).
+    // OS-level prompt; the in-app router-transition arm is out of scope here
+    // (SPEC-4.46.7).
     let dirty = use_memo(move || {
         !billing_contact_id.read().is_empty()
             || !invoice_date.read().is_empty()

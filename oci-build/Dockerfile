@@ -1,5 +1,5 @@
 # Mokosh Platform client - Dioxus WASM web bundle.
-# Base image bundles Rust 1.98.1 + WASM target + bun + cargo-binstall + dioxus-cli
+# Base image bundles Rust 1.100.1 + WASM target + bun + cargo-binstall + dioxus-cli
 # (pinned). See niceguyit/oci-images/rust-builder.
 #
 # BUILDPLATFORM pins the builder stage to the runner's native arch.
@@ -7,7 +7,7 @@
 # and copied into per-arch runtime stages. Building cargo under arm64
 # emulation would be slow and gains nothing for a WASM artifact.
 # SPEC-1.8.2: builder stage produces the platform-independent WASM bundle.
-FROM --platform=$BUILDPLATFORM ghcr.io/niceguyit/rust-builder-glibc:v1.2.0-rust1.98.1-trixie AS builder
+FROM --platform=$BUILDPLATFORM dev.a8n.run/pandoras-box/rust-builder-glibc:v1.5.0-rust1.100.1-trixie AS builder
 
 WORKDIR /build
 
