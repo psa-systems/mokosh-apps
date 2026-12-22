@@ -1307,7 +1307,7 @@ mod tests {
 #[cfg(test)]
 mod checkbox_resync_tests {
     use super::*;
-    use dioxus_core::Mutation;
+    use dioxus::dioxus_vdom::Mutation;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -1414,7 +1414,7 @@ mod checkbox_resync_tests {
                 m,
                 Mutation::SetAttribute { name, value, .. }
                     if name == "checked"
-                        && matches!(value, dioxus_core::AttributeValue::Bool(true))
+                        && matches!(value, dioxus::dioxus_vdom::AttributeValue::Bool(true))
             )),
             "cancelling left the box unticked: {edits:?}"
         );
