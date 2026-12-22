@@ -52,6 +52,8 @@ fn main() {
     // already installed one is tolerated.
     #[cfg(not(target_arch = "wasm32"))]
     {
+        // TODO: remove when the provider moves to aws-lc-rs
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
 
