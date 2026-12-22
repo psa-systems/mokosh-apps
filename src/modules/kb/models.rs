@@ -422,3 +422,87 @@ pub struct ArticleMeasuredDuration {
     #[serde(default)]
     pub average_minutes: Option<f64>,
 }
+
+/// One step of a KB-article execution run against a ticket; mirrors
+/// mokosh-server's `KbExecutionStepResponse`. `checked_at` is `None` for
+/// an unticked step; `checked_by_name` is the server-resolved display
+/// name so the panel never resolves a user id itself.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct KbExecutionStepResponse {
+    pub id: Uuid,
+    pub execution_id: Uuid,
+    pub index: i32,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub checked_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub checked_by_user_id: Option<Uuid>,
+    #[serde(default)]
+    pub checked_by_name: Option<String>,
+}
+
+/// A full KB-article execution with every step inlined; mirrors
+/// `KbExecutionResponse`. Returned by the create endpoint and by the
+/// per-execution GET; the list endpoint hands back the lighter
+/// [`KbExecutionSummary`] instead.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct KbExecutionResponse {
+    pub id: Uuid,
+    pub ticket_id: Uuid,
+    pub article_id: Uuid,
+    #[serde(default)]
+    pub article_name: String,
+    #[serde(default)]
+    pub article_version_id: Option<Uuid>,
+    #[serde(default)]
+    pub variable_values: std::collections::BTreeMap<String, String>,
+    pub started_at: DateTime<Utc>,
+    pub started_by_user_id: Uuid,
+    #[serde(default)]
+    pub started_by_name: String,
+    #[serde(default)]
+    pub steps: Vec<KbExecutionStepResponse>,
+}
+
+/// One row of `GET /tickets/{id}/kb-executions`; mirrors
+/// `KbExecutionSummary`. The list is the ticket page's primary KB read
+/// (one entry per execution, no step bodies), and the per-execution
+/// detail is only fetched when a user expands one.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct KbExecutionSummary {
+    pub id: Uuid,
+    pub ticket_id: Uuid,
+    pub article_id: Uuid,
+    #[serde(default)]
+    pub article_name: String,
+    #[serde(default)]
+    pub article_version_id: Option<Uuid>,
+    pub started_at: DateTime<Utc>,
+    pub started_by_user_id: Uuid,
+    #[serde(default)]
+    pub started_by_name: String,
+    #[serde(default)]
+    pub total_steps: i64,
+    #[serde(default)]
+    pub checked_steps: i64,
+}
+
+/// Body of `POST /tickets/{id}/kb-executions`; mirrors
+/// `CreateKbExecutionRequest`. `values` carries whatever the modal's
+/// `TemplateVariablesPanel` collected for the picked article; the server
+/// stamps the execution's step bodies at creation time from those values.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CreateKbExecutionRequest {
+    pub article_id: Uuid,
+    pub values: std::collections::BTreeMap<String, String>,
+}
+
+/// Body of `PATCH /kb-executions/{id}/steps/{index}`; mirrors
+/// `CheckKbExecutionStepRequest`. The server replies with the updated
+/// [`KbExecutionStepResponse`], so a round trip returns the recorded
+/// checker name and timestamp authoritatively.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CheckKbExecutionStepRequest {
+    pub checked: bool,
+}

@@ -4116,6 +4116,14 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     let mut request_approval_submitting = use_signal(|| false);
     let mut request_approval_error = use_signal(String::new);
     let ticket_id_for_request_approval = props.id.clone();
+    // KB-execution checklist: a `reload_tick` signal threaded into the
+    // "Follow KB article" button (above) and the executions list
+    // (below). A successful create bumps the tick so the list
+    // re-fetches without a page reload; a step toggle also bumps it so
+    // the summary's checked_steps count catches up.
+    let kb_exec_reload = use_signal(|| 0u32);
+    let ticket_id_for_kb_exec_button = props.id.clone();
+    let ticket_id_for_kb_exec_list = props.id.clone();
     // mokosh-contact-login: the legacy "Add Note" modal (`show_note_modal`)
     // retired here. A later change replaced its bare Textarea with the shared
     // MarkdownEditor and moved the composer to the top of the Journal card
@@ -5011,6 +5019,16 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                         "Attach file"
                     }
                 }
+                // KB-article checklist starter. Gated with the same
+                // `staff_only && can_write()` posture as Log Time; a
+                // contact session never sees staff KB executions, same
+                // reason the Approvals card is hidden from contacts.
+                if staff_only && can_write() {
+                    crate::components::KbExecutionButton {
+                        ticket_id: ticket_id_for_kb_exec_button.clone(),
+                        reload_tick: kb_exec_reload,
+                    }
+                }
                 // SPEC-9.8.7
                 if staff_only && can_write() {
                     // a routed `Link`, not a raw anchor - see the
@@ -5506,6 +5524,18 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 p { class: "text-sm text-subtle", "Loading…" }
                             }
                         }
+                    }
+                }
+
+                // KB-article executions a staff member started against this
+                // ticket. The list mounts nothing extra when the ticket has
+                // no executions (GET returns an empty list), so the page is
+                // unchanged for every ticket that has not been "followed"
+                // against a KB article.
+                if !crate::hooks::fetch::api::has_contact_session() {
+                    crate::components::KbExecutionList {
+                        ticket_id: ticket_id_for_kb_exec_list.clone(),
+                        reload_tick: kb_exec_reload,
                     }
                 }
 
@@ -9174,6 +9204,33 @@ mod in_page_edit_tests {
         assert!(
             code.contains(r#"guard.field( "edit-description","#),
             "and so does the description"
+        );
+    }
+
+    /// The KB-execution starter mounts next to the other staff primary
+    /// actions, and the list mounts below the description. Both read
+    /// the same `reload_tick` signal so a successful create refreshes
+    /// the list without a page reload.
+    #[test]
+    fn the_kb_execution_panel_mounts_with_the_other_primary_actions() {
+        let code = code_only();
+        assert!(
+            code.contains("crate::components::KbExecutionButton {"),
+            "the create button mounts in the actions slot"
+        );
+        assert!(
+            code.contains("crate::components::KbExecutionList {"),
+            "the list mounts under the description"
+        );
+        assert!(
+            code.contains("let kb_exec_reload = use_signal(|| 0u32);"),
+            "and both read a shared reload tick"
+        );
+        assert!(
+            code.contains(
+                "if !crate::hooks::fetch::api::has_contact_session() { crate::components::KbExecutionList"
+            ),
+            "the list is hidden on a contact session, same posture as the approvals card"
         );
     }
 }
