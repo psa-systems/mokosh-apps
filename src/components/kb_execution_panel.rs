@@ -602,7 +602,7 @@ mod kb_execution_panel_tests {
             "each execution renders in its own card"
         );
         assert!(
-            code.contains("summaries.sort_by(|a, b| b.started_at.cmp(&a.started_at));"),
+            code.contains("summaries.sort_by_key(|s| std::cmp::Reverse(s.started_at));"),
             "most-recent first"
         );
         assert!(
