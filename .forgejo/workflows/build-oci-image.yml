@@ -212,7 +212,7 @@ jobs:
         # re-exports ACTIONS_CACHE_URL / ACTIONS_RUNTIME_TOKEN into
         # GITHUB_ENV so the build step's `type=gha` cache can reach
         # act_runner's cache server (needs runner cache.enabled: true).
-        uses: https://github.com/crazy-max/ghaction-github-runtime@3cb05d89e1f492524af3d41a1c98c83bc3025124 # v3.1.0
+        uses: https://github.com/crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
 
       - name: Build and push mokosh-www image
         shell: nu {0}
