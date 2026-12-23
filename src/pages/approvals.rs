@@ -280,6 +280,8 @@ pub fn ApprovalsPage() -> Element {
     // blocked while down; `can_mutate` disables the decision buttons.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide decide buttons from ReadOnly callers; server also refuses.
+    let can_write = crate::hooks::use_auth().read().can_write();
     // SPEC-9.33.6
     // SPEC-9.5.6: unreachable-content state when the server itself is down.
     if fetch_failed && !reachable {
@@ -564,19 +566,21 @@ pub fn ApprovalsPage() -> Element {
                                                 "Server unreachable" }
                                         }
                                         // SPEC-9.4.20: Approve/Reject disabled whenever the session cannot mutate.
-                                        Button {
-                                            variant: ButtonVariant::Secondary,
-                                            disabled: !can_mutate,
-                                            title: (!can_mutate).then(|| "Can't record a decision while the server is unreachable".to_string()),
-                                            onclick: move |_| decide(row_id, "reject"),
-                                            "Reject"
-                                        }
-                                        Button {
-                                            variant: ButtonVariant::Primary,
-                                            disabled: !can_mutate,
-                                            title: (!can_mutate).then(|| "Can't record a decision while the server is unreachable".to_string()),
-                                            onclick: move |_| decide(row_id, "approve"),
-                                            "Approve"
+                                        if can_write {
+                                            Button {
+                                                variant: ButtonVariant::Secondary,
+                                                disabled: !can_mutate,
+                                                title: (!can_mutate).then(|| "Can't record a decision while the server is unreachable".to_string()),
+                                                onclick: move |_| decide(row_id, "reject"),
+                                                "Reject"
+                                            }
+                                            Button {
+                                                variant: ButtonVariant::Primary,
+                                                disabled: !can_mutate,
+                                                title: (!can_mutate).then(|| "Can't record a decision while the server is unreachable".to_string()),
+                                                onclick: move |_| decide(row_id, "approve"),
+                                                "Approve"
+                                            }
                                         }
                                     }
                                 }

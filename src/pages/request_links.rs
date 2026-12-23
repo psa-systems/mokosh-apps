@@ -81,6 +81,8 @@ pub fn CompanyRequestFormsCard(company_id: String, company_name: String) -> Elem
         _ => None,
     };
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide Send a form entry for ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let now = Utc::now();
     // Resolve once for the whole row list, not once per
     // "Expires" cell.
@@ -91,13 +93,15 @@ pub fn CompanyRequestFormsCard(company_id: String, company_name: String) -> Elem
             title: "Request forms",
             count,
             actions: rsx! {
-                Button {
-                    variant: ButtonVariant::Link,
-                    disabled: !can_mutate,
-                    // SPEC-9.47.6
-                    title: (!can_mutate).then(|| "Can't send while the server is unreachable".to_string()),
-                    onclick: move |_| sending.set(true),
-                    "Send a form"
+                if can_write {
+                    Button {
+                        variant: ButtonVariant::Link,
+                        disabled: !can_mutate,
+                        // SPEC-9.47.6
+                        title: (!can_mutate).then(|| "Can't send while the server is unreachable".to_string()),
+                        onclick: move |_| sending.set(true),
+                        "Send a form"
+                    }
                 }
             },
             padding: false,

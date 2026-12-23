@@ -738,7 +738,8 @@ fn MembersSection(props: MembersSectionProps) -> Element {
             if members.is_empty() {
                 p { class: "text-xs text-muted", "No members yet." }
             } else {
-                ul { class: "space-y-1 text-sm",
+                // P2-13: the roster mutates in place as members are added or removed.
+                ul { class: "space-y-1 text-sm", aria_live: "polite",
                     for m in members.into_iter() {
                         li { key: "{m.user_id}", class: "flex items-center justify-between",
                             span { "{m.first_name} {m.last_name} - {m.email} ({m.role})" }

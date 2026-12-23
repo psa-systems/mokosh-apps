@@ -411,6 +411,114 @@ impl FocusToken {
 #[cfg(not(target_arch = "wasm32"))]
 const FOCUS_STASH: &str = "__mokoshFocusStash";
 
+/// Elements a Tab trap cycles between. Mirrors the common WAI-ARIA
+/// dialog pattern's tabbable set; a `[tabindex]` with a negative value is
+/// excluded because that is how this codebase marks a programmatic-only
+/// focus target (e.g. the dialog panel itself), not a Tab stop.
+const FOCUSABLE_SELECTOR: &str = "a[href], button:not([disabled]), \
+input:not([disabled]), select:not([disabled]), textarea:not([disabled]), \
+[tabindex]:not([tabindex='-1'])";
+
+/// Keep Tab cycling inside `container_id` instead of leaving it for the
+/// rest of the page. A data-attribute guard makes a repeat call on the same
+/// element a no-op, so a never-unmounted container (the mobile aside's
+/// drawer, which the caller re-opens rather than re-mounting) does not
+/// accumulate listeners and leaked closures on every open.
+///
+/// Only Tab at the first or last tabbable element is intercepted; every Tab
+/// in between is left to the browser's native order, so nothing here has to
+/// re-derive it.
+#[cfg(target_arch = "wasm32")]
+pub fn trap_focus(container_id: &str) {
+    use wasm_bindgen::closure::Closure;
+    use wasm_bindgen::JsCast;
+
+    let Some(root) = web_sys::window()
+        .and_then(|w| w.document())
+        .and_then(|d| d.get_element_by_id(container_id))
+    else {
+        return;
+    };
+    // Already installed? Bail. `forget()` below pins the closure for the
+    // element's lifetime; a second call would leak another one.
+    if root.has_attribute("data-focus-trap") {
+        return;
+    }
+    let _ = root.set_attribute("data-focus-trap", "1");
+    let bound = root.clone();
+    let keydown = Closure::wrap(Box::new(move |evt: web_sys::KeyboardEvent| {
+        if evt.key() != "Tab" {
+            return;
+        }
+        let Ok(list) = bound.query_selector_all(FOCUSABLE_SELECTOR) else {
+            return;
+        };
+        let len = list.length();
+        if len == 0 {
+            return;
+        }
+        let first = list
+            .get(0)
+            .and_then(|n| n.dyn_into::<web_sys::HtmlElement>().ok());
+        let last = list
+            .get(len - 1)
+            .and_then(|n| n.dyn_into::<web_sys::HtmlElement>().ok());
+        let active = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.active_element());
+        let is_active = |el: &Option<web_sys::HtmlElement>| -> bool {
+            match (el, &active) {
+                (Some(el), Some(active)) => el.is_same_node(Some(active.as_ref())),
+                _ => false,
+            }
+        };
+        if evt.shift_key() {
+            if is_active(&first) {
+                if let Some(last) = &last {
+                    let _ = last.focus();
+                }
+                evt.prevent_default();
+            }
+        } else if is_active(&last) {
+            if let Some(first) = &first {
+                let _ = first.focus();
+            }
+            evt.prevent_default();
+        }
+    }) as Box<dyn FnMut(web_sys::KeyboardEvent)>);
+    let _ = root.add_event_listener_with_callback("keydown", keydown.as_ref().unchecked_ref());
+    keydown.forget();
+}
+
+/// Desktop twin: same trap, installed as a script in the webview rather
+/// than a Rust closure, since Rust has no DOM to attach a listener to.
+/// Same per-element guard as the wasm variant: a re-open on the same
+/// container does not stack another listener.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn trap_focus(container_id: &str) {
+    eval(&format!(
+        "{{ const el = document.getElementById({id}); \
+           if (!el) return; \
+           if (el.hasAttribute('data-focus-trap')) return; \
+           el.setAttribute('data-focus-trap', '1'); \
+           const selector = {selector}; \
+           el.addEventListener('keydown', (evt) => {{ \
+             if (evt.key !== 'Tab') return; \
+             const list = Array.from(el.querySelectorAll(selector)); \
+             if (!list.length) return; \
+             const first = list[0]; \
+             const last = list[list.length - 1]; \
+             if (evt.shiftKey) {{ \
+               if (document.activeElement === first) {{ last.focus(); evt.preventDefault(); }} \
+             }} else if (document.activeElement === last) {{ \
+               first.focus(); evt.preventDefault(); \
+             }} \
+           }}); }}",
+        id = js_string(container_id),
+        selector = js_string(FOCUSABLE_SELECTOR),
+    ));
+}
+
 /// The selection on a `<textarea>`, in UTF-16 code units, or the
 /// end of `fallback_end` when the element cannot be reached.
 ///
@@ -618,7 +726,7 @@ fn window_theme_is_dark() -> bool {
 /// scope lives, calling `on_change` each time it flips.
 ///
 /// The webview's `prefers-color-scheme` is the source, not tao's
-/// `WindowEvent::ThemeChanged`: tao 0.34 only emits that event on macOS
+/// `WindowEvent::ThemeChanged`: tao 0.37.2 only emits that event on macOS
 /// and Windows (`platform_impl/{macos,windows}`), so the Linux build -
 /// which is what the repo's own toolchain targets - would go on
 /// ignoring OS theme changes. The media query is also the exact
@@ -1236,6 +1344,27 @@ mod desktop_wiring_tests {
             code.contains("dioxus.send(e.matches));"),
             "through the same `prefers-color-scheme` query the browser uses, \
              because tao only emits ThemeChanged on macOS and Windows"
+        );
+    }
+
+    /// A dialog's Tab trap only intercepts the boundary, so native Tab
+    /// order still drives everything in between.
+    #[test]
+    fn the_focus_trap_only_catches_the_first_and_last_stop() {
+        let code = code_only();
+        assert!(
+            code.contains("pub fn trap_focus(container_id: &str)"),
+            "the desktop installs the same trap the web build does"
+        );
+        assert!(
+            code.contains(
+                "if (document.activeElement === first) {{ last.focus(); evt.preventDefault(); }}"
+            ),
+            "Shift+Tab off the first stop must wrap to the last"
+        );
+        assert!(
+            code.contains("else if (document.activeElement === last) {{"),
+            "Tab off the last stop must wrap to the first"
         );
     }
 }

@@ -10,6 +10,6 @@ include = ["**/*.md"]
 exclude = []
 
 [storefront]
-# Placeholder: publish-docs.yml substitutes the DOCS_STOREFRONT_URL Actions variable.
+# Placeholder: publish-docs.yml substitutes the staging or production URL variable.
 url = "https://docs.example.com"
 site = "docs"

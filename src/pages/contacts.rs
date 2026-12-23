@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 use crate::components::{
     asset_status_badge, clear_on_edit, contract_status_badge, invoice_status_badge,
     project_status_badge, use_page_title, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant,
-    Card, Checkbox, CollapsibleCard, DataTable, ErrorBanner, IconSize, Modal, PageHeader, PlusIcon,
-    SearchInput, Select, SelectOption, SortDirection, Table, TableBody, TableCell, TableEmpty,
-    TableHead, TableHeader, TableLoading, TableRow,
+    Card, Checkbox, CollapsibleCard, DataTable, ErrorBanner, IconSize, LinkButton, Modal,
+    PageHeader, PlusIcon, SearchInput, Select, SelectOption, SortDirection, Table, TableBody,
+    TableCell, TableEmpty, TableHead, TableHeader, TableLoading, TableRow,
 };
 use crate::modules::contacts::{Address, CompanyStatus, CompanyType, ContactType, PhoneType};
 // the invoices list's own wording for an overdue badge, reused
@@ -618,6 +618,10 @@ pub fn CompanyListPage() -> Element {
         let current_page = (*page.read()).max(1);
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            // Re-fetch after any company mutation on any surface, so a
+            // rename or create in a sibling view updates this list
+            // without a reload.
+            let _gen_co = crate::hooks::fetch::active_companies_generation();
             // subscribe to reachability so the list auto-refetches
             // the instant the server comes back (paired with the recovery poll).
             let _reachable = crate::hooks::use_server_reachable();
@@ -688,6 +692,8 @@ pub fn CompanyListPage() -> Element {
     // banner below. There are no write controls on this page (New = nav,
     // Clear filters = filter reset), so nothing to gate with `can_mutate`.
     let reachable = crate::hooks::use_server_reachable();
+    // ReadOnly staff see list + filters but no "New / Edit / Delete" affordances.
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Companies".to_string() }
@@ -699,13 +705,13 @@ pub fn CompanyListPage() -> Element {
             title: "Companies",
             subtitle: "Manage customer and vendor accounts",
             actions: rsx! {
-                Link {
-                    to: Route::CompanyNew {},
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                        "New Company"
-                    }
+                if can_write {
+                    LinkButton {
+                        to: Route::CompanyNew {},
+                            variant: ButtonVariant::Primary,
+                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                            "New Company"
+                        }
                 }
             },
         }
@@ -804,13 +810,13 @@ pub fn CompanyListPage() -> Element {
                             title: "No companies yet".to_string(),
                             description: "Add your first company to start managing clients.".to_string(),
                             actions: rsx! {
-                                Link {
-                                    to: Route::CompanyNew {},
-                                    Button {
-                                        variant: ButtonVariant::Primary,
-                                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                                        "New Company"
-                                    }
+                                if can_write {
+                                    LinkButton {
+                                        to: Route::CompanyNew {},
+                                            variant: ButtonVariant::Primary,
+                                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                                            "New Company"
+                                        }
                                 }
                             },
                         }
@@ -902,9 +908,28 @@ pub fn CompanyNewPage() -> Element {
     // Create submit) is disabled while the server is down inside `CompanyForm`,
     // which owns the button and is shared with the edit page.
     use_page_title("New Company");
+    // The matching Edit page carries this same two-level trail. New
+    // used to drop it, leaving the only exit on this form the back
+    // button in the browser chrome.
+    let crumbs = vec![
+        crate::components::BreadcrumbItem {
+            label: "Companies".to_string(),
+            route: Some(Route::CompanyList {}),
+        },
+        crate::components::BreadcrumbItem {
+            label: "New".to_string(),
+            route: None,
+        },
+    ];
 
     rsx! {
-        PageHeader { title: "New Company", subtitle: "Add a new company account" }
+        PageHeader {
+            title: "New Company",
+            subtitle: "Add a new company account",
+            breadcrumbs: rsx! {
+                crate::components::Breadcrumbs { items: crumbs }
+            },
+        }
         CompanyForm {
             initial: CompanyFormValues::default(),
             mode: CompanyFormMode::Create,
@@ -1077,6 +1102,158 @@ struct CompanyFormProps {
     mode: CompanyFormMode,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+struct CompanyDuplicateCandidate {
+    id: uuid::Uuid,
+    name: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct CompanyDuplicateCandidatePage {
+    data: Vec<CompanyDuplicateCandidate>,
+}
+
+/// Looks for an existing active company whose name matches `name`, modulo
+/// case, punctuation and whitespace (the same fold `find_match_in_rows`
+/// uses), so the New Company form can offer "Use existing" before POSTing a
+/// duplicate, the same guard the company picker's own inline-create modal
+/// already applies against its loaded search results.
+#[cfg(feature = "app")]
+async fn find_existing_company(name: &str) -> Result<Option<(String, String)>, String> {
+    let path = format!(
+        "/contacts/companies?q={}&status=active&per_page=20",
+        urlencoding_minimal(name)
+    );
+    let page = crate::hooks::fetch::api::get_authed::<CompanyDuplicateCandidatePage>(&path).await?;
+    Ok(
+        crate::hooks::find_match_in_rows(name, &page.data, |c| c.name.as_str()).map(|index| {
+            (
+                page.data[index].id.to_string(),
+                page.data[index].name.clone(),
+            )
+        }),
+    )
+}
+
+/// The signals [`submit_company_mutation`] writes into on success or on a
+/// mapped error.
+#[cfg(feature = "app")]
+#[derive(Clone, Copy)]
+struct CompanySubmitSignals {
+    error: Signal<String>,
+    name_err: Signal<String>,
+    website_err: Signal<String>,
+    phone_err: Signal<String>,
+    fax_err: Signal<String>,
+    postal_err: Signal<String>,
+}
+
+/// Sends the create/update request and routes the outcome: a success toast
+/// and navigation, or a server-side field error (including the name-conflict
+/// 409) onto its inline slot. Shared by the form's normal submit and the
+/// duplicate-save prompt's "Create anyway" button, both of which already
+/// have a fully-validated body in hand by the time they call this.
+#[cfg(feature = "app")]
+async fn submit_company_mutation(
+    body: CompanyFormBody,
+    mode: CompanyFormMode,
+    navigator: dioxus::router::Navigator,
+    mut is_submitting: Signal<bool>,
+    signals: CompanySubmitSignals,
+) {
+    let CompanySubmitSignals {
+        mut error,
+        mut name_err,
+        mut website_err,
+        mut phone_err,
+        mut fax_err,
+        mut postal_err,
+    } = signals;
+    #[derive(serde::Deserialize)]
+    struct CompanyId {
+        id: uuid::Uuid,
+    }
+    let result = match &mode {
+        CompanyFormMode::Create => crate::hooks::fetch::api::post_authed_typed::<CompanyId, _>(
+            "/contacts/companies",
+            &body,
+        )
+        .await
+        .map(|c| c.id.to_string()),
+        CompanyFormMode::Edit { id } => {
+            let path = format!("/contacts/companies/{id}");
+            crate::hooks::fetch::api::put_authed_typed::<CompanyId, _>(&path, &body)
+                .await
+                .map(|_| id.clone())
+        }
+    };
+    match result {
+        Ok(id) => {
+            // sibling company views must repaint before navigation.
+            crate::hooks::fetch::bump_companies_generation();
+            // confirming success toast. The mode tells
+            // us whether the user created vs. saved an edit.
+            let msg = match mode {
+                CompanyFormMode::Create => "Company created.",
+                CompanyFormMode::Edit { .. } => "Company saved.",
+            };
+            crate::hooks::toast::push_toast(crate::components::AlertType::Success, msg);
+            navigator.push(Route::CompanyDetail { id });
+        }
+        Err(err) => {
+            // a duplicate company name comes back as a
+            // 409 from the create/edit endpoint (b3 work). Route the
+            // server's conflict message onto the Company Name field
+            // inline instead of the generic banner. Detect it by
+            // status code when available, otherwise fall back to the
+            // conflict message text so the cue still lands if the
+            // helper ever drops the code. Either way the normal
+            // success / other-error paths stay intact.
+            let is_name_conflict = err.status_code() == Some(409)
+                || (err.status_code().is_none() && {
+                    let m = err.user_message().to_ascii_lowercase();
+                    m.contains("already")
+                        || m.contains("duplicate")
+                        || m.contains("taken")
+                        || m.contains("exists")
+                });
+            if is_name_conflict {
+                name_err.set(err.user_message());
+                is_submitting.set(false);
+                return;
+            }
+            // map every server-side field error from the
+            // 422 `errors[]` envelope back onto its own inline field
+            // (e.g. a Website scheme rule the client did not mirror,
+            // /) so each cue persists after the
+            // failed submit. Unmatched fields, or a non-422 failure,
+            // fall back to the top-of-form banner.
+            // SPEC-7.5.3: a named 422 field routes inline; an
+            // unmapped error routes to the top banner.
+            let fields = err.field_errors();
+            if fields.is_empty() {
+                error.set(format!("Could not save company: {}", err.user_message()));
+            } else {
+                let mut leftover = Vec::new();
+                for fe in fields {
+                    match fe.field.as_str() {
+                        "name" => name_err.set(fe.message.clone()),
+                        "website" => website_err.set(fe.message.clone()),
+                        "phone" => phone_err.set(fe.message.clone()),
+                        "fax" => fax_err.set(fe.message.clone()),
+                        "postal_code" | "address.postal_code" => postal_err.set(fe.message.clone()),
+                        _ => leftover.push(fe.message.clone()),
+                    }
+                }
+                if !leftover.is_empty() {
+                    error.set(format!("Could not save company: {}", leftover.join("; ")));
+                }
+            }
+        }
+    }
+    is_submitting.set(false);
+}
+
 #[component]
 fn CompanyForm(props: CompanyFormProps) -> Element {
     let initial = props.initial.clone();
@@ -1130,10 +1307,27 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     let city = use_signal(|| initial.address_city.clone());
     let mut state = use_signal(|| initial.address_state.clone());
     let postal = use_signal(|| initial.address_postal_code.clone());
-    let mut country = use_signal(|| initial.address_country.clone());
+    // A blank country defaults to the only option a new company can pick
+    // (US-only, see `country_options` below), so the select must start
+    // on "US" rather than its disabled placeholder: otherwise a screen
+    // reader announces no country chosen when one is already implied.
+    let mut country = use_signal(|| {
+        let c = initial.address_country.clone();
+        if c.trim().is_empty() {
+            "US".to_string()
+        } else {
+            c
+        }
+    });
     let mut notes = use_signal(|| initial.notes.clone());
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
+    // Duplicate-save guard (Create only): the matched existing company's
+    // `(id, name)`, shown as a "Use existing" prompt before the POST
+    // fires, and the drafted body a "Create anyway" click resubmits
+    // unchecked.
+    let mut duplicate_match = use_signal(|| None::<(String, String)>);
+    let mut pending_create = use_signal(|| None::<CompanyFormBody>);
     // Per-field inline validation errors.
     let mut name_err = use_signal(String::new);
     // the two selects whose value is an enum on the request DTO.
@@ -1171,6 +1365,11 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
         // Same shape as the type default above: a blank incoming status renders
         // as "active", which is not an edit.
         let same_status_default = initial_for_dirty.status.is_empty() && *status.read() == "active";
+        // Same shape: a blank incoming country seeds the signal to "US"
+        // (the sole legal value today), which is a render-time default,
+        // not an edit.
+        let same_country_default =
+            initial_for_dirty.address_country.trim().is_empty() && *country.read() == "US";
         *name.read() != initial_for_dirty.name
             || (*company_type.read() != initial_for_dirty.company_type && !same_type_default)
             || (*status.read() != initial_for_dirty.status && !same_status_default)
@@ -1183,9 +1382,13 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
             || *city.read() != initial_for_dirty.address_city
             || *state.read() != initial_for_dirty.address_state
             || *postal.read() != initial_for_dirty.address_postal_code
-            || *country.read() != initial_for_dirty.address_country
+            || (*country.read() != initial_for_dirty.address_country && !same_country_default)
     });
-    crate::hooks::use_unsaved_guard(dirty.into());
+    // Install the OS-level guard and get a `FormDirty` handle. A page
+    // form has no modal backdrop to consult, so the handle's
+    // `prompt_discard` is unused here; the hook call is what satisfies
+    // the "every *NewPage runs the dirty guard" invariant.
+    let _form_dirty = crate::hooks::use_form_dirty_guard_memo(dirty);
 
     // `CompanyType::Internal` is provisioned server-side for the
     // tenant's own company and is not user-selectable, but editing such a
@@ -1258,6 +1461,8 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     // unreachable so a write cannot silently fail (edits are discarded, not
     // queued). Reactive: re-enables on reconnect.
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide the submit; form body stays visible as a readable spec.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let submit_label = match &mode {
         CompanyFormMode::Create => "Create Company",
         CompanyFormMode::Edit { .. } => "Save Changes",
@@ -1444,103 +1649,105 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
             notes: clearable_string(&notes.read()),
         };
         let mode = mode.clone();
-        // clone the mode again for the post-success toast so the
-        // outer `mode` is still available in case of an Err branch.
-        let mode_for_toast = mode.clone();
+        let signals = CompanySubmitSignals {
+            error,
+            name_err,
+            website_err,
+            phone_err,
+            fax_err,
+            postal_err,
+        };
         spawn(async move {
             #[cfg(feature = "app")]
             {
-                #[derive(serde::Deserialize)]
-                struct CompanyId {
-                    id: uuid::Uuid,
-                }
-                let result = match &mode {
-                    CompanyFormMode::Create => crate::hooks::fetch::api::post_authed_typed::<
-                        CompanyId,
-                        _,
-                    >("/contacts/companies", &body)
-                    .await
-                    .map(|c| c.id.to_string()),
-                    CompanyFormMode::Edit { id } => {
-                        let path = format!("/contacts/companies/{id}");
-                        crate::hooks::fetch::api::put_authed_typed::<CompanyId, _>(&path, &body)
-                            .await
-                            .map(|_| id.clone())
-                    }
-                };
-                match result {
-                    Ok(id) => {
-                        // confirming success toast. The mode tells
-                        // us whether the user created vs. saved an edit.
-                        let msg = match mode_for_toast {
-                            CompanyFormMode::Create => "Company created.",
-                            CompanyFormMode::Edit { .. } => "Company saved.",
-                        };
-                        crate::hooks::toast::push_toast(crate::components::AlertType::Success, msg);
-                        navigator.push(Route::CompanyDetail { id });
-                    }
-                    Err(err) => {
-                        // a duplicate company name comes back as a
-                        // 409 from the create/edit endpoint (b3 work). Route the
-                        // server's conflict message onto the Company Name field
-                        // inline instead of the generic banner. Detect it by
-                        // status code when available, otherwise fall back to the
-                        // conflict message text so the cue still lands if the
-                        // helper ever drops the code. Either way the normal
-                        // success / other-error paths stay intact.
-                        let is_name_conflict = err.status_code() == Some(409)
-                            || (err.status_code().is_none() && {
-                                let m = err.user_message().to_ascii_lowercase();
-                                m.contains("already")
-                                    || m.contains("duplicate")
-                                    || m.contains("taken")
-                                    || m.contains("exists")
-                            });
-                        if is_name_conflict {
-                            name_err.set(err.user_message());
+                // Duplicate-save guard (Create only): a typed name
+                // matching an existing active company is offered as "Use
+                // existing" before the POST fires, instead of relying
+                // solely on the server's 409 to catch it after the fact.
+                if matches!(mode, CompanyFormMode::Create) {
+                    match find_existing_company(&body.name).await {
+                        Ok(Some(found)) => {
+                            duplicate_match.set(Some(found));
+                            pending_create.set(Some(body));
                             is_submitting.set(false);
                             return;
                         }
-                        // map every server-side field error from the
-                        // 422 `errors[]` envelope back onto its own inline field
-                        // (e.g. a Website scheme rule the client did not mirror,
-                        // /) so each cue persists after the
-                        // failed submit. Unmatched fields, or a non-422 failure,
-                        // fall back to the top-of-form banner.
-                        // SPEC-7.5.3: a named 422 field routes inline; an
-                        // unmapped error routes to the top banner.
-                        let fields = err.field_errors();
-                        if fields.is_empty() {
-                            error.set(format!("Could not save company: {}", err.user_message()));
-                        } else {
-                            let mut leftover = Vec::new();
-                            for fe in fields {
-                                match fe.field.as_str() {
-                                    "name" => name_err.set(fe.message.clone()),
-                                    "website" => website_err.set(fe.message.clone()),
-                                    "phone" => phone_err.set(fe.message.clone()),
-                                    "fax" => fax_err.set(fe.message.clone()),
-                                    "postal_code" | "address.postal_code" => {
-                                        postal_err.set(fe.message.clone())
-                                    }
-                                    _ => leftover.push(fe.message.clone()),
-                                }
-                            }
-                            if !leftover.is_empty() {
-                                error.set(format!(
-                                    "Could not save company: {}",
-                                    leftover.join("; ")
-                                ));
-                            }
+                        Ok(None) => {}
+                        Err(err) => {
+                            tracing::warn!("duplicate company lookup failed: {err}");
                         }
                     }
                 }
+                submit_company_mutation(body, mode, navigator, is_submitting, signals).await;
             }
             is_submitting.set(false);
         });
     };
 
     rsx! {
+        if let Some((existing_id, existing_name)) = duplicate_match.read().clone() {
+            Modal {
+                open: true,
+                title: "Use existing company?".to_string(),
+                onclose: move |_| {
+                    duplicate_match.set(None);
+                    pending_create.set(None);
+                },
+                footer: rsx! {
+                    Button {
+                        variant: ButtonVariant::Secondary,
+                        onclick: move |_| {
+                            duplicate_match.set(None);
+                            pending_create.set(None);
+                        },
+                        "Cancel"
+                    }
+                    Button {
+                        variant: ButtonVariant::Secondary,
+                        onclick: move |_| {
+                            duplicate_match.set(None);
+                            let taken = pending_create.write().take();
+                            if let Some(body) = taken {
+                                is_submitting.set(true);
+                                let signals = CompanySubmitSignals {
+                                    error,
+                                    name_err,
+                                    website_err,
+                                    phone_err,
+                                    fax_err,
+                                    postal_err,
+                                };
+                                spawn(async move {
+                                    #[cfg(feature = "app")]
+                                    submit_company_mutation(
+                                        body,
+                                        CompanyFormMode::Create,
+                                        navigator,
+                                        is_submitting,
+                                        signals,
+                                    )
+                                    .await;
+                                    is_submitting.set(false);
+                                });
+                            }
+                        },
+                        "Create anyway"
+                    }
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        onclick: move |_| {
+                            pending_create.set(None);
+                            duplicate_match.set(None);
+                            navigator.push(Route::CompanyDetail { id: existing_id.clone() });
+                        },
+                        "Use existing"
+                    }
+                },
+                p { class: "text-sm text-content",
+                    "A company named \"{existing_name}\" already exists. Use the existing company instead of creating a duplicate?"
+                }
+            }
+        }
         Card {
             form {
                 class: "space-y-6",
@@ -1620,6 +1827,9 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                     crate::components::Input {
                         name: "phone",
                         label: "Phone",
+                        r#type: "tel",
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         placeholder: "(555) 555-5555",
                         value: phone.read().clone(),
                         error: phone_err(),
@@ -1707,18 +1917,18 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: cancel_route.clone(),
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
-                    Button {
-                        r#type: "submit",
-                        variant: ButtonVariant::Primary,
-                        loading: *is_submitting.read(),
-                        // block the submit while the server is down.
-                        disabled: !can_mutate,
-                        title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
-                        "{submit_label}"
+                    LinkButton {
+                        to: cancel_route.clone(), variant: ButtonVariant::Secondary, "Cancel" }
+                    if can_write {
+                        Button {
+                            r#type: "submit",
+                            variant: ButtonVariant::Primary,
+                            loading: *is_submitting.read(),
+                            // block the submit while the server is down.
+                            disabled: !can_mutate,
+                            title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
+                            "{submit_label}"
+                        }
                     }
                 }
             }
@@ -2243,6 +2453,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
         let id = company_id_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            let _gen_co = crate::hooks::fetch::active_companies_generation();
             let _reachable = crate::hooks::use_server_reachable();
             crate::hooks::fetch::api::get_authed::<CompanyDetail>(&format!(
                 "/contacts/companies/{id}"
@@ -2256,6 +2467,7 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
         let id = company_id_for_contacts.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            let _gen_c = crate::hooks::fetch::active_contacts_generation();
             // Server returns a paginated envelope `{data, meta}`, not a
             // bare `Vec`. Decoding into `Vec<RemoteContact>` always fails
             // here and `.ok()` swallowed it as `None`, rendering the
@@ -2490,6 +2702,8 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
     let mut show_set_billing = use_signal(|| false);
     // gate the destructive Delete while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide Edit/Delete/Archive and every card-level mutation trigger.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let on_confirm_delete = move |_: ()| {
         if *deleting.read() {
             return;
@@ -2511,6 +2725,8 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                 // produced it.
                 match crate::hooks::fetch::api::delete_authed(&path).await {
                     Ok(()) => {
+                        // sibling company views must repaint before navigation.
+                        crate::hooks::fetch::bump_companies_generation();
                         crate::hooks::toast::push_toast(
                             crate::components::AlertType::Success,
                             "Company deleted.",
@@ -2735,32 +2951,30 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                 // assets, credential references and runbooks on one
                 // screen so a technician working a ticket does not
                 // have to visit three pages for the same question.
-                Link {
+                LinkButton {
                     to: Route::CompanyDocumentation { company_id: documentation_company_id },
-                    Button {
                         variant: ButtonVariant::Secondary,
                         "Documentation"
                     }
-                }
-                Link {
-                    to: Route::CompanyEdit { id: edit_id },
-                    Button {
-                        variant: ButtonVariant::Secondary,
-                        "Edit"
-                    }
-                }
-                Button {
-                    variant: ButtonVariant::Danger,
-                    loading: *deleting.read(),
-                    // block delete while the server is down.
-                    disabled: !can_mutate,
-                    title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
-                    onclick: move |_| {
-                        if !*deleting.read() {
-                            confirming_delete.set(true);
+                if can_write {
+                    LinkButton {
+                        to: Route::CompanyEdit { id: edit_id },
+                            variant: ButtonVariant::Secondary,
+                            "Edit"
                         }
-                    },
-                    "Delete"
+                    Button {
+                        variant: ButtonVariant::Danger,
+                        loading: *deleting.read(),
+                        // block delete while the server is down.
+                        disabled: !can_mutate,
+                        title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
+                        onclick: move |_| {
+                            if !*deleting.read() {
+                                confirming_delete.set(true);
+                            }
+                        },
+                        "Delete"
+                    }
                 }
             },
         }
@@ -3019,11 +3233,13 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                                 (None, _) => rsx! {
                                                     p { class: "text-amber-700 dark:text-amber-300", "Not set" }
                                                     p { class: "text-xs text-muted", "Invoices cannot be sent until one is set." }
-                                                    Button {
-                                                        variant: ButtonVariant::Link,
-                                                        size: ButtonSize::Small,
-                                                        onclick: move |_| show_set_billing.set(true),
-                                                        "Set billing contact"
+                                                    if can_write {
+                                                        Button {
+                                                            variant: ButtonVariant::Link,
+                                                            size: ButtonSize::Small,
+                                                            onclick: move |_| show_set_billing.set(true),
+                                                            "Set billing contact"
+                                                        }
                                                     }
                                                 },
                                                 (Some(id), Some(row)) => {
@@ -3040,11 +3256,13 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                                         } else {
                                                             p { class: "text-xs text-muted break-all", "{email}" }
                                                         }
-                                                        Button {
-                                                            variant: ButtonVariant::Link,
-                                                            size: ButtonSize::Small,
-                                                            onclick: move |_| show_set_billing.set(true),
-                                                            "Change"
+                                                        if can_write {
+                                                            Button {
+                                                                variant: ButtonVariant::Link,
+                                                                size: ButtonSize::Small,
+                                                                onclick: move |_| show_set_billing.set(true),
+                                                                "Change"
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -3054,11 +3272,13 @@ pub fn CompanyDetailPage(props: CompanyDetailPageProps) -> Element {
                                                         class: "text-accent hover:opacity-90",
                                                         "View contact"
                                                     }
-                                                    Button {
-                                                        variant: ButtonVariant::Link,
-                                                        size: ButtonSize::Small,
-                                                        onclick: move |_| show_set_billing.set(true),
-                                                        "Change"
+                                                    if can_write {
+                                                        Button {
+                                                            variant: ButtonVariant::Link,
+                                                            size: ButtonSize::Small,
+                                                            onclick: move |_| show_set_billing.set(true),
+                                                            "Change"
+                                                        }
                                                     }
                                                 },
                                             }
@@ -3277,6 +3497,11 @@ fn RowActions(
     // gate the row Delete while the server is unreachable. Edit is
     // pure navigation and stays enabled.
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: both menu entries are mutating, so drop the whole trigger.
+    let can_write = crate::hooks::use_auth().read().can_write();
+    if !can_write {
+        return rsx! {};
+    }
 
     // Keep the trigger visible while its menu is open; otherwise reveal it only
     // on row hover (or keyboard focus within the cell, for accessibility).
@@ -3304,6 +3529,12 @@ fn RowActions(
                 // decision the server made.
                 match crate::hooks::fetch::api::delete_authed(&path).await {
                     Ok(()) => {
+                        // bump sibling resources before caller refresh fires.
+                        if path.starts_with("/contacts/contacts/") {
+                            crate::hooks::fetch::bump_contacts_generation();
+                        } else if path.starts_with("/contacts/companies/") {
+                            crate::hooks::fetch::bump_companies_generation();
+                        }
                         confirming.set(false);
                         nav.close();
                         on_deleted.call(());
@@ -3320,9 +3551,10 @@ fn RowActions(
             crate::components::Popover {
                 open: nav.is_open(),
                 label: "Row actions",
+                role: crate::components::PopoverRole::Menu,
                 title: "Actions",
                 trigger_class: "px-2 py-1 text-muted hover:text-content rounded",
-                trigger: rsx! { "\u{22EF}" },
+                trigger: rsx! { span { aria_hidden: "true", "\u{22EF}" } },
                 width: "w-32",
                 ontoggle: move |e: MouseEvent| {
                     e.stop_propagation();
@@ -3340,10 +3572,7 @@ fn RowActions(
                     nav.keydown_menu(&e, ROW_ACTION_ROWS);
                 },
                 div { class: "flex flex-col",
-                    button {
-                        r#type: "button",
-                        role: "menuitem",
-                        class: "px-3 py-1.5 text-left text-sm text-content hover:bg-surface-2",
+                    crate::components::MenuItemButton {
                         onclick: move |e: MouseEvent| {
                             e.stop_propagation();
                             nav.close();
@@ -3351,10 +3580,8 @@ fn RowActions(
                         },
                         "Edit"
                     }
-                    button {
-                        r#type: "button",
-                        role: "menuitem",
-                        class: "px-3 py-1.5 text-left text-sm text-red-600 dark:text-red-400 hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
+                    crate::components::MenuItemButton {
+                        class: "text-red-600 dark:text-red-400".to_string(),
                         // block delete while the server is down.
                         disabled: !can_mutate,
                         title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
@@ -3442,20 +3669,24 @@ fn CompanyContactsCard(
             nav.push(Route::ContactNew {});
         }
     };
+    // ReadOnly staff: hide "+ New Contact" and "Attach Existing"; keep "View All".
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Contacts",
             count,
             actions: rsx! {
-                Button {
-                    variant: ButtonVariant::Link,
-                    onclick: go_new_contact,
-                    "+ New Contact"
-                }
-                Button {
-                    variant: ButtonVariant::Link,
-                    onclick: move |_| show_add.set(true),
-                    "Attach Existing"
+                if can_write {
+                    Button {
+                        variant: ButtonVariant::Link,
+                        onclick: go_new_contact,
+                        "+ New Contact"
+                    }
+                    Button {
+                        variant: ButtonVariant::Link,
+                        onclick: move |_| show_add.set(true),
+                        "Attach Existing"
+                    }
                 }
                 Link {
                     to: view_all_href.clone(),
@@ -3582,6 +3813,7 @@ fn CompanyPortalAccessCard(
         let id = id_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            let _gen_c = crate::hooks::fetch::active_contacts_generation();
             let _reachable = crate::hooks::use_server_reachable();
             #[cfg(feature = "app")]
             {
@@ -3617,6 +3849,8 @@ fn CompanyPortalAccessCard(
         )
     });
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide the enable toggle, per-row Invite/Revoke, and Edit roles.
+    let can_write = crate::hooks::use_auth().read().can_write();
     // Per-row spinner tracking: whichever contact is mid-toggle disables its
     // own button rather than freezing the whole card. Uuid keys the map.
     let mut toggling: Signal<std::collections::HashSet<uuid::Uuid>> =
@@ -3708,21 +3942,23 @@ fn CompanyPortalAccessCard(
             // tier-2 toggle sits above the Company ID +
             // grant-per-contact rows since it gates whether any of
             // those affordances mean anything at all.
-            div { class: "px-6 py-3 border-b border-line",
-                Checkbox {
-                    name: format!("portal_enabled_{company_id}"),
-                    label: "Portal enabled for this Company",
-                    checked: portal_enabled,
-                    help: if portal_enabled {
-                        "Turning this off signs out every portal user for this Company on their next request."
-                    } else {
-                        "Turn this on so contacts under this Company can be granted portal access. Enable the portal module for this tenant first if the toggle refuses."
-                    },
-                    disabled: !can_mutate || tier2_saving(),
-                    onchange: move |e: FormEvent| on_toggle_tier2(e.checked()),
-                }
-                if !tier2_error().is_empty() {
-                    p { role: "alert", class: "mt-2 text-sm text-red-600 dark:text-red-400", "{tier2_error}" }
+            if can_write {
+                div { class: "px-6 py-3 border-b border-line",
+                    Checkbox {
+                        name: format!("portal_enabled_{company_id}"),
+                        label: "Portal enabled for this Company",
+                        checked: portal_enabled,
+                        help: if portal_enabled {
+                            "Turning this off signs out every portal user for this Company on their next request."
+                        } else {
+                            "Turn this on so contacts under this Company can be granted portal access. Enable the portal module for this tenant first if the toggle refuses."
+                        },
+                        disabled: !can_mutate || tier2_saving(),
+                        onchange: move |e: FormEvent| on_toggle_tier2(e.checked()),
+                    }
+                    if !tier2_error().is_empty() {
+                        p { role: "alert", class: "mt-2 text-sm text-red-600 dark:text-red-400", "{tier2_error}" }
+                    }
                 }
             }
             if let Some(pid) = portal_id {
@@ -3832,7 +4068,9 @@ fn CompanyPortalAccessCard(
                                                     }
                                                 }
                                                 TableCell { class: "text-right w-56",
-                                                    if is_portal_user {
+                                                    if !can_write {
+                                                        span { class: "text-xs text-muted", "-" }
+                                                    } else if is_portal_user {
                                                         div { class: "flex justify-end gap-2",
                                                             EditPortalRolesButton {
                                                                 contact_id: contact_id_str.clone(),
@@ -4222,6 +4460,8 @@ fn CompanyRolesCard(company_id: String) -> Element {
     let (_, scoped) = crate::pages::company_role_edit::partition_roles_by_scope(&all_rows);
     let count = Some(scoped.len() as u64);
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide "+ New Role" and per-row Edit/Delete via CompanyRoleRow.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     let new_href = format!("/companies/{company_id}/roles/new");
 
@@ -4230,10 +4470,12 @@ fn CompanyRolesCard(company_id: String) -> Element {
             title: "Roles",
             count,
             actions: rsx! {
-                a {
-                    href: "{new_href}",
-                    class: "text-sm text-accent hover:opacity-90",
-                    "+ New Role"
+                if can_write {
+                    a {
+                        href: "{new_href}",
+                        class: "text-sm text-accent hover:opacity-90",
+                        "+ New Role"
+                    }
                 }
             },
             padding: false,
@@ -4294,6 +4536,8 @@ struct CompanyRoleRowProps {
 fn CompanyRoleRow(props: CompanyRoleRowProps) -> Element {
     let row = props.row.clone();
     let can_mutate = props.can_mutate;
+    // ReadOnly staff see the row but no Edit/Delete.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let on_deleted = props.on_deleted;
     let id_str = row.id.to_string();
     let company_id = props.company_id.clone();
@@ -4394,25 +4638,27 @@ fn CompanyRoleRow(props: CompanyRoleRowProps) -> Element {
             }
             TableCell { class: "text-right", "{contacts_display}" }
             TableCell { class: "text-right",
-                div { class: "flex justify-end gap-2",
-                    a {
-                        href: "{edit_href}",
-                        class: "inline-flex items-center justify-center rounded-md bg-surface-2 text-content border border-line px-2.5 py-1.5 text-xs font-medium hover:opacity-90",
-                        "Edit"
-                    }
-                    Button {
-                        variant: ButtonVariant::Danger,
-                        size: crate::components::ButtonSize::Small,
-                        disabled: !can_delete,
-                        loading: *deleting.read(),
-                        title: disabled_reason.clone(),
-                        onclick: move |_| {
-                            if can_delete {
-                                delete_error.set(String::new());
-                                confirming.set(true);
-                            }
-                        },
-                        "Delete"
+                if can_write {
+                    div { class: "flex justify-end gap-2",
+                        a {
+                            href: "{edit_href}",
+                            class: "inline-flex items-center justify-center rounded-md bg-surface-2 text-content border border-line px-2.5 py-1.5 text-xs font-medium hover:opacity-90",
+                            "Edit"
+                        }
+                        Button {
+                            variant: ButtonVariant::Danger,
+                            size: crate::components::ButtonSize::Small,
+                            disabled: !can_delete,
+                            loading: *deleting.read(),
+                            title: disabled_reason.clone(),
+                            onclick: move |_| {
+                                if can_delete {
+                                    delete_error.set(String::new());
+                                    confirming.set(true);
+                                }
+                            },
+                            "Delete"
+                        }
                     }
                 }
             }
@@ -4591,8 +4837,14 @@ fn AddContactModal(
 ) -> Element {
     let mut selected_id = use_signal(String::new);
     let mut selected_name = use_signal(String::new);
-    let mut saving = use_signal(|| false);
-    let mut error = use_signal(String::new);
+    // The picked contact's current company, carried through from the
+    // picker so the move-vs-cancel prompt knows what to show, without
+    // a second GET.
+    let mut selected_company_id = use_signal(|| None::<uuid::Uuid>);
+    let mut selected_company_name = use_signal(|| None::<String>);
+    let saving = use_signal(|| false);
+    let error = use_signal(String::new);
+    let mut confirming_move = use_signal(|| false);
     // block the attach write while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
 
@@ -4610,12 +4862,21 @@ fn AddContactModal(
         };
 
     let company_id_for_attach = company_id.clone();
-    let on_attach = move |_| {
+    let company_id_for_confirm = company_id.clone();
+    // The actual PUT. Inlined into both the plain-Add path and the
+    // move-confirm path, since a single closure cannot be reused:
+    // `error`'s String makes the capture non-Copy.
+    let run_attach = move |company_id_str: String,
+                           mut saving: Signal<bool>,
+                           mut error: Signal<String>,
+                           mut confirming_move: Signal<bool>,
+                           selected_id: Signal<String>,
+                           onsaved: EventHandler<()>| {
         let Ok(contact_uuid) = uuid::Uuid::parse_str(selected_id.read().as_str()) else {
             error.set("Pick a contact to attach.".to_string());
             return;
         };
-        let Ok(company_uuid) = uuid::Uuid::parse_str(company_id_for_attach.as_str()) else {
+        let Ok(company_uuid) = uuid::Uuid::parse_str(company_id_str.as_str()) else {
             error.set("Invalid company.".to_string());
             return;
         };
@@ -4627,9 +4888,6 @@ fn AddContactModal(
         spawn(async move {
             #[cfg(feature = "app")]
             {
-                // The server's `UpdateContactRequest` accepts a bare
-                // `company_id`; every other field is optional, so a
-                // single-field PUT re-points the contact at this company.
                 let body = UpdateContactBody {
                     company_id: Some(company_uuid),
                     ..UpdateContactBody::default()
@@ -4642,6 +4900,11 @@ fn AddContactModal(
                 }
                 match crate::hooks::fetch::api::put_authed::<ContactId, _>(&path, &body).await {
                     Ok(_) => {
+                        // Every sibling view of this contact or its old
+                        // and new company must re-render without a reload.
+                        crate::hooks::fetch::bump_contacts_generation();
+                        crate::hooks::fetch::bump_companies_generation();
+                        confirming_move.set(false);
                         onsaved.call(());
                     }
                     Err(err) => {
@@ -4651,6 +4914,27 @@ fn AddContactModal(
             }
             saving.set(false);
         });
+    };
+    let run_attach_for_button = run_attach;
+    let run_attach_for_confirm = run_attach;
+    let on_attach = move |_| {
+        // Picked contact already belongs to a different company? Open
+        // the move-vs-cancel prompt instead of PUTing silently (P1-2).
+        let current = *selected_company_id.read();
+        let target = uuid::Uuid::parse_str(company_id.as_str()).ok();
+        match (current, target) {
+            (Some(cur), Some(tgt)) if cur != tgt => {
+                confirming_move.set(true);
+            }
+            _ => run_attach_for_button(
+                company_id_for_attach.clone(),
+                saving,
+                error,
+                confirming_move,
+                selected_id,
+                onsaved,
+            ),
+        }
     };
 
     rsx! {
@@ -4679,7 +4963,7 @@ fn AddContactModal(
                     disabled: !can_mutate,
                     title: (!can_mutate).then(|| "Can't attach while the server is unreachable".to_string()),
                     onclick: on_attach,
-                    "Attach Contact"
+                    "Add Contact"
                 }
             },
             div { class: "space-y-4",
@@ -4694,13 +4978,19 @@ fn AddContactModal(
                         selected_id.set(id);
                         selected_name.set(name);
                     },
+                    onselect_with_company: move |(_, _, cid, cname): (String, String, Option<uuid::Uuid>, Option<String>)| {
+                        selected_company_id.set(cid);
+                        selected_company_name.set(cname);
+                    },
                     onclear: move |_| {
                         selected_id.set(String::new());
                         selected_name.set(String::new());
+                        selected_company_id.set(None);
+                        selected_company_name.set(None);
                     },
                 }
                 p { class: "text-xs text-muted",
-                    "Search for a contact to attach to this company. Attaching moves the contact to this company."
+                    "Search for a contact to attach to this company. If the contact already belongs to another company, you will be asked before moving it."
                 }
                 div { class: "border-t border-line pt-3",
                     // a routed `Link`, not a raw `<a href>` - the
@@ -4733,6 +5023,47 @@ fn AddContactModal(
                 }
             }
         }
+        // Move-vs-cancel prompt when the picked contact already belongs
+        // to a different company. P1-2: the old flow quietly moved the
+        // contact with no warning.
+        if confirming_move() {
+            {
+                let old_company = selected_company_name
+                    .read()
+                    .clone()
+                    .unwrap_or_else(|| "another company".to_string());
+                let target_company = company_name.clone();
+                let picked_name = selected_name.read().clone();
+                let message = format!(
+                    "{picked_name} currently belongs to {old_company}. Moving will make {target_company} the contact's company instead."
+                );
+                rsx! {
+                    crate::components::ConfirmDialog {
+                        open: true,
+                        title: "Move contact?".to_string(),
+                        message,
+                        confirm_text: format!("Move to {target_company}"),
+                        cancel_text: "Cancel".to_string(),
+                        destructive: false,
+                        loading: *saving.read(),
+                        error: error.read().clone(),
+                        onconfirm: move |_| run_attach_for_confirm(
+                            company_id_for_confirm.clone(),
+                            saving,
+                            error,
+                            confirming_move,
+                            selected_id,
+                            onsaved,
+                        ),
+                        oncancel: move |_| {
+                            if !saving() {
+                                confirming_move.set(false);
+                            }
+                        },
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -4754,6 +5085,8 @@ fn CompanySitesCard(
         _ => None,
     };
     let mut editing = use_signal(|| None::<SiteFormState>);
+    // ReadOnly staff: hide "New Site" + the row-name editor + per-row actions.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     rsx! {
         CollapsibleCard {
@@ -4768,15 +5101,17 @@ fn CompanySitesCard(
             subtitle: "Offices, warehouses and other addresses where this company operates.",
             count,
             actions: rsx! {
-                Button {
-                    variant: ButtonVariant::Link,
-                    onclick: {
-                        let company_id = company_id.clone();
-                        move |_| {
-                            editing.set(Some(SiteFormState::new_for_company(&company_id)));
-                        }
-                    },
-                    "New Site"
+                if can_write {
+                    Button {
+                        variant: ButtonVariant::Link,
+                        onclick: {
+                            let company_id = company_id.clone();
+                            move |_| {
+                                editing.set(Some(SiteFormState::new_for_company(&company_id)));
+                            }
+                        },
+                        "New Site"
+                    }
                 }
             },
             padding: false,
@@ -4835,16 +5170,20 @@ fn CompanySitesCard(
                                         rsx! {
                                             TableRow { key: "{key}", class: "group",
                                                 TableCell {
-                                                    Button {
-                                                        variant: ButtonVariant::Link,
-                                                        class: "text-left".to_string(),
-                                                        onclick: move |_| {
-                                                            editing.set(Some(SiteFormState::from_existing(
-                                                                &company_id_for_edit,
-                                                                &site_for_edit,
-                                                            )));
-                                                        },
-                                                        "{site.name}"
+                                                    if can_write {
+                                                        Button {
+                                                            variant: ButtonVariant::Link,
+                                                            class: "text-left".to_string(),
+                                                            onclick: move |_| {
+                                                                editing.set(Some(SiteFormState::from_existing(
+                                                                    &company_id_for_edit,
+                                                                    &site_for_edit,
+                                                                )));
+                                                            },
+                                                            "{site.name}"
+                                                        }
+                                                    } else {
+                                                        span { class: "font-medium text-content", "{site.name}" }
                                                     }
                                                 }
                                                 TableCell { class: "text-muted", "{addr}" }
@@ -5229,6 +5568,9 @@ fn SiteFormModal(props: SiteFormModalProps) -> Element {
                     crate::components::Input {
                         name: "site_phone",
                         label: "Phone",
+                        r#type: "tel",
+                        inputmode: "tel",
+                        autocomplete: "tel",
                         value: phone.read().clone(),
                         error: phone_err(),
                         oninput: clear_on_edit(phone, phone_err),
@@ -5294,15 +5636,19 @@ fn CompanyTicketsCard(
     );
     // "View All" stays scoped to this company.
     let view_all_href = format!("/tickets?company_id={}", urlencoding_minimal(&company_id));
+    // ReadOnly staff: hide "New Ticket" shortcut; keep list + View All.
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Recent Tickets",
             count,
             actions: rsx! {
-                Link {
-                    to: new_ticket_href.clone(),
-                    class: "text-sm text-accent hover:opacity-90",
-                    "New Ticket"
+                if can_write {
+                    Link {
+                        to: new_ticket_href.clone(),
+                        class: "text-sm text-accent hover:opacity-90",
+                        "New Ticket"
+                    }
                 }
                 Link {
                     to: view_all_href.clone(),
@@ -5770,15 +6116,19 @@ fn CompanyContractsCard(
         "/contracts/new?company_id={}",
         urlencoding_minimal(&company_id)
     );
+    // ReadOnly staff: hide "New Contract"; keep View All.
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Contracts",
             count,
             actions: rsx! {
-                Link {
-                    to: new_contract_href.clone(),
-                    class: "text-sm text-accent hover:opacity-90",
-                    "New Contract"
+                if can_write {
+                    Link {
+                        to: new_contract_href.clone(),
+                        class: "text-sm text-accent hover:opacity-90",
+                        "New Contract"
+                    }
                 }
                 Link {
                     to: view_all_href.clone(),
@@ -5864,15 +6214,19 @@ fn CompanyProjectsCard(
         "/projects/new?company_id={}",
         urlencoding_minimal(&company_id)
     );
+    // ReadOnly staff: hide "New Project"; keep View All.
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Projects",
             count,
             actions: rsx! {
-                Link {
-                    to: new_project_href.clone(),
-                    class: "text-sm text-accent hover:opacity-90",
-                    "New Project"
+                if can_write {
+                    Link {
+                        to: new_project_href.clone(),
+                        class: "text-sm text-accent hover:opacity-90",
+                        "New Project"
+                    }
                 }
                 Link {
                     to: view_all_href.clone(),
@@ -5964,15 +6318,19 @@ fn CompanyInvoicesCard(
         "/statements?company_id={}",
         urlencoding_minimal(&company_id)
     );
+    // ReadOnly staff: hide "New Invoice"; Statement + View All stay visible.
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Invoices",
             count,
             actions: rsx! {
-                Link {
-                    to: new_invoice_href.clone(),
-                    class: "text-sm text-accent hover:opacity-90",
-                    "New Invoice"
+                if can_write {
+                    Link {
+                        to: new_invoice_href.clone(),
+                        class: "text-sm text-accent hover:opacity-90",
+                        "New Invoice"
+                    }
                 }
                 Link {
                     to: statement_href.clone(),
@@ -6097,15 +6455,19 @@ fn CompanyAssetsCard(
             None => String::new(),
         }
     };
+    // ReadOnly staff: hide "New Asset"; keep View All.
+    let can_write = crate::hooks::use_auth().read().can_write();
     rsx! {
         CollapsibleCard {
             title: "Assets",
             count,
             actions: rsx! {
-                Link {
-                    to: new_asset_href.clone(),
-                    class: "text-sm text-accent hover:opacity-90",
-                    "New Asset"
+                if can_write {
+                    Link {
+                        to: new_asset_href.clone(),
+                        class: "text-sm text-accent hover:opacity-90",
+                        "New Asset"
+                    }
                 }
                 Link {
                     to: view_all_href.clone(),
@@ -6189,6 +6551,8 @@ fn CompanyBrandingCard(
 ) -> Element {
     use crate::hooks::branding::CompanyBranding;
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: show the current branding but keep the editor's save disabled.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let mut saving = use_signal(|| false);
     let mut error: Signal<String> = use_signal(String::new);
     let tenant_snap = tenant_defaults_resource.read_unchecked();
@@ -6235,7 +6599,7 @@ fn CompanyBrandingCard(
                 current,
                 tenant_defaults,
                 plane: crate::components::BrandingPlane::Staff { company_id: id_for_asset },
-                disabled: !can_mutate || saving(),
+                disabled: !can_mutate || saving() || !can_write,
                 on_save,
                 on_asset_saved: move |_| {
                     company_resource.restart();
@@ -6309,6 +6673,11 @@ pub fn ContactListPage() -> Element {
         let current_page = (*page.read()).max(1);
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            // Re-fetch on any contact or company mutation (company
+            // rename flows through to the denormalized company_name
+            // column on each row).
+            let _gen_c = crate::hooks::fetch::active_contacts_generation();
+            let _gen_co = crate::hooks::fetch::active_companies_generation();
             // subscribe to reachability so the list auto-refetches
             // the instant the server comes back (paired with the recovery poll).
             let _reachable = crate::hooks::use_server_reachable();
@@ -6369,6 +6738,8 @@ pub fn ContactListPage() -> Element {
     // A 4xx while still reachable keeps the inline banner below. There are no
     // write controls on this page (New = nav, Clear filters = filter reset).
     let reachable = crate::hooks::use_server_reachable();
+    // ReadOnly staff see list + filters but not the New Contact / import-review affordances.
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Contacts".to_string() }
@@ -6380,17 +6751,17 @@ pub fn ContactListPage() -> Element {
             title: "Contacts",
             subtitle: "Manage customer contacts",
             actions: rsx! {
-                // shown only while Google contacts wait for review.
-                div { class: "flex flex-wrap items-center gap-3",
-                crate::pages::contact_sync_review::ImportReviewLink {}
-                Link {
-                    to: Route::ContactNew {},
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                        "New Contact"
+                if can_write {
+                    // shown only while Google contacts wait for review.
+                    div { class: "flex flex-wrap items-center gap-3",
+                        crate::pages::contact_sync_review::ImportReviewLink {}
+                        LinkButton {
+                            to: Route::ContactNew {},
+                                variant: ButtonVariant::Primary,
+                                PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                                "New Contact"
+                            }
                     }
-                }
                 }
             },
         }
@@ -6501,13 +6872,13 @@ pub fn ContactListPage() -> Element {
                             title: "No contacts yet".to_string(),
                             description: "Add your first contact to a company.".to_string(),
                             actions: rsx! {
-                                Link {
-                                    to: Route::ContactNew {},
-                                    Button {
-                                        variant: ButtonVariant::Primary,
-                                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                                        "New Contact"
-                                    }
+                                if can_write {
+                                    LinkButton {
+                                        to: Route::ContactNew {},
+                                            variant: ButtonVariant::Primary,
+                                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                                            "New Contact"
+                                        }
                                 }
                             },
                         }
@@ -7212,6 +7583,99 @@ fn company_link_entries(rows: &[CompanyRow]) -> Result<Vec<ContactCompanyLinkBod
     Ok(entries)
 }
 
+/// Decoded row of `GET /contacts/contacts?company_id=...`, just enough to
+/// compare against a freshly typed name and email and to link to on "Use
+/// existing".
+#[derive(Clone, Debug, Deserialize)]
+struct DuplicateCandidate {
+    id: uuid::Uuid,
+    #[serde(default)]
+    full_name: String,
+    #[serde(default)]
+    first_name: String,
+    #[serde(default)]
+    last_name: String,
+    #[serde(default)]
+    email: Option<String>,
+}
+
+impl DuplicateCandidate {
+    fn display_name(&self) -> String {
+        let name = self.full_name.trim();
+        if !name.is_empty() {
+            return name.to_string();
+        }
+        format!("{} {}", self.first_name, self.last_name)
+            .trim()
+            .to_string()
+    }
+
+    /// Name and email folded together into one key, so a match requires
+    /// both to agree (modulo case, punctuation and whitespace) rather than
+    /// a same-named contact with a different email tripping the guard.
+    fn duplicate_key(&self) -> String {
+        format!(
+            "{}|{}",
+            self.display_name(),
+            self.email.clone().unwrap_or_default()
+        )
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct DuplicateCandidatePage {
+    data: Vec<DuplicateCandidate>,
+}
+
+/// Looks for an existing contact of `company_id` whose name and email match
+/// `body`'s, modulo case, punctuation and whitespace (the same fold
+/// `find_match_in_rows` uses), so the New Contact form can offer "Use
+/// existing" before POSTing a duplicate (the live P0-6 bug: same first /
+/// last / email as an existing contact of the picked company saved a second
+/// one with no warning). Only the first page the server already returns for
+/// this company is checked, the same page a picker search would show.
+#[cfg(feature = "app")]
+async fn find_existing_contact(
+    company_id: uuid::Uuid,
+    body: &ContactFormBody,
+) -> Result<Option<(String, String)>, String> {
+    let path = format!("/contacts/contacts?company_id={company_id}&per_page=20");
+    let page = crate::hooks::fetch::api::get_authed::<DuplicateCandidatePage>(&path).await?;
+    let query_key = format!(
+        "{} {}|{}",
+        body.first_name,
+        body.last_name,
+        body.email.clone().unwrap_or_default()
+    );
+    let keys: Vec<String> = page
+        .data
+        .iter()
+        .map(DuplicateCandidate::duplicate_key)
+        .collect();
+    Ok(
+        crate::hooks::find_match_in_rows(&query_key, &keys, |k| k.as_str()).map(|index| {
+            (
+                page.data[index].id.to_string(),
+                page.data[index].display_name(),
+            )
+        }),
+    )
+}
+
+/// Fetches the single contact `existing_contact_id` named on a
+/// `DUPLICATE_CONTACT` 409, so the "Use existing" prompt can be populated
+/// straight from the id the server already resolved, with no dependency on
+/// that contact being inside any page the company's contact list returns.
+/// Decodes into [`DuplicateCandidate`] (the same shape `find_existing_contact`
+/// already uses for this resource) rather than the full [`RemoteContact`]:
+/// only `(id, display name)` is needed here.
+#[cfg(feature = "app")]
+async fn fetch_duplicate_contact(id: uuid::Uuid) -> Result<(String, String), String> {
+    let path = format!("/contacts/contacts/{id}");
+    let found = crate::hooks::fetch::api::get_authed::<DuplicateCandidate>(&path).await?;
+    Ok((found.id.to_string(), found.display_name()))
+}
+
 /// marks a company name that is a typed string rather than a
 /// `companies` row, so link colour is not the only signal.
 ///
@@ -7237,6 +7701,131 @@ enum ContactFormMode {
 struct ContactFormProps {
     initial: ContactFormValues,
     mode: ContactFormMode,
+}
+
+/// The signals [`submit_contact_mutation`] writes into on success, on a
+/// mapped 422 field error, or into the duplicate-save prompt on a 409.
+#[cfg(feature = "app")]
+#[derive(Clone, Copy)]
+struct ContactSubmitSignals {
+    phones: Signal<Vec<PhoneRow>>,
+    first_name_err: Signal<String>,
+    last_name_err: Signal<String>,
+    email_err: Signal<String>,
+    error: Signal<String>,
+    duplicate_match: Signal<Option<(String, String)>>,
+    pending_create: Signal<Option<(ContactFormBody, Vec<usize>)>>,
+}
+
+/// Sends the create/update request and routes the outcome: a success
+/// toast and navigation, server-side field errors onto their inline slots,
+/// or (Create only) a 409 landing on the same "Use existing" prompt as the
+/// client-side check instead of a raw banner. The 409 body's
+/// `existing_contact_id` (set on both the pre-check and the race-condition
+/// fallback) is read directly and that one contact fetched by id;
+/// `find_existing_contact`'s page-capped re-query only runs as a fallback
+/// for a 409 that, for some reason, did not carry the field.
+#[cfg(feature = "app")]
+async fn submit_contact_mutation(
+    body: ContactFormBody,
+    mode: ContactFormMode,
+    navigator: dioxus::router::Navigator,
+    phone_row_indexes: Vec<usize>,
+    signals: ContactSubmitSignals,
+    dup_company_id: Option<uuid::Uuid>,
+) {
+    let ContactSubmitSignals {
+        mut phones,
+        mut first_name_err,
+        mut last_name_err,
+        mut email_err,
+        mut error,
+        mut duplicate_match,
+        mut pending_create,
+    } = signals;
+    #[derive(serde::Deserialize)]
+    struct ContactId {
+        id: uuid::Uuid,
+    }
+    let result = match &mode {
+        ContactFormMode::Create => {
+            crate::hooks::fetch::api::post_authed_typed::<ContactId, _>("/contacts/contacts", &body)
+                .await
+                .map(|c| c.id.to_string())
+        }
+        ContactFormMode::Edit { id } => {
+            let path = format!("/contacts/contacts/{id}");
+            crate::hooks::fetch::api::put_authed_typed::<ContactId, _>(&path, &body)
+                .await
+                .map(|_| id.clone())
+        }
+    };
+    match result {
+        Ok(id) => {
+            // sibling contact views must repaint before navigation.
+            crate::hooks::fetch::bump_contacts_generation();
+            // confirming success toast.
+            let msg = match mode {
+                ContactFormMode::Create => "Contact created.",
+                ContactFormMode::Edit { .. } => "Contact saved.",
+            };
+            crate::hooks::toast::push_toast(crate::components::AlertType::Success, msg);
+            navigator.push(Route::ContactDetail { id });
+        }
+        Err(err) => {
+            if matches!(mode, ContactFormMode::Create) && err.status_code() == Some(409) {
+                if let Some(existing_id) = err.existing_contact_id() {
+                    if let Ok(found) = fetch_duplicate_contact(existing_id).await {
+                        duplicate_match.set(Some(found));
+                        pending_create.set(Some((body, phone_row_indexes)));
+                        return;
+                    }
+                } else if let Some(company_id) = dup_company_id {
+                    if let Ok(Some(found)) = find_existing_contact(company_id, &body).await {
+                        duplicate_match.set(Some(found));
+                        pending_create.set(Some((body, phone_row_indexes)));
+                        return;
+                    }
+                }
+            }
+            // map server-side field errors from the 422
+            // `errors[]` envelope onto their inline fields so the cue
+            // persists after a failed submit; unmatched fields or a
+            // non-422 failure fall back to the top-of-form banner.
+            // SPEC-7.5.3: a named 422 field routes inline; an
+            // unmapped error routes to the top banner.
+            let fields = err.field_errors();
+            if fields.is_empty() {
+                error.set(format!("Could not save contact: {}", err.user_message()));
+            } else {
+                let mut leftover = Vec::new();
+                for fe in fields {
+                    // names a bad entry
+                    // `phones[i].number`, so translate the posted
+                    // index through the submit-time map to the UI
+                    // row that produced it and mark that row's own
+                    // slot. Blank rows are dropped before send, so
+                    // the posted index is not always the UI index.
+                    if let Some(ui_index) = mapped_phone_row_index(&fe.field, &phone_row_indexes) {
+                        let mut rows = phones.write();
+                        if let Some(row) = rows.get_mut(ui_index) {
+                            row.error = fe.message.clone();
+                            continue;
+                        }
+                    }
+                    match fe.field.as_str() {
+                        "first_name" => first_name_err.set(fe.message.clone()),
+                        "last_name" => last_name_err.set(fe.message.clone()),
+                        "email" => email_err.set(fe.message.clone()),
+                        _ => leftover.push(fe.message.clone()),
+                    }
+                }
+                if !leftover.is_empty() {
+                    error.set(format!("Could not save contact: {}", leftover.join("; ")));
+                }
+            }
+        }
+    }
 }
 
 #[component]
@@ -7284,6 +7873,12 @@ fn ContactForm(props: ContactFormProps) -> Element {
     let mut company_add_note = use_signal(String::new);
     let mut is_submitting = use_signal(|| false);
     let mut error = use_signal(String::new);
+    // Duplicate-save guard (Create only): the matched existing contact's
+    // `(id, display name)`, shown as a "Use existing" prompt before the
+    // POST fires, and the drafted body a "Create anyway" click resubmits
+    // unchecked.
+    let mut duplicate_match = use_signal(|| None::<(String, String)>);
+    let mut pending_create = use_signal(|| None::<(ContactFormBody, Vec<usize>)>);
     // Per-field inline validation errors. Phone errors
     // live on their own row, not in a shared slot.
     let mut first_name_err = use_signal(String::new);
@@ -7307,6 +7902,8 @@ fn ContactForm(props: ContactFormProps) -> Element {
     // block the Create / Save submit while the server is
     // unreachable. Reactive: re-enables on reconnect.
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide the Save submit; form body stays viewable.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let submit_label = match &mode {
         ContactFormMode::Create => "Create Contact",
         ContactFormMode::Edit { .. } => "Save Changes",
@@ -7410,6 +8007,10 @@ fn ContactForm(props: ContactFormProps) -> Element {
         let company_entries = company_entries.expect("company rows read above");
         let type_value = type_res.expect("contact type validated above");
         is_submitting.set(true);
+        // The duplicate-save guard only has a company to search under when
+        // one is linked, so it checks the first linked company and skips
+        // the lookup (and any "Use existing" prompt) when none is picked.
+        let dup_company_id = company_entries.first().map(|c| c.company_id);
 
         let has_links = !company_entries.is_empty();
         // opt-in single-shot "create + grant portal
@@ -7441,82 +8042,46 @@ fn ContactForm(props: ContactFormProps) -> Element {
             create_portal_access,
         };
         let mode = mode.clone();
-        let mode_for_toast = mode.clone();
         spawn(async move {
             #[cfg(feature = "app")]
             {
-                #[derive(serde::Deserialize)]
-                struct ContactId {
-                    id: uuid::Uuid,
-                }
-                let result = match &mode {
-                    ContactFormMode::Create => crate::hooks::fetch::api::post_authed_typed::<
-                        ContactId,
-                        _,
-                    >("/contacts/contacts", &body)
-                    .await
-                    .map(|c| c.id.to_string()),
-                    ContactFormMode::Edit { id } => {
-                        let path = format!("/contacts/contacts/{id}");
-                        crate::hooks::fetch::api::put_authed_typed::<ContactId, _>(&path, &body)
-                            .await
-                            .map(|_| id.clone())
-                    }
-                };
-                match result {
-                    Ok(id) => {
-                        // confirming success toast.
-                        let msg = match mode_for_toast {
-                            ContactFormMode::Create => "Contact created.",
-                            ContactFormMode::Edit { .. } => "Contact saved.",
-                        };
-                        crate::hooks::toast::push_toast(crate::components::AlertType::Success, msg);
-                        navigator.push(Route::ContactDetail { id });
-                    }
-                    Err(err) => {
-                        // map server-side field errors from the 422
-                        // `errors[]` envelope onto their inline fields so the cue
-                        // persists after a failed submit; unmatched fields or a
-                        // non-422 failure fall back to the top-of-form banner.
-                        // SPEC-7.5.3: a named 422 field routes inline; an
-                        // unmapped error routes to the top banner.
-                        let fields = err.field_errors();
-                        if fields.is_empty() {
-                            error.set(format!("Could not save contact: {}", err.user_message()));
-                        } else {
-                            let mut leftover = Vec::new();
-                            for fe in fields {
-                                // names a bad entry
-                                // `phones[i].number`, so translate the posted
-                                // index through the submit-time map to the UI
-                                // row that produced it and mark that row's own
-                                // slot. Blank rows are dropped before send, so
-                                // the posted index is not always the UI index.
-                                if let Some(ui_index) =
-                                    mapped_phone_row_index(&fe.field, &phone_row_indexes)
-                                {
-                                    let mut rows = phones.write();
-                                    if let Some(row) = rows.get_mut(ui_index) {
-                                        row.error = fe.message.clone();
-                                        continue;
-                                    }
-                                }
-                                match fe.field.as_str() {
-                                    "first_name" => first_name_err.set(fe.message.clone()),
-                                    "last_name" => last_name_err.set(fe.message.clone()),
-                                    "email" => email_err.set(fe.message.clone()),
-                                    _ => leftover.push(fe.message.clone()),
-                                }
+                // Duplicate-save guard (Create only): a typed first + last
+                // name and email matching an existing contact of the picked
+                // company is offered as "Use existing" before the POST
+                // fires, instead of silently creating a duplicate.
+                if matches!(mode, ContactFormMode::Create) {
+                    if let Some(company_id) = dup_company_id {
+                        match find_existing_contact(company_id, &body).await {
+                            Ok(Some(found)) => {
+                                duplicate_match.set(Some(found));
+                                pending_create.set(Some((body, phone_row_indexes)));
+                                is_submitting.set(false);
+                                return;
                             }
-                            if !leftover.is_empty() {
-                                error.set(format!(
-                                    "Could not save contact: {}",
-                                    leftover.join("; ")
-                                ));
+                            Ok(None) => {}
+                            Err(err) => {
+                                tracing::warn!("duplicate contact lookup failed: {err}");
                             }
                         }
                     }
                 }
+                submit_contact_mutation(
+                    body,
+                    mode,
+                    navigator,
+                    phone_row_indexes,
+                    ContactSubmitSignals {
+                        phones,
+                        first_name_err,
+                        last_name_err,
+                        email_err,
+                        error,
+                        duplicate_match,
+                        pending_create,
+                    },
+                    dup_company_id,
+                )
+                .await;
             }
             is_submitting.set(false);
         });
@@ -7528,6 +8093,70 @@ fn ContactForm(props: ContactFormProps) -> Element {
     let company_rows = companies.read().clone();
 
     rsx! {
+        if let Some((existing_id, existing_name)) = duplicate_match.read().clone() {
+            Modal {
+                open: true,
+                title: "Use existing contact?".to_string(),
+                onclose: move |_| {
+                    duplicate_match.set(None);
+                    pending_create.set(None);
+                },
+                footer: rsx! {
+                    Button {
+                        variant: ButtonVariant::Secondary,
+                        onclick: move |_| {
+                            duplicate_match.set(None);
+                            pending_create.set(None);
+                        },
+                        "Cancel"
+                    }
+                    Button {
+                        variant: ButtonVariant::Secondary,
+                        onclick: move |_| {
+                            duplicate_match.set(None);
+                            let taken = pending_create.write().take();
+                            if let Some((body, phone_row_indexes)) = taken {
+                                is_submitting.set(true);
+                                spawn(async move {
+                                    #[cfg(feature = "app")]
+                                    submit_contact_mutation(
+                                        body,
+                                        ContactFormMode::Create,
+                                        navigator,
+                                        phone_row_indexes,
+                                        ContactSubmitSignals {
+                                            phones,
+                                            first_name_err,
+                                            last_name_err,
+                                            email_err,
+                                            error,
+                                            duplicate_match,
+                                            pending_create,
+                                        },
+                                        None,
+                                    )
+                                    .await;
+                                    is_submitting.set(false);
+                                });
+                            }
+                        },
+                        "Create anyway"
+                    }
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        onclick: move |_| {
+                            pending_create.set(None);
+                            duplicate_match.set(None);
+                            navigator.push(Route::ContactDetail { id: existing_id.clone() });
+                        },
+                        "Use existing"
+                    }
+                },
+                p { class: "text-sm text-content",
+                    "A contact named \"{existing_name}\" already exists for this company. Use the existing contact instead of creating a duplicate?"
+                }
+            }
+        }
         Card {
             form {
                 class: "space-y-6",
@@ -7620,6 +8249,9 @@ fn ContactForm(props: ContactFormProps) -> Element {
                                     crate::components::Input {
                                         name: "phone_number_{index}",
                                         label: "Number",
+                                        r#type: "tel",
+                                        inputmode: "tel",
+                                        autocomplete: "tel",
                                         value: row.number.clone(),
                                         error: row.error.clone(),
                                         oninput: move |e: FormEvent| {
@@ -7865,18 +8497,18 @@ fn ContactForm(props: ContactFormProps) -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: cancel_route.clone(),
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
-                    Button {
-                        r#type: "submit",
-                        variant: ButtonVariant::Primary,
-                        loading: *is_submitting.read(),
-                        // block the submit while the server is down.
-                        disabled: !can_mutate,
-                        title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
-                        "{submit_label}"
+                    LinkButton {
+                        to: cancel_route.clone(), variant: ButtonVariant::Secondary, "Cancel" }
+                    if can_write {
+                        Button {
+                            r#type: "submit",
+                            variant: ButtonVariant::Primary,
+                            loading: *is_submitting.read(),
+                            // block the submit while the server is down.
+                            disabled: !can_mutate,
+                            title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
+                            "{submit_label}"
+                        }
                     }
                 }
             }
@@ -8017,6 +8649,8 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
     let mut delete_error = use_signal(String::new);
     // gate the destructive Delete while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide Edit/Delete header actions and every card-level mutation trigger.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let on_confirm_delete = move |_: ()| {
         if *deleting.read() {
             return;
@@ -8030,6 +8664,8 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                 let path = format!("/contacts/contacts/{id}");
                 match crate::hooks::fetch::api::delete_authed(&path).await {
                     Ok(()) => {
+                        // sibling contact views must repaint before navigation.
+                        crate::hooks::fetch::bump_contacts_generation();
                         crate::hooks::toast::push_toast(
                             crate::components::AlertType::Success,
                             "Contact deleted.",
@@ -8095,22 +8731,26 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                 }
             },
             actions: rsx! {
-                Link {
-                    to: Route::ContactEdit { id: edit_id },
-                    Button { variant: ButtonVariant::Secondary, "Edit" }
-                }
-                Button {
-                    variant: ButtonVariant::Danger,
-                    loading: *deleting.read(),
-                    // block delete while the server is down.
-                    disabled: !can_mutate,
-                    title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
-                    onclick: move |_| {
-                        if !*deleting.read() {
-                            confirming_delete.set(true);
-                        }
-                    },
-                    "Delete"
+                // Only offer Edit / Delete when the contact loaded. A
+                // Not-Found header still carries can_write=true, so the
+                // buttons used to render and would route to an edit page
+                // that could not find its own row.
+                if can_write && matches!(*snap, Some(Some(_))) {
+                    LinkButton {
+                        to: Route::ContactEdit { id: edit_id }, variant: ButtonVariant::Secondary, "Edit" }
+                    Button {
+                        variant: ButtonVariant::Danger,
+                        loading: *deleting.read(),
+                        // block delete while the server is down.
+                        disabled: !can_mutate,
+                        title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
+                        onclick: move |_| {
+                            if !*deleting.read() {
+                                confirming_delete.set(true);
+                            }
+                        },
+                        "Delete"
+                    }
                 }
             },
         }
@@ -8248,6 +8888,10 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                     });
                 };
                 rsx! {
+                    // the cards below each render an `h3` (via `Card`'s
+                    // title prop); without this `h2` the page jumps
+                    // straight from the `PageHeader`'s `h1` to that `h3`.
+                    h2 { class: "sr-only", "Contact details" }
                     div { class: "grid grid-cols-1 @5xl:grid-cols-3 gap-6",
                         div { class: "@5xl:col-span-2 space-y-6",
                             ContactTicketsCard { tickets_resource: tickets }
@@ -8420,15 +9064,17 @@ pub fn ContactDetailPage(props: ContactDetailPageProps) -> Element {
                                                             "{create_company_error}"
                                                         }
                                                     }
-                                                    Button {
-                                                        variant: ButtonVariant::Secondary,
-                                                        size: ButtonSize::Small,
-                                                        class: "mt-2".to_string(),
-                                                        loading: *creating_company.read(),
-                                                        disabled: !can_mutate,
-                                                        title: (!can_mutate).then(|| "Can't create a company while the server is unreachable".to_string()),
-                                                        onclick: on_create_company,
-                                                        "Create this company"
+                                                    if can_write {
+                                                        Button {
+                                                            variant: ButtonVariant::Secondary,
+                                                            size: ButtonSize::Small,
+                                                            class: "mt-2".to_string(),
+                                                            loading: *creating_company.read(),
+                                                            disabled: !can_mutate,
+                                                            title: (!can_mutate).then(|| "Can't create a company while the server is unreachable".to_string()),
+                                                            onclick: on_create_company,
+                                                            "Create this company"
+                                                        }
                                                     }
                                                 }
                                             }
@@ -8955,10 +9601,13 @@ fn AccessRequestPanel(contact_id: String) -> Element {
     let mut resolving = use_signal(|| None::<uuid::Uuid>);
     let mut error = use_signal(String::new);
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide Grant/Decline; the whole panel is a mutation surface,
+    // so skip it entirely when there is nothing to show without those buttons.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // Nothing asked for is the ordinary state and needs no words on a card
     // that is already dense.
-    if rows.is_empty() {
+    if rows.is_empty() || !can_write {
         return rsx! {};
     }
 
@@ -9049,6 +9698,8 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
     let mut mutating = props.toggling;
     let on_change = props.on_change;
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide Change roles / Resend / Revoke / Invite buttons.
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // mokosh-contact-login prompt 003: fetch the tenant's portal_roles
     // + the contact's current assigned role_ids so the modal below can
@@ -9314,29 +9965,31 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                     // an invoice, and be unable to open it, with nothing on
                     // this page saying so.
                     AccessRequestPanel { contact_id: contact_id.clone() }
-                    div { class: "flex flex-wrap gap-2",
-                        Button {
-                            variant: ButtonVariant::Secondary,
-                            disabled: !can_mutate || *mutating.read(),
-                            title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
-                            onclick: open_modal,
-                            "Change roles"
-                        }
-                        Button {
-                            variant: ButtonVariant::Secondary,
-                            disabled: !can_mutate || *mutating.read(),
-                            title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
-                            loading: *mutating.read(),
-                            onclick: resend_invite,
-                            "Resend invitation"
-                        }
-                        Button {
-                            variant: ButtonVariant::Danger,
-                            disabled: !can_mutate || *mutating.read(),
-                            title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
-                            loading: *mutating.read(),
-                            onclick: revoke_access,
-                            "Revoke access"
+                    if can_write {
+                        div { class: "flex flex-wrap gap-2",
+                            Button {
+                                variant: ButtonVariant::Secondary,
+                                disabled: !can_mutate || *mutating.read(),
+                                title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
+                                onclick: open_modal,
+                                "Change roles"
+                            }
+                            Button {
+                                variant: ButtonVariant::Secondary,
+                                disabled: !can_mutate || *mutating.read(),
+                                title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
+                                loading: *mutating.read(),
+                                onclick: resend_invite,
+                                "Resend invitation"
+                            }
+                            Button {
+                                variant: ButtonVariant::Danger,
+                                disabled: !can_mutate || *mutating.read(),
+                                title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
+                                loading: *mutating.read(),
+                                onclick: revoke_access,
+                                "Revoke access"
+                            }
                         }
                     }
                 }
@@ -9346,17 +9999,19 @@ fn ContactPortalCard(props: ContactPortalCardProps) -> Element {
                         span { class: "text-sm text-muted", "Status" }
                         Badge { variant: BadgeVariant::Gray, "Not granted" }
                     }
-                    p { class: "text-xs text-muted",
-                        "Emails this contact an invitation to set a password and sign in to your client portal. They need an email address and a company."
-                    }
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        disabled: !can_mutate || *mutating.read(),
-                        // say why the button is dead, rather than
-                        // leaving the operator with a control that ignores them.
-                        title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
-                        onclick: open_modal,
-                        "Invite to the portal"
+                    if can_write {
+                        p { class: "text-xs text-muted",
+                            "Emails this contact an invitation to set a password and sign in to your client portal. They need an email address and a company."
+                        }
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            disabled: !can_mutate || *mutating.read(),
+                            // say why the button is dead, rather than
+                            // leaving the operator with a control that ignores them.
+                            title: (!can_mutate).then(|| "Can't change portal access while the server is unreachable".to_string()),
+                            onclick: open_modal,
+                            "Invite to the portal"
+                        }
                     }
                 }
             }
@@ -9512,6 +10167,10 @@ fn BillingContactCard(props: BillingContactCardProps) -> Element {
         let cid = company_id_for_resource.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            // Billing-contact state is a per-company field; a contact
+            // or company write elsewhere might have changed it.
+            let _gen_co = crate::hooks::fetch::active_companies_generation();
+            let _gen_c = crate::hooks::fetch::active_contacts_generation();
             crate::hooks::fetch::api::get_authed::<CompanyBillingContactPayload>(&format!(
                 "/contacts/companies/{cid}"
             ))
@@ -9523,6 +10182,8 @@ fn BillingContactCard(props: BillingContactCardProps) -> Element {
 
     let mut saving = use_signal(|| false);
     let can_mutate = crate::hooks::use_can_mutate();
+    // ReadOnly staff: hide "Make billing contact" (the card still shows the status).
+    let can_write = crate::hooks::use_auth().read().can_write();
     let contact_uuid = uuid::Uuid::parse_str(&contact_id_for_save).ok();
     let (is_billing, pending, failed) =
         billing_contact_status(company_resource.read_unchecked().as_ref(), contact_uuid);
@@ -9599,16 +10260,18 @@ fn BillingContactCard(props: BillingContactCardProps) -> Element {
                         span { class: "text-sm text-muted", "Status" }
                         Badge { variant: BadgeVariant::Gray, "Not set" }
                     }
-                    p { class: "text-xs text-muted",
-                        "Mark this contact as the billing contact for the Company so invoices are addressed to them. No portal account is created and no email is sent."
-                    }
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        disabled: !can_mutate || *saving.read(),
-                        loading: *saving.read(),
-                        title: (!can_mutate).then(|| "Can't change the billing contact while the server is unreachable".to_string()),
-                        onclick: on_assign,
-                        "Make billing contact"
+                    if can_write {
+                        p { class: "text-xs text-muted",
+                            "Mark this contact as the billing contact for the Company so invoices are addressed to them. No portal account is created and no email is sent."
+                        }
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            disabled: !can_mutate || *saving.read(),
+                            loading: *saving.read(),
+                            title: (!can_mutate).then(|| "Can't change the billing contact while the server is unreachable".to_string()),
+                            onclick: on_assign,
+                            "Make billing contact"
+                        }
                     }
                 }
             }
@@ -10301,6 +10964,29 @@ mod role_summary_tests {
 #[cfg(test)]
 mod company_source_tests {
     use super::{COMPANY_SEARCH_HELP, FREEFORM_COMPANY_NOTE};
+
+    /// The Country select is US-only (`country_options` offers no other
+    /// choice on a fresh company), so a blank saved value must not leave
+    /// the control sitting on its disabled placeholder: that reads to a
+    /// screen reader as no country chosen when one is already implied.
+    /// Scanned from `CompanyForm`'s own body since the signal needs a
+    /// mounted form to actually observe.
+    #[test]
+    fn a_blank_country_initializes_to_the_only_option() {
+        let src = include_str!("contacts.rs");
+        let start = src
+            .find("fn CompanyForm(")
+            .expect("CompanyForm is defined in this file");
+        let rest = &src[start..];
+        let body = &rest[..rest
+            .find("fn clearable_string")
+            .expect("CompanyForm ends before clearable_string")];
+        assert!(
+            body.contains("\"US\".to_string()")
+                && body.contains("let mut country = use_signal(|| {"),
+            "the country signal must default a blank saved value to US"
+        );
+    }
 
     /// The read side says what the name is rather than leaving link colour as
     /// the only signal.
@@ -12506,5 +13192,115 @@ mod portal_role_modal_tests {
         assert!(!super::assign_portal_roles_no_roles_configured(&Some(Err(
             "boom".to_string()
         ))));
+    }
+}
+
+#[cfg(test)]
+mod contact_detail_heading_order_tests {
+    const SRC: &str = include_str!("contacts.rs");
+
+    /// The loaded branch of `ContactDetailPage` renders its first `Card`
+    /// (an `h3`, via `ContactTicketsCard`) right after `PageHeader`'s own
+    /// `h1`. Without an `h2` between them, a screen-reader user navigating
+    /// by heading level sees a skipped level, the same bug the branding
+    /// pages had.
+    #[test]
+    fn the_loaded_branch_has_an_h2_before_its_first_card() {
+        let page_start = SRC
+            .find("pub fn ContactDetailPage(")
+            .expect("the ContactDetailPage function");
+        let page_end = SRC
+            .find("fn humanize_contact_type(")
+            .expect("the function right after ContactDetailPage's definitions");
+        let body = &SRC[page_start..page_end];
+
+        let h1 = body
+            .find("PageHeader {")
+            .expect("the page's PageHeader (h1)");
+        let h2 = body[h1..]
+            .find("h2 {")
+            .map(|i| h1 + i)
+            .expect("an h2 between PageHeader and the first Card");
+        let card = body[h1..]
+            .find("ContactTicketsCard {")
+            .map(|i| h1 + i)
+            .expect("the first Card the loaded branch renders");
+        assert!(
+            h1 < h2 && h2 < card,
+            "expected PageHeader -> h2 -> ContactTicketsCard, got \
+             PageHeader@{h1} h2@{h2} ContactTicketsCard@{card}"
+        );
+    }
+}
+
+/// The New Contact form checks for an existing contact of the picked
+/// company before POSTing, and on a 409 reads `existing_contact_id` off the
+/// error body to fetch that one contact directly, falling back to the
+/// same pre-POST check only when the 409 did not carry the field.
+#[cfg(test)]
+mod duplicate_save_guard_tests {
+    const SRC: &str = include_str!("contacts.rs");
+
+    #[test]
+    fn handle_submit_checks_for_an_existing_match_before_posting() {
+        assert!(
+            SRC.contains("find_existing_contact(company_id, &body).await"),
+            "the Create submit path no longer checks for an existing \
+             contact before POSTing",
+        );
+        assert!(
+            SRC.contains("duplicate_match.set(Some(found));"),
+            "a matched duplicate no longer surfaces the \"Use existing\" prompt",
+        );
+    }
+
+    #[test]
+    fn a_409_re_runs_the_duplicate_lookup() {
+        let start = SRC
+            .find("async fn submit_contact_mutation(")
+            .expect("submit_contact_mutation is still a free fn in this file");
+        let body = &SRC[start..];
+        assert!(
+            body.contains("err.status_code() == Some(409)"),
+            "submit_contact_mutation no longer distinguishes a 409 from \
+             any other failed save",
+        );
+    }
+
+    /// Parity: a 409 reads `existing_contact_id` off the error
+    /// body and fetches that contact directly, instead of only re-running
+    /// the page-capped company lookup `find_existing_contact` uses.
+    #[test]
+    fn a_409_reads_existing_contact_id_off_the_error_body_before_falling_back() {
+        let start = SRC
+            .find("async fn submit_contact_mutation(")
+            .expect("submit_contact_mutation is still a free fn in this file");
+        let body = &SRC[start..];
+        let id_pos = body.find("err.existing_contact_id()").expect(
+            "submit_contact_mutation's 409 branch no longer reads \
+                 existing_contact_id off the error body",
+        );
+        let fallback_pos = body
+            .find("find_existing_contact(company_id, &body).await")
+            .expect("the 409 branch's find_existing_contact fallback is gone");
+        assert!(
+            id_pos < fallback_pos,
+            "existing_contact_id must be tried before the page-capped \
+             find_existing_contact fallback",
+        );
+    }
+
+    #[test]
+    fn the_company_form_checks_for_an_existing_match_before_posting() {
+        assert!(
+            SRC.contains("find_existing_company(&body.name).await"),
+            "the New Company form's Create submit path no longer checks \
+             for an existing company before POSTing",
+        );
+        assert!(
+            SRC.contains("\"Use existing company?\""),
+            "a matched duplicate company no longer surfaces the \"Use \
+             existing\" prompt",
+        );
     }
 }

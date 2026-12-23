@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::components::{
     use_page_title, BreadcrumbItem, Breadcrumbs, Button, ButtonVariant, Card, ErrorBanner, Input,
-    PageHeader,
+    LinkButton, PageHeader,
 };
 use crate::Route;
 
@@ -331,6 +331,8 @@ fn CompanyRoleEditForm(props: CompanyRoleEditFormProps) -> Element {
     let mut error = use_signal(String::new);
 
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide save affordance from ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let nav = use_navigator();
 
     let title = if is_new { "New Role" } else { "Edit Role" };
@@ -502,9 +504,7 @@ fn CompanyRoleEditForm(props: CompanyRoleEditFormProps) -> Element {
                 }
             },
             actions: rsx! {
-                Link { to: back_route.clone(),
-                    Button { variant: ButtonVariant::Secondary, "Back" }
-                }
+                LinkButton { to: back_route.clone(), variant: ButtonVariant::Secondary, "Back" }
             },
         }
 
@@ -587,17 +587,17 @@ fn CompanyRoleEditForm(props: CompanyRoleEditFormProps) -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
-                        to: back_route.clone(),
-                        Button { variant: ButtonVariant::Secondary, "Cancel" }
-                    }
-                    Button {
-                        variant: ButtonVariant::Primary,
-                        disabled: !can_mutate || *saving.read(),
-                        loading: *saving.read(),
-                        title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
-                        onclick: submit,
-                        if is_new { "Create role" } else { "Save Changes" }
+                    LinkButton {
+                        to: back_route.clone(), variant: ButtonVariant::Secondary, "Cancel" }
+                    if can_write {
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            disabled: !can_mutate || *saving.read(),
+                            loading: *saving.read(),
+                            title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
+                            onclick: submit,
+                            if is_new { "Create role" } else { "Save Changes" }
+                        }
                     }
                 }
             }

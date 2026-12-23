@@ -455,6 +455,7 @@ mod tests {
             fields: Vec::new(),
             envelope_code: String::new(),
             envelope_body: None,
+            existing_contact_id: None,
         };
 
         // 404 / 410 render the "This invitation is not valid" dead-end

@@ -141,7 +141,7 @@ pub(crate) async fn fetch_list<T>(_what: &'static str, _endpoint: &str) -> Vec<T
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dioxus::dioxus_core::NoOpMutations;
+    use dioxus::dioxus_vdom::NoOpMutations;
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
     use std::time::Duration;

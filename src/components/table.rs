@@ -68,8 +68,11 @@ pub struct TableBodyProps {
 #[component]
 pub fn TableBody(props: TableBodyProps) -> Element {
     // SPEC-5.64.2: body surface and dividers.
+    // P2-13: rows mutate in place (filter/sort/page/CRUD) without a page
+    // navigation, so a screen reader needs `aria-live=polite` to hear the
+    // change.
     rsx! {
-        tbody { class: "bg-surface divide-y divide-line",
+        tbody { class: "bg-surface divide-y divide-line", aria_live: "polite",
             {props.children}
         }
     }
@@ -530,13 +533,13 @@ pub fn Pagination(props: PaginationProps) -> Element {
             // Mobile view
             div { class: "flex flex-1 justify-between sm:hidden",
                 button {
-                    class: "relative inline-flex items-center rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
+                    class: "relative inline-flex items-center rounded-md border border-line bg-surface px-4 py-2 min-h-11 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
                     disabled: props.current_page <= 1,
                     onclick: move |_| props.onpagechange.call(props.current_page - 1),
                     "Previous"
                 }
                 button {
-                    class: "relative ml-3 inline-flex items-center rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
+                    class: "relative ml-3 inline-flex items-center rounded-md border border-line bg-surface px-4 py-2 min-h-11 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed",
                     disabled: props.current_page >= total_pages,
                     onclick: move |_| props.onpagechange.call(props.current_page + 1),
                     "Next"
@@ -585,7 +588,7 @@ pub fn Pagination(props: PaginationProps) -> Element {
                                 }
                             } else {
                                 button {
-                                    class: "relative inline-flex items-center px-4 py-2 text-sm font-semibold text-content ring-1 ring-inset ring-line hover:bg-surface-2 focus:z-20 focus:outline-offset-0",
+                                    class: "relative inline-flex items-center px-4 py-2 min-h-11 min-w-11 justify-center text-sm font-semibold text-content ring-1 ring-inset ring-line hover:bg-surface-2 focus:z-20 focus:outline-offset-0",
                                     onclick: {
                                         let page = *page;
                                         move |_| props.onpagechange.call(page)
@@ -716,7 +719,7 @@ pub fn Badge(props: BadgeProps) -> Element {
 
 #[cfg(test)]
 mod tests {
-    use super::{TableCell, TableEmptyRow, TableRow};
+    use super::{TableBody, TableCell, TableEmptyRow, TableRow};
     use dioxus::prelude::*;
 
     #[component]
@@ -724,6 +727,29 @@ mod tests {
         rsx! {
             TableEmptyRow { columns: 6, class: "text-subtle italic", "No time logged yet." }
         }
+    }
+
+    #[component]
+    fn BodyHarness() -> Element {
+        rsx! {
+            TableBody {
+                TableRow { TableCell { "x" } }
+            }
+        }
+    }
+
+    /// P2-13: every `TableBody`-based list (tickets, contacts, assets, ...)
+    /// mutates its rows in place on filter/sort/page/CRUD without a page
+    /// navigation, so a screen reader needs `aria-live=polite` to hear it.
+    #[test]
+    fn table_body_is_a_live_region() {
+        let mut dom = VirtualDom::new(BodyHarness);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        assert!(
+            html.contains(r#"aria-live="polite""#),
+            "TableBody must announce row changes; got: {html}"
+        );
     }
 
     #[component]
@@ -921,6 +947,30 @@ mod tests {
         assert!(
             !code_only.contains("onclick:"),
             "the th must not carry onclick; the button inside it does. Found: {code_only}"
+        );
+    }
+
+    /// Every tappable pagination control floors at 44x44 (P2-17): the mobile
+    /// Previous/Next buttons and the desktop numbered-page buttons. The
+    /// desktop Previous/Next controls are `IconButton`s, which carry the
+    /// floor themselves and so are not re-asserted here.
+    #[test]
+    fn pagination_controls_meet_the_44x44_touch_target_floor() {
+        const SRC: &str = include_str!("table.rs");
+        let production = SRC.split_once("#[cfg(test)]").map_or(SRC, |(a, _)| a);
+        let pagination = production
+            .split_once("pub fn Pagination")
+            .expect("Pagination exists")
+            .1;
+        assert_eq!(
+            pagination.matches("min-h-11").count(),
+            3,
+            "expected the mobile Previous, mobile Next, and numbered-page buttons \
+             to each carry min-h-11; got: {pagination}"
+        );
+        assert!(
+            pagination.contains("px-4 py-2 min-h-11 min-w-11 justify-center"),
+            "the numbered-page button must also floor its width at 44px"
         );
     }
 }

@@ -188,6 +188,9 @@ pub fn SettingsBrandingPage() -> Element {
             } else if load_failed {
                 ErrorBanner { "Could not load the current branding, so it cannot be edited here. Refresh the page to try again." }
             } else {
+                // P2-14: the cards below each render an `h3`; without this
+                // `h2` the page jumps straight from `h1` to `h3`.
+                h2 { class: "sr-only", "Editor" }
                 // The tier-1 toggle sits above the
                 // branding editor since it gates whether the whole
                 // portal surface is reachable at all. Turning off
@@ -251,6 +254,23 @@ mod branding_load_tests {
         assert!(
             failed < editor,
             "the failure is decided before the editor renders"
+        );
+    }
+
+    /// P2-14: the loaded branch's cards each render an `h3`, so the page
+    /// needs an `h2` between its own `h1` and them or it skips a level.
+    #[test]
+    fn the_loaded_branch_has_an_h2_before_its_cards() {
+        let src = include_str!("settings_branding.rs");
+        let head = &src[..src.find("mod branding_load_tests").expect("this module")];
+        let h1 = head.find("h1 {").expect("the page h1");
+        let h2 = head
+            .find("h2 {")
+            .expect("an h2 between the h1 and the cards");
+        let card = head.find("Card {").expect("the first card");
+        assert!(
+            h1 < h2 && h2 < card,
+            "expected h1 -> h2 -> Card, got h1@{h1} h2@{h2} Card@{card}"
         );
     }
 }

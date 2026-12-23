@@ -388,6 +388,7 @@ fn BillListBody() -> Element {
 
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     let navigator = use_navigator();
     // SPEC-10.30.12
     if fetch_failed && !reachable {
@@ -417,7 +418,7 @@ fn BillListBody() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // SPEC-10.30.13
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| creating.set(true),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -491,7 +492,7 @@ fn BillListBody() -> Element {
                         actions: rsx! {
                             Button {
                                 variant: ButtonVariant::Primary,
-                                disabled: !can_mutate,
+                                disabled: !can_mutate || !can_write,
                                 title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                 onclick: move |_| creating.set(true),
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -1126,6 +1127,7 @@ fn BillDetailBody(id: String) -> Element {
         .map(|c| (c.id, c.name))
         .collect();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // SPEC-10.33.8: approve fires with no confirmation; void goes through the dialog.
     let approve_id = bill_id.clone();
@@ -1160,9 +1162,9 @@ fn BillDetailBody(id: String) -> Element {
                 let provider = bill.external_provider.clone();
                 let external_id = bill.external_bill_id.clone();
                 // SPEC-10.33.6
-                let approvable = can_approve(&bill.status) && can_mutate;
-                let voidable = can_void(&bill.status) && can_mutate;
-                let payable = can_record_payment(&bill.status) && can_mutate;
+                let approvable = can_approve(&bill.status) && can_mutate && can_write;
+                let voidable = can_void(&bill.status) && can_mutate && can_write;
+                let payable = can_record_payment(&bill.status) && can_mutate && can_write;
                 let remaining_minor = (bill.total_minor - bill.paid_minor).max(0);
                 rsx! {
                     Card {
@@ -1971,5 +1973,121 @@ mod bill_finding_tests {
         let head = head();
         assert!(!head.contains("which has no route yet"));
         assert!(head.contains("`POST /bills/{id}/payments`"));
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// the New Bill affordance in `BillListBody`, and the
+    /// Approve/Void/Record Payment controls in `BillDetailBody`, must each
+    /// gate on `can_write` in addition to `can_mutate`, so a ReadOnly
+    /// caller sees them disabled or hidden even while the server is
+    /// reachable. Slices off this module's own source first, since it
+    /// quotes the exact pattern it checks for.
+    fn code() -> String {
+        let src = include_str!("bills.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_new_bill_affordance() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            2,
+            "both BillListBody and BillDetailBody must read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            2,
+            "both New Bill buttons must combine can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches("&& can_mutate && can_write;").count(),
+            3,
+            "BillDetailPage's approvable, voidable and payable predicates \
+             must each combine can_mutate with can_write, so Approve/Void/\
+             Record Payment are hidden for a ReadOnly caller"
+        );
+    }
+
+    /// Renders `BillListBody`'s header New Bill button for a real
+    /// ReadOnly fixture and checks the `disabled` attribute actually lands
+    /// in the output. That button sits in the `PageHeader` actions, drawn on
+    /// the very first synchronous pass regardless of the list/vendor
+    /// resources' state. The second New Bill button (inside the
+    /// zero-rows empty state) only renders once the list resource
+    /// resolves to a successful, empty page; this harness has no server to
+    /// resolve it against (a failed fetch renders the error banner branch
+    /// instead), so that occurrence stays on the grep check above.
+    mod render_tests {
+        use super::super::BillListBody;
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        thread_local! {
+            static FIXTURE_ROLE: std::cell::Cell<UserRole> = const { std::cell::Cell::new(UserRole::Technician) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let role = FIXTURE_ROLE.with(|r| r.get());
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            rsx! { BillListBody {} }
+        }
+
+        fn render(role: UserRole) -> String {
+            FIXTURE_ROLE.with(|r| r.set(role));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_caller_sees_new_bill_disabled() {
+            let out = render(UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see the header New Bill button rendered disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_new_bill_enabled() {
+            let out = render(UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller must not see the header New Bill button disabled; got: {out}"
+            );
+        }
     }
 }

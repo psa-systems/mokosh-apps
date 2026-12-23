@@ -22,8 +22,14 @@ use crate::components::form::submit_on_enter;
 use crate::components::{
     Button, ButtonSize, ButtonVariant, ErrorBanner, IconSize, Input, Modal, ModalSize, PlusIcon,
 };
-use crate::hooks::{use_dropdown_nav, NavRows};
+use crate::hooks::{find_match_in_rows, use_dropdown_nav, NavRows};
 use crate::utils::url::urlencoding_minimal;
+
+/// Callback payload for [`ContactPickerProps::onselect_with_company`]: the
+/// picked contact's id and name plus its current company id and name, when
+/// the server carried both for the row.
+pub type ContactPickerCompanyHandler =
+    EventHandler<(String, String, Option<uuid::Uuid>, Option<String>)>;
 
 #[derive(Clone, Debug, Deserialize)]
 struct PickerContact {
@@ -36,6 +42,11 @@ struct PickerContact {
     first_name: String,
     #[serde(default)]
     last_name: String,
+    /// The contact's current primary company. The caller passes this
+    /// through `onselect` so a flow like "Add Existing" can warn before
+    /// moving the contact away from a different company.
+    #[serde(default)]
+    company_id: Option<uuid::Uuid>,
     #[serde(default)]
     company_name: Option<String>,
     #[serde(default)]
@@ -80,6 +91,12 @@ pub struct ContactPickerProps {
     pub company_filter: Option<String>,
     /// Fires once when the user picks a row. Receives `(id, name)`.
     pub onselect: EventHandler<(String, String)>,
+    /// Secondary selection callback for flows that need the picked
+    /// contact's current company (e.g. Add Existing's move-or-cancel
+    /// prompt). Fires alongside `onselect`. `None` on both company
+    /// fields means the server did not carry them for this row.
+    #[props(default)]
+    pub onselect_with_company: Option<ContactPickerCompanyHandler>,
     /// Fires when the user clears the selection (Change button).
     pub onclear: EventHandler<()>,
     /// Opt-in inline "+ Create new contact" affordance.
@@ -197,12 +214,20 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
         let company_filter = company_filter.clone();
         async move {
             let _gen = crate::hooks::fetch::active_tenant_generation();
+            let _gen_c = crate::hooks::fetch::active_contacts_generation();
             let q = query_debounced.read().trim().to_string();
-            // SPEC-5.16.1
-            let mut path = String::from("/contacts/contacts?per_page=20");
-            if !q.is_empty() {
-                path.push_str(&format!("&q={}", urlencoding_minimal(&q)));
+            // Require at least one typed character before firing, so a
+            // user who tabs into the picker and tabs back out does not
+            // trigger a cross-company list of every contact in the
+            // tenant on first focus.
+            if q.is_empty() {
+                return Ok(Vec::new());
             }
+            // SPEC-5.16.1
+            let mut path = format!(
+                "/contacts/contacts?per_page=20&q={}",
+                urlencoding_minimal(&q)
+            );
             match classify_company_filter(company_filter.as_deref()) {
                 CompanyFilter::Company(cid) => {
                     path.push_str(&format!("&company_id={cid}"));
@@ -288,10 +313,16 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
         _ => Vec::new(),
     };
     let loaded = matches!(&*snap, Some(Ok(_)));
+    // The debounce has not caught up to the latest keystroke: `rows` is
+    // still the OLD query's result set. Offering the create row here would
+    // let a fast typist hit Create on a row that is about to be replaced by
+    // a real match the server just hasn't answered yet, so the create
+    // action stays hidden until the row set matches what was typed.
+    let stale = query_text != query_debounced.read().trim();
     // With nothing matching the typed text, the create action is
     // row 0, which is what makes Enter on a no-match query start a new contact.
     // SPEC-5.16.8
-    let list = NavRows::new(rows.len(), allow_inline_create && loaded);
+    let list = NavRows::new(rows.len(), allow_inline_create && loaded && !stale);
     let rows_for_keys = rows.clone();
     let query_for_keys = query_text.clone();
     rsx! {
@@ -374,7 +405,14 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                             if rows.is_empty() {
                                 div { class: "px-3 py-2 text-sm text-muted",
                                     if query_text.is_empty() {
-                                        "No contacts yet."
+                                        // Empty-query state: the resource short-circuits before
+                                        // the fetch, so the panel now prompts the user rather
+                                        // than showing a pre-loaded, often cross-company list.
+                                        if matches!(company_filter_state, CompanyFilter::Company(_)) {
+                                            "Type to search this company's contacts."
+                                        } else {
+                                            "Type to search contacts."
+                                        }
                                     } else {
                                         "No matches."
                                     }
@@ -393,6 +431,8 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                                                 .company_name
                                                 .clone()
                                                 .filter(|s| !s.trim().is_empty());
+                                            let row_company_id = row.company_id;
+                                            let row_company_name = company.clone();
                                             let email = row
                                                 .email
                                                 .clone()
@@ -414,6 +454,14 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                                                         class: nav.row_class(index, "w-full text-left px-3 py-2 text-sm hover:bg-surface-2"),
                                                         onclick: move |_| {
                                                             onselect.call((id_for_click.clone(), name_for_click.clone()));
+                                                            if let Some(cb) = props.onselect_with_company.as_ref() {
+                                                                cb.call((
+                                                                    id_for_click.clone(),
+                                                                    name_for_click.clone(),
+                                                                    row_company_id,
+                                                                    row_company_name.clone(),
+                                                                ));
+                                                            }
                                                             nav.close();
                                                             editing.set(false);
                                                             query.set(name_for_click.clone());
@@ -507,6 +555,31 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                         if company_filter_invalid {
                             create_error.set(INVALID_COMPANY_FILTER.to_string());
                             return;
+                        }
+                        // Duplicate-save guard: the typed first + last name
+                        // may already exactly match (modulo case, punctuation
+                        // and whitespace) a contact the search already
+                        // loaded, so hand that one back through `onselect`
+                        // instead of POSTing a second row with the same name.
+                        if let Some(Ok(current_rows)) = &*results_resource.read_unchecked() {
+                            let full_name = format!("{first} {last}");
+                            let names: Vec<String> =
+                                current_rows.iter().map(PickerContact::display_name).collect();
+                            if let Some(index) =
+                                find_match_in_rows(&full_name, &names, |n| n.as_str())
+                            {
+                                let row = &current_rows[index];
+                                let name = names[index].clone();
+                                onselect.call((row.id.to_string(), name.clone()));
+                                editing.set(false);
+                                query.set(name);
+                                new_first.set(String::new());
+                                new_last.set(String::new());
+                                new_email.set(String::new());
+                                create_error.set(String::new());
+                                show_create_modal.set(false);
+                                return;
+                            }
                         }
                         creating.set(true);
                         create_error.set(String::new());
@@ -792,5 +865,43 @@ mod company_scope_tests {
     #[test]
     fn a_failed_create_is_logged() {
         assert!(code().contains("contact picker could not create {first:?} {last:?}: {err}"));
+    }
+}
+
+/// The create row disappears while the debounce has not caught up, and
+/// `on_create` checks for an existing exact match before POSTing.
+#[cfg(test)]
+mod duplicate_save_guard_tests {
+    fn code() -> String {
+        include_str!("contact_picker.rs")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap()
+            .to_string()
+    }
+
+    #[test]
+    fn the_create_row_is_gated_off_while_the_query_is_stale() {
+        let code = code();
+        assert!(
+            code.contains("NavRows::new(rows.len(), allow_inline_create && loaded && !stale)"),
+            "create_index must be None whenever the debounced query has not \
+             caught up to what was typed"
+        );
+    }
+
+    #[test]
+    fn on_create_checks_for_an_existing_match_before_posting() {
+        let code = code();
+        let guard = code
+            .find("find_match_in_rows(&full_name, &names")
+            .expect("on_create calls find_match_in_rows");
+        let creating = code
+            .find("creating.set(true);")
+            .expect("on_create flips creating before the POST");
+        assert!(
+            guard < creating,
+            "the duplicate check must run before the POST is issued"
+        );
     }
 }

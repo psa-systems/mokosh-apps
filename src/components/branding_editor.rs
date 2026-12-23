@@ -885,6 +885,8 @@ pub fn BrandingEditor(props: BrandingEditorProps) -> Element {
                         input {
                             id: "brand_support_phone",
                             r#type: "tel",
+                            inputmode: "tel",
+                            autocomplete: "tel",
                             class: "block w-full rounded-md border-line shadow-sm focus:border-accent focus:ring-accent bg-surface text-content sm:text-sm",
                             placeholder: "+1 555 555 5555",
                             value: "{support_phone}",

@@ -19,8 +19,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::components::{
-    Button, ButtonVariant, Card, ErrorBanner, IconSize, InlineFieldEditor, InlineFieldKind,
-    XMarkIcon,
+    Button, ButtonVariant, Card, ErrorBanner, InlineFieldEditor, InlineFieldKind,
 };
 
 /// Minimal shape the drawer reads; mirrors the server's `AssetResponse`
@@ -73,6 +72,8 @@ pub struct AssetDrawerProps {
 pub fn AssetDrawer(props: AssetDrawerProps) -> Element {
     let asset_id = props.asset_id;
     let onclose = props.onclose;
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
     // SPEC-13.7.3: GET /assets/{id} loads the drawer's snapshot; each field
     // save goes through InlineFieldEditor's own PATCH /assets/{id}, not
     // reimplemented in this file.
@@ -90,55 +91,31 @@ pub fn AssetDrawer(props: AssetDrawerProps) -> Element {
     let load_failed = matches!(&snapshot, Some(None));
     let asset: Option<DrawerAsset> = snapshot.flatten();
     let path = format!("/assets/{asset_id}");
+    let title = asset
+        .as_ref()
+        .map(|a| a.name.clone())
+        .unwrap_or_else(|| "Asset".to_string());
 
     rsx! {
-        // Backdrop. Click-outside closes the drawer; a semi-transparent
-        // scrim so the list stays visible under it (ServiceNow shape).
-        // SPEC-13.1.5: backdrop click closes the drawer.
-        div {
-            class: "fixed inset-0 z-40 bg-content/20",
-            onclick: move |_| onclose.call(()),
-        }
-        aside {
-            class: "fixed inset-y-0 right-0 z-50 w-full sm:w-[32rem] bg-surface border-l \
-                    border-line shadow-xl overflow-y-auto",
-            onkeydown: move |e: KeyboardEvent| {
-                // SPEC-13.1.5: Escape closes the drawer.
-                if matches!(e.key(), Key::Named(NamedKey::Escape)) {
-                    onclose.call(());
-                }
-            },
-            tabindex: "-1",
-            div { class: "sticky top-0 z-10 bg-surface border-b border-line \
-                          px-4 py-3 flex items-center justify-between",
-                h2 { class: "text-base font-semibold text-content",
-                    if let Some(a) = asset.as_ref() {
-                        "{a.name}"
-                    } else {
-                        "Asset"
-                    }
-                }
-                // SPEC-13.1.5: Close button.
-                button {
-                    r#type: "button",
-                    "aria-label": "Close drawer",
-                    class: "rounded p-1 hover:bg-surface-2",
-                    onclick: move |_| onclose.call(()),
-                    XMarkIcon { size: IconSize::Small }
-                }
-            }
+        // SPEC-13.1.5: Escape, the backdrop, and the header's close button
+        // all close the drawer; `SideDialog` also traps Tab inside the
+        // panel and restores focus to whatever opened it on close.
+        crate::components::SideDialog { title, onclose: move |_| onclose.call(()),
             div { class: "p-4",
                 if is_loading {
                     crate::components::DetailSkeleton {}
                 } else if load_failed {
                     ErrorBanner { "Could not load this asset." }
                 } else if let Some(a) = asset {
-                    DrawerBody {
-                        asset: a.clone(),
-                        path: path.clone(),
-                    }
-                    div { class: "mt-6 pt-4 border-t border-line text-xs text-subtle",
-                        "Destructive actions (delete, retire) are on the full detail page."
+                    // ReadOnly: no PATCH surface, hide the inline editors.
+                    if can_write() {
+                        DrawerBody {
+                            asset: a.clone(),
+                            path: path.clone(),
+                        }
+                        div { class: "mt-6 pt-4 border-t border-line text-xs text-subtle",
+                            "Destructive actions (delete, retire) are on the full detail page."
+                        }
                     }
                     div { class: "mt-3",
                         // SPEC-13.1.5: link out to the full detail page for the

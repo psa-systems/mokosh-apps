@@ -505,6 +505,8 @@ fn ExpenseListBody() -> Element {
 
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide mutating affordances from ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let can_decide = use_can_decide();
     let navigator = use_navigator();
     // SPEC-10.39.9
@@ -537,14 +539,16 @@ fn ExpenseListBody() -> Element {
             title: "Expense Claims",
             subtitle: if can_decide { "What your people spent, and what has been paid back" } else { "What you spent, and what has been paid back" },
             actions: rsx! {
-                Button {
-                    variant: ButtonVariant::Primary,
-                    disabled: !can_mutate,
-                    title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
-                    // SPEC-10.39.10
-                    onclick: move |_| creating.set(true),
-                    PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                    "New Claim"
+                if can_write {
+                    Button {
+                        variant: ButtonVariant::Primary,
+                        disabled: !can_mutate,
+                        title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
+                        // SPEC-10.39.10
+                        onclick: move |_| creating.set(true),
+                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                        "New Claim"
+                    }
                 }
             },
         }
@@ -624,13 +628,15 @@ fn ExpenseListBody() -> Element {
                         title: "No claims yet".to_string(),
                         description: "Enter what was spent, with a line per receipt, and submit it for approval.".to_string(),
                         actions: rsx! {
-                            Button {
-                                variant: ButtonVariant::Primary,
-                                disabled: !can_mutate,
-                                title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
-                                onclick: move |_| creating.set(true),
-                                PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                                "New Claim"
+                            if can_write {
+                                Button {
+                                    variant: ButtonVariant::Primary,
+                                    disabled: !can_mutate,
+                                    title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
+                                    onclick: move |_| creating.set(true),
+                                    PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                                    "New Claim"
+                                }
                             }
                         },
                     }
@@ -1049,6 +1055,8 @@ fn ExpenseDetailBody(id: String) -> Element {
         .map(|c| (c.id, c.name))
         .collect();
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide transition affordances from ReadOnly callers.
+    let can_write = crate::hooks::use_auth().read().can_write();
     let can_decide = use_can_decide();
 
     rsx! {
@@ -1079,7 +1087,7 @@ fn ExpenseDetailBody(id: String) -> Element {
                 let decided = approver_label(&names, members_end, claim.approver_id);
                 let notes = claim.notes.clone().unwrap_or_default();
                 // SPEC-10.42.6
-                let offered = if can_mutate {
+                let offered = if can_mutate && can_write {
                     transitions_for(&claim.status, can_decide)
                 } else {
                     Vec::new()

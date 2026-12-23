@@ -193,9 +193,13 @@ fn DocAssetsSection(assets: Vec<DocAsset>, total: u64) -> Element {
                                 li { key: "{id}", class: "flex items-start justify-between gap-6 py-3",
                                     div { class: "min-w-0",
                                         p { class: "text-sm font-medium text-content", "{a.name}" }
-                                        p { class: "mt-0.5 text-xs text-muted", "{kind}"
+                                        p { class: "mt-0.5 text-xs text-muted",
+                                            // Trailing space on the visible value so assistive
+                                            // tech reads the two parts with a gap. Without it the
+                                            // hidden dot separator collapses them.
+                                            "{kind} "
                                             if !subtitle.is_empty() {
-                                                span { " \u{00b7} " }
+                                                span { aria_hidden: "true", "\u{00b7} " }
                                                 span { "{subtitle}" }
                                             }
                                         }
@@ -242,9 +246,12 @@ fn DocCredentialsSection(credentials: Vec<DocCredential>) -> Element {
                                     div { class: "min-w-0",
                                         p { class: "text-sm font-medium text-content", "{c.name}" }
                                         p { class: "mt-0.5 text-xs text-muted",
-                                            "{kind} \u{00b7} {scope}"
+                                            "{kind} "
+                                            span { aria_hidden: "true", "\u{00b7} " }
+                                            "{scope}"
                                             if let Some(u) = url {
-                                                span { " \u{00b7} " }
+                                                " "
+                                                span { aria_hidden: "true", "\u{00b7} " }
                                                 span { class: "break-all", "{u}" }
                                             }
                                         }
@@ -283,9 +290,9 @@ fn DocArticlesSection(articles: Vec<DocArticle>, total: u64, company_id: String)
                                             p { class: "mt-0.5 text-xs text-muted", "{s}" }
                                         }
                                         p { class: "mt-0.5 font-mono text-xs text-muted",
-                                            "{visibility}"
+                                            "{visibility} "
                                             if !status.is_empty() {
-                                                span { " \u{00b7} " }
+                                                span { aria_hidden: "true", "\u{00b7} " }
                                                 span { "{status}" }
                                             }
                                         }
