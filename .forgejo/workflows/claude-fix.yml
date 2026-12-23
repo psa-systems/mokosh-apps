@@ -188,15 +188,20 @@ jobs:
         # them as quoted "$VAR" rather than interpolating ${{ ... }} into the
         # script, so untrusted content can never be parsed as shell.
         #
-        # This step's `run:` script is the parent process of the
-        # `claude` binary, and `claude --bare` runs with `Bash` in its
-        # allowed tools, so any env var still set when `claude` is launched
-        # is inherited by every command the agent's Bash tool spawns,
-        # including commands steered by adversarial PR content. ANTHROPIC_API_KEY
-        # is written once to a file only this job can read and then unset
-        # (below) before `claude` runs, and handed to it via `apiKeyHelper`,
-        # which `claude` invokes itself, out-of-process from the agent's own
-        # tool calls, so the key never reaches the agent's Bash environment.
+        # Secret handling: the key moves off the env var that `ps` would list
+        # before `claude` launches, and lives in a mode-600 file inside
+        # `$RUNNER_TEMP`. That is a hardening against the process listing and
+        # against the key leaking into a subprocess's `env`, NOT an isolation
+        # from the agent itself: the agent's tools run under the same uid as
+        # this step, so a Bash prompt here could `cat` the same path the
+        # `apiKeyHelper` reads. To close that gap we drop `Bash` from
+        # `allowedTools` so the agent cannot shell out at all; it keeps
+        # Read/Edit/Write/Glob/Grep, which the fix flow needs, and the pushed
+        # commit is validated by the next CI run rather than by the agent
+        # locally. A `trap ... EXIT` removes the file on success, failure
+        # and cancellation alike, so a non-zero exit from `claude` under
+        # `set -e` never leaves it on disk between runs on a long-lived
+        # runner.
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CONTEXT_FILE: ${{ steps.logs.outputs.context_file }}
@@ -204,6 +209,11 @@ jobs:
         run: |
           set -e
           API_KEY_FILE="$RUNNER_TEMP/claude-context/api-key"
+          # `trap ... EXIT` fires on success, on failure under `set -e`, and
+          # on cancellation signals, so the key file never outlives this
+          # step. Registered BEFORE the file is written.
+          trap 'rm -f "$API_KEY_FILE"' EXIT
+          mkdir -p "$(dirname "$API_KEY_FILE")"
           ( umask 177; printf '%s' "$ANTHROPIC_API_KEY" > "$API_KEY_FILE" )
           unset ANTHROPIC_API_KEY
           CLAUDE_SETTINGS=$(jq -n --arg cmd "cat $API_KEY_FILE" '{apiKeyHelper: $cmd}')
@@ -239,13 +249,16 @@ jobs:
           fi
 
           RESULT_FILE="$RUNNER_TEMP/claude-result.json"
+          # Bash is deliberately not in `allowedTools`: the agent's shell
+          # would run under this step's uid and could read `$API_KEY_FILE`
+          # directly, which is the gap `apiKeyHelper` alone does not close.
+          # The fix flow does not need to run commands locally; the pushed
+          # commit is validated by the next CI run.
           claude --bare -p "$PROMPT" \
-            --allowedTools "Read,Edit,Write,Bash,Glob,Grep" \
+            --allowedTools "Read,Edit,Write,Glob,Grep" \
             --settings "$CLAUDE_SETTINGS" \
             --output-format json \
             > "$RESULT_FILE"
-
-          rm -f "$API_KEY_FILE"
 
           # Pull the summary out for the PR comment
           SUMMARY=$(jq -r '.result // .text // "(no summary returned)"' "$RESULT_FILE")
