@@ -564,6 +564,9 @@ pub fn TenantSwitcher() -> Element {
                     open: open(),
                     // SPEC-5.66.4: popover label and panel width.
                     label: "Switch team",
+                    // Invitations, team rows and their own Accept/Decline/Leave
+                    // buttons, not a `menuitem` list.
+                    role: crate::components::PopoverRole::None,
                     trigger_class: "flex items-center gap-2 px-3 py-2 rounded-md text-sm text-subtle hover:text-content hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                     trigger: rsx! {
                         // Team name is visible at every breakpoint so a user

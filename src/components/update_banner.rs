@@ -242,10 +242,20 @@ pub fn UpdateBanner() -> Element {
                                             span { class: "font-medium", "Update available." }
                                             " "
                                             if client_update {
-                                                span { "Client: {client_running} → {client_latest}. " }
+                                                span {
+                                                    // Whitespace outside the aria-hidden span so AT
+                                                    // reads "1.2.3 2.0.0", not "1.2.32.0.0".
+                                                    "Client: {client_running} "
+                                                    span { aria_hidden: "true", "\u{2192} " }
+                                                    "{client_latest}. "
+                                                }
                                             }
                                             if server_update {
-                                                span { "Server: {server_running} → {server_latest}. " }
+                                                span {
+                                                    "Server: {server_running} "
+                                                    span { aria_hidden: "true", "\u{2192} " }
+                                                    "{server_latest}. "
+                                                }
                                             }
                                             // SPEC-5.73.2: update-available remediation text
                                             span { class: "text-amber-700 dark:text-amber-300",

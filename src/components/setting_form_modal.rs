@@ -47,6 +47,10 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
     // unreachable, as the list pages' create buttons are; they
     // used to stay live and fail with a banner.
     let can_mutate = crate::hooks::use_can_mutate();
+    // Hide the mutation affordance from ReadOnly callers; the server's
+    // `require_write_for_mutations` middleware also refuses.
+    let can_write = crate::hooks::use_auth().read().can_write();
+    let disabled = !can_mutate || !can_write;
     let unreachable =
         (!can_mutate).then(|| "Can't save while the server is unreachable".to_string());
 
@@ -62,7 +66,7 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
             Button {
                 variant: ButtonVariant::Danger,
                 loading: props.deleting,
-                disabled: !can_mutate,
+                disabled,
                 title: unreachable.clone(),
                 onclick: move |_| confirming.set(true),
                 "Delete"
@@ -77,7 +81,7 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: props.saving,
-            disabled: !can_mutate,
+            disabled,
             title: unreachable.clone(),
             onclick: move |e| onsave.call(e),
             // SPEC-5.57.3: label depends on is_edit.
@@ -120,5 +124,80 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
                 }
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hooks::auth::AuthContext;
+    use crate::modules::auth::{CurrentUser, UserRole};
+
+    fn read_only_user() -> CurrentUser {
+        CurrentUser {
+            id: uuid::Uuid::new_v4(),
+            tenant_id: uuid::Uuid::new_v4(),
+            email: "ro@example.com".to_string(),
+            first_name: "Read".to_string(),
+            last_name: "Only".to_string(),
+            role: UserRole::ReadOnly,
+            timezone: "UTC".to_string(),
+            avatar_url: None,
+            profile_completed: true,
+            date_format_string: None,
+            theme_base_mode: None,
+            theme_accent_id: None,
+            own_company_id: None,
+            tenant_kind: String::new(),
+        }
+    }
+
+    #[component]
+    fn ReadOnlyHarness() -> Element {
+        use_context_provider(|| {
+            Signal::new(AuthContext {
+                user: Some(read_only_user()),
+                ..Default::default()
+            })
+        });
+
+        rsx! {
+            SettingFormModal {
+                title: "Edit Thing".to_string(),
+                is_edit: true,
+                saving: false,
+                deleting: false,
+                error: String::new(),
+                create_label: "Create".to_string(),
+                onclose: move |_| {},
+                onsave: move |_| {},
+                ondelete: move |_| {},
+            }
+        }
+    }
+
+    /// A `ReadOnly` session must not see a live Save or Delete footer
+    /// button: the server's `require_write_for_mutations` middleware
+    /// refuses the mutation either button fires, so the control is
+    /// disabled rather than surfacing a 403.
+    #[test]
+    fn read_only_session_disables_both_footer_buttons() {
+        let mut dom = VirtualDom::new(ReadOnlyHarness);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+
+        let delete = html.find("Delete").expect("the delete button renders");
+        let save = html.find("Save Changes").expect("the save button renders");
+        let delete_tag_start = html[..delete].rfind("<button").expect("delete button tag");
+        let save_tag_start = html[..save].rfind("<button").expect("save button tag");
+
+        assert!(
+            html[delete_tag_start..delete].contains("disabled"),
+            "the Delete button must be disabled for a ReadOnly caller; got: {html}"
+        );
+        assert!(
+            html[save_tag_start..save].contains("disabled"),
+            "the Save button must be disabled for a ReadOnly caller; got: {html}"
+        );
     }
 }

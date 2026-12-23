@@ -150,7 +150,10 @@ if [ "${1:-}" = "--self-test" ]; then
   status=0
 
   # The shape that shipped before this rule: the cap back around the Outlet.
-  sed 's|main { class: "flex-1 overflow-y-auto overscroll-contain py-6 px-4 sm:px-6 lg:px-8 @container",|main { class: "flex-1 overflow-y-auto overscroll-contain py-6 @container",\n                    div { class: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",|' \
+  # Matches only the `class:` line itself (not the `main {` tag line, which
+  # also now carries `id`/`tabindex` for the skip-to-content target), so the
+  # fixture still applies regardless of what other attributes `main` gains.
+  sed 's|class: "flex-1 overflow-y-auto overscroll-contain py-6 px-4 sm:px-6 lg:px-8 @container",|class: "flex-1 overflow-y-auto overscroll-contain py-6 @container",\n                    div { class: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",|' \
     src/components/layout.rs > "$tmp/recapped-layout.rs"
   if run_guard src/lib.rs "$tmp/recapped-layout.rs" >/dev/null 2>&1; then
     echo "page-width guard: SELF-TEST FAIL (a shell that caps every page passed)"

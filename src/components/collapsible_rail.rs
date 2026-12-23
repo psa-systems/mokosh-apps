@@ -58,7 +58,7 @@ pub fn CollapsibleRail(
                     aria_label: "Expand panel",
                     aria_expanded: "false",
                     onclick: move |_| collapsed.set(false),
-                    "{chevron_expand}"
+                    span { aria_hidden: "true", "{chevron_expand}" }
                 }
             } else {
                 div { class: "w-64 shrink-0",
@@ -69,7 +69,7 @@ pub fn CollapsibleRail(
                             aria_label: "Collapse panel",
                             aria_expanded: "true",
                             onclick: move |_| collapsed.set(true),
-                            "{chevron_collapse}"
+                            span { aria_hidden: "true", "{chevron_collapse}" }
                         }
                     }
                     {children.clone()}
@@ -92,7 +92,7 @@ pub fn CollapsibleRail(
                         open_overlay.set(Some(side));
                     }
                 },
-                "{chevron_expand}"
+                span { aria_hidden: "true", "{chevron_expand}" }
             }
             // SPEC-5.14.5
             if is_overlay_open {
@@ -108,12 +108,44 @@ pub fn CollapsibleRail(
                             title: "Close panel",
                             aria_label: "Close panel",
                             onclick: move |_| open_overlay.set(None),
-                            "\u{2715}"
+                            span { aria_hidden: "true", "\u{2715}" }
                         }
                     }
                     {children}
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    const SRC: &str = include_str!("collapsible_rail.rs");
+
+    /// Every chevron/close glyph here is decorative: the button's own
+    /// `aria-label` already carries the accessible name ("Expand panel",
+    /// "Close panel", ...), so the punctuation glyph must be hidden from
+    /// assistive tech rather than read as a second, meaningless name.
+    #[test]
+    fn every_toggle_glyph_is_hidden_from_assistive_tech() {
+        let production = SRC.split_once("#[cfg(test)]").map_or(SRC, |(a, _)| a);
+        let needles = [
+            "span { aria_hidden: \"true\", \"{chevron_expand}\" }",
+            "span { aria_hidden: \"true\", \"{chevron_collapse}\" }",
+            "span { aria_hidden: \"true\", \"\\u{2715}\" }",
+        ];
+        for needle in needles {
+            assert!(
+                production.contains(needle),
+                "expected to find {needle:?} wrapping a decorative glyph"
+            );
+        }
+        // chevron_expand renders twice (wide-screen expand toggle, narrow-screen handle).
+        assert_eq!(
+            production
+                .matches("span { aria_hidden: \"true\", \"{chevron_expand}\" }")
+                .count(),
+            2
+        );
     }
 }

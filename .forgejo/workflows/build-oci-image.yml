@@ -107,16 +107,16 @@ jobs:
 
     steps:
       - name: Clone the repository
-        uses: https://code.forgejo.org/actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: https://code.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Start job metrics sampler
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@53410a8b657514ec3977e8b4253da96f1faf6b91 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-start@ae1c979562ebf3e566f9c09164573a88af2994ed # main
 
       - name: Build parallelism
         # Exports CARGO_BUILD_JOBS, passed to the image build below.
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/build-parallelism@53410a8b657514ec3977e8b4253da96f1faf6b91 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/build-parallelism@ae1c979562ebf3e566f9c09164573a88af2994ed # main
 
       - name: Verify Docker availability
         run: |
@@ -140,7 +140,7 @@ jobs:
           docker run --privileged --rm tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 --install amd64,arm64 # latest as of 2026-10-12
 
       - name: Set up buildx builder
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/setup-buildx@53410a8b657514ec3977e8b4253da96f1faf6b91 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/setup-buildx@ae1c979562ebf3e566f9c09164573a88af2994ed # main
         with:
           name: build-oci-image
 
@@ -212,7 +212,7 @@ jobs:
         # re-exports ACTIONS_CACHE_URL / ACTIONS_RUNTIME_TOKEN into
         # GITHUB_ENV so the build step's `type=gha` cache can reach
         # act_runner's cache server (needs runner cache.enabled: true).
-        uses: https://github.com/crazy-max/ghaction-github-runtime@3cb05d89e1f492524af3d41a1c98c83bc3025124 # v3.1.0
+        uses: https://github.com/crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
 
       - name: Build and push mokosh-www image
         shell: nu {0}
@@ -352,4 +352,4 @@ jobs:
 
       - name: Report job metrics
         if: always()
-        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@53410a8b657514ec3977e8b4253da96f1faf6b91 # main
+        uses: https://dev.a8n.run/psa-systems/common/.forgejo/actions/job-metrics-report@ae1c979562ebf3e566f9c09164573a88af2994ed # main

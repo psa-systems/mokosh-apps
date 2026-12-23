@@ -43,9 +43,34 @@ pub enum NavAction {
     Open(Option<usize>),
     /// Take this row. `prevent_default` is false for Tab, whose default
     /// (focus moves on) is exactly what should happen after committing.
-    Commit { index: usize, prevent_default: bool },
+    /// `trigger` lets a caller distinguish the key or gesture that fired
+    /// the commit (Enter, Tab, Arrow+Enter, pointer click).
+    Commit {
+        index: usize,
+        prevent_default: bool,
+        trigger: NavTrigger,
+    },
     /// Close without committing, leaving the typed text alone.
     Close,
+}
+
+/// Which gesture produced a commit. Call sites that treat Enter and Tab
+/// differently (an inline create row that fires on Enter but refuses Tab,
+/// a submit that only trips on Enter) read it to decide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavTrigger {
+    /// Pointer click on a row.
+    Click,
+    /// Enter on the highlighted row (or the first match in a record picker).
+    Enter,
+    /// Tab on the highlighted row (only when the picker opts into
+    /// `tab_takes_first_match`, or a row is already highlighted).
+    Tab,
+    /// Shift+Tab. Never produces a commit today, present for symmetry.
+    ShiftTab,
+    /// Arrow-driven commit (reserved; the current hook arrows to highlight,
+    /// it does not auto-commit).
+    ArrowCommit,
 }
 
 /// Move the highlight one row, clamped at both ends rather than wrapping, so
@@ -103,6 +128,39 @@ impl NavRows {
     }
 }
 
+/// Fold a name down to what makes two spellings of it the same contact or
+/// company: trim, lowercase, and drop whitespace and the punctuation marks
+/// a duplicate is most likely to vary on (space, hyphen, underscore, dot),
+/// so `"Smith Jones"`, `"smith-jones"`, `"Smith_Jones"` and `"Smith.Jones"`
+/// all fold to the same key. The apostrophe is not in the drop set, so a
+/// name like `"O'Hara"` only matches another spelling that keeps it too.
+fn normalise(s: &str) -> String {
+    s.trim()
+        .to_lowercase()
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '-' | '_' | '.'))
+        .collect()
+}
+
+/// Find a row whose name, folded through [`normalise`], matches `query`
+/// exactly. Used by a picker's inline-create path and a New-X form's submit
+/// guard to offer "Use existing" instead of silently creating a duplicate
+/// that only differs from an existing row by case, whitespace or
+/// punctuation. An empty (post-trim) query never matches, so an empty-named
+/// row cannot false-positive against a blank query.
+pub fn find_match_in_rows<T>(
+    query: &str,
+    rows: &[T],
+    extract_name: impl Fn(&T) -> &str,
+) -> Option<usize> {
+    let key = normalise(query);
+    if key.is_empty() {
+        return None;
+    }
+    rows.iter()
+        .position(|row| normalise(extract_name(row)) == key)
+}
+
 /// Which contract [`decide`] follows. A picker (a field of values to
 /// commit into a form) and a menu (a floating panel of actions) share
 /// most of the key shape - Escape closes, arrows move a highlight - but
@@ -121,16 +179,26 @@ pub enum NavMode {
 
 /// The whole key state machine, free of Dioxus and the DOM so it is unit
 /// testable. `len` counts every navigable row, including a trailing inline
-/// "+ Create" action. `enter_takes_first` is the picker's opt-in from
-/// [`DropdownNav::enter_takes_first_match`]; `mode` is the picker/menu
-/// switch [`NavMode`] documents.
+/// "+ Create" action. `create_index` names that trailing row, when any,
+/// so the hook can refuse to commit it on Tab (Tab-into-create would open
+/// the inline-create modal without the user ever asking for it).
+/// `enter_takes_first` and `tab_takes_first` are the picker's opt-ins
+/// from [`DropdownNav::enter_takes_first_match`] /
+/// [`DropdownNav::tab_takes_first_match`]; `stale` is true when the row
+/// set still reflects an older query (the debounce has not caught up),
+/// so Enter / Tab must not commit a row the user is about to see
+/// change. `mode` is the picker/menu switch [`NavMode`] documents.
+#[allow(clippy::too_many_arguments)]
 pub fn decide(
     key: &Key,
     shift: bool,
     open: bool,
     active: Option<usize>,
     len: usize,
+    create_index: Option<usize>,
     enter_takes_first: bool,
+    tab_takes_first: bool,
+    stale: bool,
     mode: NavMode,
 ) -> NavAction {
     match key {
@@ -142,10 +210,18 @@ pub fn decide(
         // first. Everywhere else it only ever takes a row the user actually
         // highlighted, and otherwise stays the form's key.
         //
+        // When the debounce has not caught up (`stale`), the first row is
+        // the first row of the OLD query, so committing it on Enter would
+        // duplicate the live-site bug of committing a record the user
+        // never saw. Fall through to Ignore until the row set settles.
+        //
         // In a menu Enter stays the browser's key so a focused
         // menu button fires its own onclick; the hook owns highlight only.
         // SPEC-4.16.5: Enter commits only in an open combobox; menu Enter is the browser's.
         Key::Named(NamedKey::Enter) if open && mode == NavMode::Combobox => {
+            if stale {
+                return NavAction::Ignore;
+            }
             let index = if enter_takes_first {
                 commit_index(active, len)
             } else {
@@ -155,22 +231,47 @@ pub fn decide(
                 Some(index) => NavAction::Commit {
                     index,
                     prevent_default: true,
+                    trigger: NavTrigger::Enter,
                 },
                 None => NavAction::Ignore,
             }
         }
-        // Shift+Tab backs out of the field, so committing on the way out
-        // would be a surprise. A menu has no field to move on
-        // to, so Tab is always Ignore in menu mode - the browser walks the
-        // rows on its own.
+        // Shift+Tab backs out of the field. Before the v2 rewrite it fell
+        // through to Ignore, which left the panel open after focus moved
+        // on (static P0, live P1-12). It now closes unconditionally; a
+        // menu has no field to move on to either way, so the arm still
+        // excludes menu mode.
+        Key::Named(NamedKey::Tab) if open && shift && mode == NavMode::Combobox => NavAction::Close,
+        // Tab in an open combobox. Three new rules relative to v1:
+        //   - Nothing to commit is Close (not Ignore): the old arm left
+        //     the full-viewport backdrop mounted, which then ate every
+        //     subsequent click (live P1-12).
+        //   - A stale row set ignores, like Enter above.
+        //   - The inline-create pseudo-row is never a Tab target: Tab
+        //     into the create row closed the panel in the old code only
+        //     by accident, and when it did commit it opened the modal
+        //     mid-blur and tripped the Dioxus mount panic (live P0-2).
+        //   - `tab_takes_first` is the picker-level opt-in; default is
+        //     off so Tab past an empty optional picker leaves it empty
+        //     (live P0-4).
         // SPEC-4.16.6: Tab commits without prevent_default; SPEC-4.16.7: otherwise ignored.
         Key::Named(NamedKey::Tab) if open && !shift && mode == NavMode::Combobox => {
-            match commit_index(active, len) {
+            if stale {
+                return NavAction::Ignore;
+            }
+            let index = if tab_takes_first {
+                commit_index(active, len)
+            } else {
+                active.filter(|i| *i < len)
+            };
+            match index {
+                Some(i) if Some(i) == create_index => NavAction::Close,
                 Some(index) => NavAction::Commit {
                     index,
                     prevent_default: false,
+                    trigger: NavTrigger::Tab,
                 },
-                None => NavAction::Ignore,
+                None => NavAction::Close,
             }
         }
         // Closed already is fine: Escape stays available for the call site's
@@ -195,6 +296,7 @@ pub struct DropdownNav {
     base: &'static str,
     seq: usize,
     enter_takes_first: bool,
+    tab_takes_first: bool,
     mode: NavMode,
 }
 
@@ -211,6 +313,7 @@ pub fn use_dropdown_nav(id_base: &'static str) -> DropdownNav {
         base: id_base,
         seq,
         enter_takes_first: false,
+        tab_takes_first: false,
         mode: NavMode::Combobox,
     }
 }
@@ -226,6 +329,14 @@ impl DropdownNav {
     // SPEC-4.17.2: builder flag only; no signal state changes.
     pub fn enter_takes_first_match(mut self) -> Self {
         self.enter_takes_first = true;
+        self
+    }
+
+    /// Opt Tab into taking the first row when nothing is highlighted. Off
+    /// by default so Tab past an empty optional picker leaves the field
+    /// empty, which was the live P0-4 bug.
+    pub fn tab_takes_first_match(mut self) -> Self {
+        self.tab_takes_first = true;
         self
     }
 
@@ -352,10 +463,38 @@ impl DropdownNav {
     /// Menu callers pass a no-op `commit` because [`NavMode::Menu`]
     /// never returns `NavAction::Commit`; they can also call
     /// [`keydown_menu`](Self::keydown_menu) instead, which needs no closure.
+    ///
+    /// This entry defaults `create_index` to `None` and `stale` to `false`;
+    /// pickers that offer an inline-create row or guard against a stale
+    /// debounced query use [`keydown_with`](Self::keydown_with).
     pub fn keydown<F: FnOnce(usize)>(
         &mut self,
         e: &KeyboardEvent,
         len: usize,
+        commit: F,
+    ) -> NavAction {
+        self.keydown_with(
+            e,
+            NavRows {
+                len,
+                create_index: None,
+            },
+            false,
+            commit,
+        )
+    }
+
+    /// Shape-aware keydown. `rows` carries the row count and the index of
+    /// the trailing inline-create pseudo-row, so Tab into that row returns
+    /// `Close` rather than tripping the Dioxus mount panic by opening the
+    /// modal mid-blur. `stale` is true when the caller knows the row set
+    /// is still catching up to the typed query; while stale, Enter and Tab
+    /// ignore rather than commit a row the user is about to see change.
+    pub fn keydown_with<F: FnOnce(usize)>(
+        &mut self,
+        e: &KeyboardEvent,
+        rows: NavRows,
+        stale: bool,
         commit: F,
     ) -> NavAction {
         let key = e.key();
@@ -364,8 +503,11 @@ impl DropdownNav {
             e.modifiers().shift(),
             self.is_open(),
             self.active_index(),
-            len,
+            rows.len,
+            rows.create_index,
             self.enter_takes_first,
+            self.tab_takes_first,
+            stale,
             self.mode,
         );
         match action {
@@ -384,6 +526,7 @@ impl DropdownNav {
             NavAction::Commit {
                 index,
                 prevent_default,
+                trigger: _,
             } => {
                 // SPEC-4.17.9: close first, then hand the index to the caller.
                 if prevent_default {
@@ -477,10 +620,36 @@ mod tests {
     const PICKER: NavMode = NavMode::Combobox;
     const MENU: NavMode = NavMode::Menu;
 
+    /// A fresh-row-set call: no inline-create, no tab-first opt-in, not
+    /// stale. The tests written before v2 added those knobs read the same
+    /// through this shim.
+    fn decide1(
+        key: &Key,
+        shift: bool,
+        open: bool,
+        active: Option<usize>,
+        len: usize,
+        enter_takes_first: bool,
+        mode: NavMode,
+    ) -> NavAction {
+        decide(
+            key,
+            shift,
+            open,
+            active,
+            len,
+            None,
+            enter_takes_first,
+            false,
+            false,
+            mode,
+        )
+    }
+
     #[test]
     fn arrows_open_a_closed_list() {
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::ArrowDown),
                 false,
                 false,
@@ -492,7 +661,7 @@ mod tests {
             NavAction::Open(Some(0))
         );
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::ArrowUp),
                 false,
                 false,
@@ -509,7 +678,7 @@ mod tests {
     fn enter_commits_the_highlighted_row() {
         for enter_takes_first in [RECORD, FREE_TEXT] {
             assert_eq!(
-                decide(
+                decide1(
                     &Key::Named(NamedKey::Enter),
                     false,
                     true,
@@ -521,11 +690,12 @@ mod tests {
                 NavAction::Commit {
                     index: 1,
                     prevent_default: true,
+                    trigger: NavTrigger::Enter,
                 }
             );
             // A closed list, or an empty one: Enter belongs to the form.
             assert_eq!(
-                decide(
+                decide1(
                     &Key::Named(NamedKey::Enter),
                     false,
                     false,
@@ -537,7 +707,7 @@ mod tests {
                 NavAction::Ignore
             );
             assert_eq!(
-                decide(
+                decide1(
                     &Key::Named(NamedKey::Enter),
                     false,
                     true,
@@ -557,7 +727,7 @@ mod tests {
     #[test]
     fn enter_takes_the_first_row_in_a_record_picker_with_no_highlight() {
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Enter),
                 false,
                 true,
@@ -569,12 +739,13 @@ mod tests {
             NavAction::Commit {
                 index: 0,
                 prevent_default: true,
+                trigger: NavTrigger::Enter,
             }
         );
         // A stale index past the end of a shrunken list falls back to the
         // first row rather than committing nothing.
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Enter),
                 false,
                 true,
@@ -586,6 +757,7 @@ mod tests {
             NavAction::Commit {
                 index: 0,
                 prevent_default: true,
+                trigger: NavTrigger::Enter,
             }
         );
     }
@@ -595,7 +767,7 @@ mod tests {
     #[test]
     fn enter_takes_nothing_unhighlighted_in_a_free_text_field() {
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Enter),
                 false,
                 true,
@@ -616,7 +788,7 @@ mod tests {
         assert_eq!(list.len, 1);
         assert_eq!(list.create_index, Some(0));
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Enter),
                 false,
                 true,
@@ -628,6 +800,7 @@ mod tests {
             NavAction::Commit {
                 index: list.create_index.expect("the create action is navigable"),
                 prevent_default: true,
+                trigger: NavTrigger::Enter,
             }
         );
     }
@@ -640,7 +813,7 @@ mod tests {
         assert_eq!(list.len, 3);
         assert_eq!(list.create_index, Some(2));
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Enter),
                 false,
                 true,
@@ -652,6 +825,7 @@ mod tests {
             NavAction::Commit {
                 index: 0,
                 prevent_default: true,
+                trigger: NavTrigger::Enter,
             }
         );
         // Down from the last match reaches it.
@@ -669,7 +843,7 @@ mod tests {
         let empty = NavRows::new(0, false);
         assert_eq!(empty.len, 0);
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Enter),
                 false,
                 true,
@@ -682,10 +856,60 @@ mod tests {
         );
     }
 
+    /// Tab in v2 only commits a row the user actually highlighted, unless
+    /// the picker opts into `tab_takes_first`. Nothing to commit closes
+    /// the panel (rather than Ignore, which left the fixed-inset backdrop
+    /// mounted and swallowed the next click). Shift+Tab always closes.
     #[test]
-    fn tab_commits_without_preventing_the_move_to_the_next_field() {
+    fn tab_commits_the_highlighted_row_without_preventing_default() {
         assert_eq!(
             decide(
+                &Key::Named(NamedKey::Tab),
+                false,
+                true,
+                Some(1),
+                3,
+                None,
+                RECORD,
+                false,
+                false,
+                PICKER,
+            ),
+            NavAction::Commit {
+                index: 1,
+                prevent_default: false,
+                trigger: NavTrigger::Tab,
+            }
+        );
+    }
+
+    /// With `tab_takes_first` on, Tab with nothing highlighted takes the
+    /// first row (v1's unconditional behavior, now opt-in).
+    #[test]
+    fn tab_takes_the_first_row_only_when_the_picker_opts_in() {
+        assert_eq!(
+            decide(
+                &Key::Named(NamedKey::Tab),
+                false,
+                true,
+                None,
+                3,
+                None,
+                RECORD,
+                true,
+                false,
+                PICKER,
+            ),
+            NavAction::Commit {
+                index: 0,
+                prevent_default: false,
+                trigger: NavTrigger::Tab,
+            }
+        );
+        // Default (opt-out) closes without committing, so Tab past an
+        // empty optional picker leaves the field empty.
+        assert_eq!(
+            decide1(
                 &Key::Named(NamedKey::Tab),
                 false,
                 true,
@@ -694,15 +918,16 @@ mod tests {
                 RECORD,
                 PICKER
             ),
-            NavAction::Commit {
-                index: 0,
-                prevent_default: false,
-            }
+            NavAction::Close
         );
-        // Nothing to take, backing out, or already closed (Escape first):
-        // Tab just leaves, with the typed text intact.
+    }
+
+    /// Tab past an empty row set closes the panel instead of leaving the
+    /// backdrop up to swallow the next click (live P1-12).
+    #[test]
+    fn tab_closes_when_there_is_nothing_to_commit() {
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Tab),
                 false,
                 true,
@@ -711,8 +936,15 @@ mod tests {
                 RECORD,
                 PICKER
             ),
-            NavAction::Ignore
+            NavAction::Close
         );
+    }
+
+    /// Shift+Tab closes an open combobox unconditionally. Before v2 it
+    /// fell through to Ignore, leaving the panel open after focus moved
+    /// to the next field (live P1-12 / static P0).
+    #[test]
+    fn shift_tab_closes_an_open_combobox() {
         assert_eq!(
             decide(
                 &Key::Named(NamedKey::Tab),
@@ -720,13 +952,114 @@ mod tests {
                 true,
                 Some(1),
                 3,
+                None,
                 RECORD,
-                PICKER
+                false,
+                false,
+                PICKER,
+            ),
+            NavAction::Close
+        );
+        assert_eq!(
+            decide(
+                &Key::Named(NamedKey::Tab),
+                true,
+                true,
+                None,
+                3,
+                None,
+                RECORD,
+                false,
+                false,
+                PICKER,
+            ),
+            NavAction::Close
+        );
+    }
+
+    /// Tab onto the inline-create pseudo-row refuses to commit. Before v2
+    /// Tab-into-create opened the inline-create modal mid-blur, which
+    /// tripped the Dioxus mount panic (live P0-2).
+    #[test]
+    fn tab_on_the_create_row_closes_rather_than_committing() {
+        let list = NavRows::new(0, true);
+        // The only row is the create action. With tab_takes_first on it
+        // would be the fallback target, but the create index refuses.
+        assert_eq!(
+            decide(
+                &Key::Named(NamedKey::Tab),
+                false,
+                true,
+                None,
+                list.len,
+                list.create_index,
+                RECORD,
+                true,
+                false,
+                PICKER,
+            ),
+            NavAction::Close
+        );
+        // Highlighted create row, no opt-in: same answer.
+        let with_matches = NavRows::new(2, true);
+        assert_eq!(
+            decide(
+                &Key::Named(NamedKey::Tab),
+                false,
+                true,
+                with_matches.create_index,
+                with_matches.len,
+                with_matches.create_index,
+                RECORD,
+                false,
+                false,
+                PICKER,
+            ),
+            NavAction::Close
+        );
+    }
+
+    /// A stale row set (the typed query has not debounced yet) must not
+    /// commit a row the user is about to see change (live P0-3).
+    #[test]
+    fn stale_queries_do_not_commit_on_enter_or_tab() {
+        assert_eq!(
+            decide(
+                &Key::Named(NamedKey::Enter),
+                false,
+                true,
+                None,
+                3,
+                None,
+                RECORD,
+                false,
+                true,
+                PICKER,
             ),
             NavAction::Ignore
         );
         assert_eq!(
             decide(
+                &Key::Named(NamedKey::Tab),
+                false,
+                true,
+                Some(1),
+                3,
+                None,
+                RECORD,
+                false,
+                true,
+                PICKER,
+            ),
+            NavAction::Ignore
+        );
+    }
+
+    /// Tab in a closed combobox is the browser's own key.
+    #[test]
+    fn tab_in_a_closed_combobox_is_ignored() {
+        assert_eq!(
+            decide1(
                 &Key::Named(NamedKey::Tab),
                 false,
                 false,
@@ -742,7 +1075,7 @@ mod tests {
     #[test]
     fn escape_closes_and_other_keys_are_left_alone() {
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Escape),
                 false,
                 true,
@@ -754,7 +1087,7 @@ mod tests {
             NavAction::Close
         );
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Character("a".into()),
                 false,
                 true,
@@ -774,7 +1107,7 @@ mod tests {
     #[test]
     fn menu_mode_still_arrows_and_escapes() {
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::ArrowDown),
                 false,
                 true,
@@ -786,7 +1119,7 @@ mod tests {
             NavAction::Open(Some(0))
         );
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::ArrowUp),
                 false,
                 true,
@@ -798,7 +1131,7 @@ mod tests {
             NavAction::Open(Some(1))
         );
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Escape),
                 false,
                 true,
@@ -816,7 +1149,7 @@ mod tests {
     #[test]
     fn menu_mode_leaves_enter_to_the_focused_row() {
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Enter),
                 false,
                 true,
@@ -828,7 +1161,7 @@ mod tests {
             NavAction::Ignore
         );
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Enter),
                 false,
                 true,
@@ -847,7 +1180,7 @@ mod tests {
     #[test]
     fn menu_mode_does_not_commit_on_tab() {
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Tab),
                 false,
                 true,
@@ -859,7 +1192,7 @@ mod tests {
             NavAction::Ignore
         );
         assert_eq!(
-            decide(
+            decide1(
                 &Key::Named(NamedKey::Tab),
                 false,
                 true,
@@ -1152,5 +1485,85 @@ mod tests {
              its own write re-runs it (an endless `/tenants/current` \
              refetch). Read it with `.peek()` instead: {offenders:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod find_match_in_rows_tests {
+    use super::find_match_in_rows;
+
+    #[test]
+    fn whitespace_variants_match() {
+        let rows = vec!["John  Smith".to_string()];
+        assert_eq!(
+            find_match_in_rows("  john smith ", &rows, |s| s.as_str()),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn case_variants_match() {
+        let rows = vec!["John Smith".to_string()];
+        assert_eq!(
+            find_match_in_rows("JOHN SMITH", &rows, |s| s.as_str()),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn hyphen_variants_match() {
+        let rows = vec!["Smith-Jones".to_string()];
+        assert_eq!(
+            find_match_in_rows("Smith Jones", &rows, |s| s.as_str()),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn underscore_variants_match() {
+        let rows = vec!["Smith_Jones".to_string()];
+        assert_eq!(
+            find_match_in_rows("Smith Jones", &rows, |s| s.as_str()),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn period_variants_match() {
+        let rows = vec!["Smith.Jones".to_string()];
+        assert_eq!(
+            find_match_in_rows("Smith Jones", &rows, |s| s.as_str()),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn a_substring_is_not_a_match() {
+        let rows = vec!["John Smithson".to_string()];
+        assert_eq!(
+            find_match_in_rows("John Smith", &rows, |s| s.as_str()),
+            None
+        );
+    }
+
+    #[test]
+    fn an_empty_query_never_matches_an_empty_named_row() {
+        let rows = vec![String::new()];
+        assert_eq!(find_match_in_rows("   ", &rows, |s| s.as_str()), None);
+    }
+
+    #[test]
+    fn the_first_exact_match_wins_its_own_index() {
+        let rows = vec!["Acme Corp".to_string(), "Acme Corp.".to_string()];
+        assert_eq!(
+            find_match_in_rows("acme corp", &rows, |s| s.as_str()),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn no_match_is_none() {
+        let rows = vec!["Acme Corp".to_string()];
+        assert_eq!(find_match_in_rows("Widget Co", &rows, |s| s.as_str()), None);
     }
 }

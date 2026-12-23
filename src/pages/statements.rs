@@ -23,7 +23,7 @@ use dioxus::prelude::*;
 use serde::Deserialize;
 
 use crate::components::{
-    invoice_status_badge, use_page_title, Badge, Button, ButtonVariant, Card, ErrorBanner,
+    invoice_status_badge, use_page_title, Badge, ButtonVariant, Card, ErrorBanner, LinkButton,
     PageHeader, Select, SelectOption, Table, TableBody, TableCell, TableEmpty, TableHead,
     TableHeader, TableRow,
 };
@@ -373,10 +373,8 @@ fn StatementBody() -> Element {
             subtitle: "Your customer's account over a period: what you invoiced, what they paid, what you refunded and credited, with the balance carried in and out",
             actions: rsx! {
                 // SPEC-10.45.11
-                Link {
-                    to: Route::InvoiceList {},
-                    Button { variant: ButtonVariant::Secondary, "Invoices" }
-                }
+                LinkButton {
+                    to: Route::InvoiceList {}, variant: ButtonVariant::Secondary, "Invoices" }
                 // Rendered now from current branding, because a
                 // statement is computed and stored nowhere. The
                 // artefact a client received is whatever PDF somebody sent.

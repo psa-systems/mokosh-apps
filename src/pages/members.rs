@@ -473,7 +473,7 @@ fn reset_page_after_remove(current_page: &mut Signal<usize>) {
 #[cfg(test)]
 mod remove_resets_page_tests {
     use super::reset_page_after_remove;
-    use dioxus::dioxus_core::NoOpMutations;
+    use dioxus::dioxus_vdom::NoOpMutations;
     use dioxus::prelude::*;
     use std::cell::RefCell;
     use std::rc::Rc;

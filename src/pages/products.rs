@@ -182,6 +182,7 @@ fn ProductsSettingsBody() -> Element {
 
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     // SPEC-10.50.6: an outage replaces the page; otherwise the banner below shows.
     if fetch_failed && !reachable {
         return rsx! {
@@ -209,7 +210,7 @@ fn ProductsSettingsBody() -> Element {
                     variant: ButtonVariant::Primary,
                     // Block creates while the server is unreachable.
                     // SPEC-10.50.10
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                     onclick: move |_| editing.set(Some(ProductFormState::new())),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -290,7 +291,7 @@ fn ProductsSettingsBody() -> Element {
                                 Button {
                                     variant: ButtonVariant::Primary,
                                     // Same unreachable guard as the header button.
-                                    disabled: !can_mutate,
+                                    disabled: !can_mutate || !can_write,
                                     title: (!can_mutate).then(|| "Can't do this while the server is unreachable".to_string()),
                                     onclick: move |_| editing.set(Some(ProductFormState::new())),
                                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -746,7 +747,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     mod reactive_dependency_tests {
         use super::super::list_path;
-        use dioxus::dioxus_core::NoOpMutations;
+        use dioxus::dioxus_vdom::NoOpMutations;
         use dioxus::prelude::*;
         use std::cell::RefCell;
         use std::rc::Rc;
@@ -873,5 +874,117 @@ mod tests {
             !ProductFormState::new().deletable(),
             "nothing to delete yet"
         );
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// the New Product affordance in `ProductsSettingsBody`
+    /// must gate on `can_write` in addition to `can_mutate`, so a
+    /// ReadOnly caller sees it disabled even while the server is
+    /// reachable. Slices off this module's own source first, since it
+    /// quotes the exact pattern it checks for.
+    fn code() -> String {
+        let src = include_str!("products.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_new_product_affordance() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            1,
+            "ProductsSettingsBody must read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            2,
+            "both New Product buttons must combine can_mutate with can_write"
+        );
+    }
+
+    /// Renders `ProductsSettingsBody`'s header New Product button for a
+    /// real `ReadOnly` fixture and asserts the `disabled` attribute
+    /// actually lands in the output. This button sits in
+    /// `PageHeader { actions: ... }`, above the product-list resource's
+    /// match, so it is present on the very first, pre-fetch render; this
+    /// harness never drives that resource to completion (no server
+    /// listening). The second New Product button, inside the table's
+    /// empty state, only renders once the list resource resolves to an
+    /// empty page, which this harness cannot reach without a network
+    /// mock; it stays covered by the grep check above.
+    mod products_settings_body_render_tests {
+        use super::super::ProductsSettingsBody;
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        thread_local! {
+            static FIXTURE_ROLE: std::cell::Cell<UserRole> = const { std::cell::Cell::new(UserRole::Technician) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let role = FIXTURE_ROLE.with(|r| r.get());
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            rsx! {
+                ProductsSettingsBody {}
+            }
+        }
+
+        fn render(role: UserRole) -> String {
+            FIXTURE_ROLE.with(|r| r.set(role));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_caller_sees_new_product_disabled() {
+            let out = render(UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see the New Product button rendered disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_new_product_enabled() {
+            let out = render(UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller (server reachable) must not see the New Product button \
+                 disabled; got: {out}"
+            );
+        }
     }
 }

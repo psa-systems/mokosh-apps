@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::components::{
     use_page_title, Badge, BadgeVariant, BannerTone, Button, ButtonSize, ButtonVariant, Card,
     Checkbox, ChevronLeftIcon, ChevronRightIcon, DataTable, ErrorBanner, IconButton, IconSize,
-    Modal, PageHeader, PlusIcon, Select, SelectOption, StatCard, StatusBanner, Table, TableAlign,
-    TableBody, TableCell, TableEmptyRow, TableHead, TableHeader, TableRow,
+    LinkButton, Modal, PageHeader, PlusIcon, Select, SelectOption, StatCard, StatusBanner, Table,
+    TableAlign, TableBody, TableCell, TableEmptyRow, TableHead, TableHeader, TableRow,
 };
 use crate::utils::{FormGuard, Paginated, Rule};
 use crate::Route;
@@ -518,14 +518,12 @@ pub fn TimeEntryListPage() -> Element {
             title: "Time Entries",
             subtitle: "Track and manage time spent on work",
             actions: rsx! {
-                Link {
+                LinkButton {
                     to: Route::TimeEntryNew {},
-                    Button {
                         variant: ButtonVariant::Primary,
                         PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                         "Log Time"
                     }
-                }
             },
         }
 
@@ -599,8 +597,13 @@ pub fn TimeEntryListPage() -> Element {
                                     })
                                     .unwrap_or_else(|| "-".to_string());
                                 let entry = e.clone();
+                                let row_key = e.id.to_string();
                                 rsx! {
                                     TableRow {
+                                        // Stable id per entry, so a re-render
+                                        // from a sibling edit does not force
+                                        // every row to re-mount.
+                                        key: "{row_key}",
                                         clickable: true,
                                         onclick: move |_| selected_entry.set(Some(entry.clone())),
                                         TableCell { class: "text-muted", "{e.date}" }
@@ -976,9 +979,27 @@ pub fn TimeEntryNewPage() -> Element {
     // SPEC-14.1.36: every time-tracking write (create, edit, delete, submit,
     // withdraw, approve, reject) is blocked while the server is unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
+
+    let crumbs = vec![
+        crate::components::BreadcrumbItem {
+            label: "Time".to_string(),
+            route: Some(Route::TimeEntryList {}),
+        },
+        crate::components::BreadcrumbItem {
+            label: "Log Time".to_string(),
+            route: None,
+        },
+    ];
 
     rsx! {
-        PageHeader { title: "Log Time", subtitle: "Record time spent on work" }
+        PageHeader {
+            title: "Log Time",
+            subtitle: "Record time spent on work",
+            breadcrumbs: rsx! {
+                crate::components::Breadcrumbs { items: crumbs }
+            },
+        }
 
         Card {
             form {
@@ -1325,19 +1346,17 @@ pub fn TimeEntryNewPage() -> Element {
                 }
 
                 div { class: "flex justify-end space-x-3",
-                    Link {
+                    LinkButton {
                         to: Route::TimeEntryList {},
-                        Button {
                             variant: ButtonVariant::Secondary,
                             "Cancel"
                         }
-                    }
                     Button {
                         r#type: "submit",
                         variant: ButtonVariant::Primary,
                         loading: *is_submitting.read(),
-                        // Block submit while the server is down.
-                        disabled: !can_mutate,
+                        // Block submit while the server is down or the caller is ReadOnly.
+                        disabled: !can_mutate || !can_write,
                         title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                         "Save Time Entry"
                     }
@@ -1418,6 +1437,7 @@ pub fn TimesheetsPage() -> Element {
     // blocked while down; `can_mutate` disables Submit / Withdraw.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if load_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Timesheets".to_string() }
@@ -1480,8 +1500,8 @@ pub fn TimesheetsPage() -> Element {
                         Button {
                             variant: ButtonVariant::Secondary,
                             loading: withdrawing,
-                            // Block withdraw while the server is down.
-                            disabled: !can_mutate,
+                            // Block withdraw while the server is down or the caller is ReadOnly.
+                            disabled: !can_mutate || !can_write,
                             title: (!can_mutate).then(|| "Can't withdraw while the server is unreachable".to_string()),
                             onclick: move |_| {
                                 action_msg.set(String::new());
@@ -1531,8 +1551,8 @@ pub fn TimesheetsPage() -> Element {
                         div { class: "flex flex-col items-end gap-1",
                             Button {
                                 variant: ButtonVariant::Primary,
-                                // Also block while the server is down.
-                                disabled: already_approved || !has_entries || !can_mutate,
+                                // Also block while the server is down or the caller is ReadOnly.
+                                disabled: already_approved || !has_entries || !can_mutate || !can_write,
                                 title: if already_approved {
                                     Some("This timesheet has already been approved.".to_string())
                                 } else if !has_entries {
@@ -1653,14 +1673,12 @@ pub fn TimesheetsPage() -> Element {
                                     "No time logged this week yet. Select a time to log for this week."
                                 }
                                 div { class: "mt-3",
-                                    Link {
+                                    LinkButton {
                                         to: Route::TimeEntryNew {},
-                                        Button {
                                             variant: ButtonVariant::Primary,
                                             PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
                                             "Log Time"
                                         }
-                                    }
                                 }
                             }
                         }
@@ -1782,8 +1800,8 @@ pub fn TimesheetsPage() -> Element {
                         Button {
                             variant: ButtonVariant::Primary,
                             loading: submitting,
-                            // Also block while the server is down.
-                            disabled: !certified() || !can_mutate,
+                            // Also block while the server is down or the caller is ReadOnly.
+                            disabled: !certified() || !can_mutate || !can_write,
                             title: if !can_mutate {
                                 Some("Can't submit while the server is unreachable".to_string())
                             } else {
@@ -2123,6 +2141,7 @@ pub fn TimesheetApprovalsPage() -> Element {
     // signals and take no post-return state.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     // SPEC-14.1.24: a non-manager sees a notice in place of the queue.
     if !can_manage {
@@ -2465,7 +2484,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                                                     Button {
                                                         variant: ButtonVariant::Secondary,
                                                         // Also block while the server is down.
-                                                        disabled: row_busy || !can_mutate,
+                                                        disabled: row_busy || !can_mutate || !can_write,
                                                         title: (!can_mutate).then(|| "Can't reject while the server is unreachable".to_string()),
                                                         onclick: move |_| {
                                                             action_msg.set(String::new());
@@ -2479,7 +2498,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                                                         variant: ButtonVariant::Primary,
                                                         loading: approving_id == Some(uid),
                                                         // Also block while the server is down.
-                                                        disabled: row_busy || !can_mutate,
+                                                        disabled: row_busy || !can_mutate || !can_write,
                                                         title: (!can_mutate).then(|| "Can't approve while the server is unreachable".to_string()),
                                                         onclick: move |_| {
                                                             action_msg.set(String::new());
@@ -2595,7 +2614,7 @@ pub fn TimesheetApprovalsPage() -> Element {
                             variant: ButtonVariant::Danger,
                             loading: rejecting,
                             // Also block while the server is down.
-                            disabled: reason_empty || !can_mutate,
+                            disabled: reason_empty || !can_mutate || !can_write,
                             title: if !can_mutate {
                                 Some("Can't reject while the server is unreachable".to_string())
                             } else {
@@ -3101,6 +3120,7 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
     // is a write surface with no primary resource of its own, so it only gates
     // the writes (`can_mutate` re-enables itself on reconnect).
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     rsx! {
         Modal {
@@ -3112,8 +3132,8 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
                 Button {
                     variant: ButtonVariant::Danger,
                     loading: *deleting.read(),
-                    // Block delete while the server is down.
-                    disabled: !can_mutate,
+                    // Block delete while the server is down or the caller lacks write access.
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                     onclick: handle_delete,
                     "Delete"
@@ -3127,8 +3147,8 @@ fn TimeEntryEditModal(props: TimeEntryEditModalProps) -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     loading: *saving.read(),
-                    // Block save while the server is down.
-                    disabled: !can_mutate,
+                    // Block save while the server is down or the caller lacks write access.
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                     onclick: handle_save,
                     "Save Changes"
@@ -4183,5 +4203,207 @@ mod pivot_tests {
             rows[0].route, rows[1].route,
             "each row still links to its own ticket's detail page"
         );
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// every mutate control this file gates on `can_mutate`
+    /// must also gate on `can_write`, so a ReadOnly caller sees it
+    /// disabled even while the server is reachable. Slices off this
+    /// module's own source first, since it quotes the exact patterns it
+    /// checks for.
+    fn code() -> String {
+        let src = include_str!("time.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_every_target_control() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            4,
+            "TimeEntryNewPage, TimesheetsPage, TimesheetApprovalsPage and \
+             TimeEntryEditModal must each read can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            4,
+            "Save Time Entry, Withdraw, and the edit modal's Delete and Save \
+             Changes buttons must combine can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: row_busy || !can_mutate || !can_write,")
+                .count(),
+            2,
+            "the row-level Approve and Reject buttons must combine \
+             can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: reason_empty || !can_mutate || !can_write,")
+                .count(),
+            1,
+            "the reject-confirm button must combine can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches(
+                "disabled: already_approved || !has_entries || !can_mutate || !can_write,"
+            )
+            .count(),
+            1,
+            "the Submit Timesheet trigger button must combine can_mutate with can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !certified() || !can_mutate || !can_write,")
+                .count(),
+            1,
+            "the submit-confirmation modal's Submit for Approval button must \
+             combine can_mutate with can_write"
+        );
+    }
+
+    /// Renders real fixtures for a ReadOnly role and checks the `disabled`
+    /// attribute actually lands in the output, rather than trusting only the
+    /// source-string check above. Covers the controls that render on the
+    /// very first synchronous pass, with no resource needing to resolve:
+    /// `TimeEntryNewPage`'s Save button, `TimesheetsPage`'s Submit Timesheet
+    /// trigger (reached by the default "not pending, not approved" state a
+    /// failed/loading summary fetch also produces), and the self-contained
+    /// `TimeEntryEditModal`'s Delete and Save Changes buttons. Withdraw (only
+    /// drawn once the week's approval status resolves to "pending") and the
+    /// submit-confirmation modal's own Submit for Approval button (only drawn
+    /// after a click opens it) need state this static-render harness cannot
+    /// reach without a mocked server, so they stay on the grep check above.
+    mod render_tests {
+        use super::super::{TimeEntryEditModal, TimeEntryNewPage, TimesheetsPage};
+        use crate::hooks::auth::AuthContext;
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        fn fixture_entry() -> super::super::RemoteTimeEntry {
+            serde_json::from_value(serde_json::json!({
+                "id": "33333333-3333-3333-3333-333333333333",
+                "date": "2026-01-05",
+            }))
+            .expect("fixture RemoteTimeEntry must deserialize")
+        }
+
+        thread_local! {
+            static FIXTURE_ROLE: std::cell::Cell<UserRole> = const { std::cell::Cell::new(UserRole::Technician) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[derive(Clone, Copy, PartialEq)]
+        enum Target {
+            NewPage,
+            TimesheetsPage,
+            EditModal,
+        }
+
+        thread_local! {
+            static FIXTURE_TARGET: std::cell::Cell<Target> = const { std::cell::Cell::new(Target::NewPage) };
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let role = FIXTURE_ROLE.with(|r| r.get());
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            crate::hooks::use_work_types_provider();
+            match FIXTURE_TARGET.with(|t| t.get()) {
+                Target::NewPage => rsx! { TimeEntryNewPage {} },
+                Target::TimesheetsPage => rsx! { TimesheetsPage {} },
+                Target::EditModal => rsx! {
+                    TimeEntryEditModal {
+                        entry: fixture_entry(),
+                        onclose: move |_| {},
+                        onsaved: move |_| {},
+                    }
+                },
+            }
+        }
+
+        fn render(target: Target, role: UserRole) -> String {
+            FIXTURE_TARGET.with(|t| t.set(target));
+            FIXTURE_ROLE.with(|r| r.set(role));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        #[test]
+        fn readonly_caller_sees_save_time_entry_disabled() {
+            let out = render(Target::NewPage, UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see Save Time Entry rendered disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_save_time_entry_enabled() {
+            let out = render(Target::NewPage, UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller must not see Save Time Entry disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn readonly_caller_sees_submit_timesheet_disabled() {
+            let out = render(Target::TimesheetsPage, UserRole::ReadOnly);
+            assert!(
+                out.contains("disabled=\"true\""),
+                "a ReadOnly caller must see Submit Timesheet rendered disabled \
+                 even with no time logged for the week; got: {out}"
+            );
+        }
+
+        #[test]
+        fn readonly_caller_sees_edit_modal_buttons_disabled() {
+            let out = render(Target::EditModal, UserRole::ReadOnly);
+            assert_eq!(
+                out.matches("disabled=\"true\"").count(),
+                2,
+                "a ReadOnly caller must see both Delete and Save Changes \
+                 rendered disabled; got: {out}"
+            );
+        }
+
+        #[test]
+        fn write_capable_caller_sees_edit_modal_buttons_enabled() {
+            let out = render(Target::EditModal, UserRole::Admin);
+            assert!(
+                !out.contains("disabled=\"true\""),
+                "an Admin caller must not see either edit-modal button disabled; got: {out}"
+            );
+        }
     }
 }

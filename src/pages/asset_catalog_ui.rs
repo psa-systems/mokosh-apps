@@ -101,6 +101,8 @@ pub struct SignatureBannerProps {
 
 #[component]
 pub fn SignatureBanner(props: SignatureBannerProps) -> Element {
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
     let mut dismissed = use_signal(is_dismiss_fresh);
     // SPEC-13.1.6, SPEC-13.3.4, SPEC-13.7.2: GET /asset-models/signature-detector.
     // Any failure, including a 404 when the `assets_catalog` toggle is off,
@@ -116,7 +118,8 @@ pub fn SignatureBanner(props: SignatureBannerProps) -> Element {
     });
     // SPEC-13.1.6: render nothing while dismissed, while still loading, or
     // when the detector lookup failed or 404'd (no candidate yet).
-    if dismissed() {
+    // ReadOnly: banner only prompts a POST, nothing to do.
+    if dismissed() || !can_write() {
         return rsx! {};
     }
     let snap = signature.read_unchecked().clone().flatten();
@@ -193,6 +196,8 @@ pub struct CompanyOpt {
 
 #[component]
 pub fn AssetBulkCreateModal(props: AssetBulkCreateModalProps) -> Element {
+    let auth = crate::hooks::use_auth();
+    let can_write = use_memo(move || auth.read().can_write());
     let mut model_query = use_signal(String::new);
     let mut selected_model: Signal<Option<CatalogModelRow>> = use_signal(|| None);
     let mut selected_company_id = use_signal(String::new);
@@ -453,6 +458,10 @@ pub fn AssetBulkCreateModal(props: AssetBulkCreateModalProps) -> Element {
         .map(|(_, on)| on)
         .unwrap_or(true);
 
+    // ReadOnly: no POST surface, hide the bulk-create modal.
+    if !can_write() {
+        return rsx! {};
+    }
     rsx! {
         Modal {
             open: props.open,

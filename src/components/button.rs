@@ -42,7 +42,8 @@ impl ButtonSize {
     fn class(&self) -> &'static str {
         match self {
             ButtonSize::Small => "px-2.5 py-1.5 text-xs",
-            ButtonSize::Medium => "px-4 py-2 text-sm",
+            // 44x44 touch target floor (P2-17).
+            ButtonSize::Medium => "px-4 py-2 text-sm min-h-11 min-w-11",
             ButtonSize::Large => "px-6 py-3 text-base",
         }
     }
@@ -158,6 +159,112 @@ pub fn Spinner() -> Element {
                 class: "opacity-75",
                 fill: "currentColor",
                 d: "M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z",
+            }
+        }
+    }
+}
+
+/// `LinkButton` props: `Button`'s styling props plus `Link`'s `to`.
+#[derive(Props, Clone, PartialEq)]
+pub struct LinkButtonProps {
+    /// Navigation target, passed straight through to `Link`.
+    #[props(into)]
+    to: NavigationTarget,
+    /// Button text/children
+    children: Element,
+    /// Button variant
+    #[props(default)]
+    variant: ButtonVariant,
+    /// Button size
+    #[props(default)]
+    size: ButtonSize,
+    /// Additional CSS classes
+    #[props(default)]
+    class: String,
+}
+
+/// A navigating control styled like `Button`. Renders a single `<a>`
+/// (via `Link`), not a `<button>` nested inside one: two interactive
+/// elements stacked on each other confuse both the keyboard (which one
+/// does Enter activate?) and assistive tech (which one does it announce?).
+/// Use this anywhere a `Button { ... }` would otherwise sit directly
+/// inside a `Link { ... }` to navigate rather than submit or mutate.
+// P2-12
+#[component]
+pub fn LinkButton(props: LinkButtonProps) -> Element {
+    let class = format!(
+        "{} {}",
+        button_class(props.variant, props.size),
+        props.class
+    );
+    rsx! {
+        Link { to: props.to, class: "{class}", {props.children} }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The default (Medium) size floors every button at 44x44 (P2-17), since
+    /// size is the only prop most call sites set.
+    #[test]
+    fn medium_button_meets_the_44x44_touch_target_floor() {
+        let class = button_class(ButtonVariant::Primary, ButtonSize::Medium);
+        assert!(class.contains("min-h-11"), "got: {class}");
+        assert!(class.contains("min-w-11"), "got: {class}");
+    }
+
+    /// `LinkButton` renders a single `<a>` styled via `button_class`, not a
+    /// `<button>` nested inside a `Link` (P2-12): two interactive elements
+    /// stacked on each other confuse both the keyboard and assistive tech.
+    #[test]
+    fn link_button_renders_one_link_styled_as_a_button() {
+        let src = include_str!("button.rs");
+        let body = src
+            .split_once("pub fn LinkButton(")
+            .expect("LinkButton exists")
+            .1
+            .split_once("#[cfg(test)]")
+            .expect("test module follows LinkButton")
+            .0;
+        assert!(body.contains("button_class(props.variant, props.size)"));
+        assert!(body.contains("Link { to: props.to,"));
+        assert!(
+            !body.contains("Button {"),
+            "must not nest a Button inside the Link"
+        );
+    }
+
+    /// No page may nest a `Button { ... }` directly inside a `Link { ... }`:
+    /// use `LinkButton` instead (P2-12 regression guard).
+    #[test]
+    fn no_page_nests_a_button_inside_a_link() {
+        for entry in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/pages"))
+            .expect("pages dir exists")
+        {
+            let entry = entry.expect("dir entry");
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+                continue;
+            }
+            let src = std::fs::read_to_string(&path).expect("page source readable");
+            let code = src
+                .split("#[cfg(test)]")
+                .next()
+                .expect("file has content before any test module");
+            let mut search_from = 0;
+            while let Some(rel) = code[search_from..].find("Link {") {
+                let link_start = search_from + rel;
+                let after_link = link_start + "Link {".len();
+                let window_end = (after_link + 400).min(code.len());
+                let window = &code[after_link..window_end];
+                assert!(
+                    !window.trim_start().starts_with("Button {"),
+                    "{}: found a Button nested directly in a Link; use LinkButton instead",
+                    path.display()
+                );
+                search_from = after_link;
             }
         }
     }

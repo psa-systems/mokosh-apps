@@ -120,6 +120,16 @@ pub struct InputProps {
     /// Input type (text, email, password, etc.)
     #[props(default = "text".to_string())]
     r#type: String,
+    /// `inputmode` attribute, for a field whose `type` stays "text" but
+    /// should still raise the matching on-screen keyboard (e.g. a phone
+    /// field, which keeps `type="tel"` for its own on-screen keyboard but a
+    /// field entering digits only might set `inputmode="numeric"`).
+    #[props(default)]
+    inputmode: Option<String>,
+    /// `autocomplete` attribute (e.g. "tel" on a phone field), so a browser
+    /// or password manager can offer to fill the field from a saved profile.
+    #[props(default)]
+    autocomplete: Option<String>,
     /// `step` attribute for `type="number"` inputs. Without it the browser
     /// defaults to `step=1` and rejects fractional values (e.g. `2.5`).
     /// No-op for non-number inputs.
@@ -261,6 +271,8 @@ pub fn Input(props: InputProps) -> Element {
                 id: "{props.name}",
                 name: "{props.name}",
                 r#type: "{props.r#type}",
+                inputmode: props.inputmode.as_deref(),
+                autocomplete: props.autocomplete.as_deref(),
                 step: props.step.as_deref(),
                 min: props.min.as_deref(),
                 max: props.max.as_deref(),
@@ -712,7 +724,15 @@ pub fn Checkbox(props: CheckboxProps) -> Element {
 
     rsx! {
         div { class: "flex items-start",
-            div { class: "flex items-center h-5",
+            // 44x44 touch target floor around the 16x16 box
+            // (P2-17). A `label` wrapping the input, not a `div`, so the
+            // padded area actually toggles the checkbox (native label/input
+            // association) rather than just drawing a bigger box around a
+            // still-tiny hit region. The negative margin keeps the extra
+            // padding from shifting surrounding layout.
+            label {
+                r#for: "{props.name}",
+                class: "flex items-center justify-center min-h-11 min-w-11 -m-3 cursor-pointer",
                 input {
                     id: "{props.name}",
                     name: "{props.name}",
@@ -1169,6 +1189,29 @@ mod tests {
         }
     }
 
+    #[component]
+    fn PhoneField() -> Element {
+        rsx! {
+            Input {
+                name: "phone",
+                label: "Phone",
+                r#type: "tel",
+                inputmode: "tel",
+                autocomplete: "tel",
+            }
+        }
+    }
+
+    /// A phone field raises the matching on-screen keyboard and can be
+    /// filled from a saved contact, not just typed character by character.
+    #[test]
+    fn phone_field_carries_tel_type_inputmode_and_autocomplete() {
+        let html = render(PhoneField);
+        assert!(html.contains(r#"type="tel""#), "got: {html}");
+        assert!(html.contains(r#"inputmode="tel""#), "got: {html}");
+        assert!(html.contains(r#"autocomplete="tel""#), "got: {html}");
+    }
+
     /// The field a modal opens on says so in the markup, and every
     /// other field in the app is unchanged because the prop defaults off.
     #[test]
@@ -1229,6 +1272,19 @@ mod tests {
             "a checkbox keeps its square corners: {checkbox}"
         );
     }
+
+    /// The visible box stays 16x16, but the `label` wrapping it must carry a
+    /// 44x44 floor so the tap target meets WCAG 2.5.5 without growing the box.
+    #[test]
+    fn checkbox_label_carries_a_44x44_touch_target() {
+        let src = component_source();
+        assert!(
+            src.contains(
+                r#"class: "flex items-center justify-center min-h-11 min-w-11 -m-3 cursor-pointer""#
+            ),
+            "the label wrapping the checkbox input must float the hit area to 44x44; got: {src}"
+        );
+    }
 }
 
 /// What a [`Checkbox`] bound to server state can and cannot fix.
@@ -1251,7 +1307,7 @@ mod tests {
 #[cfg(test)]
 mod checkbox_resync_tests {
     use super::*;
-    use dioxus::dioxus_core::Mutation;
+    use dioxus::dioxus_vdom::Mutation;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -1358,7 +1414,7 @@ mod checkbox_resync_tests {
                 m,
                 Mutation::SetAttribute { name, value, .. }
                     if name == "checked"
-                        && matches!(value, dioxus::dioxus_core::AttributeValue::Bool(true))
+                        && matches!(value, dioxus::dioxus_vdom::AttributeValue::Bool(true))
             )),
             "cancelling left the box unticked: {edits:?}"
         );

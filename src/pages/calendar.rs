@@ -765,6 +765,7 @@ pub fn CalendarPage() -> Element {
     // while the server is unreachable.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Calendar".to_string() }
@@ -825,7 +826,7 @@ pub fn CalendarPage() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // Block creating an appointment while the server is down.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't create an appointment while the server is unreachable".to_string()),
                     onclick: move |_| form_state.set(Some(None)),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -1750,6 +1751,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
     // The modal is reachable from an appointment click even during an outage,
     // so the actual mutating buttons carry the guard, mirroring approvals.rs.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
 
     let existing = props.existing.clone();
     let is_edit = existing.is_some();
@@ -2194,7 +2196,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
                 // Block delete while the server is unreachable.
-                disabled: !can_mutate,
+                disabled: !can_mutate || !can_write,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: handle_delete,
                 "Delete"
@@ -2211,7 +2213,7 @@ fn AppointmentFormModal(props: AppointmentFormModalProps) -> Element {
                 variant: ButtonVariant::Primary,
                 loading: *saving.read(),
                 // Block save (create/update) while the server is unreachable.
-                disabled: !can_mutate,
+                disabled: !can_mutate || !can_write,
                 title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
                 onclick: handle_save,
                 if is_edit { "Save Changes" } else { "Create Appointment" }
@@ -2631,6 +2633,7 @@ pub fn DispatchBoardPage() -> Element {
     // write actions are disabled while the server is unreachable.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Dispatch Board".to_string() }
@@ -2660,7 +2663,7 @@ pub fn DispatchBoardPage() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // Block scheduling while the server is down.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't schedule an appointment while the server is unreachable".to_string()),
                     onclick: move |_| form_state.set(Some(None)),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -3168,6 +3171,7 @@ pub fn SchedulingTemplatesPage() -> Element {
     // renders ContentUnavailable instead of an empty-state list.
     let reachable = crate::hooks::use_server_reachable();
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "Scheduling Templates".to_string() }
@@ -3182,7 +3186,7 @@ pub fn SchedulingTemplatesPage() -> Element {
                 Button {
                     variant: ButtonVariant::Primary,
                     // Block creating a template while the server is down.
-                    disabled: !can_mutate,
+                    disabled: !can_mutate || !can_write,
                     title: (!can_mutate).then(|| "Can't create a template while the server is unreachable".to_string()),
                     onclick: move |_| form_state.set(Some(None)),
                     PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -3204,7 +3208,7 @@ pub fn SchedulingTemplatesPage() -> Element {
                             Button {
                                 variant: ButtonVariant::Primary,
                                 // Block creating a template while the server is down.
-                                disabled: !can_mutate,
+                                disabled: !can_mutate || !can_write,
                                 title: (!can_mutate).then(|| "Can't create a template while the server is unreachable".to_string()),
                                 onclick: move |_| form_state.set(Some(None)),
                                 PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
@@ -3280,10 +3284,12 @@ struct TemplateFormModalProps {
 
 #[component]
 fn TemplateFormModal(props: TemplateFormModalProps) -> Element {
-    // Gate the write actions (Save / Delete) on server reachability,
-    // mirroring the appointment form. The modal opens from the Edit button even
-    // during an outage, so the mutating buttons carry the guard.
+    // Gate the write actions (Save / Delete) on server reachability and on
+    // role, mirroring the appointment form. The modal opens from the Edit
+    // button even during an outage or for a ReadOnly caller, so the
+    // mutating buttons carry both guards.
     let can_mutate = crate::hooks::use_can_mutate();
+    let can_write = crate::hooks::use_auth().read().can_write();
     let existing = props.existing.clone();
     let is_edit = existing.is_some();
     let modal_title = if is_edit {
@@ -3498,8 +3504,8 @@ fn TemplateFormModal(props: TemplateFormModalProps) -> Element {
             Button {
                 variant: ButtonVariant::Danger,
                 loading: *deleting.read(),
-                // Block delete while the server is unreachable.
-                disabled: !can_mutate,
+                // Block delete while the server is unreachable or the caller is ReadOnly.
+                disabled: !can_mutate || !can_write,
                 title: (!can_mutate).then(|| "Can't delete while the server is unreachable".to_string()),
                 onclick: handle_delete,
                 "Delete"
@@ -3514,8 +3520,8 @@ fn TemplateFormModal(props: TemplateFormModalProps) -> Element {
         Button {
             variant: ButtonVariant::Primary,
             loading: *saving.read(),
-            // Block save (create/update) while the server is unreachable.
-            disabled: !can_mutate,
+            // Block save (create/update) while the server is unreachable or the caller is ReadOnly.
+            disabled: !can_mutate || !can_write,
             title: (!can_mutate).then(|| "Can't save while the server is unreachable".to_string()),
             onclick: handle_save,
             if is_edit { "Save Changes" } else { "Create Template" }
@@ -4113,5 +4119,205 @@ mod dispatch_geometry_tests {
         let (top, height) = availability_geometry(&window((14, 0), (10, 0)));
         assert!(close(top, 14.0 / 24.0 * 100.0));
         assert!(close(height, 0.0));
+    }
+}
+
+#[cfg(test)]
+mod readonly_gate_tests {
+    /// every mutate control this file gates on `can_mutate`
+    /// must also gate on `can_write`, so a ReadOnly caller sees it
+    /// disabled even while the server is reachable. Slices off this
+    /// module's own source first, since it quotes the exact pattern it
+    /// checks for.
+    fn code() -> String {
+        let src = include_str!("calendar.rs");
+        let end = src.find("mod readonly_gate_tests").unwrap();
+        src[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn readonly_role_disables_every_target_control() {
+        let code = code();
+        assert_eq!(
+            code.matches("let can_write = crate::hooks::use_auth().read().can_write();")
+                .count(),
+            5,
+            "CalendarPage, AppointmentFormModal, DispatchBoardPage, \
+             SchedulingTemplatesPage and TemplateFormModal must each read \
+             can_write"
+        );
+        assert_eq!(
+            code.matches("disabled: !can_mutate || !can_write,").count(),
+            8,
+            "New Appointment, Delete, Save/Create Appointment, Schedule \
+             Appointment, both New Template buttons, and TemplateFormModal's \
+             Delete/Save Changes buttons must combine can_mutate with \
+             can_write"
+        );
+    }
+
+    /// Renders each target control for a real `ReadOnly` fixture and
+    /// asserts the `disabled` attribute actually lands in the output,
+    /// rather than trusting the source-string check above on its own.
+    /// `SchedulingTemplatesPage`'s second "New Template" button
+    /// (line 3211, inside the empty-state card) only renders once its
+    /// `templates_resource` resolves to an empty list; this harness
+    /// never drives that resource to completion (no HTTP backend in a
+    /// unit test), so that button is left on the grep-only coverage
+    /// above along with the first one it duplicates.
+    mod render_tests {
+        use super::super::{
+            AppointmentFormModal, CalendarPage, DispatchBoardPage, SchedulingTemplatesPage,
+            TemplateFormModal,
+        };
+        use crate::hooks::auth::AuthContext;
+        use crate::modules::calendar::{AppointmentResponse, SchedulingTemplateResponse};
+        use dioxus::prelude::*;
+        use mokosh_types::auth::{CurrentUser, UserRole};
+
+        fn fixture_user(role: UserRole) -> CurrentUser {
+            serde_json::from_value(serde_json::json!({
+                "id": "11111111-1111-1111-1111-111111111111",
+                "tenant_id": "22222222-2222-2222-2222-222222222222",
+                "email": "fixture@example.com",
+                "first_name": "Fixture",
+                "last_name": "User",
+                "role": role,
+                "timezone": "UTC",
+                "avatar_url": null,
+            }))
+            .expect("fixture CurrentUser must deserialize")
+        }
+
+        fn fixture_appointment() -> AppointmentResponse {
+            serde_json::from_value(serde_json::json!({
+                "id": "33333333-3333-3333-3333-333333333333",
+                "title": "Site visit",
+                "assigned_to_id": "44444444-4444-4444-4444-444444444444",
+                "start_time": "2026-01-01T09:00:00Z",
+                "end_time": "2026-01-01T10:00:00Z",
+            }))
+            .expect("fixture AppointmentResponse must deserialize")
+        }
+
+        fn fixture_template() -> SchedulingTemplateResponse {
+            serde_json::from_value(serde_json::json!({
+                "id": "55555555-5555-5555-5555-555555555555",
+                "name": "Standard visit",
+                "kind": "dispatch",
+                "appointment_type": "meeting",
+                "duration_minutes": 60,
+            }))
+            .expect("fixture SchedulingTemplateResponse must deserialize")
+        }
+
+        #[derive(Clone)]
+        enum Target {
+            Calendar,
+            DispatchBoard,
+            Templates,
+            AppointmentModal,
+            TemplateModal,
+        }
+
+        thread_local! {
+            static FIXTURE: std::cell::RefCell<Option<(UserRole, Target)>> = const { std::cell::RefCell::new(None) };
+        }
+
+        #[derive(Clone, Routable, Debug, PartialEq)]
+        enum TestRoute {
+            #[route("/")]
+            Root {},
+        }
+
+        #[component]
+        fn Root() -> Element {
+            let (role, target) = FIXTURE.with(|f| f.borrow().clone()).expect("fixture set");
+            use_context_provider(|| {
+                Signal::new(AuthContext {
+                    user: Some(fixture_user(role)),
+                    ..AuthContext::default()
+                })
+            });
+            crate::components::use_page_title_provider();
+            crate::hooks::use_user_roster_provider();
+            match target {
+                Target::Calendar => rsx! { CalendarPage {} },
+                Target::DispatchBoard => rsx! { DispatchBoardPage {} },
+                Target::Templates => rsx! { SchedulingTemplatesPage {} },
+                Target::AppointmentModal => rsx! {
+                    AppointmentFormModal {
+                        existing: Some(fixture_appointment()),
+                        users: Vec::new(),
+                        default_date: chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+                        onclose: move |_| {},
+                        onsaved: move |_| {},
+                    }
+                },
+                Target::TemplateModal => rsx! {
+                    TemplateFormModal {
+                        existing: Some(fixture_template()),
+                        onclose: move |_| {},
+                        onsaved: move |_| {},
+                    }
+                },
+            }
+        }
+
+        fn render(role: UserRole, target: Target) -> String {
+            FIXTURE.with(|f| *f.borrow_mut() = Some((role, target)));
+            let mut dom = VirtualDom::new(|| rsx! { Router::<TestRoute> {} });
+            dom.rebuild_in_place();
+            dioxus_ssr::render(&dom)
+        }
+
+        macro_rules! readonly_gate_render_test {
+            ($name_disabled:ident, $name_enabled:ident, $target:expr) => {
+                #[test]
+                fn $name_disabled() {
+                    let out = render(UserRole::ReadOnly, $target);
+                    assert!(
+                        out.contains("disabled=\"true\""),
+                        "a ReadOnly caller must see the control rendered disabled; got: {out}"
+                    );
+                }
+
+                #[test]
+                fn $name_enabled() {
+                    let out = render(UserRole::Admin, $target);
+                    assert!(
+                        !out.contains("disabled=\"true\""),
+                        "an Admin caller (server reachable) must not see the control \
+                         disabled; got: {out}"
+                    );
+                }
+            };
+        }
+
+        readonly_gate_render_test!(
+            readonly_caller_sees_new_appointment_disabled,
+            write_capable_caller_sees_new_appointment_enabled,
+            Target::Calendar
+        );
+        readonly_gate_render_test!(
+            readonly_caller_sees_schedule_appointment_disabled,
+            write_capable_caller_sees_schedule_appointment_enabled,
+            Target::DispatchBoard
+        );
+        readonly_gate_render_test!(
+            readonly_caller_sees_new_template_disabled,
+            write_capable_caller_sees_new_template_enabled,
+            Target::Templates
+        );
+        readonly_gate_render_test!(
+            readonly_caller_sees_appointment_delete_and_save_disabled,
+            write_capable_caller_sees_appointment_delete_and_save_enabled,
+            Target::AppointmentModal
+        );
+        readonly_gate_render_test!(
+            readonly_caller_sees_template_delete_and_save_disabled,
+            write_capable_caller_sees_template_delete_and_save_enabled,
+            Target::TemplateModal
+        );
     }
 }
