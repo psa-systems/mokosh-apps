@@ -89,20 +89,26 @@ fn KbExecutionModal(props: KbExecutionModalProps) -> Element {
 
     // Reset the modal's own state whenever it re-opens, so a second
     // open does not inherit the last session's picks or stale error.
+    //
+    // `props.open` is a plain bool prop, not a signal, so the effect
+    // and resource below subscribe to it through `use_reactive!`. A
+    // plain `move || { ... is_open ... }` captures the bool by value
+    // once at mount and never re-runs: the picker stayed empty and
+    // the reset never fired on reopen.
     let is_open = props.open;
-    use_effect(move || {
+    use_effect(use_reactive!(|is_open| {
         if is_open {
             picked_id.set(String::new());
             picks.set(BTreeMap::new());
             error.set(String::new());
             submitting.set(false);
         }
-    });
+    }));
 
     // Full tenant KB article list, mirroring the knowledge_base.rs
     // fetch so a reviewer can trace the one call site. Only read when
     // the modal is open.
-    let articles_resource = use_resource(move || async move {
+    let articles_resource = use_resource(use_reactive!(|is_open| async move {
         if !is_open {
             return None;
         }
@@ -112,7 +118,7 @@ fn KbExecutionModal(props: KbExecutionModalProps) -> Element {
             .await
             .inspect_err(|e| tracing::error!("kb executions modal article list load failed: {e}"))
             .ok()
-    });
+    }));
     let articles: Vec<KbArticle> = articles_resource
         .read_unchecked()
         .clone()
