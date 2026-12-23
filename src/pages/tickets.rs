@@ -5536,6 +5536,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                     crate::components::KbExecutionList {
                         ticket_id: ticket_id_for_kb_exec_list.clone(),
                         reload_tick: kb_exec_reload,
+                        can_write: can_write(),
                     }
                 }
 

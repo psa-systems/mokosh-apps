@@ -275,6 +275,10 @@ pub struct KbExecutionListProps {
     /// Bumped by the create button to force a fresh list fetch after a
     /// successful create.
     pub reload_tick: Signal<u32>,
+    /// Whether the viewer can mutate step state. False mounts read-only
+    /// checkboxes (visible but `disabled`); the PATCH-and-rollback path
+    /// never fires for a viewer with no write permission.
+    pub can_write: bool,
 }
 
 /// Render the ticket's KB executions as collapsible cards with
@@ -285,22 +289,38 @@ pub struct KbExecutionListProps {
 pub fn KbExecutionList(props: KbExecutionListProps) -> Element {
     let ticket_id = props.ticket_id.clone();
     let reload_tick = props.reload_tick;
+    let can_write = props.can_write;
+    // The resource yields `Option<Result<Vec<_>, String>>`:
+    //   `None`           - no active session
+    //   `Some(Ok(rows))` - GET succeeded (possibly empty)
+    //   `Some(Err(msg))` - GET failed, user-facing message in msg
+    // A `.ok()` collapse here previously hid load failures as empty
+    // lists, so a transient 5xx or a token hiccup looked identical to
+    // "no executions on this ticket".
     let list_resource = use_resource(use_reactive!(|ticket_id, reload_tick| async move {
         let _tick = reload_tick.read();
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let token = crate::hooks::fetch::api::current_access_token()?;
         let path = format!("/tickets/{ticket_id}/kb-executions");
-        crate::hooks::fetch::api::get_all_with_auth::<KbExecutionSummary>(&path, &token)
-            .await
-            .inspect_err(|e| tracing::error!("kb executions list load failed: {e}"))
-            .ok()
+        Some(
+            crate::hooks::fetch::api::get_all_with_auth::<KbExecutionSummary>(&path, &token)
+                .await
+                .inspect_err(|e| tracing::error!("kb executions list load failed: {e}")),
+        )
     }));
 
-    let mut summaries: Vec<KbExecutionSummary> = list_resource
-        .read_unchecked()
-        .clone()
-        .flatten()
-        .unwrap_or_default();
+    let snapshot = list_resource.read_unchecked().clone();
+    let mut summaries: Vec<KbExecutionSummary> = match snapshot.flatten() {
+        Some(Ok(rows)) => rows,
+        Some(Err(message)) => {
+            return rsx! {
+                crate::components::ErrorBanner {
+                    "Could not load KB-article executions: {message}"
+                }
+            };
+        }
+        None => return rsx! {},
+    };
     // Most-recent first per the ticket's shape.
     summaries.sort_by_key(|s| std::cmp::Reverse(s.started_at));
 
@@ -317,6 +337,7 @@ pub fn KbExecutionList(props: KbExecutionListProps) -> Element {
                     summary: summary.clone(),
                     collapsible,
                     reload_tick,
+                    can_write,
                 }
             }
         }
@@ -328,6 +349,7 @@ struct KbExecutionCardProps {
     summary: KbExecutionSummary,
     collapsible: bool,
     reload_tick: Signal<u32>,
+    can_write: bool,
 }
 
 #[component]
@@ -338,15 +360,17 @@ fn KbExecutionCard(props: KbExecutionCardProps) -> Element {
     let summary = props.summary.clone();
     let execution_id = summary.id;
     let reload_tick = props.reload_tick;
+    let can_write = props.can_write;
     let detail_resource = use_resource(use_reactive!(|execution_id, reload_tick| async move {
         let _tick = reload_tick.read();
         let _gen = crate::hooks::fetch::active_tenant_generation();
         let token = crate::hooks::fetch::api::current_access_token()?;
         let path = format!("/kb-executions/{execution_id}");
-        crate::hooks::fetch::api::get_with_auth::<KbExecutionResponse>(&path, &token)
-            .await
-            .inspect_err(|e| tracing::error!("kb execution detail load failed: {e}"))
-            .ok()
+        Some(
+            crate::hooks::fetch::api::get_with_auth::<KbExecutionResponse>(&path, &token)
+                .await
+                .inspect_err(|e| tracing::error!("kb execution detail load failed: {e}")),
+        )
     }));
 
     let tz = crate::utils::datetime::user_timezone();
@@ -357,16 +381,18 @@ fn KbExecutionCard(props: KbExecutionCardProps) -> Element {
         tz,
         Some("%b %d, %Y %H:%M"),
     );
-    let version_label = summary
-        .article_version_id
-        .map(|_| " (v)".to_string())
-        .unwrap_or_default();
+    // The summary carries the article's version id (a UUID) but no
+    // human version number, so the earlier " (v)" literal rendered the
+    // parenthesised suffix with nothing inside it. Drop the suffix
+    // entirely; the fact that an execution was taken against a frozen
+    // article version is visible from the detail fetch, not from the
+    // header line.
     let header_text = format!(
-        "{}{} - started by {} at {}",
-        summary.article_name, version_label, summary.started_by_name, started_when
+        "{} - started by {} at {}",
+        summary.article_name, summary.started_by_name, started_when
     );
 
-    let detail = detail_resource.read_unchecked().clone().flatten();
+    let detail_snapshot = detail_resource.read_unchecked().clone().flatten();
 
     rsx! {
         Card {
@@ -393,10 +419,23 @@ fn KbExecutionCard(props: KbExecutionCardProps) -> Element {
                     }
                 }
                 if expanded() {
-                    if let Some(detail) = detail {
-                        KbExecutionSteps { execution_id, steps: detail.steps, reload_tick }
-                    } else {
-                        div { class: "h-4 w-1/3 bg-surface-2 rounded animate-pulse" }
+                    match detail_snapshot {
+                        Some(Ok(detail)) => rsx! {
+                            KbExecutionSteps {
+                                execution_id,
+                                steps: detail.steps,
+                                reload_tick,
+                                can_write,
+                            }
+                        },
+                        Some(Err(message)) => rsx! {
+                            crate::components::ErrorBanner {
+                                "Could not load this execution's steps: {message}"
+                            }
+                        },
+                        None => rsx! {
+                            div { class: "h-4 w-1/3 bg-surface-2 rounded animate-pulse" }
+                        },
                     }
                 }
             }
@@ -409,6 +448,7 @@ struct KbExecutionStepsProps {
     execution_id: Uuid,
     steps: Vec<KbExecutionStepResponse>,
     reload_tick: Signal<u32>,
+    can_write: bool,
 }
 
 /// Step list for one execution. The server's returned step bodies are
@@ -418,12 +458,21 @@ struct KbExecutionStepsProps {
 fn KbExecutionSteps(props: KbExecutionStepsProps) -> Element {
     let execution_id = props.execution_id;
     let initial = props.steps.clone();
-    // Keep a local, optimistic view of each step keyed by index. The
-    // signal re-syncs whenever the parent hands us a new `steps` list.
-    let mut local = use_signal::<Vec<KbExecutionStepResponse>>(Vec::new);
-    use_effect(use_reactive!(|initial| {
-        local.set(initial.clone());
-    }));
+    let can_write = props.can_write;
+    // Seed the local, optimistic view ONCE per component mount.
+    //
+    // Earlier shape: `use_signal(Vec::new)` + `use_effect(use_reactive!
+    // (|initial| local.set(initial.clone())))`. That re-seeded local on
+    // every parent re-render, including ones triggered by a successful
+    // PATCH bumping `reload_tick`. If a second PATCH was still in
+    // flight when that re-seed landed, its optimistic flip was
+    // overwritten by the server's stale-for-this-row snapshot. Each
+    // successful PATCH already writes the server's authoritative row
+    // back into local, so the re-seed on reload is unnecessary.
+    //
+    // `use_signal(|| initial.clone())` runs the initializer only at
+    // mount, which is what the old effect was really trying to do.
+    let mut local = use_signal::<Vec<KbExecutionStepResponse>>(|| initial.clone());
 
     let mut reload_tick = props.reload_tick;
     let rows = local.read().clone();
@@ -446,9 +495,18 @@ fn KbExecutionSteps(props: KbExecutionStepsProps) -> Element {
                                     id: "{name}",
                                     name: "{name}",
                                     r#type: "checkbox",
-                                    class: "mt-0.5 h-4 w-4 rounded border-line text-accent focus:ring-accent bg-surface checked:bg-accent checked:border-transparent",
+                                    class: "mt-0.5 h-4 w-4 rounded border-line text-accent focus:ring-accent bg-surface checked:bg-accent checked:border-transparent disabled:cursor-not-allowed disabled:opacity-60",
                                     checked: was_checked,
+                                    // Read-only viewers see the state but cannot
+                                    // toggle it; the PATCH-and-rollback path below
+                                    // never fires for them. Server-side gating on
+                                    // the PATCH route itself is mokosh-server's
+                                    // concern.
+                                    disabled: !can_write,
                                     onchange: move |_| {
+                                        if !can_write {
+                                            return;
+                                        }
                                         let next = !was_checked;
                                         // Optimistic flip: rewrite the local row.
                                         local.with_mut(|rows| {
