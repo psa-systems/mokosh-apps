@@ -280,47 +280,6 @@ struct RemoteTicketSla {
     status: SlaStatus,
 }
 
-/// One row from `GET /tickets/statuses`. Tenant-scoped lookup
-/// powering the inline Status editor on the ticket detail sidebar. The
-/// `is_closed` flag is read so the renderer can keep the badge colour
-/// stable when the user picks a Resolved / Closed row.
-#[derive(Clone, Debug, Deserialize)]
-struct RemoteTicketStatus {
-    id: uuid::Uuid,
-    name: String,
-    #[serde(default)]
-    #[allow(dead_code)]
-    is_closed: bool,
-}
-
-/// One row from `GET /tickets/priorities`. Tenant-
-/// scoped lookup the New Ticket form (defaults to the row with
-/// `is_default = true`) and the detail-page inline editor
-/// both consume. Server's `CreateTicketRequest` / `UpdateTicketRequest`
-/// both accept `priority_id: Option<Uuid>`, so any non-UUID would be
-/// silently coerced away.
-#[derive(Clone, Debug, Deserialize)]
-struct RemoteTicketPriority {
-    id: uuid::Uuid,
-    name: String,
-    // The detail-page priority editor does not need the default flag;
-    // the New Ticket form reads it off the shared `TicketPriorityRow`
-    // instead.
-    #[allow(dead_code)]
-    #[serde(default)]
-    is_default: bool,
-}
-
-/// One row from `GET /tickets/queues`. Tenant-scoped lookup the New Ticket
-/// form and the Queue filter on the list both consume. Server's
-/// `TicketFilter` accepts `queue_id: Option<Uuid>`, so a non-UUID would be
-/// silently coerced away.
-#[derive(Clone, Debug, Deserialize)]
-struct RemoteTicketQueue {
-    id: uuid::Uuid,
-    name: String,
-}
-
 /// minimal shape of a row from `GET /tickets/types` /
 /// `GET /tickets/categories`. Both endpoints share the `(id, name)`
 /// projection the New Ticket form needs; serde drops every other
@@ -1995,27 +1954,17 @@ fn TicketListBody() -> Element {
     // SPEC-9.2.2, SPEC-9.2.3
     // SPEC-9.1.2: each filter-option fetch degrades independently to an empty
     // list on its own failure, rather than failing the whole filter card.
-    let status_resource = use_resource(|| async {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::list_or_empty(
-            "ticket status filter option",
-            crate::hooks::fetch::api::get_all_authed::<RemoteTicketStatus>("/tickets/statuses")
-                .await,
-        )
-    });
+    // shared, session-scoped lookup caches. First consumer (this list,
+    // the New Ticket form, or the detail page) kicks the one fetch;
+    // every page after reads the same resource.
+    // SPEC-9.2.2, SPEC-9.2.3
+    let status_resource = crate::hooks::use_ticket_statuses(true);
     // the tenant's own priorities, for the same reason as the
     // statuses above - the filter sends an id, and the previous hardcoded
     // critical/high/medium/low list offered values a renamed priority would
     // never match.
     // SPEC-9.2.2, SPEC-9.2.3
-    let priority_resource = use_resource(|| async {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::list_or_empty(
-            "ticket priority filter option",
-            crate::hooks::fetch::api::get_all_authed::<RemoteTicketPriority>("/tickets/priorities")
-                .await,
-        )
-    });
+    let priority_resource = crate::hooks::use_ticket_priorities(true);
     // queue filter options, same shape as the status and priority
     // resources above. The server's `TicketFilter` already accepts `queue_id`,
     // so the list page was offering status + priority filtering while queue -
@@ -2023,13 +1972,7 @@ fn TicketListBody() -> Element {
     // show - stayed off the filter card. Empty fetch falls back to just the
     // "All Queues" placeholder.
     // SPEC-9.2.2, SPEC-9.2.3
-    let queue_resource = use_resource(|| async {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::list_or_empty(
-            "ticket queue filter option",
-            crate::hooks::fetch::api::get_all_authed::<RemoteTicketQueue>("/tickets/queues").await,
-        )
-    });
+    let queue_resource = crate::hooks::use_ticket_queues(true);
 
     // `None` is a failed load, exactly like the other list pages.
     // The page renders only what the backend returned.
@@ -2327,7 +2270,7 @@ fn TicketListBody() -> Element {
     // SPEC-9.2.2
     let mut status_options = vec![SelectOption::new("", "All Statuses")];
     for s in tenant_statuses.iter() {
-        status_options.push(SelectOption::new(s.id.to_string(), s.name.clone()));
+        status_options.push(SelectOption::new(s.0.id.to_string(), s.0.name.clone()));
     }
 
     // built from the tenant's own priorities, not from a hardcoded
@@ -2343,8 +2286,8 @@ fn TicketListBody() -> Element {
     let mut priority_options = vec![SelectOption::new("", "All Priorities")];
     for p in tenant_priorities.iter() {
         priority_options.push(SelectOption::new(
-            p.id.to_string(),
-            humanize_priority(&p.name),
+            p.0.id.to_string(),
+            humanize_priority(&p.0.name),
         ));
     }
 
@@ -2354,7 +2297,7 @@ fn TicketListBody() -> Element {
     // SPEC-9.2.2
     let mut queue_options = vec![SelectOption::new("", "All Queues")];
     for q in tenant_queues.iter() {
-        queue_options.push(SelectOption::new(q.id.to_string(), q.name.clone()));
+        queue_options.push(SelectOption::new(q.0.id.to_string(), q.0.name.clone()));
     }
 
     // active-filter chip row above the ticket table. One pill per
@@ -2370,8 +2313,8 @@ fn TicketListBody() -> Element {
     if !status_id_snap.is_empty() {
         let name = tenant_statuses
             .iter()
-            .find(|s| s.id.to_string() == status_id_snap)
-            .map(|s| s.name.clone())
+            .find(|s| s.0.id.to_string() == status_id_snap)
+            .map(|s| s.0.name.clone())
             .unwrap_or_else(|| status_id_snap.clone());
         filter_pills.push(FilterPill::eq(
             "Status",
@@ -2382,8 +2325,8 @@ fn TicketListBody() -> Element {
     if !queue_id_snap.is_empty() {
         let name = tenant_queues
             .iter()
-            .find(|q| q.id.to_string() == queue_id_snap)
-            .map(|q| q.name.clone())
+            .find(|q| q.0.id.to_string() == queue_id_snap)
+            .map(|q| q.0.name.clone())
             .unwrap_or_else(|| queue_id_snap.clone());
         filter_pills.push(FilterPill::eq(
             "Queue",
@@ -2394,8 +2337,8 @@ fn TicketListBody() -> Element {
     if !priority_id_snap.is_empty() {
         let name = tenant_priorities
             .iter()
-            .find(|p| p.id.to_string() == priority_id_snap)
-            .map(|p| humanize_priority(&p.name))
+            .find(|p| p.0.id.to_string() == priority_id_snap)
+            .map(|p| humanize_priority(&p.0.name))
             .unwrap_or_else(|| priority_id_snap.clone());
         filter_pills.push(FilterPill::eq(
             "Priority",
@@ -4362,47 +4305,16 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     // get_authed_any tries the contact bearer first, falls back to
     // staff.
     // SPEC-9.6.10, SPEC-9.6.11
-    let statuses_resource = use_resource(|| async {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        // dual-planed, so the caller's own bearer picks the
-        // response. Paged, so the list is never silently short.
-        crate::hooks::fetch::list_or_empty(
-            "ticket status editor option",
-            crate::hooks::fetch::api::get_all_authed_any::<RemoteTicketStatus>("/tickets/statuses")
-                .await,
-        )
-    });
-    let priorities_resource = use_resource(|| async {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::list_or_empty(
-            "ticket priority editor option",
-            crate::hooks::fetch::api::get_all_authed_any::<RemoteTicketPriority>(
-                "/tickets/priorities",
-            )
-            .await,
-        )
-    });
-    // tenant-wide lookups for the Type / Category / Team / SLA
-    // inline editors below, same shape and fetch pattern as the statuses /
-    // priorities lookups above.
-    let types_resource = use_resource(|| async {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::list_or_empty(
-            "ticket type editor option",
-            crate::hooks::fetch::api::get_all_authed_any::<RemoteTicketLookup>("/tickets/types")
-                .await,
-        )
-    });
-    let categories_resource = use_resource(|| async {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::list_or_empty(
-            "ticket category editor option",
-            crate::hooks::fetch::api::get_all_authed_any::<RemoteTicketLookup>(
-                "/tickets/categories",
-            )
-            .await,
-        )
-    });
+    // shared, session-scoped lookup caches: the first consumer
+    // across the list, the New Ticket form, and this detail page kicks
+    // the one fetch; every page after reads the same resource.
+    // SPEC-9.6.10, SPEC-9.6.11
+    let statuses_resource = crate::hooks::use_ticket_statuses(true);
+    let priorities_resource = crate::hooks::use_ticket_priorities(true);
+    // tenant-wide lookups for the Type / Category inline editors below,
+    // same shared-cache pattern as the statuses / priorities lookups above.
+    let types_resource = crate::hooks::use_ticket_types(true);
+    let categories_resource = crate::hooks::use_ticket_categories(true);
     let teams_resource = use_resource(|| async {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         crate::hooks::fetch::list_or_empty(
@@ -6220,7 +6132,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     .unwrap_or_default();
                                 let mut status_options: Vec<SelectOption> = statuses
                                     .iter()
-                                    .map(|s| SelectOption::new(s.id.to_string(), s.name.clone()))
+                                    .map(|s| SelectOption::new(s.0.id.to_string(), s.0.name.clone()))
                                     .collect();
                                 // SPEC-9.12.5
                                 if status_options.is_empty() {
@@ -6292,7 +6204,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                     .unwrap_or_default();
                                 let mut priority_options: Vec<SelectOption> = priorities
                                     .iter()
-                                    .map(|p| SelectOption::new(p.id.to_string(), p.name.clone()))
+                                    .map(|p| SelectOption::new(p.0.id.to_string(), p.0.name.clone()))
                                     .collect();
                                 // SPEC-9.12.5
                                 if priority_options.is_empty() {
@@ -6555,7 +6467,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 type_options.extend(
                                     ticket_types
                                         .iter()
-                                        .map(|o| SelectOption::new(o.id.to_string(), o.name.clone())),
+                                        .map(|o| SelectOption::new(o.0.id.to_string(), o.0.name.clone())),
                                 );
                                 include_saved_option(
                                     &mut type_options,
@@ -6632,7 +6544,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
                                 category_options.extend(
                                     ticket_categories
                                         .iter()
-                                        .map(|o| SelectOption::new(o.id.to_string(), o.name.clone())),
+                                        .map(|o| SelectOption::new(o.0.id.to_string(), o.0.name.clone())),
                                 );
                                 include_saved_option(
                                     &mut category_options,
