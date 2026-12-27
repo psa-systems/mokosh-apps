@@ -193,17 +193,42 @@ jobs:
         # allowed tools, so any env var still set when `claude` is launched
         # is inherited by every command the agent's Bash tool spawns,
         # including commands steered by adversarial PR content. ANTHROPIC_API_KEY
-        # is written once to a file only this job can read and then unset
-        # (below) before `claude` runs, and handed to it via `apiKeyHelper`,
-        # which `claude` invokes itself, out-of-process from the agent's own
-        # tool calls, so the key never reaches the agent's Bash environment.
+        # is written once to a file and then unset (below) before `claude`
+        # runs, and handed to it via `apiKeyHelper`, which `claude` invokes
+        # itself, so the key is no longer inherited automatically the way a
+        # plain env var would be (readable via `env`, `ps eww`, or
+        # /proc/<pid>/environ of the claude process itself or any of its
+        # descendants).
+        #
+        # Accepted residual risk (recorded in this comment and on the
+        # tracking issue for this change): the apiKeyHelper file and the
+        # agent's own Bash-spawned commands run as the same OS user in the
+        # same container, with no sandboxing boundary between them, so a
+        # command the agent's Bash tool chooses to run (for example because
+        # adversarial PR content steered it to) could still `cat` this file
+        # directly while `claude` is running. Closing that gap needs
+        # process- or container-level isolation between the agent's Bash
+        # tool and whatever holds the key (a separate sandboxed execution
+        # environment for Bash, or a sidecar that injects the key at the
+        # network layer so it never reaches this container at all), which is
+        # a larger architecture change than this fix's scope; dropping
+        # `Bash` from --allowedTools entirely was considered and rejected
+        # for the same reason: the agent plausibly needs it to reproduce and
+        # verify a fix. This file-plus-apiKeyHelper approach is still a real
+        # improvement over a plain env var: it removes the key from every
+        # child process's inherited environment by default, so it is no
+        # longer exposed by `env`, `ps eww`, or passively reading
+        # /proc/<pid>/environ; it just does not defend against a Bash
+        # command that deliberately targets this one known path.
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CONTEXT_FILE: ${{ steps.logs.outputs.context_file }}
           EXTRA_INSTRUCTIONS: ${{ inputs.extra_instructions }}
         run: |
           set -e
-          API_KEY_FILE="$RUNNER_TEMP/claude-context/api-key"
+          API_KEY_DIR="$RUNNER_TEMP/claude-context"
+          API_KEY_FILE="$API_KEY_DIR/api-key"
+          mkdir -p -m 700 "$API_KEY_DIR"
           ( umask 177; printf '%s' "$ANTHROPIC_API_KEY" > "$API_KEY_FILE" )
           unset ANTHROPIC_API_KEY
           CLAUDE_SETTINGS=$(jq -n --arg cmd "cat $API_KEY_FILE" '{apiKeyHelper: $cmd}')
