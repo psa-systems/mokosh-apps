@@ -374,6 +374,8 @@ mod imp {
             // `main`, so `reqwest::Client::new()` here would panic with
             // "No rustls crypto provider is configured". Install the same
             // provider up-front; the duplicate-install path is tolerated.
+            // TODO: remove when the provider moves to aws-lc-rs
+            #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
             let client = reqwest::Client::new();
             let builder = RequestBuilder::new(reqwest::Method::POST, "https://example.invalid/x");
@@ -401,6 +403,8 @@ mod imp {
         /// out next to the one `Body::Json` adds, two values for one header.
         #[test]
         fn json_request_with_a_caller_content_type_sends_exactly_one() {
+            // TODO: remove when the provider moves to aws-lc-rs
+            #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
             let client = reqwest::Client::new();
             let builder = RequestBuilder::new(reqwest::Method::POST, "https://example.invalid/x")
@@ -416,6 +420,8 @@ mod imp {
         /// would also lack the boundary the server needs to split the body.
         #[test]
         fn multipart_request_with_a_caller_content_type_keeps_only_the_boundary_one() {
+            // TODO: remove when the provider moves to aws-lc-rs
+            #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
             let client = reqwest::Client::new();
             let builder = RequestBuilder::new(reqwest::Method::POST, "https://example.invalid/x")
@@ -439,6 +445,8 @@ mod imp {
         /// Other headers still pass through untouched.
         #[test]
         fn caller_headers_other_than_content_type_still_go_out() {
+            // TODO: remove when the provider moves to aws-lc-rs
+            #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
             let client = reqwest::Client::new();
             let builder = RequestBuilder::new(reqwest::Method::POST, "https://example.invalid/x")
