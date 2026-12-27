@@ -2150,7 +2150,7 @@ pub fn AssetNewPage() -> Element {
     // Any non-empty field on a create form is a user edit; the
     // `company` seed from the URL is a seed, not an edit, so it is not
     // included. SPEC-4.46 OS-level unsaved-changes guard only; the
-    // in-app router-transition arm that MAPPS-1380 also asked for is
+    // in-app router-transition arm is
     // out of scope here (SPEC-4.46.7).
     let dirty = use_memo(move || {
         !name.read().is_empty()

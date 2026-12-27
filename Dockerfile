@@ -1,5 +1,5 @@
 # Development Dockerfile - dx serve with hot reload
-FROM ghcr.io/niceguyit/rust-builder-glibc:v1.2.0-rust1.98.1-trixie
+FROM dev.a8n.run/pandoras-box/rust-builder-glibc:v1.5.0-rust1.100.1-trixie
 
 ARG UID=1000
 ARG GID=1000

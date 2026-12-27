@@ -2,6 +2,10 @@
 //!
 //! This library provides the core functionality for the Mokosh platform.
 
+// rustc 1.100's unreachable_code fires inside the dioxus-router Routable derive expansion for Route;
+// clippy's duplicated_attributes fires on the two `#[end_layout]` the nested layouts legitimately need.
+#![allow(unreachable_code, clippy::duplicated_attributes)]
+
 use dioxus::prelude::*;
 
 pub mod branding;

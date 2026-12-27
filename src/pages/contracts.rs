@@ -1036,7 +1036,7 @@ fn ContractForm(props: ContractFormProps) -> Element {
     // "monthly") apply only when the server sent us a blank, so a blank
     // -> default on first render is not dirty. The guard here raises
     // the OS-level unsaved-changes prompt (SPEC-4.46); the in-app
-    // router-transition arm MAPPS-1380 asked for is out of scope,
+    // router-transition arm is out of scope,
     // SPEC-4.46.7.
     let initial_for_dirty = initial.clone();
     let dirty = use_memo(move || {

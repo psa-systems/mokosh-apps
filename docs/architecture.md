@@ -6,7 +6,7 @@ build produces.
 
 ## Tech stack
 
-- **[Dioxus](https://dioxuslabs.com/) 0.8** (`0.8.0-alpha.3`), with the `router`
+- **[Dioxus](https://dioxuslabs.com/) 0.8** (`0.8.0-alpha.4`), with the `router`
   feature and exactly one renderer feature, `web` or `desktop`.
 - **`wasm32-unknown-unknown`** for the SPA; the host target for the desktop app.
 - **[Tailwind CSS](https://tailwindcss.com/) v4** via [Bun](https://bun.sh/)
