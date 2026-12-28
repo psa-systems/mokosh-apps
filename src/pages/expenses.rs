@@ -117,6 +117,11 @@ struct NamedRow {
     id: Uuid,
     #[serde(default)]
     name: String,
+    // Retired expense categories still appear in the list response so the
+    // detail view can still render their name. Default true keeps older
+    // server responses (without the field) in the picker.
+    #[serde(default = "crate::utils::default_true")]
+    is_active: bool,
 }
 
 /// Just enough of `MemberRow` to put a name against a submitter.
@@ -754,6 +759,7 @@ fn NewExpenseModal(props: NewExpenseModalProps) -> Element {
     category_options.extend(
         category_rows
             .iter()
+            .filter(|c| c.is_active)
             .map(|c| SelectOption::new(c.id.to_string(), c.name.clone())),
     );
 
