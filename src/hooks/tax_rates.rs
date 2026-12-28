@@ -44,3 +44,11 @@ pub fn use_tax_rates_provider() {
 pub fn use_tax_rates(enabled: bool) -> Resource<Vec<TaxRateRow>> {
     crate::hooks::shared_list::use_shared_list::<TaxRateRow>(enabled)
 }
+
+/// Drop the shared tax-rates cache and refetch. Called by the Settings
+/// writer, so the invoice form's dropdown reflects the new row without
+/// a page reload.
+// SPEC-4.39.6: writers invalidate the shared cache.
+pub fn use_tax_rates_bump() -> impl FnMut() + Copy {
+    crate::hooks::shared_list::use_shared_list_bump::<TaxRateRow>()
+}
