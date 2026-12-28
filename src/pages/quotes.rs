@@ -33,7 +33,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::components::{
-    use_page_title, Badge, BadgeVariant, Button, ButtonVariant, Card, ConfirmDialog, DataTable,
+    use_page_title, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, ConfirmDialog, DataTable,
     ErrorBanner, IconSize, Input, LinkButton, MailIcon, Modal, ModalSize, PageHeader, PlusIcon,
     SearchInput, Select, SelectOption, Table, TableBody, TableCell, TableEmpty, TableHead,
     TableHeader, TableLoading, TableRow, Textarea,
@@ -1228,7 +1228,9 @@ fn QuoteDetailBody(id: String) -> Element {
                                                 None => "Mokosh emails the sign-off link to the billing contact.".to_string(),
                                             };
                                             let other_invalid = method == "other" && note.is_empty();
-                                            let pdf_path = format!("/api/v1/quotes/{}/pdf", q.id);
+                                            // /api/v1-relative, so DownloadButton attaches the bearer.
+                                            let pdf_api_path = format!("/quotes/{}/pdf", q.id);
+                                            let pdf_fallback = format!("quote-{}.pdf", q.id);
                                             let qid = quote_id.clone();
                                             // SPEC-13.1.12: the send dialog.
                                             rsx! {
@@ -1274,11 +1276,14 @@ fn QuoteDetailBody(id: String) -> Element {
                                                                     span { class: "font-medium", "Postal mail" }
                                                                     span { class: "block text-xs text-muted",
                                                                         "Print the PDF and mail it. "
-                                                                        a {
-                                                                            href: "{pdf_path}",
-                                                                            target: "_blank",
-                                                                            class: "text-accent hover:underline",
-                                                                            "Open PDF"
+                                                                        crate::components::DownloadButton {
+                                                                            path: pdf_api_path.clone(),
+                                                                            fallback_name: pdf_fallback.clone(),
+                                                                            what: "the quote PDF".to_string(),
+                                                                            label: "Open PDF".to_string(),
+                                                                            variant: ButtonVariant::Link,
+                                                                            size: ButtonSize::Small,
+                                                                            preview: true,
                                                                         }
                                                                     }
                                                                 }
