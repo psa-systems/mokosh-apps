@@ -325,6 +325,14 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
     let list = NavRows::new(rows.len(), allow_inline_create && loaded && !stale);
     let rows_for_keys = rows.clone();
     let query_for_keys = query_text.clone();
+    // The click path at the row's `onclick` calls `onselect_with_company`
+    // alongside `onselect` so flows like Add Existing can prompt before
+    // silently re-pointing a contact at a different company. The
+    // keyboard commit path (Enter / Tab, through `nav.keydown`) used to
+    // skip that callback and produced a silent PUT. Clone the handler
+    // here so the inner `move` closure can mirror the click behaviour.
+    // SPEC-5.16.5, SPEC-5.16.6: both commit paths share the same signal set.
+    let onselect_with_company = props.onselect_with_company.clone();
     rsx! {
         div { class: "relative space-y-1",
             // Combobox seam. The handlers live on this wrapper
@@ -340,12 +348,22 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                 onkeydown: move |e: KeyboardEvent| {
                     let rows = rows_for_keys.clone();
                     let seed = query_for_keys.clone();
+                    let onselect_with_company = onselect_with_company.clone();
                     nav.keydown(&e, list.len, move |index| {
                         match rows.get(index) {
                             // SPEC-5.16.5
                             Some(row) => {
                                 let name = row.display_name();
-                                onselect.call((row.id.to_string(), name.clone()));
+                                let id_str = row.id.to_string();
+                                onselect.call((id_str.clone(), name.clone()));
+                                if let Some(cb) = onselect_with_company.as_ref() {
+                                    cb.call((
+                                        id_str,
+                                        name.clone(),
+                                        row.company_id,
+                                        row.company_name.clone(),
+                                    ));
+                                }
                                 editing.set(false);
                                 query.set(name);
                             }
@@ -783,6 +801,42 @@ mod tests {
             body < keydown && keydown < email,
             "the handler belongs to the modal BODY, so Enter commits from any \
              field in it, not only the one it was attached to"
+        );
+    }
+
+    /// Both commit paths call `onselect_with_company` so the keyboard
+    /// commit (Enter / Tab, SPEC-5.16.6) raises the same move-vs-cancel
+    /// prompt the mouse path does. A single-site wiring would re-point
+    /// an existing contact to a different company with no warning
+    /// (regression: contact_picker Enter commit skips the move prompt).
+    #[test]
+    fn both_commit_paths_call_onselect_with_company() {
+        let src = component_source();
+        let calls = src.matches("onselect_with_company").count();
+        // One in `pub struct ContactPickerProps`, one in the pub-type
+        // doc comment, one in the click handler, one in the local
+        // clone for the keydown closure, one inside the keydown
+        // closure's `let onselect_with_company = ... .clone()`, and one
+        // inside the inner `if let Some(cb)` branch. Reducing the keydown
+        // branch back to a single callback (the regression this guards)
+        // drops two references at once.
+        assert!(
+            calls >= 5,
+            "onselect_with_company must be referenced from both the click \
+             and keydown commit paths, got {calls}"
+        );
+        let keydown_block_start = src
+            .find("onkeydown: move |e: KeyboardEvent|")
+            .expect("the keydown handler is defined");
+        let keydown_block_end = keydown_block_start
+            + src[keydown_block_start..]
+                .find("onfocusin: move")
+                .or_else(|| src[keydown_block_start..].find("onclear"))
+                .unwrap_or(src.len() - keydown_block_start);
+        let keydown_block = &src[keydown_block_start..keydown_block_end];
+        assert!(
+            keydown_block.contains("onselect_with_company"),
+            "the keyboard commit path must raise the same move prompt the mouse path does"
         );
     }
 
