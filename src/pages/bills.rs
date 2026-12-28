@@ -904,11 +904,24 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
             open: true,
             // SPEC-10.32.1
             title: "New Bill".to_string(),
-            onclose: move |_| onclose.call(()),
+            // SPEC-10.32.10: backdrop, Esc and Cancel are inert while
+            // the POST is in flight so the form cannot be torn down
+            // under its own save and leave the user guessing whether
+            // the bill was written.
+            onclose: move |_| {
+                if !*saving.read() {
+                    onclose.call(());
+                }
+            },
             footer: rsx! {
                 Button {
                     variant: ButtonVariant::Secondary,
-                    onclick: move |_| onclose.call(()),
+                    onclick: move |_| {
+                        if !*saving.read() {
+                            onclose.call(());
+                        }
+                    },
+                    disabled: *saving.read(),
                     "Cancel"
                 }
                 Button {
@@ -1668,7 +1681,13 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
         Modal {
             open: true,
             title: "Record a payment".to_string(),
-            onclose: move |_| onclose.call(()),
+            // SPEC-10.34.3: dismiss paths are inert while the POST is in
+            // flight so the user cannot close away a half-written payment.
+            onclose: move |_| {
+                if !saving() {
+                    onclose.call(());
+                }
+            },
             div { class: "space-y-4",
                 if !error().is_empty() {
                     ErrorBanner { "{error}" }
@@ -1732,7 +1751,12 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
                 div { class: "flex justify-end gap-2 pt-2",
                     Button {
                         variant: ButtonVariant::Secondary,
-                        onclick: move |_| onclose.call(()),
+                        onclick: move |_| {
+                            if !saving() {
+                                onclose.call(());
+                            }
+                        },
+                        disabled: saving(),
                         "Cancel"
                     }
                     Button {
