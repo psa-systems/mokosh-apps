@@ -304,6 +304,28 @@ pub(crate) fn overdue_query(filter: &str) -> Option<&'static str> {
     }
 }
 
+/// Minimal response shape for a company name lookup: the invoice / payment
+/// forms seeded from a company id only need its name to seed the picker.
+#[derive(serde::Deserialize)]
+struct CompanyNameOnly {
+    #[serde(default)]
+    name: String,
+}
+
+/// Fetch just the name for a company id. `Ok(None)` for an unparseable id
+/// or a server failure: the caller renders the picker empty and the user
+/// can still pick a company, which is less wrong than a blank form that
+/// looks like a server error.
+// SPEC-10.1.19
+async fn load_company_name(company_id: &str) -> Option<String> {
+    let id = uuid::Uuid::parse_str(company_id.trim()).ok()?;
+    let path = format!("/contacts/companies/{id}");
+    crate::hooks::fetch::api::get_authed::<CompanyNameOnly>(&path)
+        .await
+        .ok()
+        .map(|c| c.name)
+}
+
 /// Load a single company's invoices for the Record Payment picker.
 /// Hits `GET /invoices?company_id=<id>` (the `InvoiceFilter.company_id`
 /// filter). Best-effort: an empty list on error so the picker still renders
@@ -3931,6 +3953,26 @@ pub fn InvoiceNewPage() -> Element {
     let mut company_id =
         use_signal(|| crate::utils::url::current_query_param("company_id").unwrap_or_default());
     let mut company_name = use_signal(String::new);
+    // Seed the picker label from the pre-filled id so the user sees the
+    // company name (not just "pick one") when they land from the company
+    // detail page's "New Invoice" CTA.
+    {
+        let seed_id = company_id.read().clone();
+        use_effect(move || {
+            let id = seed_id.clone();
+            if id.trim().is_empty() {
+                return;
+            }
+            spawn(async move {
+                #[cfg(feature = "app")]
+                if let Some(name) = load_company_name(&id).await {
+                    company_name.set(name);
+                }
+                #[cfg(not(feature = "app"))]
+                let _ = &id;
+            });
+        });
+    }
     // the contact the invoice is emailed to. Optional here (the
     // company's default billing contact covers it), scoped to the company.
     let mut billing_contact_id = use_signal(String::new);
@@ -5015,6 +5057,25 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
     let mut company_id = use_signal(|| props.company_id.clone());
     let mut company_name = use_signal(String::new);
     let mut invoice_id = use_signal(|| props.invoice_id.clone());
+    // The caller pre-fills the company id from an invoice detail; the
+    // picker label is otherwise blank until the user picks again.
+    {
+        let seed_id = props.company_id.clone();
+        use_effect(move || {
+            let id = seed_id.clone();
+            if id.trim().is_empty() {
+                return;
+            }
+            spawn(async move {
+                #[cfg(feature = "app")]
+                if let Some(name) = load_company_name(&id).await {
+                    company_name.set(name);
+                }
+                #[cfg(not(feature = "app"))]
+                let _ = &id;
+            });
+        });
+    }
     // SPEC-10.15.6
     // invoice picker options for the selected company. Reading
     // `company_id` inside the resource subscribes it, so the list re-fetches
