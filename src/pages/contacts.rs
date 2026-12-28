@@ -3840,13 +3840,10 @@ fn CompanyPortalAccessCard(
     // contact_routes nested at `/api/v1/contacts`).
     let all_roles = use_resource(|| async {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::list_or_empty(
-            "portal role",
-            crate::hooks::fetch::api::get_authed::<Vec<PortalRoleSummaryWire>>(
-                "/contacts/contacts/portal-roles",
-            )
-            .await,
+        crate::hooks::fetch::api::get_authed::<Vec<PortalRoleSummaryWire>>(
+            "/contacts/contacts/portal-roles",
         )
+        .await
     });
     let can_mutate = crate::hooks::use_can_mutate();
     // ReadOnly staff: hide the enable toggle, per-row Invite/Revoke, and Edit roles.
@@ -3856,8 +3853,18 @@ fn CompanyPortalAccessCard(
     let mut toggling: Signal<std::collections::HashSet<uuid::Uuid>> =
         use_signal(std::collections::HashSet::new);
     let snap = roster.read_unchecked();
-    let all_roles_snap: Vec<PortalRoleSummaryWire> =
-        all_roles.read_unchecked().clone().unwrap_or_default();
+    // Keep the raw resource around so the EditPortalRolesButton can tell an
+    // empty catalog ("No portal roles configured yet") from a failed load
+    // ("couldn't load the role list").
+    let all_roles_raw = all_roles.read_unchecked().clone();
+    let all_roles_snap: Vec<PortalRoleSummaryWire> = match &all_roles_raw {
+        Some(Ok(v)) => v.clone(),
+        _ => Vec::new(),
+    };
+    let all_roles_error: Option<String> = match &all_roles_raw {
+        Some(Err(e)) => Some(e.to_string()),
+        _ => None,
+    };
     let count = match &*snap {
         Some(Some(rows)) => Some(rows.len() as u64),
         _ => None,
@@ -4075,6 +4082,7 @@ fn CompanyPortalAccessCard(
                                                             EditPortalRolesButton {
                                                                 contact_id: contact_id_str.clone(),
                                                                 all_roles: all_roles_snap.clone(),
+                                                                all_roles_error: all_roles_error.clone(),
                                                                 disabled: is_toggling || !can_mutate,
                                                                 on_saved: move |_| {
                                                                     crate::hooks::fetch::bump_portal_roles_generation();
@@ -4178,6 +4186,7 @@ fn CompanyPortalAccessCard(
 fn EditPortalRolesButton(
     contact_id: String,
     all_roles: Vec<PortalRoleSummaryWire>,
+    all_roles_error: Option<String>,
     disabled: bool,
     on_saved: EventHandler<()>,
 ) -> Element {
@@ -4286,8 +4295,14 @@ fn EditPortalRolesButton(
                         "Pick every role this contact should hold. Effective capabilities are the union across all picked roles."
                     }
                     if all_roles.is_empty() {
-                        p { class: "text-sm text-muted",
-                            "No portal roles configured yet. Open Settings, then Service & Asset Types, then Contact Roles to create one."
+                        if let Some(err) = all_roles_error.as_deref() {
+                            p { class: "text-sm text-destructive",
+                                "Couldn't load the portal roles: {err}"
+                            }
+                        } else {
+                            p { class: "text-sm text-muted",
+                                "No portal roles configured yet. Open Settings, then Service & Asset Types, then Contact Roles to create one."
+                            }
                         }
                     } else {
                         div { class: "space-y-2 max-h-64 overflow-y-auto",
