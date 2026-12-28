@@ -164,6 +164,33 @@ fn classify_company_filter(raw: Option<&str>) -> CompanyFilter {
     }
 }
 
+/// Pure duplicate-match key for the `ContactPicker` create guard: match
+/// a row only when BOTH its display name and its email line up with the
+/// typed values. Contacts share names freely across companies, so a
+/// name-only match silently reuses an unrelated row. Email is trimmed
+/// and lower-cased on both sides; a row with no email cannot match.
+/// SPEC-5.16.12.
+fn find_contact_match_in_rows(
+    full_name: &str,
+    typed_email: &str,
+    rows: &[PickerContact],
+) -> Option<usize> {
+    let typed = typed_email.trim();
+    if typed.is_empty() {
+        return None;
+    }
+    let typed = typed.to_ascii_lowercase();
+    let names: Vec<String> = rows.iter().map(PickerContact::display_name).collect();
+    let candidate = find_match_in_rows(full_name, &names, |n| n.as_str())?;
+    let row_email = rows[candidate]
+        .email
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_ascii_lowercase)?;
+    (row_email == typed).then_some(candidate)
+}
+
 #[component]
 pub fn ContactPicker(props: ContactPickerProps) -> Element {
     let mut query = use_signal(String::new);
@@ -561,29 +588,42 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                         // and whitespace) a contact the search already
                         // loaded, so hand that one back through `onselect`
                         // instead of POSTing a second row with the same name.
-                        if let Some(Ok(current_rows)) = &*results_resource.read_unchecked() {
-                            let full_name = format!("{first} {last}");
-                            let names: Vec<String> =
-                                current_rows.iter().map(PickerContact::display_name).collect();
-                            if let Some(index) =
-                                find_match_in_rows(&full_name, &names, |n| n.as_str())
-                            {
-                                let row = &current_rows[index];
-                                let name = names[index].clone();
-                                onselect.call((row.id.to_string(), name.clone()));
-                                editing.set(false);
-                                query.set(name);
-                                new_first.set(String::new());
-                                new_last.set(String::new());
-                                new_email.set(String::new());
-                                create_error.set(String::new());
-                                show_create_modal.set(false);
-                                return;
+                        // Contacts, unlike companies, are not tenant-unique
+                        // by name: two "Jane Doe" rows can exist at
+                        // different companies with different emails. Fold
+                        // the typed email into the match key (mirroring
+                        // `DuplicateCandidate::duplicate_key` on the full
+                        // ContactForm) so a name-only coincidence no longer
+                        // silently reuses an unrelated row. An empty typed
+                        // email, or no company filter (the Tickets form
+                        // starts here before the technician picks a
+                        // Company), falls through to a normal create.
+                        // SPEC-5.16.12: name alone cannot disambiguate.
+                        let email_v = new_email.read().trim().to_string();
+                        let can_silent_select =
+                            !email_v.is_empty() && company_uuid_for_create.is_some();
+                        if can_silent_select {
+                            if let Some(Ok(current_rows)) = &*results_resource.read_unchecked() {
+                                let full_name = format!("{first} {last}");
+                                if let Some(index) =
+                                    find_contact_match_in_rows(&full_name, &email_v, current_rows)
+                                {
+                                    let row = &current_rows[index];
+                                    let name = row.display_name();
+                                    onselect.call((row.id.to_string(), name.clone()));
+                                    editing.set(false);
+                                    query.set(name);
+                                    new_first.set(String::new());
+                                    new_last.set(String::new());
+                                    new_email.set(String::new());
+                                    create_error.set(String::new());
+                                    show_create_modal.set(false);
+                                    return;
+                                }
                             }
                         }
                         creating.set(true);
                         create_error.set(String::new());
-                        let email_v = new_email.read().trim().to_string();
                         let cid = company_uuid_for_create;
                         spawn(async move {
                             #[cfg(feature = "app")]
@@ -894,14 +934,106 @@ mod duplicate_save_guard_tests {
     fn on_create_checks_for_an_existing_match_before_posting() {
         let code = code();
         let guard = code
-            .find("find_match_in_rows(&full_name, &names")
-            .expect("on_create calls find_match_in_rows");
+            .find("find_contact_match_in_rows(&full_name, &email_v, current_rows)")
+            .expect("on_create calls the name+email dup guard");
         let creating = code
             .find("creating.set(true);")
             .expect("on_create flips creating before the POST");
         assert!(
             guard < creating,
             "the duplicate check must run before the POST is issued"
+        );
+    }
+
+    /// The silent-select branch is gated on BOTH a typed email and a
+    /// chosen company scope: name is not enough to disambiguate, and a
+    /// New Ticket form starting with no company picked has no scope to
+    /// trust the match against either.
+    /// SPEC-5.16.12.
+    #[test]
+    fn on_create_gates_silent_select_on_email_and_company_scope() {
+        let code = code();
+        let gate = code
+            .find("let can_silent_select =")
+            .expect("on_create derives a silent-select gate");
+        let email_check = code[gate..]
+            .find("!email_v.is_empty()")
+            .expect("gate reads the typed email");
+        let company_check = code[gate..]
+            .find("company_uuid_for_create.is_some()")
+            .expect("gate reads the picker's company scope");
+        let branch = code[gate..]
+            .find("if can_silent_select {")
+            .expect("gate drives a conditional silent-select branch");
+        assert!(
+            email_check < branch && company_check < branch,
+            "the gate is read before the silent-select branch runs"
+        );
+    }
+
+    use super::{find_contact_match_in_rows, PickerContact};
+
+    fn make_row(id: u128, first: &str, last: &str, email: Option<&str>) -> PickerContact {
+        PickerContact {
+            id: uuid::Uuid::from_u128(id),
+            full_name: format!("{first} {last}"),
+            first_name: first.to_string(),
+            last_name: last.to_string(),
+            company_id: None,
+            company_name: None,
+            email: email.map(str::to_string),
+        }
+    }
+
+    /// Two "Jane Doe" rows live at different companies with different
+    /// emails. The technician types a third email that matches neither
+    /// of them. `find_contact_match_in_rows` MUST return None so
+    /// `on_create` falls through to a POST, not a silent select on the
+    /// wrong party.
+    #[test]
+    fn same_name_different_emails_do_not_silently_select() {
+        let rows = vec![
+            make_row(1, "Jane", "Doe", Some("jane@acme.example")),
+            make_row(2, "Jane", "Doe", Some("jane.doe@globex.example")),
+        ];
+        assert_eq!(
+            find_contact_match_in_rows("Jane Doe", "jane@new.example", &rows),
+            None
+        );
+    }
+
+    /// An exact name + email match reuses the row. The server unique
+    /// constraint on (company_id, email) already keeps a tenant from
+    /// growing two copies of a real contact, so a silent select here
+    /// mirrors the authoritative key.
+    #[test]
+    fn same_name_and_email_select_the_row() {
+        let rows = vec![
+            make_row(1, "Jane", "Doe", Some("jane@acme.example")),
+            make_row(2, "Jane", "Doe", Some("jane.doe@globex.example")),
+        ];
+        assert_eq!(
+            find_contact_match_in_rows("Jane Doe", "JANE@acme.example", &rows),
+            Some(0)
+        );
+    }
+
+    /// An empty typed email cannot disambiguate, so no row matches.
+    #[test]
+    fn an_empty_typed_email_never_matches() {
+        let rows = vec![make_row(1, "Jane", "Doe", Some("jane@acme.example"))];
+        assert_eq!(find_contact_match_in_rows("Jane Doe", "", &rows), None);
+        assert_eq!(find_contact_match_in_rows("Jane Doe", "   ", &rows), None);
+    }
+
+    /// A row with no email on file cannot be the one silently selected
+    /// either, because the key cannot be compared.
+    #[test]
+    fn a_row_with_no_email_cannot_be_silently_selected() {
+        let rows = vec![make_row(1, "Jane", "Doe", None)];
+        assert_eq!(
+            find_contact_match_in_rows("Jane Doe", "jane@acme.example", &rows),
+            None
         );
     }
 }
