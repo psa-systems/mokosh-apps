@@ -105,19 +105,25 @@ impl Entry {
 /// Merge the two halves by time, oldest first, and apply the tab and the
 /// resolved filter. Versions come newest first from the card's fetch, so the
 /// previous version of each is the one after it in that order.
+///
+/// `focused` carries the thread an "Open thread" action pointed at; that
+/// thread is included even when the current tab is History or it is
+/// resolved and show_resolved is off, so the link never dead-ends.
 // SPEC-12.1.12, SPEC-12.6.4: merge by time, tab and resolved filters, predecessor pairing.
+// SPEC-12.21.2: an Open-thread target shows regardless of tab or resolved filter.
 pub fn build_stream(
     comments: &[KbComment],
     versions_newest_first: &[KbArticleVersion],
     tab: Tab,
     show_resolved: bool,
+    focused: Option<uuid::Uuid>,
 ) -> Vec<Entry> {
     let mut out: Vec<Entry> = Vec::new();
-    if tab != Tab::History {
-        for c in comments {
-            if !show_resolved && c.resolved_at.is_some() {
-                continue;
-            }
+    for c in comments {
+        let is_focused = focused == Some(c.id);
+        let in_tab = tab != Tab::History;
+        let in_resolved = show_resolved || c.resolved_at.is_none();
+        if is_focused || (in_tab && in_resolved) {
             out.push(Entry::Thread(c.clone()));
         }
     }
@@ -223,7 +229,7 @@ pub fn ArticleActivity(
     let comments: Vec<KbComment> = comments_snap.clone().flatten().unwrap_or_default();
     // SPEC-12.20.12: not enforced here, see the tracked defect (a failed versions fetch shows an empty History tab, not "Could not load the history.").
     let versions: Vec<KbArticleVersion> = versions_snap.clone().flatten().unwrap_or_default();
-    let stream = build_stream(&comments, &versions, tab(), show_resolved());
+    let stream = build_stream(&comments, &versions, tab(), show_resolved(), focus_thread());
     let comments_failed = matches!(comments_snap, Some(None));
     // The fetch already logged the failure (`knowledge_base.rs`); this is the
     // reader's half of it.
@@ -1012,7 +1018,7 @@ mod tests {
     fn the_stream_merges_by_time_and_pairs_each_version_with_its_predecessor() {
         let comments = vec![comment(10, false), comment(13, true)];
         let versions = vec![version(2, 12), version(1, 9)];
-        let all = build_stream(&comments, &versions, Tab::All, true);
+        let all = build_stream(&comments, &versions, Tab::All, true, None);
         let order: Vec<u32> = all.iter().map(|e| e.at().hour()).collect();
         assert_eq!(order, [9, 10, 12, 13]);
         match &all[2] {
@@ -1028,14 +1034,43 @@ mod tests {
             }
             other => panic!("expected v1: {other:?}"),
         }
-        let hidden = build_stream(&comments, &versions, Tab::All, false);
+        let hidden = build_stream(&comments, &versions, Tab::All, false, None);
         assert_eq!(hidden.len(), 3, "the resolved thread is folded away");
-        assert!(build_stream(&comments, &versions, Tab::Comments, true)
+        assert!(build_stream(&comments, &versions, Tab::Comments, true, None)
             .iter()
             .all(|e| matches!(e, Entry::Thread(_))));
-        assert!(build_stream(&comments, &versions, Tab::History, true)
+        assert!(build_stream(&comments, &versions, Tab::History, true, None)
             .iter()
             .all(|e| matches!(e, Entry::Version { .. })));
+    }
+
+    /// Open-thread brings a specific thread forward regardless of tab or
+    /// resolved filter: tapping it on an unresolved Comments pane has to
+    /// still work from History and from an All view with resolved-off.
+    #[test]
+    fn an_open_thread_target_shows_in_every_tab() {
+        let resolved = comment(13, true);
+        let unresolved = comment(10, false);
+        let comments = vec![unresolved.clone(), resolved.clone()];
+        let versions = vec![version(1, 9)];
+
+        // On the History tab, no focused thread means no threads at all.
+        let history_none = build_stream(&comments, &versions, Tab::History, true, None);
+        assert!(history_none.iter().all(|e| matches!(e, Entry::Version { .. })));
+
+        // Focused resolved thread shows under History even though show_resolved is off.
+        let history_focused =
+            build_stream(&comments, &versions, Tab::History, false, Some(resolved.id));
+        assert!(history_focused
+            .iter()
+            .any(|e| matches!(e, Entry::Thread(c) if c.id == resolved.id)));
+
+        // Focused unresolved thread shows under Comments with resolved-off.
+        let comments_focused =
+            build_stream(&comments, &versions, Tab::Comments, false, Some(resolved.id));
+        assert!(comments_focused
+            .iter()
+            .any(|e| matches!(e, Entry::Thread(c) if c.id == resolved.id)));
     }
 
     /// A failed history load was flattened to an empty list and read "No
