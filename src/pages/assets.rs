@@ -2633,9 +2633,15 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
         }
     });
 
-    // On-demand audited reveals, keyed by item id.
+    // On-demand audited reveals, keyed by item id. A per-id error map
+    // sits beside each store so a refused reveal (403 after an audit
+    // deny, 404 on a deleted row, network drop) surfaces its reason
+    // inline instead of being swallowed.
+    // SPEC-13.4.7: reveal failures and Hide are surfaced in the card.
     let revealed_creds = use_signal(HashMap::<uuid::Uuid, RevealedCred>::new);
+    let reveal_cred_errors = use_signal(HashMap::<uuid::Uuid, String>::new);
     let revealed_cfgs = use_signal(HashMap::<uuid::Uuid, String>::new);
+    let reveal_cfg_errors = use_signal(HashMap::<uuid::Uuid, String>::new);
 
     // Edit state. `editing` drives the modal; the field signals are
     // populated from the loaded asset when the user opens it.
@@ -3283,11 +3289,14 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                 let cid = ci.id;
                                                 let category = ci.category.clone().unwrap_or_default();
                                                 let revealed = revealed_cfgs.read().get(&cid).cloned();
+                                                let reveal_error = reveal_cfg_errors.read().get(&cid).cloned();
                                                 // SPEC-13.4.7, SPEC-13.7.1: the audited
                                                 // configuration-item reveal endpoint,
                                                 // fetched only on explicit reveal click.
                                                 let path = format!("/configuration-items/{cid}");
                                                 let mut store = revealed_cfgs;
+                                                let mut err_store = reveal_cfg_errors;
+                                                let is_revealed = revealed.is_some();
                                                 rsx! {
                                                     div { class: "flex items-center justify-between p-2 bg-surface-2 rounded gap-3",
                                                         div { class: "min-w-0",
@@ -3298,19 +3307,43 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                             if let Some(val) = revealed {
                                                                 p { class: "font-mono text-sm text-content break-all mt-1", "{val}" }
                                                             }
+                                                            if let Some(err) = reveal_error {
+                                                                p { class: "mt-1 text-xs text-destructive", "Reveal failed: {err}" }
+                                                            }
                                                         }
-                                                        Button {
-                                                            variant: ButtonVariant::Secondary,
-                                                            onclick: move |_| {
-                                                                let path = path.clone();
-                                                                spawn(async move {
-                                                                    #[cfg(feature = "app")]
-                                                                    if let Ok(c) = crate::hooks::fetch::api::get_authed::<RevealedConfig>(&path).await {
-                                                                        store.write().insert(cid, c.value);
-                                                                    }
-                                                                });
-                                                            },
-                                                            "Reveal"
+                                                        if is_revealed {
+                                                            Button {
+                                                                variant: ButtonVariant::Secondary,
+                                                                // Clear the plaintext from memory
+                                                                // so an open tab left on an idle
+                                                                // workstation does not keep the
+                                                                // secret in reach.
+                                                                onclick: move |_| {
+                                                                    store.write().remove(&cid);
+                                                                    err_store.write().remove(&cid);
+                                                                },
+                                                                "Hide"
+                                                            }
+                                                        } else {
+                                                            Button {
+                                                                variant: ButtonVariant::Secondary,
+                                                                onclick: move |_| {
+                                                                    let path = path.clone();
+                                                                    spawn(async move {
+                                                                        #[cfg(feature = "app")]
+                                                                        match crate::hooks::fetch::api::get_authed_any_typed::<RevealedConfig>(&path).await {
+                                                                            Ok(c) => {
+                                                                                store.write().insert(cid, c.value);
+                                                                                err_store.write().remove(&cid);
+                                                                            }
+                                                                            Err(e) => {
+                                                                                err_store.write().insert(cid, e.user_message());
+                                                                            }
+                                                                        }
+                                                                    });
+                                                                },
+                                                                "Reveal"
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -3355,11 +3388,14 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                 let crid = cr.id;
                                                 let url = cr.url.clone().unwrap_or_default();
                                                 let revealed = revealed_creds.read().get(&crid).cloned();
+                                                let reveal_error = reveal_cred_errors.read().get(&crid).cloned();
                                                 // SPEC-13.4.7, SPEC-13.7.1: the audited
                                                 // credential reveal endpoint, fetched
                                                 // only on explicit reveal click.
                                                 let path = format!("/credentials/{crid}");
                                                 let mut store = revealed_creds;
+                                                let mut err_store = reveal_cred_errors;
+                                                let is_revealed = revealed.is_some();
                                                 rsx! {
                                                     div { class: "p-2 bg-surface-2 rounded",
                                                         div { class: "flex items-center justify-between gap-3",
@@ -3371,18 +3407,39 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                                 }
                                                             }
                                                             div { class: "flex items-center gap-2 shrink-0",
-                                                                Button {
-                                                                    variant: ButtonVariant::Secondary,
-                                                                    onclick: move |_| {
-                                                                        let path = path.clone();
-                                                                        spawn(async move {
-                                                                            #[cfg(feature = "app")]
-                                                                            if let Ok(c) = crate::hooks::fetch::api::get_authed::<RevealedCred>(&path).await {
-                                                                                store.write().insert(crid, c);
-                                                                            }
-                                                                        });
-                                                                    },
-                                                                    "Reveal"
+                                                                if is_revealed {
+                                                                    Button {
+                                                                        variant: ButtonVariant::Secondary,
+                                                                        // Clear the plaintext from
+                                                                        // memory so an idle tab
+                                                                        // does not keep the secret
+                                                                        // in reach.
+                                                                        onclick: move |_| {
+                                                                            store.write().remove(&crid);
+                                                                            err_store.write().remove(&crid);
+                                                                        },
+                                                                        "Hide"
+                                                                    }
+                                                                } else {
+                                                                    Button {
+                                                                        variant: ButtonVariant::Secondary,
+                                                                        onclick: move |_| {
+                                                                            let path = path.clone();
+                                                                            spawn(async move {
+                                                                                #[cfg(feature = "app")]
+                                                                                match crate::hooks::fetch::api::get_authed_any_typed::<RevealedCred>(&path).await {
+                                                                                    Ok(c) => {
+                                                                                        store.write().insert(crid, c);
+                                                                                        err_store.write().remove(&crid);
+                                                                                    }
+                                                                                    Err(e) => {
+                                                                                        err_store.write().insert(crid, e.user_message());
+                                                                                    }
+                                                                                }
+                                                                            });
+                                                                        },
+                                                                        "Reveal"
+                                                                    }
                                                                 }
                                                                 if can_write() {
                                                                     Button {
@@ -3404,6 +3461,9 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                                     p { class: "text-muted", "notes: {n}" }
                                                                 }
                                                             }
+                                                        }
+                                                        if let Some(err) = reveal_error {
+                                                            p { class: "mt-1 text-xs text-destructive", "Reveal failed: {err}" }
                                                         }
                                                     }
                                                 }
