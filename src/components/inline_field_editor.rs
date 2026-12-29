@@ -547,8 +547,7 @@ mod draft_cleaning_tests {
                 + arm_at;
             let block = block_body(&src[rsx_at..], "rsx! {");
             assert!(
-                block.contains("onmounted:")
-                    && block.contains("e.set_focus(true).await"),
+                block.contains("onmounted:") && block.contains("e.set_focus(true).await"),
                 "{kind} must install an onmounted handler that calls e.set_focus(true).await, \
                  or the caret does not land in the field on mount"
             );
