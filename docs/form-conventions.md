@@ -19,6 +19,8 @@ Use a plain `Select` for small, bounded lookups.
 | Asset (on a ticket)                                                        | `crate::components::AssetPicker` (autocomplete)                                   | Assets can be numerous.                                                                                                                    |
 | Contact (attach to company)                                                | `crate::components::ContactPicker` (autocomplete)                                 | Contacts can be numerous.                                                                                                                  |
 | Company scope (KB article)                                                 | `crate::components::CompanyPicker`, multi-select, `allow_inline_create: false`    | Same roster, so the same picker; an article takes several companies, and scoping an article is not a place to create a CRM company record. |
+| Asset (on a bill line)                                                     | native `Select`                                                                   | The list is paged in full via `get_all_authed`, no per-page truncation risk, but see Asset (on a ticket) for the general case.             |
+| Ticket (on a bill line)                                                    | native `Select`                                                                   | A bounded, pageable set of the tenant's tickets; not routed through a dedicated autocomplete component.                                    |
 
 However a picker gets its options, it reads the WHOLE list through the
 `get_all_*` helpers in `src/hooks/fetch.rs`, which page until a short page
