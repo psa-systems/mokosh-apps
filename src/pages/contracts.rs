@@ -150,6 +150,13 @@ pub fn ContractListPage() -> Element {
 
 #[component]
 fn ContractListBody() -> Element {
+    // Rate Cards and New Contract are staff workflows (the portal user
+    // reads their own contracts, they do not author them). Hide those
+    // actions from a contact session so the page header does not offer
+    // routes the server would refuse anyway.
+    // SPEC-13.4.1: portal customers see no staff-only authoring actions.
+    let staff_only =
+        crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
     // Seed the company filter from `?company_id=<uuid>` so a context
     // card's "View All" lands here scoped to that company (the dropdown also
     // reflects the selection once its options load).
@@ -301,14 +308,16 @@ fn ContractListBody() -> Element {
             title: "Contracts",
             subtitle: "Manage customer contracts and agreements",
             actions: rsx! {
-                LinkButton {
-                    to: Route::RateCardList {}, variant: ButtonVariant::Secondary, "Rate Cards" }
-                LinkButton {
-                    to: Route::ContractNew {},
-                        variant: ButtonVariant::Primary,
-                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                        "New Contract"
-                    }
+                if staff_only {
+                    LinkButton {
+                        to: Route::RateCardList {}, variant: ButtonVariant::Secondary, "Rate Cards" }
+                    LinkButton {
+                        to: Route::ContractNew {},
+                            variant: ButtonVariant::Primary,
+                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                            "New Contract"
+                        }
+                }
             },
         }
 
