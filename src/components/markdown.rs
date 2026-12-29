@@ -213,6 +213,13 @@ fn install_click_listener(dom_id: String, on_toggle: Option<EventHandler<usize>>
                 .get_attribute("data-ti")
                 .and_then(|s| s.parse::<usize>().ok())
             {
+                // Block the native toggle: dangerous_inner_html checkboxes
+                // are not controlled, so a save refusal leaves the DOM
+                // state out of sync with the rendered markdown. Letting the
+                // callback decide (and re-render from the saved source)
+                // keeps the two in lockstep.
+                // SPEC-5.34.7: checkbox state follows the saved markdown.
+                evt.prevent_default();
                 on_toggle.call(idx);
             }
         }

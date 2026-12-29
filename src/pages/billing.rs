@@ -6111,6 +6111,9 @@ fn TaxRateListBody() -> Element {
     let mut page = use_signal(|| 1usize);
     // `Some` => the create/edit modal is open with this state.
     let mut editing = use_signal(|| None::<TaxRateFormState>);
+    // Cache the shared tax-rates list so the invoice form reflects a
+    // write without a page reload.
+    let mut bump_shared_tax_rates = crate::hooks::tax_rates::use_tax_rates_bump();
 
     let current_page = (*page.read()).max(1);
     let mut tax_rates_resource = use_resource(move || async move {
@@ -6270,6 +6273,7 @@ fn TaxRateListBody() -> Element {
                 onsaved: move |_| {
                     editing.set(None);
                     tax_rates_resource.restart();
+                    bump_shared_tax_rates();
                 },
             }
         }
