@@ -1147,6 +1147,43 @@ pub fn AssetListPage() -> Element {
             crate::hooks::fetch::api::get_all_authed::<CompanyOpt>("/contacts/companies").await,
         )
     });
+
+    // Promote `?company_id=<uuid>` into a visible pill the first time the
+    // companies list resolves. The structured `POST /assets/search` ignores
+    // query-string fields, so without this the "View All" link from a
+    // company's assets card lands on the unfiltered tenant-wide list even
+    // though the URL names the company. Seeded once (guarded by
+    // `seeded_url_company`) so clicking the pill's X does not instantly
+    // re-add it.
+    // SPEC-13.1.1: URL-derived company scope rides as a pill.
+    let mut seeded_url_company = use_signal(|| false);
+    use_effect(move || {
+        if *seeded_url_company.read() {
+            return;
+        }
+        let Some(companies) = companies_resource.read_unchecked().clone() else {
+            return;
+        };
+        seeded_url_company.set(true);
+        let Some(cid_str) = crate::utils::url::current_query_param("company_id") else {
+            return;
+        };
+        let Ok(cid) = uuid::Uuid::parse_str(&cid_str) else {
+            return;
+        };
+        if pills.read().iter().any(|p| p.field == "company_id") {
+            return;
+        }
+        let label = companies
+            .iter()
+            .find(|c| c.id == cid)
+            .map(|c| c.name.clone())
+            .unwrap_or_else(|| cid_str.clone());
+        pills
+            .write()
+            .push(FilterPill::eq("company_id", label, serde_json::json!(cid)));
+    });
+
     // SPEC-13.1.1, SPEC-13.7.1: primary search resource, structured
     // `POST /assets/search` with a legacy `GET /assets` fallback on 404.
     let mut assets_resource = use_resource(move || {
