@@ -51,7 +51,7 @@ default:
 # desktop, clippy, fmt, and the rest of the project's linting/consistency
 # checks).
 [group: 'check']
-check: check-justfile check-ci-parity check-doc-links check-web check-desktop check-clippy check-fmt check-theme-tokens check-theme-storage-key check-scrollbars check-refresh-token-storage check-defined-colors check-runner-labels check-nu-interpolation check-cancel-routes check-auth-error-prose check-confirm-destructive check-delete-result check-class-omissions check-kit-adoption check-ellipsis-glyph check-em-dash check-empty-state check-status-banner check-no-demo-rows check-email-affordance check-dev-sso-scheme check-sort-keys check-per-page-cap check-types-pin check-prose-layer check-field-value-binding check-hooks-before-return check-admin-gate check-confirmed-toggle check-page-width check-fetch-error-logging check-loading-recipe check-company-id-copy check-card-headings check-config-docs check-develop-model
+check: check-justfile check-ci-parity check-doc-links check-web check-desktop check-clippy check-fmt check-theme-tokens check-theme-storage-key check-scrollbars check-refresh-token-storage check-defined-colors check-runner-labels check-nu-interpolation check-cancel-routes check-auth-error-prose check-confirm-destructive check-delete-result check-class-omissions check-kit-adoption check-ellipsis-glyph check-em-dash check-empty-state check-status-banner check-no-demo-rows check-email-affordance check-dev-sso-scheme check-sort-keys check-per-page-cap check-types-pin check-prose-layer check-field-value-binding check-hooks-before-return check-admin-gate check-confirmed-toggle check-page-width check-fetch-error-logging check-loading-recipe check-company-id-copy check-card-headings check-panic-overlay-hidden check-config-docs check-develop-model
 
 # Clippy, not check, and `-D warnings`, so the browser target fails
 # on a finding instead of printing it. Mirrors check-clippy and check.yml.
@@ -142,6 +142,14 @@ check-fetch-error-logging:
 check-card-headings:
     bash scripts/check-card-headings.sh --self-test
     bash scripts/check-card-headings.sh
+
+# Guard: the `#panic-overlay` card in index.html starts hidden (both the
+# `hidden` attribute and `display:none` in the inline style) so a missing
+# stylesheet cannot leave it painting over the start page.
+[group: 'check']
+check-panic-overlay-hidden:
+    bash scripts/check-panic-overlay-hidden.sh --self-test
+    bash scripts/check-panic-overlay-hidden.sh
 
 # Keep the Markdown corrections in a cascade layer that outranks @tailwindcss/typography. In `@layer components` they lost to the plugin and shipped inert. --self-test first, so a guard that stopped guarding fails loudly.
 [group: 'check']
