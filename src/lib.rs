@@ -2,9 +2,8 @@
 //!
 //! This library provides the core functionality for the Mokosh platform.
 
-// rustc 1.100's unreachable_code fires inside the dioxus-router Routable derive expansion for Route;
 // clippy's duplicated_attributes fires on the two `#[end_layout]` the nested layouts legitimately need.
-#![allow(unreachable_code, clippy::duplicated_attributes)]
+#![allow(clippy::duplicated_attributes)]
 
 use dioxus::prelude::*;
 
@@ -568,747 +567,758 @@ fn RouteErrorFallback(errors: ErrorContext) -> Element {
     }
 }
 
-/// Application routes
-// SPEC-1.1.1: the full route table, in its three tiers (public, AuthGuard-gated
-// chromeless, AuthGuard+AppShell-gated workspace) plus the catch-all below.
-#[derive(Clone, Routable, Debug, PartialEq)]
-#[rustfmt::skip]
-pub enum Route {
-    // Public routes
-    #[route("/")]
-    Home {},
-
-    // unified `/login` for both personas.
-    //
-    // Previously the SPA had TWO visible login URLs (`/login` for
-    // the mokosh platform super-admin, `/client/login` for the MSP
-    // tenant admin/user). Collapses them into ONE URL and
-    // one page: the `Login` component (see `pages::login`) tries the
-    // platform-admin credential first and falls back to the tenant
-    // credential on 401. The credential isolation stays
-    // intact underneath (`platform_admins` and `users` are still
-    // separate tables; the mirror still cannot touch
-    // `platform_admins`): the unification is UI only.
-    //
-    // `/client/login` and `/platform/login` are retained as `#[route]`
-    // entries but render "moved" redirect stubs (see
-    // `ClientLoginLegacy` and `PlatformLoginLegacy` components
-    // below) so bookmarks from either previous URL land on the
-    // unified page without a 404.
-    #[route("/login")]
-    Login {},
-
-    // SPEC-1.1.2: a legacy path must still resolve (via a redirect stub), not 404.
-    #[route("/client/login")]
-    ClientLoginLegacy {},
-
-    #[route("/platform/login")]
-    PlatformLoginLegacy {},
-
-    // item 6: dedicated intermediate routes for the
-    // identity-first login flow. Both read cross-page state from the
-    // `PENDING_LOGIN` global signal; empty state redirects them back
-    // to /login. Same auth surface as /login (public routes; no
-    // AuthGuard gating).
-    #[route("/pick-tenant")]
-    PickTenant {},
-
-    #[route("/create-org")]
-    CreateOrg {},
-
-    #[route("/auth/callback")]
-    AuthCallback {},
-
-    #[route("/forgot-password")]
-    ForgotPassword {},
-
-    #[route("/reset-password/:token")]
-    ResetPassword { token: String },
-
-    // first-time password setup for a fresh client-admin.
-    // The welcome email from `TenantService::mint_and_send_welcome`
-    // points here (not `/reset-password/:token`) so the URL bar and
-    // the page heading match what the recipient is actually doing -
-    // setting a password for a specific client portal, not resetting
-    // an existing one.
-    #[route("/set-password/:token")]
-    SetPassword { token: String },
-
-    #[route("/invite/:token")]
-    InviteAccept { token: String },
-
-    // the destination of the client request-form email
-    // mokosh-server sends when an agent issues a request link. Public by
-    // construction: the emailed single-use token in the path is the only
-    // credential the visitor has, and they are a client with no session.
-    #[route("/request-forms/:token")]
-    RequestForm { token: String },
-
-    #[route("/signup")]
-    Signup {},
-
-    #[route("/signup/:token")]
-    SignupComplete { token: String },
-
-    // mokosh-contact-login prompt 005: contact-plane portal routes.
-    // Public (no AuthGuard, no PortalGuard). The token on the two
-    // password-write routes arrives via the query-segment
-    // shape so the component receives it as a prop rather than
-    // scraping `window.location.search`.
-    //
-    // the primary three-field login page
-    // (Portal ID + email + password) mounts at `/portal/login`; the
-    // Portal-ID-scoped page shares the `/portal/:handle/login` path
-    // shape with the legacy slug login and is dispatched at render
-    // time by the `ContactHandleLogin` wrapper (shape check on the
-    // handle: 9 ASCII digits -> Portal ID, otherwise legacy slug).
-    // Collapsing the two into ONE route avoids the Dioxus route
-    // collision that having two `/portal/:X/login` shapes would
-    // create.
-    #[route("/portal/login")]
-    ContactGenericLogin {},
-
-    #[route("/portal/:handle/login")]
-    ContactHandleLogin { handle: String },
-
-    #[route("/portal/:slug/set-password?:token")]
-    ContactSetPassword { slug: String, token: String },
-
-    // magic-link finder + Company picker.
-    // Both public (no AuthGuard). Finder accepts an optional
-    // `?email=` query segment so the picker's "Request a new sign-in
-    // link" button, and the password-login page's "sign in without a
-    // password" affordance, can pre-fill the field on hop.
-    //
-    // moved from `/portal/login` to
-    // `/portal/find?:email` so the shorter path can host the primary
-    // three-field password page. The finder path change is contained
-    // to the router: every in-code Link/nav.replace still uses the
-    // `Route::ContactMagicLinkLogin` variant.
-    #[route("/portal/find?:email")]
-    ContactMagicLinkLogin { email: String },
-
-    #[route("/portal/pick?:token")]
-    ContactPicker { token: String },
-
-    // ======================================================================
-    // Authenticated routes. The `AuthGuard` layout below renders nothing
-    // (and synchronously navigates to /login) whenever the in-memory
-    // auth signal reports the user as unauthenticated. This is what
-    // stops the back-button from flashing /dashboard after logout: a
-    // popstate-driven re-render of a protected route is gated *during*
-    // render, not after, so the dashboard component never gets a frame
-    // to display its content. `use_require_auth` inside individual
-    // pages still runs but is now a redundant safety net.
-    // ======================================================================
-    #[layout(AuthGuard)]
-
-      // ==================================================================
-      // chromeless authenticated routes. These render full-screen
-      // WITHOUT the AppShell chrome (no TopBar / Sidebar / banners), so they
-      // sit directly under AuthGuard, BEFORE the AppShell layout opens below.
-      // ==================================================================
-
-      // Forced-onboarding for new Bunyip-JIT users. Sits inside
-      // AuthGuard (the user MUST be authenticated to reach it) but
-      // the guard exempts it from its own redirect; see the
-      // pathname check in AuthGuard above. Full-screen, no chrome.
-      #[route("/onboarding/profile")]
-      Onboarding {},
-
-      // full-screen, team-scoped wall-monitor "TV view" of the
-      // dashboard. Renders WITHOUT chrome so no TopBar / Sidebar / banners /
-      // ToastRoot appear over the bare table.
-      #[route("/dashboard/tv")]
-      DashboardTv {},
-
-      // NOC "Big View" kiosk routes - no sidebar or top bar, larger
-      // typography, auto-refresh tick. Moved up here (out of the chrome group)
-      // for so they stay outside the AppShell layout.
-      #[route("/big/tickets")]
-      BigTickets {},
-
-      #[route("/big/dispatch")]
-      BigDispatch {},
-
-      #[route("/big/calendar")]
-      BigCalendar {},
-
-    // ====================================================================
-    // everything below runs inside the persistent AppShell layout
-    // (TopBar + Sidebar + banners + ToastRoot). The shell stays mounted across
-    // navigation; only the routed subtree swaps through its Outlet, so the
-    // user<->admin dashboard switch no longer blanks the screen.
-    // ====================================================================
-    #[layout(AppShell)]
-
-      // Dashboard
-      #[route("/dashboard")]
-      Dashboard {},
-
-      // per-user saved dashboards (Phase 1: management surface).
-      #[route("/dashboards")]
-      SavedDashboards {},
-
-      // view surface for one saved dashboard.
-      #[route("/dashboards/:id/view")]
-      SavedDashboardView { id: String },
-
-      // by-token grant-invitation landing page. The owner mints
-      // an invite, bunyip emails this link to the grantee; after sign-in
-      // they land here and see Accept / Decline.
-      #[route("/accept-grant?:token")]
-      AcceptGrant { token: String },
-
-    // Tickets
-    #[route("/tickets")]
-    TicketList {},
-
-    #[route("/tickets/new")]
-    TicketNew {},
-
-    #[route("/tickets/:id")]
-    TicketDetail { id: String },
-
-    // Time Tracking
-    #[route("/time")]
-    TimeEntryList {},
-
-    #[route("/time/new")]
-    TimeEntryNew {},
-
-    #[route("/timesheets")]
-    Timesheets {},
-
-    // manager/admin queue to approve/reject submitted timesheets.
-    #[route("/timesheets/approvals")]
-    TimesheetApprovals {},
-
-    // "My approvals" queue across every approval target
-    // (ticket / time_entry / change_request / quote). The signed-in
-    // user sees pending rows where they are the named approver or
-    // hold the assigned role; approve / reject inline.
-    #[route("/approvals")]
-    Approvals {},
-
-    // Projects
-    #[route("/projects")]
-    ProjectList {},
-
-    #[route("/projects/new")]
-    ProjectNew {},
-
-    #[route("/projects/:id")]
-    ProjectDetail { id: String },
-
-    #[route("/projects/:id/tasks")]
-    ProjectTasks { id: String },
-
-    // Contacts
-    #[route("/companies")]
-    CompanyList {},
-
-    #[route("/companies/new")]
-    CompanyNew {},
-
-    #[route("/companies/:id")]
-    CompanyDetail { id: String },
-
-    #[route("/companies/:id/edit")]
-    CompanyEdit { id: String },
-
-    // per-client documentation view. One screen
-    // for a client's assets, credentials and runbooks, so a technician
-    // working a ticket can find the client-specific answer without
-    // visiting assets, the vault and the KB separately. The server
-    // endpoint is `GET /api/v1/companies/:id/documentation`.
-    #[route("/companies/:company_id/documentation")]
-    CompanyDocumentation { company_id: String },
-
-    // Company-scoped
-    // portal role editor. `:id == "new"` creates a Company-scoped
-    // role; any UUID edits an existing scoped role. The list of
-    // scoped roles for a Company lives on the CompanyRolesCard
-    // rendered inside `CompanyDetailPage`.
-    #[route("/companies/:company_id/roles/:id")]
-    CompanyRoleEdit { company_id: String, id: String },
-
-    #[route("/contacts")]
-    ContactList {},
-
-    #[route("/contacts/new")]
-    ContactNew {},
-
-    // Google contacts the import was not sure about. Static, so it
-    // resolves ahead of `/contacts/:id` the way `/contacts/new` does.
-    #[route("/contacts/import-review")]
-    ContactImportReview {},
-
-    #[route("/contacts/:id")]
-    ContactDetail { id: String },
-
-    #[route("/contacts/:id/edit")]
-    ContactEdit { id: String },
-
-    // Calendar
-    #[route("/calendar")]
-    Calendar {},
-
-    #[route("/dispatch")]
-    DispatchBoard {},
-
-    #[route("/scheduling-templates")]
-    SchedulingTemplates {},
-
-    // "Big View" kiosk routes moved up under AuthGuard (chromeless)
-    // for; see the top of the authenticated block. Operators still
-    // bookmark them on a wall screen with the `?refresh=` / `?status=` /
-    // `?priority=` query params.
-
-    // Contracts
-    // Quotes: the sales document that precedes a Project.
-    #[route("/quotes")]
-    QuoteList {},
-
-    #[route("/quotes/new")]
-    QuoteNew {},
-
-    #[route("/quotes/:id")]
-    QuoteDetail { id: String },
-
-    #[route("/quotes/:id/edit")]
-    QuoteEdit { id: String },
-
-    #[route("/contracts")]
-    ContractList {},
-
-    #[route("/contracts/new")]
-    ContractNew {},
-
-    #[route("/contracts/:id")]
-    ContractDetail { id: String },
-
-    #[route("/contracts/:id/edit")]
-    ContractEdit { id: String },
-
-    // Rate cards
-    #[route("/rate-cards")]
-    RateCardList {},
-
-    // Static `/new` must precede the `:id` route so it is not parsed as a
-    // rate-card id.
-    #[route("/rate-cards/new")]
-    RateCardNew {},
-
-    #[route("/rate-cards/:id")]
-    RateCardDetail { id: String },
-
-    // Billing
-    #[route("/invoices")]
-    InvoiceList {},
-
-    #[route("/invoices/new")]
-    InvoiceNew {},
-
-    #[route("/invoices/:id")]
-    InvoiceDetail { id: String },
-
-    // the payables ledger. Beside Invoices because it is the
-    // same kind of document in the other direction (the server
-    // Phase B).
-    #[route("/bills")]
-    BillList {},
-
-    #[route("/bills/:id")]
-    BillDetail { id: String },
-
-    // employee expense claims, the other half of the Bills and
-    // Expenses subsystem (server Phase B).
-    #[route("/expenses")]
-    ExpenseList {},
-
-    #[route("/expenses/:id")]
-    ExpenseDetail { id: String },
-
-    #[route("/payments")]
-    PaymentList {},
-
-    #[route("/tax-rates")]
-    TaxRateList {},
-
-    #[route("/payment-gateways")]
-    PaymentGatewayConfig {},
-
-    // credit notes, the correction path for a sent invoice.
-    #[route("/credit-notes")]
-    CreditNoteList {},
-
-    #[route("/credit-notes/:id")]
-    CreditNoteDetail { id: String },
-
-    // a company's account over a period, computed and not stored.
-    #[route("/statements")]
-    Statement {},
-
-    // Assets
-    #[route("/assets")]
-    AssetList {},
-
-    #[route("/assets/new")]
-    AssetNew {},
-
-    #[route("/assets/:id")]
-    AssetDetail { id: String },
-
-    // Knowledge Base
-    #[route("/kb")]
-    KBHome {},
-
-    #[route("/kb/articles?:q&:tag&:category")]
-    KBArticleList { q: String, tag: String, category: String },
-
-    #[route("/kb/articles/new?:parent_article_id&:visibility")]
-    KBArticleNew {
-        parent_article_id: String,
-        visibility: String,
-    },
-
-    #[route("/kb/articles/:id")]
-    KBArticleDetail { id: String },
-
-    #[route("/kb/articles/:id/edit")]
-    KBArticleEdit { id: String },
-
-    /// Per-company KB view: every article scoped to that company. Reached
-    /// from the Knowledge Base card on `CompanyDetailPage` and from the
-    /// "Browse by company" picker on `KBHomePage`.
-    #[route("/kb/companies/:id")]
-    KBCompany { id: String },
-
-    // Reports
-    #[route("/reports")]
-    Reports {},
-
-    #[route("/reports/:report_type")]
-    ReportDetail { report_type: String },
-
-    // Settings
-    //
-    // Account-management surfaces (profile, security, sessions, audit
-    // logs, user management, invites) moved to the Bunyip hub in
-    // docs/bunyip/08-mokosh-clients-cleanup.md. The per-PSA-feature
-    // settings (teams, notifications, integrations, billing-config)
-    // belong here but their pages are not implemented yet; bring them
-    // back as `/operations/*` routes when the work is scheduled.
-    #[route("/settings/active-tenant")]
-    ActiveTenant {},
-
-    // centralized Settings hub. One left-nav entry lands on
-    // `/settings` (grouped cards); each configuration surface gets a
-    // sub-route. The "re-homed" surfaces (SLA, rate cards, tax rates,
-    // payment gateways) render the SAME page components as their original
-    // `/admin/*` and `/`-prefixed routes, which stay in place - the old
-    // nav items and buttons keep working (chosen "keep old + add Settings").
-    #[route("/settings")]
-    SettingsHome {},
-    /// staff-side
-    /// tenant branding editor at `/settings/branding`. Sets the MSP
-    /// defaults every Company inherits from. Per-Company overrides
-    /// still edit on the Company detail page. Page gates
-    /// on `role.is_admin()`; non-admins get `ContentUnavailable`.
-    #[route("/settings/branding")]
-    SettingsBranding {},
-    /// contact-plane portal
-    /// branding editor. The page's first-render gate checks
-    /// `use_capability("settings:manage_company_branding")`; a
-    /// contact without the capability sees a `ContentUnavailable`
-    /// splash. Staff hitting this URL land on the same page but the
-    /// contact-only endpoint (`/contact/companies/self/branding`)
-    /// returns 401 for them, which the page surfaces as an error;
-    /// staff editing a per-Company brand goes through the Company
-    /// detail page instead.
-    #[route("/settings/portal-branding")]
-    ContactPortalBranding {},
-    // per-group landing routes. The index lists these four
-    // groups; each landing lists only its own leaf surfaces. The leaf
-    // routes below stay flat so existing deep links keep resolving.
-    #[route("/settings/group/service-types")]
-    SettingsGroupServiceTypes {},
-    #[route("/settings/group/billing")]
-    SettingsGroupBilling {},
-    #[route("/settings/group/tickets")]
-    SettingsGroupTickets {},
-    #[route("/settings/group/integrations")]
-    SettingsGroupIntegrations {},
-    // Data (tenant import/export) group landing.
-    #[route("/settings/group/data")]
-    SettingsGroupData {},
-    #[route("/settings/work-types")]
-    SettingsWorkTypes {},
-    #[route("/settings/task-statuses")]
-    SettingsTaskStatuses {},
-    #[route("/settings/asset-types")]
-    SettingsAssetTypes {},
-    // company industry lookup editor.
-    #[route("/settings/company-industries")]
-    SettingsCompanyIndustries {},
-    // project type editor (server CRUD from).
-    #[route("/settings/project-types")]
-    SettingsProjectTypes {},
-    #[route("/settings/sla")]
-    SettingsSla {},
-    // tenant-wide standard due date (server setting).
-    #[route("/settings/scheduling")]
-    SettingsScheduling {},
-    // the overdue reminder schedule.
-    #[route("/settings/payment-reminders")]
-    SettingsPaymentReminders {},
-    // per-user theme + accent picker.
-    #[route("/settings/appearance")]
-    SettingsAppearance {},
-    // per-user wall-monitor TV-view toggle + team scope.
-    #[route("/settings/tv-view")]
-    SettingsTvView {},
-    // tenant-wide max hours per day (server setting).
-    #[route("/settings/time-tracking")]
-    SettingsTimeTracking {},
-    #[route("/settings/rate-cards")]
-    SettingsRateCards {},
-    #[route("/settings/tax-rates")]
-    SettingsTaxRates {},
-    #[route("/settings/gateways")]
-    SettingsGateways {},
-    // invoice payment-terms lookup editor (server CRUD from).
-    #[route("/settings/payment-terms")]
-    SettingsPaymentTerms {},
-    // the product catalog (server CRUD from).
-    #[route("/settings/products")]
-    SettingsProducts {},
-    // who the MSP buys from (server CRUD from Phase A).
-    #[route("/settings/vendors")]
-    SettingsVendors {},
-    // the tenant's own taxonomy of what a cost was for.
-    #[route("/settings/expense-categories")]
-    SettingsExpenseCategories {},
-    // ticket lookup editors (server CRUD from).
-    #[route("/settings/ticket-statuses")]
-    SettingsTicketStatuses {},
-    #[route("/settings/ticket-priorities")]
-    SettingsTicketPriorities {},
-    #[route("/settings/ticket-types")]
-    SettingsTicketTypes {},
-    #[route("/settings/ticket-queues")]
-    SettingsTicketQueues {},
-    #[route("/settings/ticket-categories")]
-    SettingsTicketCategories {},
-    // RMM integration admin UI (server CRUD).
-    #[route("/settings/rmm/connections")]
-    SettingsRmmConnections {},
-    #[route("/settings/rmm/device-mappings")]
-    SettingsRmmDeviceMappings {},
-    #[route("/settings/rmm/alert-rules")]
-    SettingsRmmAlertRules {},
-    // deployment-wide SMTP settings (server),
-    // previously reachable only through the API with an admin bearer.
-    #[route("/settings/email")]
-    SettingsEmail {},
-    // the integrations page (server).
-    // What this organization delegates to other systems; distinct from the
-    // per-provider settings pages, which is where credentials are entered.
-    #[route("/settings/integrations")]
-    SettingsIntegrations {},
-    // the deployment's Google OAuth client (server).
-    // Deployment-wide, beside Email, and NOT the per-tenant form
-    // deleted: that one was on the tenant card, for a credential that was
-    // never the tenant's.
-    #[route("/settings/integrations/google-client")]
-    SettingsGoogleClient {},
-    // Google Contacts import.
-    // The OAuth callback and the `contact_sync.failing` mail both land here.
-    #[route("/settings/integrations/google-contacts")]
-    SettingsGoogleContacts {},
-    // choose labels, preview, review, import.
-    #[route("/settings/integrations/google-contacts/import")]
-    SettingsGoogleContactsImport {},
-    // the iCloud half of the contact import (server). Its
-    // own surface rather than a provider switch on the Google one: a tenant may
-    // hold both, and the credentials have nothing in common.
-    #[route("/settings/integrations/icloud-contacts")]
-    SettingsICloudContacts {},
-    // choose iCloud groups, preview, review, import.
-    #[route("/settings/integrations/icloud-contacts/import")]
-    SettingsICloudContactsImport {},
-    // the Microsoft 365 half. Shipped the Graph client
-    // and the Entra consent round trip with no surface in this app, so the
-    // flow had no entry point and the URL the server builds for a Microsoft
-    // run resolved to nothing.
-    #[route("/settings/integrations/microsoft-contacts")]
-    SettingsMicrosoftContacts {},
-    // The same group picker as iCloud's, told it is talking to Microsoft 365.
-    #[route("/settings/integrations/microsoft-contacts/import")]
-    SettingsMicrosoftContactsImport {},
-    // the two invoice issuers. Shipped the clients,
-    // the dispatch, the webhook receivers and the OAuth round trip over a
-    // dozen PRs with no surface in this app, so no admin could connect
-    // either one and the feature could not be switched on by anyone.
-    #[route("/settings/integrations/xero")]
-    SettingsXero {},
-    #[route("/settings/integrations/quickbooks")]
-    SettingsQuickBooks {},
-    // which client is which customer over there. Without these
-    // a connected tenant cannot issue one invoice: the dispatcher refuses a
-    // company it cannot resolve, naming a route no admin could call.
-    #[route("/settings/integrations/xero/mappings")]
-    SettingsXeroMappings {},
-    #[route("/settings/integrations/quickbooks/mappings")]
-    SettingsQuickBooksMappings {},
-    // upload a .vcf file into the same import (server).
-    #[route("/settings/integrations/vcard-import")]
-    SettingsVcardImport {},
-    // admin-only tenant data import/export (server).
-    #[route("/settings/import-export")]
-    SettingsImportExport {},
-    // mokosh-contact-login prompt 007: MSP portal-role management. List
-    // + edit live under `/settings/contact-roles*`. The card on a
-    // contact detail (`ContactPortalCard`, prompt 003) points admins
-    // here to create / rename / retire portal roles.
-    #[route("/settings/contact-roles")]
-    ContactRolesList {},
-    #[route("/settings/contact-roles/:id")]
-    ContactRoleEdit { id: String },
-    // admin-only rename of this tenant. The name is not an
-    // internal label - it goes out in the request-form email subject and the
-    // invitation email, and a fresh tenant is seeded "My workspace".
-    #[route("/settings/organization")]
-    SettingsOrganization {},
-
-    // the per-tenant module flags. Admin only on the page; the
-    // route is staff-only like every other `/settings/*` but the three the
-    // contact allowlist names.
-    #[route("/settings/modules")]
-    SettingsModules {},
-
-    // what a new invoice's number looks like
-    // (`billing_prefs/invoice_numbering`). Admin only, and the one
-    // policy page that confirms before it writes: it changes what goes on
-    // documents a customer keeps.
-    #[route("/settings/invoice-numbering")]
-    SettingsInvoiceNumbering {},
-
-    // who may edit a ticket note (`tickets/note_editing`,
-    //). Admin only on the page, like the write it drives.
-    #[route("/settings/note-editing")]
-    SettingsNoteEditing {},
-
-    // who may correct a work-day segment
-    // (`timesheets/segment_editing`). Admin only, as above.
-    #[route("/settings/segment-editing")]
-    SettingsSegmentEditing {},
-
-    // Mokosh-side profile. Edits the tenant-scoped fields on the
-    // user row (name, title, phone, mobile, timezone). Cross-app
-    // identity (email, password, MFA, sessions, billing) lives on
-    // bunyip-web's `/settings`; the UserMenu's "Account Settings"
-    // link sends users there.
-    #[route("/profile")]
-    Profile {},
-
-    /// contact-plane saved payment methods. Add a card
-    /// through Stripe Checkout in setup mode, remove one, pick which
-    /// card is the default. Contact plane only: staff have no cards
-    /// to save. Page gates on `use_capability("payment_methods:manage_own")`
-    /// and renders a `PermissionRequired` splash otherwise, matching
-    /// the shape `ContactPortalBranding` uses.
-    #[route("/settings/payment-methods")]
-    ContactPaymentMethods {},
-
-    // Build versions + live API/dependency health. Reachable by any
-    // authenticated user from the user menu.
-    #[route("/system-status")]
-    SystemStatus {},
-
-    // Internal reference: canonical Button variants/sizes/states (AC4).
-    #[route("/dev/buttons")]
-    ButtonShowcase {},
-
-    // Admin surfaces under /admin/*, gated at runtime by the user's role
-    // inside each page (matching the server's RequireAdmin), available in
-    // every build since the server endpoints exist regardless of tenancy.
-    // that gate is enforced by the `admin_route_role_gates` tests
-    // at the bottom of this file, not by this comment - /admin/forms went a
-    // release without one while the comment claimed otherwise.
-    #[route("/admin/audit")]
-    AuditLog {},
-    // runtime feature-toggle admin. Super-admin gated at the SPA
-    // (same posture as AuditLog); server enforces the real check through
-    // `RequireAdmin` on `/settings/feature-toggles`.
-    #[route("/admin/features")]
-    AdminFeatures {},
-    // request-form builder. Admin config, so it lives with the
-    // other /admin/* surfaces.
-    #[route("/admin/forms")]
-    FormsBuilder {},
-    #[route("/admin/sla")]
-    SlaManagement {},
-    // phase 2: retired the old "team" nav name; the page was
-    // always invitations. `/admin/team` still routes here for one release
-    // via TeamLegacyRedirect below so bookmarks do not break.
-    #[route("/admin/invitations")]
-    Invitations {},
-    #[route("/admin/team")]
-    TeamLegacyRedirect {},
-    // Deprecated alias. The teams management surface lives on the
-    // Teams tab of the unified members page; `/admin/teams` now
-    // renders a redirect stub (see `pages::teams::TeamsPage`) that
-    // navigates to `/settings/members?tab=teams`. Kept so old
-    // bookmarks and emails still land somewhere useful; schedule the
-    // route for deletion once the alias traffic drops to zero.
-    #[cfg(feature = "multi-tenant")]
-    #[route("/admin/teams")]
-    Teams {},
-
-    // phase 2: unified members page. Three tabs (People, Teams,
-    // Invitations) under one `/settings/members` route; `?tab=` picks the
-    // active pane and survives reload. People / Teams / Invitations panes
-    // are stubs here, each lands in its own phase (3 / 4 / 5). The old
-    // `/admin/teams` keeps resolving via the Teams wrapper's redirect
-    // stub so saved links and bookmarks still open.
-    #[cfg(feature = "multi-tenant")]
-    #[route("/settings/members?:tab")]
-    MembersPage { tab: String },
-
-    // platform-admin self-service (password + MFA), mirroring
-    // tenant-user MFA surface. Renders for a caller who holds
-    // only a platform bearer (see the `AuthGuard` branch in `App` above
-    // that lets a platform-only session reach this shared `AppShell`),
-    // so it lives inside the guarded layout like every other admin route
-    // even though it authenticates with the platform bearer, not the
-    // tenant `AuthContext`.
-    #[route("/admin/platform-account")]
-    PlatformAccount {},
-
-    // mokosh-contact-login: /admin/tenants (Clients tab / TenantManagement)
-    // retired on this branch (prompt 001).
-
-    // close the AppShell layout. Every route above (from Dashboard
-    // down) renders inside the persistent shell; the chromeless routes at the
-    // top of the AuthGuard block and the portal routes below do not.
-    #[end_layout]
-
-    // End of AuthGuard scope.
-    //
-    // mokosh-contact-login: the whole /portal/* customer-portal route
-    // tree retired on this branch (prompt 001). The contact plane
-    // lands under /portal/{slug}/* in prompt 005 with a different
-    // shape - random slug per Company, no PortalGuard layout, same
-    // mokosh workspace routes with capability gating.
-    #[end_layout]
-
-    // SPEC-1.1.3: matches any path no other route does.
-    // Catch-all 404
-    #[route("/:..route")]
-    NotFound { route: Vec<String> },
+// rustc 1.100's unreachable_code fires inside the dioxus-router Routable derive
+// expansion for Route; the derive emits its impls as a sibling `const _: () = { .. }`
+// item, which an `#[allow]` on the enum itself does not reach, so the module
+// wrapping the enum carries the allow instead.
+#[allow(unreachable_code)]
+mod route_table {
+    use super::*;
+
+    /// Application routes
+    // SPEC-1.1.1: the full route table, in its three tiers (public, AuthGuard-gated
+    // chromeless, AuthGuard+AppShell-gated workspace) plus the catch-all below.
+    #[derive(Clone, Routable, Debug, PartialEq)]
+    #[rustfmt::skip]
+    pub enum Route {
+        // Public routes
+        #[route("/")]
+        Home {},
+
+        // unified `/login` for both personas.
+        //
+        // Previously the SPA had TWO visible login URLs (`/login` for
+        // the mokosh platform super-admin, `/client/login` for the MSP
+        // tenant admin/user). Collapses them into ONE URL and
+        // one page: the `Login` component (see `pages::login`) tries the
+        // platform-admin credential first and falls back to the tenant
+        // credential on 401. The credential isolation stays
+        // intact underneath (`platform_admins` and `users` are still
+        // separate tables; the mirror still cannot touch
+        // `platform_admins`): the unification is UI only.
+        //
+        // `/client/login` and `/platform/login` are retained as `#[route]`
+        // entries but render "moved" redirect stubs (see
+        // `ClientLoginLegacy` and `PlatformLoginLegacy` components
+        // below) so bookmarks from either previous URL land on the
+        // unified page without a 404.
+        #[route("/login")]
+        Login {},
+
+        // SPEC-1.1.2: a legacy path must still resolve (via a redirect stub), not 404.
+        #[route("/client/login")]
+        ClientLoginLegacy {},
+
+        #[route("/platform/login")]
+        PlatformLoginLegacy {},
+
+        // item 6: dedicated intermediate routes for the
+        // identity-first login flow. Both read cross-page state from the
+        // `PENDING_LOGIN` global signal; empty state redirects them back
+        // to /login. Same auth surface as /login (public routes; no
+        // AuthGuard gating).
+        #[route("/pick-tenant")]
+        PickTenant {},
+
+        #[route("/create-org")]
+        CreateOrg {},
+
+        #[route("/auth/callback")]
+        AuthCallback {},
+
+        #[route("/forgot-password")]
+        ForgotPassword {},
+
+        #[route("/reset-password/:token")]
+        ResetPassword { token: String },
+
+        // first-time password setup for a fresh client-admin.
+        // The welcome email from `TenantService::mint_and_send_welcome`
+        // points here (not `/reset-password/:token`) so the URL bar and
+        // the page heading match what the recipient is actually doing -
+        // setting a password for a specific client portal, not resetting
+        // an existing one.
+        #[route("/set-password/:token")]
+        SetPassword { token: String },
+
+        #[route("/invite/:token")]
+        InviteAccept { token: String },
+
+        // the destination of the client request-form email
+        // mokosh-server sends when an agent issues a request link. Public by
+        // construction: the emailed single-use token in the path is the only
+        // credential the visitor has, and they are a client with no session.
+        #[route("/request-forms/:token")]
+        RequestForm { token: String },
+
+        #[route("/signup")]
+        Signup {},
+
+        #[route("/signup/:token")]
+        SignupComplete { token: String },
+
+        // mokosh-contact-login prompt 005: contact-plane portal routes.
+        // Public (no AuthGuard, no PortalGuard). The token on the two
+        // password-write routes arrives via the query-segment
+        // shape so the component receives it as a prop rather than
+        // scraping `window.location.search`.
+        //
+        // the primary three-field login page
+        // (Portal ID + email + password) mounts at `/portal/login`; the
+        // Portal-ID-scoped page shares the `/portal/:handle/login` path
+        // shape with the legacy slug login and is dispatched at render
+        // time by the `ContactHandleLogin` wrapper (shape check on the
+        // handle: 9 ASCII digits -> Portal ID, otherwise legacy slug).
+        // Collapsing the two into ONE route avoids the Dioxus route
+        // collision that having two `/portal/:X/login` shapes would
+        // create.
+        #[route("/portal/login")]
+        ContactGenericLogin {},
+
+        #[route("/portal/:handle/login")]
+        ContactHandleLogin { handle: String },
+
+        #[route("/portal/:slug/set-password?:token")]
+        ContactSetPassword { slug: String, token: String },
+
+        // magic-link finder + Company picker.
+        // Both public (no AuthGuard). Finder accepts an optional
+        // `?email=` query segment so the picker's "Request a new sign-in
+        // link" button, and the password-login page's "sign in without a
+        // password" affordance, can pre-fill the field on hop.
+        //
+        // moved from `/portal/login` to
+        // `/portal/find?:email` so the shorter path can host the primary
+        // three-field password page. The finder path change is contained
+        // to the router: every in-code Link/nav.replace still uses the
+        // `Route::ContactMagicLinkLogin` variant.
+        #[route("/portal/find?:email")]
+        ContactMagicLinkLogin { email: String },
+
+        #[route("/portal/pick?:token")]
+        ContactPicker { token: String },
+
+        // ======================================================================
+        // Authenticated routes. The `AuthGuard` layout below renders nothing
+        // (and synchronously navigates to /login) whenever the in-memory
+        // auth signal reports the user as unauthenticated. This is what
+        // stops the back-button from flashing /dashboard after logout: a
+        // popstate-driven re-render of a protected route is gated *during*
+        // render, not after, so the dashboard component never gets a frame
+        // to display its content. `use_require_auth` inside individual
+        // pages still runs but is now a redundant safety net.
+        // ======================================================================
+        #[layout(AuthGuard)]
+
+          // ==================================================================
+          // chromeless authenticated routes. These render full-screen
+          // WITHOUT the AppShell chrome (no TopBar / Sidebar / banners), so they
+          // sit directly under AuthGuard, BEFORE the AppShell layout opens below.
+          // ==================================================================
+
+          // Forced-onboarding for new Bunyip-JIT users. Sits inside
+          // AuthGuard (the user MUST be authenticated to reach it) but
+          // the guard exempts it from its own redirect; see the
+          // pathname check in AuthGuard above. Full-screen, no chrome.
+          #[route("/onboarding/profile")]
+          Onboarding {},
+
+          // full-screen, team-scoped wall-monitor "TV view" of the
+          // dashboard. Renders WITHOUT chrome so no TopBar / Sidebar / banners /
+          // ToastRoot appear over the bare table.
+          #[route("/dashboard/tv")]
+          DashboardTv {},
+
+          // NOC "Big View" kiosk routes - no sidebar or top bar, larger
+          // typography, auto-refresh tick. Moved up here (out of the chrome group)
+          // for so they stay outside the AppShell layout.
+          #[route("/big/tickets")]
+          BigTickets {},
+
+          #[route("/big/dispatch")]
+          BigDispatch {},
+
+          #[route("/big/calendar")]
+          BigCalendar {},
+
+        // ====================================================================
+        // everything below runs inside the persistent AppShell layout
+        // (TopBar + Sidebar + banners + ToastRoot). The shell stays mounted across
+        // navigation; only the routed subtree swaps through its Outlet, so the
+        // user<->admin dashboard switch no longer blanks the screen.
+        // ====================================================================
+        #[layout(AppShell)]
+
+          // Dashboard
+          #[route("/dashboard")]
+          Dashboard {},
+
+          // per-user saved dashboards (Phase 1: management surface).
+          #[route("/dashboards")]
+          SavedDashboards {},
+
+          // view surface for one saved dashboard.
+          #[route("/dashboards/:id/view")]
+          SavedDashboardView { id: String },
+
+          // by-token grant-invitation landing page. The owner mints
+          // an invite, bunyip emails this link to the grantee; after sign-in
+          // they land here and see Accept / Decline.
+          #[route("/accept-grant?:token")]
+          AcceptGrant { token: String },
+
+        // Tickets
+        #[route("/tickets")]
+        TicketList {},
+
+        #[route("/tickets/new")]
+        TicketNew {},
+
+        #[route("/tickets/:id")]
+        TicketDetail { id: String },
+
+        // Time Tracking
+        #[route("/time")]
+        TimeEntryList {},
+
+        #[route("/time/new")]
+        TimeEntryNew {},
+
+        #[route("/timesheets")]
+        Timesheets {},
+
+        // manager/admin queue to approve/reject submitted timesheets.
+        #[route("/timesheets/approvals")]
+        TimesheetApprovals {},
+
+        // "My approvals" queue across every approval target
+        // (ticket / time_entry / change_request / quote). The signed-in
+        // user sees pending rows where they are the named approver or
+        // hold the assigned role; approve / reject inline.
+        #[route("/approvals")]
+        Approvals {},
+
+        // Projects
+        #[route("/projects")]
+        ProjectList {},
+
+        #[route("/projects/new")]
+        ProjectNew {},
+
+        #[route("/projects/:id")]
+        ProjectDetail { id: String },
+
+        #[route("/projects/:id/tasks")]
+        ProjectTasks { id: String },
+
+        // Contacts
+        #[route("/companies")]
+        CompanyList {},
+
+        #[route("/companies/new")]
+        CompanyNew {},
+
+        #[route("/companies/:id")]
+        CompanyDetail { id: String },
+
+        #[route("/companies/:id/edit")]
+        CompanyEdit { id: String },
+
+        // per-client documentation view. One screen
+        // for a client's assets, credentials and runbooks, so a technician
+        // working a ticket can find the client-specific answer without
+        // visiting assets, the vault and the KB separately. The server
+        // endpoint is `GET /api/v1/companies/:id/documentation`.
+        #[route("/companies/:company_id/documentation")]
+        CompanyDocumentation { company_id: String },
+
+        // Company-scoped
+        // portal role editor. `:id == "new"` creates a Company-scoped
+        // role; any UUID edits an existing scoped role. The list of
+        // scoped roles for a Company lives on the CompanyRolesCard
+        // rendered inside `CompanyDetailPage`.
+        #[route("/companies/:company_id/roles/:id")]
+        CompanyRoleEdit { company_id: String, id: String },
+
+        #[route("/contacts")]
+        ContactList {},
+
+        #[route("/contacts/new")]
+        ContactNew {},
+
+        // Google contacts the import was not sure about. Static, so it
+        // resolves ahead of `/contacts/:id` the way `/contacts/new` does.
+        #[route("/contacts/import-review")]
+        ContactImportReview {},
+
+        #[route("/contacts/:id")]
+        ContactDetail { id: String },
+
+        #[route("/contacts/:id/edit")]
+        ContactEdit { id: String },
+
+        // Calendar
+        #[route("/calendar")]
+        Calendar {},
+
+        #[route("/dispatch")]
+        DispatchBoard {},
+
+        #[route("/scheduling-templates")]
+        SchedulingTemplates {},
+
+        // "Big View" kiosk routes moved up under AuthGuard (chromeless)
+        // for; see the top of the authenticated block. Operators still
+        // bookmark them on a wall screen with the `?refresh=` / `?status=` /
+        // `?priority=` query params.
+
+        // Contracts
+        // Quotes: the sales document that precedes a Project.
+        #[route("/quotes")]
+        QuoteList {},
+
+        #[route("/quotes/new")]
+        QuoteNew {},
+
+        #[route("/quotes/:id")]
+        QuoteDetail { id: String },
+
+        #[route("/quotes/:id/edit")]
+        QuoteEdit { id: String },
+
+        #[route("/contracts")]
+        ContractList {},
+
+        #[route("/contracts/new")]
+        ContractNew {},
+
+        #[route("/contracts/:id")]
+        ContractDetail { id: String },
+
+        #[route("/contracts/:id/edit")]
+        ContractEdit { id: String },
+
+        // Rate cards
+        #[route("/rate-cards")]
+        RateCardList {},
+
+        // Static `/new` must precede the `:id` route so it is not parsed as a
+        // rate-card id.
+        #[route("/rate-cards/new")]
+        RateCardNew {},
+
+        #[route("/rate-cards/:id")]
+        RateCardDetail { id: String },
+
+        // Billing
+        #[route("/invoices")]
+        InvoiceList {},
+
+        #[route("/invoices/new")]
+        InvoiceNew {},
+
+        #[route("/invoices/:id")]
+        InvoiceDetail { id: String },
+
+        // the payables ledger. Beside Invoices because it is the
+        // same kind of document in the other direction (the server
+        // Phase B).
+        #[route("/bills")]
+        BillList {},
+
+        #[route("/bills/:id")]
+        BillDetail { id: String },
+
+        // employee expense claims, the other half of the Bills and
+        // Expenses subsystem (server Phase B).
+        #[route("/expenses")]
+        ExpenseList {},
+
+        #[route("/expenses/:id")]
+        ExpenseDetail { id: String },
+
+        #[route("/payments")]
+        PaymentList {},
+
+        #[route("/tax-rates")]
+        TaxRateList {},
+
+        #[route("/payment-gateways")]
+        PaymentGatewayConfig {},
+
+        // credit notes, the correction path for a sent invoice.
+        #[route("/credit-notes")]
+        CreditNoteList {},
+
+        #[route("/credit-notes/:id")]
+        CreditNoteDetail { id: String },
+
+        // a company's account over a period, computed and not stored.
+        #[route("/statements")]
+        Statement {},
+
+        // Assets
+        #[route("/assets")]
+        AssetList {},
+
+        #[route("/assets/new")]
+        AssetNew {},
+
+        #[route("/assets/:id")]
+        AssetDetail { id: String },
+
+        // Knowledge Base
+        #[route("/kb")]
+        KBHome {},
+
+        #[route("/kb/articles?:q&:tag&:category")]
+        KBArticleList { q: String, tag: String, category: String },
+
+        #[route("/kb/articles/new?:parent_article_id&:visibility")]
+        KBArticleNew {
+            parent_article_id: String,
+            visibility: String,
+        },
+
+        #[route("/kb/articles/:id")]
+        KBArticleDetail { id: String },
+
+        #[route("/kb/articles/:id/edit")]
+        KBArticleEdit { id: String },
+
+        /// Per-company KB view: every article scoped to that company. Reached
+        /// from the Knowledge Base card on `CompanyDetailPage` and from the
+        /// "Browse by company" picker on `KBHomePage`.
+        #[route("/kb/companies/:id")]
+        KBCompany { id: String },
+
+        // Reports
+        #[route("/reports")]
+        Reports {},
+
+        #[route("/reports/:report_type")]
+        ReportDetail { report_type: String },
+
+        // Settings
+        //
+        // Account-management surfaces (profile, security, sessions, audit
+        // logs, user management, invites) moved to the Bunyip hub in
+        // docs/bunyip/08-mokosh-clients-cleanup.md. The per-PSA-feature
+        // settings (teams, notifications, integrations, billing-config)
+        // belong here but their pages are not implemented yet; bring them
+        // back as `/operations/*` routes when the work is scheduled.
+        #[route("/settings/active-tenant")]
+        ActiveTenant {},
+
+        // centralized Settings hub. One left-nav entry lands on
+        // `/settings` (grouped cards); each configuration surface gets a
+        // sub-route. The "re-homed" surfaces (SLA, rate cards, tax rates,
+        // payment gateways) render the SAME page components as their original
+        // `/admin/*` and `/`-prefixed routes, which stay in place - the old
+        // nav items and buttons keep working (chosen "keep old + add Settings").
+        #[route("/settings")]
+        SettingsHome {},
+        /// staff-side
+        /// tenant branding editor at `/settings/branding`. Sets the MSP
+        /// defaults every Company inherits from. Per-Company overrides
+        /// still edit on the Company detail page. Page gates
+        /// on `role.is_admin()`; non-admins get `ContentUnavailable`.
+        #[route("/settings/branding")]
+        SettingsBranding {},
+        /// contact-plane portal
+        /// branding editor. The page's first-render gate checks
+        /// `use_capability("settings:manage_company_branding")`; a
+        /// contact without the capability sees a `ContentUnavailable`
+        /// splash. Staff hitting this URL land on the same page but the
+        /// contact-only endpoint (`/contact/companies/self/branding`)
+        /// returns 401 for them, which the page surfaces as an error;
+        /// staff editing a per-Company brand goes through the Company
+        /// detail page instead.
+        #[route("/settings/portal-branding")]
+        ContactPortalBranding {},
+        // per-group landing routes. The index lists these four
+        // groups; each landing lists only its own leaf surfaces. The leaf
+        // routes below stay flat so existing deep links keep resolving.
+        #[route("/settings/group/service-types")]
+        SettingsGroupServiceTypes {},
+        #[route("/settings/group/billing")]
+        SettingsGroupBilling {},
+        #[route("/settings/group/tickets")]
+        SettingsGroupTickets {},
+        #[route("/settings/group/integrations")]
+        SettingsGroupIntegrations {},
+        // Data (tenant import/export) group landing.
+        #[route("/settings/group/data")]
+        SettingsGroupData {},
+        #[route("/settings/work-types")]
+        SettingsWorkTypes {},
+        #[route("/settings/task-statuses")]
+        SettingsTaskStatuses {},
+        #[route("/settings/asset-types")]
+        SettingsAssetTypes {},
+        // company industry lookup editor.
+        #[route("/settings/company-industries")]
+        SettingsCompanyIndustries {},
+        // project type editor (server CRUD from).
+        #[route("/settings/project-types")]
+        SettingsProjectTypes {},
+        #[route("/settings/sla")]
+        SettingsSla {},
+        // tenant-wide standard due date (server setting).
+        #[route("/settings/scheduling")]
+        SettingsScheduling {},
+        // the overdue reminder schedule.
+        #[route("/settings/payment-reminders")]
+        SettingsPaymentReminders {},
+        // per-user theme + accent picker.
+        #[route("/settings/appearance")]
+        SettingsAppearance {},
+        // per-user wall-monitor TV-view toggle + team scope.
+        #[route("/settings/tv-view")]
+        SettingsTvView {},
+        // tenant-wide max hours per day (server setting).
+        #[route("/settings/time-tracking")]
+        SettingsTimeTracking {},
+        #[route("/settings/rate-cards")]
+        SettingsRateCards {},
+        #[route("/settings/tax-rates")]
+        SettingsTaxRates {},
+        #[route("/settings/gateways")]
+        SettingsGateways {},
+        // invoice payment-terms lookup editor (server CRUD from).
+        #[route("/settings/payment-terms")]
+        SettingsPaymentTerms {},
+        // the product catalog (server CRUD from).
+        #[route("/settings/products")]
+        SettingsProducts {},
+        // who the MSP buys from (server CRUD from Phase A).
+        #[route("/settings/vendors")]
+        SettingsVendors {},
+        // the tenant's own taxonomy of what a cost was for.
+        #[route("/settings/expense-categories")]
+        SettingsExpenseCategories {},
+        // ticket lookup editors (server CRUD from).
+        #[route("/settings/ticket-statuses")]
+        SettingsTicketStatuses {},
+        #[route("/settings/ticket-priorities")]
+        SettingsTicketPriorities {},
+        #[route("/settings/ticket-types")]
+        SettingsTicketTypes {},
+        #[route("/settings/ticket-queues")]
+        SettingsTicketQueues {},
+        #[route("/settings/ticket-categories")]
+        SettingsTicketCategories {},
+        // RMM integration admin UI (server CRUD).
+        #[route("/settings/rmm/connections")]
+        SettingsRmmConnections {},
+        #[route("/settings/rmm/device-mappings")]
+        SettingsRmmDeviceMappings {},
+        #[route("/settings/rmm/alert-rules")]
+        SettingsRmmAlertRules {},
+        // deployment-wide SMTP settings (server),
+        // previously reachable only through the API with an admin bearer.
+        #[route("/settings/email")]
+        SettingsEmail {},
+        // the integrations page (server).
+        // What this organization delegates to other systems; distinct from the
+        // per-provider settings pages, which is where credentials are entered.
+        #[route("/settings/integrations")]
+        SettingsIntegrations {},
+        // the deployment's Google OAuth client (server).
+        // Deployment-wide, beside Email, and NOT the per-tenant form
+        // deleted: that one was on the tenant card, for a credential that was
+        // never the tenant's.
+        #[route("/settings/integrations/google-client")]
+        SettingsGoogleClient {},
+        // Google Contacts import.
+        // The OAuth callback and the `contact_sync.failing` mail both land here.
+        #[route("/settings/integrations/google-contacts")]
+        SettingsGoogleContacts {},
+        // choose labels, preview, review, import.
+        #[route("/settings/integrations/google-contacts/import")]
+        SettingsGoogleContactsImport {},
+        // the iCloud half of the contact import (server). Its
+        // own surface rather than a provider switch on the Google one: a tenant may
+        // hold both, and the credentials have nothing in common.
+        #[route("/settings/integrations/icloud-contacts")]
+        SettingsICloudContacts {},
+        // choose iCloud groups, preview, review, import.
+        #[route("/settings/integrations/icloud-contacts/import")]
+        SettingsICloudContactsImport {},
+        // the Microsoft 365 half. Shipped the Graph client
+        // and the Entra consent round trip with no surface in this app, so the
+        // flow had no entry point and the URL the server builds for a Microsoft
+        // run resolved to nothing.
+        #[route("/settings/integrations/microsoft-contacts")]
+        SettingsMicrosoftContacts {},
+        // The same group picker as iCloud's, told it is talking to Microsoft 365.
+        #[route("/settings/integrations/microsoft-contacts/import")]
+        SettingsMicrosoftContactsImport {},
+        // the two invoice issuers. Shipped the clients,
+        // the dispatch, the webhook receivers and the OAuth round trip over a
+        // dozen PRs with no surface in this app, so no admin could connect
+        // either one and the feature could not be switched on by anyone.
+        #[route("/settings/integrations/xero")]
+        SettingsXero {},
+        #[route("/settings/integrations/quickbooks")]
+        SettingsQuickBooks {},
+        // which client is which customer over there. Without these
+        // a connected tenant cannot issue one invoice: the dispatcher refuses a
+        // company it cannot resolve, naming a route no admin could call.
+        #[route("/settings/integrations/xero/mappings")]
+        SettingsXeroMappings {},
+        #[route("/settings/integrations/quickbooks/mappings")]
+        SettingsQuickBooksMappings {},
+        // upload a .vcf file into the same import (server).
+        #[route("/settings/integrations/vcard-import")]
+        SettingsVcardImport {},
+        // admin-only tenant data import/export (server).
+        #[route("/settings/import-export")]
+        SettingsImportExport {},
+        // mokosh-contact-login prompt 007: MSP portal-role management. List
+        // + edit live under `/settings/contact-roles*`. The card on a
+        // contact detail (`ContactPortalCard`, prompt 003) points admins
+        // here to create / rename / retire portal roles.
+        #[route("/settings/contact-roles")]
+        ContactRolesList {},
+        #[route("/settings/contact-roles/:id")]
+        ContactRoleEdit { id: String },
+        // admin-only rename of this tenant. The name is not an
+        // internal label - it goes out in the request-form email subject and the
+        // invitation email, and a fresh tenant is seeded "My workspace".
+        #[route("/settings/organization")]
+        SettingsOrganization {},
+
+        // the per-tenant module flags. Admin only on the page; the
+        // route is staff-only like every other `/settings/*` but the three the
+        // contact allowlist names.
+        #[route("/settings/modules")]
+        SettingsModules {},
+
+        // what a new invoice's number looks like
+        // (`billing_prefs/invoice_numbering`). Admin only, and the one
+        // policy page that confirms before it writes: it changes what goes on
+        // documents a customer keeps.
+        #[route("/settings/invoice-numbering")]
+        SettingsInvoiceNumbering {},
+
+        // who may edit a ticket note (`tickets/note_editing`,
+        //). Admin only on the page, like the write it drives.
+        #[route("/settings/note-editing")]
+        SettingsNoteEditing {},
+
+        // who may correct a work-day segment
+        // (`timesheets/segment_editing`). Admin only, as above.
+        #[route("/settings/segment-editing")]
+        SettingsSegmentEditing {},
+
+        // Mokosh-side profile. Edits the tenant-scoped fields on the
+        // user row (name, title, phone, mobile, timezone). Cross-app
+        // identity (email, password, MFA, sessions, billing) lives on
+        // bunyip-web's `/settings`; the UserMenu's "Account Settings"
+        // link sends users there.
+        #[route("/profile")]
+        Profile {},
+
+        /// contact-plane saved payment methods. Add a card
+        /// through Stripe Checkout in setup mode, remove one, pick which
+        /// card is the default. Contact plane only: staff have no cards
+        /// to save. Page gates on `use_capability("payment_methods:manage_own")`
+        /// and renders a `PermissionRequired` splash otherwise, matching
+        /// the shape `ContactPortalBranding` uses.
+        #[route("/settings/payment-methods")]
+        ContactPaymentMethods {},
+
+        // Build versions + live API/dependency health. Reachable by any
+        // authenticated user from the user menu.
+        #[route("/system-status")]
+        SystemStatus {},
+
+        // Internal reference: canonical Button variants/sizes/states (AC4).
+        #[route("/dev/buttons")]
+        ButtonShowcase {},
+
+        // Admin surfaces under /admin/*, gated at runtime by the user's role
+        // inside each page (matching the server's RequireAdmin), available in
+        // every build since the server endpoints exist regardless of tenancy.
+        // that gate is enforced by the `admin_route_role_gates` tests
+        // at the bottom of this file, not by this comment - /admin/forms went a
+        // release without one while the comment claimed otherwise.
+        #[route("/admin/audit")]
+        AuditLog {},
+        // runtime feature-toggle admin. Super-admin gated at the SPA
+        // (same posture as AuditLog); server enforces the real check through
+        // `RequireAdmin` on `/settings/feature-toggles`.
+        #[route("/admin/features")]
+        AdminFeatures {},
+        // request-form builder. Admin config, so it lives with the
+        // other /admin/* surfaces.
+        #[route("/admin/forms")]
+        FormsBuilder {},
+        #[route("/admin/sla")]
+        SlaManagement {},
+        // phase 2: retired the old "team" nav name; the page was
+        // always invitations. `/admin/team` still routes here for one release
+        // via TeamLegacyRedirect below so bookmarks do not break.
+        #[route("/admin/invitations")]
+        Invitations {},
+        #[route("/admin/team")]
+        TeamLegacyRedirect {},
+        // Deprecated alias. The teams management surface lives on the
+        // Teams tab of the unified members page; `/admin/teams` now
+        // renders a redirect stub (see `pages::teams::TeamsPage`) that
+        // navigates to `/settings/members?tab=teams`. Kept so old
+        // bookmarks and emails still land somewhere useful; schedule the
+        // route for deletion once the alias traffic drops to zero.
+        #[cfg(feature = "multi-tenant")]
+        #[route("/admin/teams")]
+        Teams {},
+
+        // phase 2: unified members page. Three tabs (People, Teams,
+        // Invitations) under one `/settings/members` route; `?tab=` picks the
+        // active pane and survives reload. People / Teams / Invitations panes
+        // are stubs here, each lands in its own phase (3 / 4 / 5). The old
+        // `/admin/teams` keeps resolving via the Teams wrapper's redirect
+        // stub so saved links and bookmarks still open.
+        #[cfg(feature = "multi-tenant")]
+        #[route("/settings/members?:tab")]
+        MembersPage { tab: String },
+
+        // platform-admin self-service (password + MFA), mirroring
+        // tenant-user MFA surface. Renders for a caller who holds
+        // only a platform bearer (see the `AuthGuard` branch in `App` above
+        // that lets a platform-only session reach this shared `AppShell`),
+        // so it lives inside the guarded layout like every other admin route
+        // even though it authenticates with the platform bearer, not the
+        // tenant `AuthContext`.
+        #[route("/admin/platform-account")]
+        PlatformAccount {},
+
+        // mokosh-contact-login: /admin/tenants (Clients tab / TenantManagement)
+        // retired on this branch (prompt 001).
+
+        // close the AppShell layout. Every route above (from Dashboard
+        // down) renders inside the persistent shell; the chromeless routes at the
+        // top of the AuthGuard block and the portal routes below do not.
+        #[end_layout]
+
+        // End of AuthGuard scope.
+        //
+        // mokosh-contact-login: the whole /portal/* customer-portal route
+        // tree retired on this branch (prompt 001). The contact plane
+        // lands under /portal/{slug}/* in prompt 005 with a different
+        // shape - random slug per Company, no PortalGuard layout, same
+        // mokosh workspace routes with capability gating.
+        #[end_layout]
+
+        // SPEC-1.1.3: matches any path no other route does.
+        // Catch-all 404
+        #[route("/:..route")]
+        NotFound { route: Vec<String> },
+    }
 }
+
+pub use route_table::Route;
 
 // Route component wrappers - these import the actual page components
 //
