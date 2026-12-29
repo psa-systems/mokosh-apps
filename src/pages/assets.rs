@@ -2078,6 +2078,14 @@ fn validate_asset_optional(raw: &str, label: &str, max: usize) -> Result<Option<
     Ok(Some(t.to_string()))
 }
 
+/// Is the New Asset page's `company` field a user edit, relative to
+/// the `company_id` seed the URL supplied at mount? A whitespace-only
+/// typed value against an empty seed stays clean, matching the
+/// trimmed-pair convention in `use_form_dirty_guard`.
+fn asset_new_company_is_dirty(current: &str, initial_seed: &str) -> bool {
+    current.trim() != initial_seed.trim()
+}
+
 /// New asset page
 #[component]
 pub fn AssetNewPage() -> Element {
@@ -2085,8 +2093,9 @@ pub fn AssetNewPage() -> Element {
     let mut asset_type = use_signal(String::new);
     // Pre-fill `company` from the URL so the Company detail
     // "New Asset" CTA lands on a form already scoped to that company.
-    let mut company =
-        use_signal(|| crate::utils::url::current_query_param("company_id").unwrap_or_default());
+    let initial_company_seed =
+        crate::utils::url::current_query_param("company_id").unwrap_or_default();
+    let mut company = use_signal(|| initial_company_seed.clone());
     // `company` holds the selected company UUID; CompanyPicker
     // reports the display name back here so the picker can render the chosen
     // company and a tenant with no companies can create one inline.
@@ -2147,11 +2156,14 @@ pub fn AssetNewPage() -> Element {
 
     use_page_title("New Asset");
 
-    // Any non-empty field on a create form is a user edit; the
-    // `company` seed from the URL is a seed, not an edit, so it is not
-    // included. SPEC-4.46 OS-level unsaved-changes guard only; the
-    // in-app router-transition arm is
-    // out of scope here (SPEC-4.46.7).
+    // Any non-empty field on a create form is a user edit. The URL's
+    // `company_id` seed is a seed, not an edit, so a page that only
+    // reflects it back stays clean; a user-made pick that differs
+    // from the seed (including picking a company on a page with no
+    // seed) marks the form dirty, the same as any other field edit.
+    // SPEC-4.46 OS-level unsaved-changes guard only; the in-app
+    // router-transition arm is out of scope here (SPEC-4.46.7).
+    let initial_company_seed_for_dirty = initial_company_seed.clone();
     let dirty = use_memo(move || {
         !name.read().is_empty()
             || !asset_type.read().is_empty()
@@ -2159,6 +2171,7 @@ pub fn AssetNewPage() -> Element {
             || !manufacturer.read().is_empty()
             || !model.read().is_empty()
             || !warranty.read().is_empty()
+            || asset_new_company_is_dirty(&company.read(), &initial_company_seed_for_dirty)
     });
     crate::hooks::use_unsaved_guard(dirty.into());
 
@@ -4626,6 +4639,35 @@ mod validation_tests {
             ASSET_SERIAL_MAX
         )
         .is_err());
+    }
+}
+
+#[cfg(test)]
+mod asset_new_dirty_tests {
+    use super::asset_new_company_is_dirty;
+
+    #[test]
+    fn user_picks_company_with_no_seed_is_dirty() {
+        let picked = "4f8c3f7a-1234-5678-9abc-0123456789ab";
+        assert!(asset_new_company_is_dirty(picked, ""));
+    }
+
+    #[test]
+    fn url_seed_untouched_stays_clean() {
+        let seed = "4f8c3f7a-1234-5678-9abc-0123456789ab";
+        assert!(!asset_new_company_is_dirty(seed, seed));
+    }
+
+    #[test]
+    fn user_picks_a_different_company_than_the_seed_is_dirty() {
+        let seed = "4f8c3f7a-1234-5678-9abc-0123456789ab";
+        let picked = "99999999-1234-5678-9abc-0123456789ab";
+        assert!(asset_new_company_is_dirty(picked, seed));
+    }
+
+    #[test]
+    fn whitespace_only_against_empty_seed_stays_clean() {
+        assert!(!asset_new_company_is_dirty("   ", ""));
     }
 }
 
