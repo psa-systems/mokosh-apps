@@ -266,6 +266,10 @@ fn ICloudContactsSettingsBody() -> Element {
     let can_mutate = crate::hooks::use_can_mutate();
 
     let snap = overview.read_unchecked().clone();
+    // A failed load is `Some(None)`; a still-loading load is `None`. The old
+    // `(None, _) | (_, None) => DetailSkeleton` fallthrough turned both into
+    // the loading skeleton, so a dropped network call sat on it forever.
+    let load_failed = matches!(snap, Some(None));
     let data = snap.as_ref().and_then(|o| o.as_ref()).cloned();
     let state = data
         .as_ref()
@@ -400,6 +404,12 @@ fn ICloudContactsSettingsBody() -> Element {
         }
         if !error().is_empty() {
             ErrorBanner { class: "mb-4", "{error}" }
+        }
+        if load_failed {
+            ErrorBanner {
+                class: "mb-4",
+                "Could not load the iCloud connection. Reload the page to try again."
+            }
         }
         match (data, state) {
             (None, _) | (_, None) => rsx! {
