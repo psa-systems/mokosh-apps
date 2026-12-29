@@ -43,6 +43,10 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
     let is_edit = props.is_edit;
     let deletable = props.deletable;
     let deleting = props.deleting;
+    // SPEC-5.57.8: no dismiss path fires while the shared footer's save
+    // or delete is in flight so the form cannot be torn down under the
+    // POST/PUT/DELETE and leave the user guessing what landed.
+    let busy = props.saving || deleting;
     // Save and Delete are blocked while the server is
     // unreachable, as the list pages' create buttons are; they
     // used to stay live and fail with a banner.
@@ -75,7 +79,12 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
         div { class: "flex-1" }
         Button {
             variant: ButtonVariant::Secondary,
-            onclick: move |_| onclose.call(()),
+            onclick: move |_| {
+                if !busy {
+                    onclose.call(());
+                }
+            },
+            disabled: busy,
             "Cancel"
         }
         Button {
@@ -94,8 +103,14 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
             open: true,
             title: props.title.clone(),
             size: crate::components::ModalSize::Medium,
-            // SPEC-5.57.8: every modal close path reports onclose.
-            onclose: move |_| onclose.call(()),
+            // SPEC-5.57.8: every modal close path reports onclose, except
+            // while a save or delete is running so the form cannot vanish
+            // mid-write.
+            onclose: move |_| {
+                if !busy {
+                    onclose.call(());
+                }
+            },
             footer,
             // SPEC-5.57.1: error banner above the children.
             div { class: "space-y-4",

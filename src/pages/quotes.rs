@@ -1903,7 +1903,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
                         summary: Some(summary_text),
                         description: Some(description_text),
                         valid_until: valid_text.parse().ok(),
-                        tax_amount: (!tax_text.is_empty()).then_some(tax_text),
+                        tax_amount: Some(quote_tax_for_save(&tax_text)),
                         lines: Some(payload_lines),
                         ..Default::default()
                     };
@@ -1926,7 +1926,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
                         summary: (!summary_text.is_empty()).then_some(summary_text),
                         description: (!description_text.is_empty()).then_some(description_text),
                         valid_until: valid_text.parse().ok(),
-                        tax_amount: (!tax_text.is_empty()).then_some(tax_text),
+                        tax_amount: Some(quote_tax_for_save(&tax_text)),
                         lines: payload_lines,
                     };
                     crate::hooks::fetch::api::post_authed::<QuoteResponse, _>("/quotes", &body)
@@ -2244,9 +2244,34 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
     }
 }
 
+// An empty Tax input previews as 0, so the save stores 0, not None (which
+// the server treats as "no change" on update and as the issuer default on
+// create). Any typed value stays as-is for the server to parse.
+pub(super) fn quote_tax_for_save(input: &str) -> String {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        "0".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quote_tax_for_save_empties_to_zero() {
+        assert_eq!(quote_tax_for_save(""), "0");
+        assert_eq!(quote_tax_for_save("   "), "0");
+    }
+
+    #[test]
+    fn quote_tax_for_save_passes_typed_value_through_trimmed() {
+        assert_eq!(quote_tax_for_save("12.50"), "12.50");
+        assert_eq!(quote_tax_for_save("  12.50 "), "12.50");
+        assert_eq!(quote_tax_for_save("0"), "0");
+    }
 
     #[test]
     fn status_variants_are_distinct_for_internal_and_client_outcomes() {
