@@ -828,11 +828,22 @@ fn NewExpenseModal(props: NewExpenseModalProps) -> Element {
         Modal {
             open: true,
             title: "New Claim".to_string(),
-            onclose: move |_| onclose.call(()),
+            // SPEC-10.41.2: backdrop, Esc and Cancel are inert during save
+            // so the form cannot be torn down under its own POST.
+            onclose: move |_| {
+                if !*saving.read() {
+                    onclose.call(());
+                }
+            },
             footer: rsx! {
                 Button {
                     variant: ButtonVariant::Secondary,
-                    onclick: move |_| onclose.call(()),
+                    onclick: move |_| {
+                        if !*saving.read() {
+                            onclose.call(());
+                        }
+                    },
+                    disabled: *saving.read(),
                     "Cancel"
                 }
                 Button {
