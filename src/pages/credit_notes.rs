@@ -1251,7 +1251,13 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
         div { class: "flex-1" }
         Button {
             variant: ButtonVariant::Secondary,
-            onclick: move |_| onclose.call(()),
+            // SPEC-10.38.1: Cancel is inert while the POST is in flight.
+            onclick: move |_| {
+                if !*saving.read() {
+                    onclose.call(());
+                }
+            },
+            disabled: *saving.read(),
             "Cancel"
         }
         Button {
@@ -1271,7 +1277,12 @@ pub fn CreditNoteFormModal(props: CreditNoteFormModalProps) -> Element {
             // SPEC-10.38.1
             title: format!("Credit Note for Invoice {}", props.invoice_number),
             size: ModalSize::Large,
-            onclose: move |_| onclose.call(()),
+            // SPEC-10.38.1: backdrop and Esc are inert during save.
+            onclose: move |_| {
+                if !*saving.read() {
+                    onclose.call(());
+                }
+            },
             footer,
             div { class: "space-y-4",
                 if !error.read().is_empty() {

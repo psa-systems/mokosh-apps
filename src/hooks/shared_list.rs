@@ -85,6 +85,15 @@ pub fn use_shared_list<T: Clone + 'static>(enabled: bool) -> Resource<Vec<T>> {
     use_context::<Resource<Vec<T>>>()
 }
 
+/// Force the shared `T` list to re-fetch. The Settings page that writes a
+/// new row calls this so the invoice form (which reads the shared cache)
+/// shows the new choice without a page reload.
+// SPEC-4.38.8: a writer invalidates the shared cache.
+pub fn use_shared_list_bump<T: Clone + 'static>() -> impl FnMut() + Copy {
+    let mut resource = use_context::<Resource<Vec<T>>>();
+    move || resource.restart()
+}
+
 #[cfg(feature = "app")]
 fn signed_in() -> bool {
     crate::hooks::fetch::api::current_access_token().is_some()
