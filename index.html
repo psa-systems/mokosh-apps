@@ -47,18 +47,23 @@
 
     <!-- Crash overlay. Static, lives outside #main so a Dioxus
          render-loop freeze cannot reach it. The Rust wasm panic hook
-         (src/platform/panic_hook.rs) writes window.__mokosh_last_panic
-         and removes `hidden` from this element in the panicking
-         callstack, before the WASM instance can be destroyed. Inline
-         styles so the overlay paints correctly even if styles.css has
-         not yet loaded (the Dioxus Stylesheet is mounted inside #main);
-         the CSP `style-src 'self' 'unsafe-inline'` permits them. -->
+         (src/platform/panic_hook.rs) writes window.__mokosh_last_panic,
+         removes `hidden` from this element and flips the inline
+         display to `flex` in the panicking callstack, before the WASM
+         instance can be destroyed. The inline style starts at
+         `display:none` so the overlay is hidden even if styles.css
+         has not yet loaded or fails to load; the hidden attribute
+         alone is not enough because the inline flex declaration
+         would otherwise beat the browser's default `[hidden]` rule.
+         Inline styles so the overlay paints correctly from its first
+         frame; the CSP `style-src 'self' 'unsafe-inline'` permits
+         them. -->
     <div id="panic-overlay"
          hidden
          role="alertdialog"
          aria-labelledby="panic-overlay-title"
          aria-describedby="panic-overlay-body"
-         style="position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.85);display:flex;align-items:center;justify-content:center;padding:1rem;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;">
+         style="position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.85);display:none;align-items:center;justify-content:center;padding:1rem;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;">
         <div style="max-width:40rem;width:100%;background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:0.5rem;padding:1.5rem;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
             <h1 id="panic-overlay-title" style="margin:0 0 0.5rem;font-size:1.25rem;font-weight:600;">Something went wrong</h1>
             <p id="panic-overlay-body" style="margin:0 0 1rem;color:#cbd5e1;">The app hit an unexpected error and cannot continue. Reload to recover; the error below helps us find the cause.</p>

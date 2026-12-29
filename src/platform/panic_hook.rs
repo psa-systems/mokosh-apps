@@ -18,7 +18,7 @@
 
 #[cfg(target_arch = "wasm32")]
 pub fn install() {
-    use wasm_bindgen::JsValue;
+    use wasm_bindgen::{JsCast, JsValue};
 
     console_error_panic_hook::set_once();
 
@@ -83,6 +83,13 @@ pub fn install() {
         }
         if let Some(overlay) = document.get_element_by_id("panic-overlay") {
             let _ = overlay.remove_attribute("hidden");
+            // The inline style ships as `display:none` so a missing
+            // or late stylesheet cannot leave the overlay painting
+            // over the start page. Flip it to flex here so the panic
+            // frame is the one that actually reveals the card.
+            if let Ok(html) = overlay.dyn_into::<web_sys::HtmlElement>() {
+                let _ = html.style().set_property("display", "flex");
+            }
         }
     }));
 }
