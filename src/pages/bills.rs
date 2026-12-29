@@ -147,6 +147,11 @@ struct NamedRow {
     id: Uuid,
     #[serde(default)]
     name: String,
+    // Retired expense categories still appear in the list response so the
+    // detail view can still render their name. Default true keeps older
+    // server responses (without the field) in the picker.
+    #[serde(default = "crate::utils::default_true")]
+    is_active: bool,
 }
 
 /// A ticket, offered as a bill line's optional target. Tickets have no
@@ -727,6 +732,18 @@ pub(crate) fn bill_body(
     }))
 }
 
+// A retired category stays reachable through category_names for display
+// of an existing line, but a new bill line cannot pick it.
+fn active_category_options(rows: &[NamedRow]) -> Vec<SelectOption> {
+    let mut options = vec![SelectOption::new("", "No category")];
+    options.extend(
+        rows.iter()
+            .filter(|c| c.is_active)
+            .map(|c| SelectOption::new(c.id.to_string(), c.name.clone())),
+    );
+    options
+}
+
 #[derive(Props, Clone, PartialEq)]
 struct NewBillModalProps {
     onclose: EventHandler<()>,
@@ -802,12 +819,7 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
             .iter()
             .map(|v| SelectOption::new(v.id.to_string(), v.name.clone())),
     );
-    let mut category_options = vec![SelectOption::new("", "No category")];
-    category_options.extend(
-        category_rows
-            .iter()
-            .map(|c| SelectOption::new(c.id.to_string(), c.name.clone())),
-    );
+    let category_options = active_category_options(&category_rows);
     let mut asset_options = vec![SelectOption::new("", "No asset")];
     asset_options.extend(
         asset_rows
@@ -904,11 +916,24 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
             open: true,
             // SPEC-10.32.1
             title: "New Bill".to_string(),
-            onclose: move |_| onclose.call(()),
+            // SPEC-10.32.10: backdrop, Esc and Cancel are inert while
+            // the POST is in flight so the form cannot be torn down
+            // under its own save and leave the user guessing whether
+            // the bill was written.
+            onclose: move |_| {
+                if !*saving.read() {
+                    onclose.call(());
+                }
+            },
             footer: rsx! {
                 Button {
                     variant: ButtonVariant::Secondary,
-                    onclick: move |_| onclose.call(()),
+                    onclick: move |_| {
+                        if !*saving.read() {
+                            onclose.call(());
+                        }
+                    },
+                    disabled: *saving.read(),
                     "Cancel"
                 }
                 Button {
@@ -1668,7 +1693,13 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
         Modal {
             open: true,
             title: "Record a payment".to_string(),
-            onclose: move |_| onclose.call(()),
+            // SPEC-10.34.3: dismiss paths are inert while the POST is in
+            // flight so the user cannot close away a half-written payment.
+            onclose: move |_| {
+                if !saving() {
+                    onclose.call(());
+                }
+            },
             div { class: "space-y-4",
                 if !error().is_empty() {
                     ErrorBanner { "{error}" }
@@ -1732,7 +1763,12 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
                 div { class: "flex justify-end gap-2 pt-2",
                     Button {
                         variant: ButtonVariant::Secondary,
-                        onclick: move |_| onclose.call(()),
+                        onclick: move |_| {
+                            if !saving() {
+                                onclose.call(());
+                            }
+                        },
+                        disabled: saving(),
                         "Cancel"
                     }
                     Button {
@@ -1751,6 +1787,39 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn active_category_options_drop_retired_rows_and_keep_the_empty_sentinel() {
+        let rows = vec![
+            NamedRow {
+                id: Uuid::parse_str("11111111-1111-4111-8111-111111111111").unwrap(),
+                name: "Office".to_string(),
+                is_active: true,
+            },
+            NamedRow {
+                id: Uuid::parse_str("22222222-2222-4222-8222-222222222222").unwrap(),
+                name: "Old travel".to_string(),
+                is_active: false,
+            },
+        ];
+        let options = active_category_options(&rows);
+        // One sentinel + one active row, retired row omitted.
+        assert_eq!(options.len(), 2);
+        assert_eq!(options[0].value, "");
+        assert_eq!(options[1].value, "11111111-1111-4111-8111-111111111111");
+    }
+
+    #[test]
+    fn active_category_options_default_to_active_for_older_server_payloads() {
+        // An older server returned no is_active field; serde fills in true,
+        // so the row stays in the picker instead of vanishing silently.
+        let row: NamedRow = serde_json::from_value(serde_json::json!({
+            "id": "11111111-1111-4111-8111-111111111111",
+            "name": "Office",
+        }))
+        .unwrap();
+        assert!(row.is_active);
+    }
 
     /// Each filter reaches the server, and only when it is set.
     #[test]
