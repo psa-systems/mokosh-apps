@@ -35,12 +35,19 @@ use dioxus::prelude::*;
 /// renders only write.
 pub fn use_url_filter_state(mut signal: Signal<String>, key: &'static str, default: &'static str) {
     // Seed from the URL on the first render, before any user input
-    // reaches the signal.
+    // reaches the signal. `set_query_param` writes through
+    // `URLSearchParams.set`, which percent/plus-encodes reserved
+    // characters, so the raw value `current_query_param` returns is the
+    // encoded form. Route through `QueryString::parse` so spaces, `+`,
+    // `&` and `%` round-trip back to the literal the user typed.
     let seeded = use_signal(|| false);
     {
         let mut seeded = seeded;
         if !*seeded.read() {
-            if let Some(v) = crate::utils::url::current_query_param(key) {
+            let decoded = crate::platform::location::current_query()
+                .and_then(|q| crate::utils::url::QueryString::parse(&q).get(key))
+                .filter(|v| !v.is_empty());
+            if let Some(v) = decoded {
                 if v != default && signal.read().as_str() != v {
                     signal.set(v);
                 }
@@ -151,6 +158,7 @@ fn split_url(base: &str) -> (&str, &str, &str) {
 #[cfg(test)]
 mod tests {
     use super::overlay_param;
+    use crate::utils::url::QueryString;
 
     #[test]
     fn a_new_param_is_appended() {
@@ -206,5 +214,29 @@ mod tests {
             overlay_param("https://x.example/tickets", "q", "acme & co", ""),
             "https://x.example/tickets?q=acme%20%26%20co"
         );
+    }
+
+    /// A value containing a space, `+`, `&` and `%` written through
+    /// `overlay_param` (the write path) and read back through
+    /// `QueryString::parse`+`.get` (the seed path used by
+    /// `use_url_filter_state`) comes back identical to what the caller
+    /// typed. The previous seed path called `current_query_param`,
+    /// which returns the raw percent-encoded string, so the signal
+    /// re-hydrated to the literal `"network+issue"` instead of
+    /// `"network issue"`.
+    #[test]
+    fn a_filter_value_round_trips_through_write_and_seed_unchanged() {
+        for original in [
+            "network issue",
+            "a+b",
+            "x & y",
+            "100% done",
+            "mix a+b & c%d",
+        ] {
+            let url = overlay_param("https://x.example/tickets", "q", original, "");
+            let query = url.split_once('?').map(|(_, q)| q).unwrap_or("");
+            let decoded = QueryString::parse(query).get("q").unwrap_or_default();
+            assert_eq!(decoded, original, "round-trip failed for {original:?}");
+        }
     }
 }

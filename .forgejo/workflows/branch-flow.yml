@@ -65,7 +65,7 @@ jobs:
 
       - name: Clone the repository
         # SPEC-9.15.4: full history, and the PAT as the checkout token so `git push` uses it.
-        uses: https://code.forgejo.org/actions/checkout@v7
+        uses: https://code.forgejo.org/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           # The recipes live in common/common.just, which the justfile imports.
