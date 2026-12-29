@@ -82,6 +82,18 @@ struct ContactSnippet {
     contact_id: Option<uuid::Uuid>,
 }
 
+/// Outcome of fetching the public host hint, split so a 404 (the
+/// portal slug does not exist) is distinguishable from a 500 or a
+/// network failure (the server knows, but is not answering). Only
+/// the first arm renders the "Portal not found" card; the other two
+/// fall through to the sign-in form.
+#[derive(Debug, Clone)]
+enum HostLookup {
+    Found(HostHint),
+    NotFound,
+    TransportError,
+}
+
 /// Public host hint served at `GET /contact/portal/{slug}/host` per
 /// prompt 004. Not authenticated; used to paint the branding block
 /// and the "portal not available" splash when the owning tenant is
@@ -152,23 +164,33 @@ pub fn ContactLoginPage(slug: String) -> Element {
     });
 
     let slug_for_host = slug.clone();
-    let host_resource: Resource<Option<HostHint>> = use_resource(move || {
+    let host_resource: Resource<HostLookup> = use_resource(move || {
         let slug = slug_for_host.clone();
         async move {
             #[cfg(feature = "web")]
             {
                 // SPEC-6.7.7: fetch the host/branding hint.
                 let path = format!("/contact/portal/{slug}/host");
-                crate::hooks::fetch::api::get_typed::<HostHint>(&path)
-                    .await
-                    // SPEC-6.5.8: log a warning and keep rendering the form on failure.
-                    .inspect_err(|e| tracing::warn!("portal host hint load failed for {slug}: {e}"))
-                    .ok()
+                match crate::hooks::fetch::api::get_typed::<HostHint>(&path).await {
+                    Ok(hint) => HostLookup::Found(hint),
+                    // Only a 404 means "this portal slug does not exist";
+                    // any other failure (500, network, decode) is a
+                    // server-side wobble and must NOT render the
+                    // "Portal not found" splash. SPEC-6.5.8: log a warning
+                    // and keep rendering the sign-in form on failure.
+                    Err(crate::hooks::fetch::api::ApiError::Status { code: 404, .. }) => {
+                        HostLookup::NotFound
+                    }
+                    Err(e) => {
+                        tracing::warn!("portal host hint load failed for {slug}: {e}");
+                        HostLookup::TransportError
+                    }
+                }
             }
             #[cfg(not(feature = "web"))]
             {
                 let _ = slug;
-                None
+                HostLookup::TransportError
             }
         }
     });
@@ -178,11 +200,11 @@ pub fn ContactLoginPage(slug: String) -> Element {
     // the legacy slug login page too, so a stale-URL visitor still
     // sees the branded shell.
     #[cfg(feature = "web")]
-    if let Some(Some(h)) = &*host_snap {
+    if let Some(HostLookup::Found(h)) = &*host_snap {
         crate::hooks::branding::set_effective_branding(h.effective_branding.clone());
     }
     let host: Option<HostHint> = match &*host_snap {
-        Some(Some(h)) => Some(h.clone()),
+        Some(HostLookup::Found(h)) => Some(h.clone()),
         _ => None,
     };
     let company_name = host
@@ -312,11 +334,16 @@ pub fn ContactLoginPage(slug: String) -> Element {
     // `/portal/<bad-slug>/login` resolved as an
     // unbranded generic sign-in form + a submit that would always
     // 401. Detect the "host fetch resolved, no such portal" case
-    // (Some(None), distinct from None which is still-loading) and
-    // render a proper "Portal not found" card that steers the visitor
-    // to `/portal/login` (step 1 by Company ID). tenant_inactive still
-    // wins if the host DID resolve but the tenant is suspended.
-    let host_not_found = matches!(&*host_snap, Some(None));
+    // (the HostLookup::NotFound variant, distinct from the still-
+    // loading None of the Resource wrapper AND from the transport
+    // error case) and render a proper "Portal not found" card that
+    // steers the visitor to `/portal/login` (step 1 by Company ID).
+    // A server-side wobble (500, network, decode) is HostLookup::
+    // TransportError and falls through to the sign-in form so a
+    // visitor during an outage still sees a coherent page.
+    // tenant_inactive still wins if the host DID resolve but the
+    // tenant is suspended.
+    let host_not_found = matches!(&*host_snap, Some(HostLookup::NotFound));
     // SPEC-6.1.12: email/password/MFA fields, replaced by the unavailable notice when inactive.
     rsx! {
         AuthLayout {
@@ -438,5 +465,35 @@ pub fn ContactLoginPage(slug: String) -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod host_lookup_tests {
+    use super::HostLookup;
+
+    /// `matches!` mirror of the `host_not_found` check in
+    /// `ContactHandleLogin`, made addressable so the tests can hit it
+    /// without a Dioxus runtime. A 404 is the only case that renders the
+    /// "Portal not found" splash; a transport error on the host hint
+    /// keeps the sign-in form visible so a visitor during a server
+    /// wobble is not told the portal does not exist.
+    fn is_portal_not_found(outcome: Option<&HostLookup>) -> bool {
+        matches!(outcome, Some(HostLookup::NotFound))
+    }
+
+    #[test]
+    fn still_loading_is_not_portal_not_found() {
+        assert!(!is_portal_not_found(None));
+    }
+
+    #[test]
+    fn explicit_404_is_portal_not_found() {
+        assert!(is_portal_not_found(Some(&HostLookup::NotFound)));
+    }
+
+    #[test]
+    fn transport_error_is_not_portal_not_found() {
+        assert!(!is_portal_not_found(Some(&HostLookup::TransportError)));
     }
 }
