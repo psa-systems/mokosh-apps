@@ -1150,9 +1150,8 @@ struct CompanySubmitSignals {
 
 /// Sends the create/update request and routes the outcome: a success toast
 /// and navigation, or a server-side field error (including the name-conflict
-/// 409) onto its inline slot. Shared by the form's normal submit and the
-/// duplicate-save prompt's "Create anyway" button, both of which already
-/// have a fully-validated body in hand by the time they call this.
+/// 409) onto its inline slot. The duplicate-save dialog no longer offers a
+/// bypass, so the caller is the form's normal submit path.
 #[cfg(feature = "app")]
 async fn submit_company_mutation(
     body: CompanyFormBody,
@@ -1324,8 +1323,8 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     let mut error = use_signal(String::new);
     // Duplicate-save guard (Create only): the matched existing company's
     // `(id, name)`, shown as a "Use existing" prompt before the POST
-    // fires, and the drafted body a "Create anyway" click resubmits
-    // unchecked.
+    // fires. pending_create holds the drafted body while the modal is
+    // open; dismissing with Cancel clears both.
     let mut duplicate_match = use_signal(|| None::<(String, String)>);
     let mut pending_create = use_signal(|| None::<CompanyFormBody>);
     // Per-field inline validation errors.
@@ -1701,37 +1700,6 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                             pending_create.set(None);
                         },
                         "Cancel"
-                    }
-                    Button {
-                        variant: ButtonVariant::Secondary,
-                        onclick: move |_| {
-                            duplicate_match.set(None);
-                            let taken = pending_create.write().take();
-                            if let Some(body) = taken {
-                                is_submitting.set(true);
-                                let signals = CompanySubmitSignals {
-                                    error,
-                                    name_err,
-                                    website_err,
-                                    phone_err,
-                                    fax_err,
-                                    postal_err,
-                                };
-                                spawn(async move {
-                                    #[cfg(feature = "app")]
-                                    submit_company_mutation(
-                                        body,
-                                        CompanyFormMode::Create,
-                                        navigator,
-                                        is_submitting,
-                                        signals,
-                                    )
-                                    .await;
-                                    is_submitting.set(false);
-                                });
-                            }
-                        },
-                        "Create anyway"
                     }
                     Button {
                         variant: ButtonVariant::Primary,
@@ -7890,8 +7858,8 @@ fn ContactForm(props: ContactFormProps) -> Element {
     let mut error = use_signal(String::new);
     // Duplicate-save guard (Create only): the matched existing contact's
     // `(id, display name)`, shown as a "Use existing" prompt before the
-    // POST fires, and the drafted body a "Create anyway" click resubmits
-    // unchecked.
+    // POST fires. pending_create holds the drafted body + phone-row
+    // indexes while the modal is open; dismissing with Cancel clears both.
     let mut duplicate_match = use_signal(|| None::<(String, String)>);
     let mut pending_create = use_signal(|| None::<(ContactFormBody, Vec<usize>)>);
     // Per-field inline validation errors. Phone errors
@@ -8124,38 +8092,6 @@ fn ContactForm(props: ContactFormProps) -> Element {
                             pending_create.set(None);
                         },
                         "Cancel"
-                    }
-                    Button {
-                        variant: ButtonVariant::Secondary,
-                        onclick: move |_| {
-                            duplicate_match.set(None);
-                            let taken = pending_create.write().take();
-                            if let Some((body, phone_row_indexes)) = taken {
-                                is_submitting.set(true);
-                                spawn(async move {
-                                    #[cfg(feature = "app")]
-                                    submit_contact_mutation(
-                                        body,
-                                        ContactFormMode::Create,
-                                        navigator,
-                                        phone_row_indexes,
-                                        ContactSubmitSignals {
-                                            phones,
-                                            first_name_err,
-                                            last_name_err,
-                                            email_err,
-                                            error,
-                                            duplicate_match,
-                                            pending_create,
-                                        },
-                                        None,
-                                    )
-                                    .await;
-                                    is_submitting.set(false);
-                                });
-                            }
-                        },
-                        "Create anyway"
                     }
                     Button {
                         variant: ButtonVariant::Primary,
