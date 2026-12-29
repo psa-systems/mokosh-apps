@@ -52,3 +52,11 @@ pub fn use_payment_terms_provider() {
 pub fn use_payment_terms(enabled: bool) -> Resource<Vec<PaymentTermRow>> {
     crate::hooks::shared_list::use_shared_list::<PaymentTermRow>(enabled)
 }
+
+/// Drop the shared payment-terms cache and refetch. Called by the
+/// Settings writer, so the invoice form's dropdown reflects the new row
+/// without a page reload.
+// SPEC-4.20.9: writers invalidate the shared cache.
+pub fn use_payment_terms_bump() -> impl FnMut() + Copy {
+    crate::hooks::shared_list::use_shared_list_bump::<PaymentTermRow>()
+}
