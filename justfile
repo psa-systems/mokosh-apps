@@ -16,7 +16,7 @@ app := "mokosh-apps"
 # `just pre-push` and the Forgejo `check.yml` job run a toolchain compatible
 # with the rust-builder-glibc image the client is built against.
 pre_commit_mode := "docker"
-dev_image := "ghcr.io/niceguyit/rust-builder-glibc:v1.2.0-rust1.98.1-trixie"
+dev_image := replace_regex(rust_builder_image, ':[^:/]*$', ':v1.5.0-rust1.100.1-trixie')
 
 # pre-commit-guards is a standalone recipe: developers run it by hand.
 

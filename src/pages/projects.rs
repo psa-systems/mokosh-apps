@@ -942,7 +942,7 @@ pub fn ProjectNewPage() -> Element {
     // The page is a create form, so any non-empty field is a user edit.
     // The company pre-fill from the URL is a seed, not an edit, so skip it.
     // Guard both hosts' unsaved-changes prompts (SPEC-4.46; the in-app
-    // router transition piece MAPPS-1380 asked for is out of scope here,
+    // router transition piece is out of scope here,
     // SPEC-4.46.7).
     let dirty = use_memo(move || {
         !name.read().is_empty()

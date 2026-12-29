@@ -726,7 +726,7 @@ fn window_theme_is_dark() -> bool {
 /// scope lives, calling `on_change` each time it flips.
 ///
 /// The webview's `prefers-color-scheme` is the source, not tao's
-/// `WindowEvent::ThemeChanged`: tao 0.34 only emits that event on macOS
+/// `WindowEvent::ThemeChanged`: tao 0.37.2 only emits that event on macOS
 /// and Windows (`platform_impl/{macos,windows}`), so the Linux build -
 /// which is what the repo's own toolchain targets - would go on
 /// ignoring OS theme changes. The media query is also the exact
