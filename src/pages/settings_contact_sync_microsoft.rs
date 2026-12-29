@@ -243,6 +243,10 @@ fn MicrosoftContactsSettingsBody() -> Element {
     let can_mutate = crate::hooks::use_can_mutate();
 
     let snap = overview.read_unchecked().clone();
+    // A failed load is `Some(None)`; a still-loading load is `None`. The old
+    // `(None, _) | (_, None) => DetailSkeleton` fallthrough turned both into
+    // the loading skeleton, so a dropped network call sat on it forever.
+    let load_failed = matches!(snap, Some(None));
     let data = snap.as_ref().and_then(|o| o.as_ref()).cloned();
     // SPEC-8.1.24: reuses `card_state_of` from settings_contact_sync.rs
     // (SPEC-8.1.13) rather than its own copy of the state machine.
@@ -384,6 +388,12 @@ fn MicrosoftContactsSettingsBody() -> Element {
         }
         if !error().is_empty() {
             ErrorBanner { class: "mb-4", "{error}" }
+        }
+        if load_failed {
+            ErrorBanner {
+                class: "mb-4",
+                "Could not load the Microsoft 365 connection. Reload the page to try again."
+            }
         }
         match (data, state) {
             (None, _) | (_, None) => rsx! {
