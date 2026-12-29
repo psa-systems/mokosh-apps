@@ -706,10 +706,7 @@ fn InviteUserModal(onclose: EventHandler<()>, onsaved: EventHandler<()>) -> Elem
                                 MEMBERS_MAIL_NOT_SENT_WARNING,
                             );
                         } else {
-                            crate::hooks::toast::push_toast(
-                                AlertType::Success,
-                                "Invitation sent.",
-                            );
+                            crate::hooks::toast::push_toast(AlertType::Success, "Invitation sent.");
                         }
                         onsaved.call(());
                     }
