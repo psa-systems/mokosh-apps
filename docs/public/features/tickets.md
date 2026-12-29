@@ -27,6 +27,10 @@ The ticket detail shows:
 
 The composer has three send modes: a private note that only staff see, a customer reply that emails the contact and attaches to the timeline, and a resolution that moves the ticket to Resolved.
 
+### Running a KB article on a ticket
+
+Staff can start a knowledge-base checklist from the ticket detail page: click **Follow KB article** in the primary-action row, next to Log Time (same staff-only gating), and pick a tenant KB article. Each run appears under the description as a card with togglable steps, one card per execution, so several checklists can run against the same ticket. Marking a step strikes it through on the card and records the change in the activity timeline. Picking a KB article that has since been deleted reports an error instead of starting a run.
+
 ## Assigning a ticket
 
 Change the assignee from the header or from the Assignee action on the Tickets list.
