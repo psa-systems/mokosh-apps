@@ -1828,10 +1828,9 @@ async fn create_items(contract_id: &str, items: &[ItemFormValues]) -> Result<(),
             }
         };
         let path = format!("/contracts/{contract_id}/items");
-        if let Err(err) = crate::hooks::fetch::api::post_authed_typed::<ContractItemResponse, _>(
-            &path, &body,
-        )
-        .await
+        if let Err(err) =
+            crate::hooks::fetch::api::post_authed_typed::<ContractItemResponse, _>(&path, &body)
+                .await
         {
             failures.push(format!("{label}: {}", err.user_message()));
         }
