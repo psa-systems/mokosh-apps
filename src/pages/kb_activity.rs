@@ -1036,9 +1036,11 @@ mod tests {
         }
         let hidden = build_stream(&comments, &versions, Tab::All, false, None);
         assert_eq!(hidden.len(), 3, "the resolved thread is folded away");
-        assert!(build_stream(&comments, &versions, Tab::Comments, true, None)
-            .iter()
-            .all(|e| matches!(e, Entry::Thread(_))));
+        assert!(
+            build_stream(&comments, &versions, Tab::Comments, true, None)
+                .iter()
+                .all(|e| matches!(e, Entry::Thread(_)))
+        );
         assert!(build_stream(&comments, &versions, Tab::History, true, None)
             .iter()
             .all(|e| matches!(e, Entry::Version { .. })));
@@ -1056,7 +1058,9 @@ mod tests {
 
         // On the History tab, no focused thread means no threads at all.
         let history_none = build_stream(&comments, &versions, Tab::History, true, None);
-        assert!(history_none.iter().all(|e| matches!(e, Entry::Version { .. })));
+        assert!(history_none
+            .iter()
+            .all(|e| matches!(e, Entry::Version { .. })));
 
         // Focused resolved thread shows under History even though show_resolved is off.
         let history_focused =
@@ -1066,8 +1070,13 @@ mod tests {
             .any(|e| matches!(e, Entry::Thread(c) if c.id == resolved.id)));
 
         // Focused unresolved thread shows under Comments with resolved-off.
-        let comments_focused =
-            build_stream(&comments, &versions, Tab::Comments, false, Some(resolved.id));
+        let comments_focused = build_stream(
+            &comments,
+            &versions,
+            Tab::Comments,
+            false,
+            Some(resolved.id),
+        );
         assert!(comments_focused
             .iter()
             .any(|e| matches!(e, Entry::Thread(c) if c.id == resolved.id)));
