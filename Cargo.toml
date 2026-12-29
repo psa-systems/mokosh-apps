@@ -303,7 +303,12 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
-strip = true
+# strip is intentionally not set: Cargo's `strip = true` also drops the
+# `target_features` custom section from the WASM output, which wasm-bindgen
+# needs to see before handing the file to wasm-opt. dx already runs
+# wasm-bindgen + wasm-opt on the WASM artifact and those tools strip their
+# own debug info; if a future change needs stripping of the native binary,
+# do it at the Dockerfile layer against the native binary only.
 
 # dx serve --release / `just dev-release` writes wasm builds under
 # target/wasm32-unknown-unknown/wasm-release/, a custom profile that

@@ -5714,6 +5714,9 @@ pub fn PaymentTermsSettingsPage() -> Element {
 fn PaymentTermsSettingsBody() -> Element {
     let mut page = use_signal(|| 1usize);
     let mut editing = use_signal(|| None::<PaymentTermFormState>);
+    // Cache the shared payment-terms list so the invoice form reflects
+    // a write without a page reload.
+    let mut bump_shared_payment_terms = crate::hooks::payment_terms::use_payment_terms_bump();
     let current_page = (*page.read()).max(1);
 
     let mut resource = use_resource(move || async move {
@@ -5869,6 +5872,7 @@ fn PaymentTermsSettingsBody() -> Element {
                 onsaved: move |_| {
                     editing.set(None);
                     resource.restart();
+                    bump_shared_payment_terms();
                 },
             }
         }
