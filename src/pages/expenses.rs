@@ -117,6 +117,11 @@ struct NamedRow {
     id: Uuid,
     #[serde(default)]
     name: String,
+    // Retired expense categories still appear in the list response so the
+    // detail view can still render their name. Default true keeps older
+    // server responses (without the field) in the picker.
+    #[serde(default = "crate::utils::default_true")]
+    is_active: bool,
 }
 
 /// Just enough of `MemberRow` to put a name against a submitter.
@@ -754,6 +759,7 @@ fn NewExpenseModal(props: NewExpenseModalProps) -> Element {
     category_options.extend(
         category_rows
             .iter()
+            .filter(|c| c.is_active)
             .map(|c| SelectOption::new(c.id.to_string(), c.name.clone())),
     );
 
@@ -828,11 +834,22 @@ fn NewExpenseModal(props: NewExpenseModalProps) -> Element {
         Modal {
             open: true,
             title: "New Claim".to_string(),
-            onclose: move |_| onclose.call(()),
+            // SPEC-10.41.2: backdrop, Esc and Cancel are inert during save
+            // so the form cannot be torn down under its own POST.
+            onclose: move |_| {
+                if !*saving.read() {
+                    onclose.call(());
+                }
+            },
             footer: rsx! {
                 Button {
                     variant: ButtonVariant::Secondary,
-                    onclick: move |_| onclose.call(()),
+                    onclick: move |_| {
+                        if !*saving.read() {
+                            onclose.call(());
+                        }
+                    },
+                    disabled: *saving.read(),
                     "Cancel"
                 }
                 Button {
