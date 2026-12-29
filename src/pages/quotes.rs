@@ -33,10 +33,10 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::components::{
-    use_page_title, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, ConfirmDialog, DataTable,
-    ErrorBanner, IconSize, Input, LinkButton, MailIcon, Modal, ModalSize, PageHeader, PlusIcon,
-    SearchInput, Select, SelectOption, Table, TableBody, TableCell, TableEmpty, TableHead,
-    TableHeader, TableLoading, TableRow, Textarea,
+    use_page_title, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, ConfirmDialog,
+    DataTable, ErrorBanner, IconSize, Input, LinkButton, MailIcon, Modal, ModalSize, PageHeader,
+    PlusIcon, SearchInput, Select, SelectOption, Table, TableBody, TableCell, TableEmpty,
+    TableHead, TableHeader, TableLoading, TableRow, Textarea,
 };
 use crate::hooks::use_can_mutate;
 use crate::modules::quotes::{
