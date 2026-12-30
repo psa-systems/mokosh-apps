@@ -692,13 +692,22 @@ fn InviteUserModal(onclose: EventHandler<()>, onsaved: EventHandler<()>) -> Elem
                 struct Created {
                     #[allow(dead_code)]
                     id: uuid::Uuid,
+                    #[serde(default)]
+                    mail_sent: Option<bool>,
                 }
                 // SPEC-6.7.10: send the invitation.
                 match crate::hooks::fetch::api::post_authed::<Created, _>("/invitations", &body)
                     .await
                 {
-                    Ok(_) => {
-                        crate::hooks::toast::push_toast(AlertType::Success, "Invitation sent.");
+                    Ok(created) => {
+                        if invite_mail_failed(created.mail_sent) {
+                            crate::hooks::toast::push_toast(
+                                AlertType::Warning,
+                                MEMBERS_MAIL_NOT_SENT_WARNING,
+                            );
+                        } else {
+                            crate::hooks::toast::push_toast(AlertType::Success, "Invitation sent.");
+                        }
                         onsaved.call(());
                     }
                     Err(err) => error.set(format!("Could not send invite: {err}")),
@@ -1375,6 +1384,15 @@ fn InvitationsTab(can_mutate: bool) -> Element {
     }
 }
 
+const MEMBERS_MAIL_NOT_SENT_WARNING: &str =
+    "Invitation created, but the email could not be sent; share the link manually or check the mail relay";
+
+// Only an explicit `false` warns; `None` (older server) and `Some(true)` keep the
+// plain success path. Mirrors the Invitations page's mail_failed helper.
+fn invite_mail_failed(mail_sent: Option<bool>) -> bool {
+    mail_sent == Some(false)
+}
+
 #[cfg(test)]
 mod tests {
     //! T21 / T22 / T23 / T24 / T25: pin the dispatch URL per row kind.
@@ -1385,8 +1403,8 @@ mod tests {
     //! catches it before CI runs.
 
     use super::{
-        change_role_path, remove_action_path, role_picker_label, row_granted_at_label,
-        row_last_login_label, MemberRow, MembersFilters, ROLE_PICKER,
+        change_role_path, invite_mail_failed, remove_action_path, role_picker_label,
+        row_granted_at_label, row_last_login_label, MemberRow, MembersFilters, ROLE_PICKER,
     };
     use chrono::{TimeZone, Utc};
     use uuid::Uuid;
@@ -1545,5 +1563,12 @@ mod tests {
     fn remove_an_unplaced_guest_hits_grants() {
         let row = unplaced_guest("grant-uvw");
         assert_eq!(remove_action_path(&row), "/grants/grant-uvw");
+    }
+
+    #[test]
+    fn invite_mail_failed_only_on_explicit_false() {
+        assert!(invite_mail_failed(Some(false)));
+        assert!(!invite_mail_failed(Some(true)));
+        assert!(!invite_mail_failed(None));
     }
 }
