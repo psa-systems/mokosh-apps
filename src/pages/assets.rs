@@ -3358,7 +3358,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                                 p { class: "font-mono text-sm text-content break-all mt-1", "{val}" }
                                                             }
                                                             if let Some(err) = reveal_error {
-                                                                p { class: "mt-1 text-xs text-red-600", "Reveal failed: {err}" }
+                                                                p { class: "mt-1 text-xs text-red-600 dark:text-red-400", "Reveal failed: {err}" }
                                                             }
                                                         }
                                                         if is_revealed {
@@ -3513,7 +3513,7 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                             }
                                                         }
                                                         if let Some(err) = reveal_error {
-                                                            p { class: "mt-1 text-xs text-red-600", "Reveal failed: {err}" }
+                                                            p { class: "mt-1 text-xs text-red-600 dark:text-red-400", "Reveal failed: {err}" }
                                                         }
                                                     }
                                                 }
