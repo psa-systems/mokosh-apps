@@ -89,7 +89,7 @@ struct ContactSnippet {
 /// fall through to the sign-in form.
 #[derive(Debug, Clone)]
 enum HostLookup {
-    Found(HostHint),
+    Found(Box<HostHint>),
     NotFound,
     TransportError,
 }
@@ -172,7 +172,7 @@ pub fn ContactLoginPage(slug: String) -> Element {
                 // SPEC-6.7.7: fetch the host/branding hint.
                 let path = format!("/contact/portal/{slug}/host");
                 match crate::hooks::fetch::api::get_typed::<HostHint>(&path).await {
-                    Ok(hint) => HostLookup::Found(hint),
+                    Ok(hint) => HostLookup::Found(Box::new(hint)),
                     // Only a 404 means "this portal slug does not exist";
                     // any other failure (500, network, decode) is a
                     // server-side wobble and must NOT render the
@@ -203,7 +203,7 @@ pub fn ContactLoginPage(slug: String) -> Element {
     if let Some(HostLookup::Found(h)) = &*host_snap {
         crate::hooks::branding::set_effective_branding(h.effective_branding.clone());
     }
-    let host: Option<HostHint> = match &*host_snap {
+    let host: Option<Box<HostHint>> = match &*host_snap {
         Some(HostLookup::Found(h)) => Some(h.clone()),
         _ => None,
     };

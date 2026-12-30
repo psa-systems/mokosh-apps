@@ -66,7 +66,7 @@ impl FormDirty {
                 Ok(confirmed) => PromptConfirmResult::Shown(confirmed),
                 Err(_) => PromptConfirmResult::DialogError,
             };
-            return prompt_discard_outcome(outcome);
+            prompt_discard_outcome(outcome)
         }
         #[cfg(not(all(feature = "app", target_arch = "wasm32")))]
         {
@@ -84,6 +84,8 @@ impl FormDirty {
 /// to show the discard-confirmation UI. `Shown` carries the user's
 /// answer; every other variant is a reason the prompt could not be
 /// shown at all.
+// Each build target constructs only its own subset of the variants.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PromptConfirmResult {
     /// The browser confirm dialog returned a user answer.
@@ -171,7 +173,7 @@ mod form_guard_tests {
         assert!(pair_is_dirty("Acme", ""));
     }
 
-    // The three failure paths MAPPS-1412 names, plus the one explicit
+    // The three failure paths, plus the one explicit
     // confirm path, converted to the same decision helper the live
     // `prompt_discard` routes through.
 

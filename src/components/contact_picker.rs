@@ -356,10 +356,10 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
     // alongside `onselect` so flows like Add Existing can prompt before
     // silently re-pointing a contact at a different company. The
     // keyboard commit path (Enter / Tab, through `nav.keydown`) used to
-    // skip that callback and produced a silent PUT. Clone the handler
+    // skip that callback and produced a silent PUT. Copy the handler
     // here so the inner `move` closure can mirror the click behaviour.
     // SPEC-5.16.5, SPEC-5.16.6: both commit paths share the same signal set.
-    let onselect_with_company = props.onselect_with_company.clone();
+    let onselect_with_company = props.onselect_with_company;
     rsx! {
         div { class: "relative space-y-1",
             // Combobox seam. The handlers live on this wrapper
@@ -375,7 +375,6 @@ pub fn ContactPicker(props: ContactPickerProps) -> Element {
                 onkeydown: move |e: KeyboardEvent| {
                     let rows = rows_for_keys.clone();
                     let seed = query_for_keys.clone();
-                    let onselect_with_company = onselect_with_company.clone();
                     nav.keydown(&e, list.len, move |index| {
                         match rows.get(index) {
                             // SPEC-5.16.5
@@ -854,12 +853,9 @@ mod tests {
         let src = component_source();
         let calls = src.matches("onselect_with_company").count();
         // One in `pub struct ContactPickerProps`, one in the pub-type
-        // doc comment, one in the click handler, one in the local
-        // clone for the keydown closure, one inside the keydown
-        // closure's `let onselect_with_company = ... .clone()`, and one
-        // inside the inner `if let Some(cb)` branch. Reducing the keydown
-        // branch back to a single callback (the regression this guards)
-        // drops two references at once.
+        // doc comment, one in the click handler, one in the local copy
+        // for the keydown closure, and one inside its `if let Some(cb)`
+        // branch.
         assert!(
             calls >= 5,
             "onselect_with_company must be referenced from both the click \
