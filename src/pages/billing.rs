@@ -322,6 +322,7 @@ async fn load_company_name(company_id: &str) -> Option<String> {
     let path = format!("/contacts/companies/{id}");
     crate::hooks::fetch::api::get_authed::<CompanyNameOnly>(&path)
         .await
+        .inspect_err(|e| tracing::warn!("company name load failed: {e}"))
         .ok()
         .map(|c| c.name)
 }
