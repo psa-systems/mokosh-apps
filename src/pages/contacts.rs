@@ -4264,7 +4264,7 @@ fn EditPortalRolesButton(
                     }
                     if all_roles.is_empty() {
                         if let Some(err) = all_roles_error.as_deref() {
-                            p { class: "text-sm text-destructive",
+                            p { class: "text-sm text-red-600",
                                 "Couldn't load the portal roles: {err}"
                             }
                         } else {
