@@ -173,7 +173,7 @@ mod form_guard_tests {
         assert!(pair_is_dirty("Acme", ""));
     }
 
-    // The three failure paths MAPPS-1412 names, plus the one explicit
+    // The three failure paths, plus the one explicit
     // confirm path, converted to the same decision helper the live
     // `prompt_discard` routes through.
 
