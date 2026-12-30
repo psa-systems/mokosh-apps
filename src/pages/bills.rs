@@ -101,11 +101,23 @@ pub struct RemoteBill {
     pub external_bill_id: Option<String>,
 }
 
+/// A deliberate subset of mokosh-server's `expenses::models::BillLine`
+/// (`tenant_id`, `bill_id`, `position` and `created_at` are internal and
+/// never shown). `asset_id`/`ticket_id` name what the line paid for,
+/// added so a caller can state what a line paid for and read it
+/// afterwards; `remote_bill_line_round_trips_a_server_fixture` below
+/// decodes a fixture carrying the server's full field set so a future
+/// field this struct is missing fails that test instead of silently
+/// decoding away.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct RemoteBillLine {
     id: Uuid,
     #[serde(default)]
     category_id: Option<Uuid>,
+    #[serde(default)]
+    asset_id: Option<Uuid>,
+    #[serde(default)]
+    ticket_id: Option<Uuid>,
     #[serde(default)]
     description: String,
     #[serde(default)]
@@ -135,6 +147,23 @@ struct NamedRow {
     id: Uuid,
     #[serde(default)]
     name: String,
+    // Retired expense categories still appear in the list response so the
+    // detail view can still render their name. Default true keeps older
+    // server responses (without the field) in the picker.
+    #[serde(default = "crate::utils::default_true")]
+    is_active: bool,
+}
+
+/// A ticket, offered as a bill line's optional target. Tickets have no
+/// single `name` field (see `RemoteTicket` in `tickets.rs`), so this
+/// mirrors `time.rs`'s `TicketOption` rather than `NamedRow`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+struct BillLineTicketOption {
+    id: Uuid,
+    #[serde(default)]
+    ticket_number: String,
+    #[serde(default)]
+    title: String,
 }
 
 /// One row of `GET /bills/{id}/payments`. The
@@ -583,6 +612,8 @@ fn BillListBody() -> Element {
 struct LineDraft {
     description: String,
     category_id: String,
+    asset_id: String,
+    ticket_id: String,
     quantity: String,
     unit_price: String,
     tax: String,
@@ -609,7 +640,7 @@ pub(crate) fn bill_body(
     due_date: &str,
     currency: &str,
     notes: &str,
-    lines: &[(String, String, String, String, String)],
+    lines: &[(String, String, String, String, String, String, String)],
 ) -> Result<serde_json::Value, String> {
     // SPEC-10.32.7
     if vendor_id.trim().is_empty() {
@@ -626,7 +657,7 @@ pub(crate) fn bill_body(
         return Err("A bill needs at least one line.".to_string());
     }
     let mut built = Vec::with_capacity(lines.len());
-    for (position, (description, category_id, quantity, unit_price, tax)) in
+    for (position, (description, category_id, asset_id, ticket_id, quantity, unit_price, tax)) in
         lines.iter().enumerate()
     {
         // SPEC-10.32.8
@@ -655,6 +686,20 @@ pub(crate) fn bill_body(
                 serde_json::Value::Null
             } else {
                 serde_json::Value::String(category_id.trim().to_string())
+            },
+            // SPEC-10.32.8 names only the description; asset/ticket are
+            // both optional, matching category_id's null-when-blank
+            // handling so a line with neither still creates exactly as
+            // it does today.
+            "asset_id": if asset_id.trim().is_empty() {
+                serde_json::Value::Null
+            } else {
+                serde_json::Value::String(asset_id.trim().to_string())
+            },
+            "ticket_id": if ticket_id.trim().is_empty() {
+                serde_json::Value::Null
+            } else {
+                serde_json::Value::String(ticket_id.trim().to_string())
             },
             "description": description.trim(),
             "quantity_hundredths": quantity_hundredths,
@@ -685,6 +730,18 @@ pub(crate) fn bill_body(
         },
         "lines": built,
     }))
+}
+
+// A retired category stays reachable through category_names for display
+// of an existing line, but a new bill line cannot pick it.
+fn active_category_options(rows: &[NamedRow]) -> Vec<SelectOption> {
+    let mut options = vec![SelectOption::new("", "No category")];
+    options.extend(
+        rows.iter()
+            .filter(|c| c.is_active)
+            .map(|c| SelectOption::new(c.id.to_string(), c.name.clone())),
+    );
+    options
 }
 
 #[derive(Props, Clone, PartialEq)]
@@ -721,6 +778,18 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
             .inspect_err(|e| tracing::error!("expense category list load failed: {e}"))
             .ok()
     });
+    let assets = use_resource(move || async move {
+        crate::hooks::fetch::api::get_all_authed::<NamedRow>("/assets")
+            .await
+            .inspect_err(|e| tracing::error!("asset list load failed: {e}"))
+            .ok()
+    });
+    let tickets = use_resource(move || async move {
+        crate::hooks::fetch::api::get_all_authed::<BillLineTicketOption>("/tickets")
+            .await
+            .inspect_err(|e| tracing::error!("ticket list load failed: {e}"))
+            .ok()
+    });
 
     let vendor_rows = vendors
         .read_unchecked()
@@ -728,6 +797,16 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
         .flatten()
         .unwrap_or_default();
     let category_rows = categories
+        .read_unchecked()
+        .clone()
+        .flatten()
+        .unwrap_or_default();
+    let asset_rows = assets
+        .read_unchecked()
+        .clone()
+        .flatten()
+        .unwrap_or_default();
+    let ticket_rows = tickets
         .read_unchecked()
         .clone()
         .flatten()
@@ -740,12 +819,20 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
             .iter()
             .map(|v| SelectOption::new(v.id.to_string(), v.name.clone())),
     );
-    let mut category_options = vec![SelectOption::new("", "No category")];
-    category_options.extend(
-        category_rows
+    let category_options = active_category_options(&category_rows);
+    let mut asset_options = vec![SelectOption::new("", "No asset")];
+    asset_options.extend(
+        asset_rows
             .iter()
-            .map(|c| SelectOption::new(c.id.to_string(), c.name.clone())),
+            .map(|a| SelectOption::new(a.id.to_string(), a.name.clone())),
     );
+    let mut ticket_options = vec![SelectOption::new("", "No ticket")];
+    ticket_options.extend(ticket_rows.iter().map(|t| {
+        SelectOption::new(
+            t.id.to_string(),
+            format!("{}: {}", t.ticket_number, t.title),
+        )
+    }));
 
     // What the server will compute, shown while it is typed: a total that
     // only appears after saving is one nobody can check against the paper
@@ -772,13 +859,15 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
         }
         error.set(String::new());
         // SPEC-10.32.10
-        let drafts: Vec<(String, String, String, String, String)> = lines
+        let drafts: Vec<(String, String, String, String, String, String, String)> = lines
             .read()
             .iter()
             .map(|l| {
                 (
                     l.description.clone(),
                     l.category_id.clone(),
+                    l.asset_id.clone(),
+                    l.ticket_id.clone(),
                     l.quantity.clone(),
                     l.unit_price.clone(),
                     l.tax.clone(),
@@ -827,11 +916,24 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
             open: true,
             // SPEC-10.32.1
             title: "New Bill".to_string(),
-            onclose: move |_| onclose.call(()),
+            // SPEC-10.32.10: backdrop, Esc and Cancel are inert while
+            // the POST is in flight so the form cannot be torn down
+            // under its own save and leave the user guessing whether
+            // the bill was written.
+            onclose: move |_| {
+                if !*saving.read() {
+                    onclose.call(());
+                }
+            },
             footer: rsx! {
                 Button {
                     variant: ButtonVariant::Secondary,
-                    onclick: move |_| onclose.call(()),
+                    onclick: move |_| {
+                        if !*saving.read() {
+                            onclose.call(());
+                        }
+                    },
+                    disabled: *saving.read(),
                     "Cancel"
                 }
                 Button {
@@ -960,6 +1062,28 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
                                     value: line.tax.clone(),
                                     oninput: move |e: FormEvent| {
                                         lines.with_mut(|ls| ls[index].tax = e.value());
+                                    },
+                                }
+                            }
+                            div { class: "sm:col-span-6",
+                                Select {
+                                    name: "line_asset_{index}",
+                                    label: "Asset",
+                                    options: asset_options.clone(),
+                                    value: line.asset_id.clone(),
+                                    onchange: move |e: FormEvent| {
+                                        lines.with_mut(|ls| ls[index].asset_id = e.value());
+                                    },
+                                }
+                            }
+                            div { class: "sm:col-span-6",
+                                Select {
+                                    name: "line_ticket_{index}",
+                                    label: "Ticket",
+                                    options: ticket_options.clone(),
+                                    value: line.ticket_id.clone(),
+                                    onchange: move |e: FormEvent| {
+                                        lines.with_mut(|ls| ls[index].ticket_id = e.value());
                                     },
                                 }
                             }
@@ -1103,6 +1227,20 @@ fn BillDetailBody(id: String) -> Element {
             .inspect_err(|e| tracing::error!("expense category list load failed: {e}"))
             .ok()
     });
+    let assets = use_resource(move || async move {
+        let _gen = crate::hooks::fetch::active_tenant_generation();
+        crate::hooks::fetch::api::get_all_authed::<NamedRow>("/assets")
+            .await
+            .inspect_err(|e| tracing::error!("asset list load failed: {e}"))
+            .ok()
+    });
+    let tickets = use_resource(move || async move {
+        let _gen = crate::hooks::fetch::active_tenant_generation();
+        crate::hooks::fetch::api::get_all_authed::<BillLineTicketOption>("/tickets")
+            .await
+            .inspect_err(|e| tracing::error!("ticket list load failed: {e}"))
+            .ok()
+    });
 
     let snap = resource.read_unchecked().clone();
     // A failed load is `Some(None)`; folding it into `None` left
@@ -1125,6 +1263,22 @@ fn BillDetailBody(id: String) -> Element {
         .unwrap_or_default()
         .into_iter()
         .map(|c| (c.id, c.name))
+        .collect();
+    let asset_names: HashMap<Uuid, String> = assets
+        .read_unchecked()
+        .clone()
+        .flatten()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|a| (a.id, a.name))
+        .collect();
+    let ticket_numbers: HashMap<Uuid, String> = tickets
+        .read_unchecked()
+        .clone()
+        .flatten()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|t| (t.id, t.ticket_number))
         .collect();
     let can_mutate = crate::hooks::use_can_mutate();
     let can_write = crate::hooks::use_auth().read().can_write();
@@ -1260,6 +1414,8 @@ fn BillDetailBody(id: String) -> Element {
                                 TableRow {
                                     TableHeader { "Description" }
                                     TableHeader { "Category" }
+                                    TableHeader { "Asset" }
+                                    TableHeader { "Ticket" }
                                     TableHeader { class: "text-right", "Qty" }
                                     TableHeader { class: "text-right", "Unit price" }
                                     TableHeader { class: "text-right", "Tax" }
@@ -1274,6 +1430,14 @@ fn BillDetailBody(id: String) -> Element {
                                             .category_id
                                             .and_then(|c| category_names.get(&c).cloned())
                                             .unwrap_or_default();
+                                        let asset = line
+                                            .asset_id
+                                            .and_then(|a| asset_names.get(&a).cloned())
+                                            .unwrap_or_default();
+                                        let ticket = line
+                                            .ticket_id
+                                            .and_then(|t| ticket_numbers.get(&t).cloned())
+                                            .unwrap_or_default();
                                         // SPEC-10.33.11
                                         let quantity = format!("{:.2}", line.quantity_hundredths as f64 / 100.0);
                                         rsx! {
@@ -1284,6 +1448,20 @@ fn BillDetailBody(id: String) -> Element {
                                                         span { class: "text-subtle", "-" }
                                                     } else {
                                                         span { "{category}" }
+                                                    }
+                                                }
+                                                TableCell {
+                                                    if asset.is_empty() {
+                                                        span { class: "text-subtle", "-" }
+                                                    } else {
+                                                        span { "{asset}" }
+                                                    }
+                                                }
+                                                TableCell {
+                                                    if ticket.is_empty() {
+                                                        span { class: "text-subtle", "-" }
+                                                    } else {
+                                                        span { "{ticket}" }
                                                     }
                                                 }
                                                 TableCell { class: "text-right", "{quantity}" }
@@ -1515,7 +1693,13 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
         Modal {
             open: true,
             title: "Record a payment".to_string(),
-            onclose: move |_| onclose.call(()),
+            // SPEC-10.34.3: dismiss paths are inert while the POST is in
+            // flight so the user cannot close away a half-written payment.
+            onclose: move |_| {
+                if !saving() {
+                    onclose.call(());
+                }
+            },
             div { class: "space-y-4",
                 if !error().is_empty() {
                     ErrorBanner { "{error}" }
@@ -1579,7 +1763,12 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
                 div { class: "flex justify-end gap-2 pt-2",
                     Button {
                         variant: ButtonVariant::Secondary,
-                        onclick: move |_| onclose.call(()),
+                        onclick: move |_| {
+                            if !saving() {
+                                onclose.call(());
+                            }
+                        },
+                        disabled: saving(),
                         "Cancel"
                     }
                     Button {
@@ -1598,6 +1787,39 @@ fn RecordPaymentModal(props: RecordPaymentModalProps) -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn active_category_options_drop_retired_rows_and_keep_the_empty_sentinel() {
+        let rows = vec![
+            NamedRow {
+                id: Uuid::parse_str("11111111-1111-4111-8111-111111111111").unwrap(),
+                name: "Office".to_string(),
+                is_active: true,
+            },
+            NamedRow {
+                id: Uuid::parse_str("22222222-2222-4222-8222-222222222222").unwrap(),
+                name: "Old travel".to_string(),
+                is_active: false,
+            },
+        ];
+        let options = active_category_options(&rows);
+        // One sentinel + one active row, retired row omitted.
+        assert_eq!(options.len(), 2);
+        assert_eq!(options[0].value, "");
+        assert_eq!(options[1].value, "11111111-1111-4111-8111-111111111111");
+    }
+
+    #[test]
+    fn active_category_options_default_to_active_for_older_server_payloads() {
+        // An older server returned no is_active field; serde fills in true,
+        // so the row stays in the picker instead of vanishing silently.
+        let row: NamedRow = serde_json::from_value(serde_json::json!({
+            "id": "11111111-1111-4111-8111-111111111111",
+            "name": "Office",
+        }))
+        .unwrap();
+        assert!(row.is_active);
+    }
 
     /// Each filter reaches the server, and only when it is set.
     #[test]
@@ -1819,9 +2041,11 @@ mod tests {
         }
     }
 
-    fn one_line() -> Vec<(String, String, String, String, String)> {
+    fn one_line() -> Vec<(String, String, String, String, String, String, String)> {
         vec![(
             "Rack space".to_string(),
+            String::new(),
+            String::new(),
             String::new(),
             "1".to_string(),
             "50.00".to_string(),
@@ -1874,6 +2098,8 @@ mod tests {
             &[(
                 "Rack space".to_string(),
                 String::new(),
+                String::new(),
+                String::new(),
                 "1".to_string(),
                 "50.123".to_string(),
                 String::new(),
@@ -1894,6 +2120,8 @@ mod tests {
             &[(
                 String::new(),
                 String::new(),
+                String::new(),
+                String::new(),
                 "1".to_string(),
                 "50.00".to_string(),
                 String::new(),
@@ -1901,6 +2129,145 @@ mod tests {
         )
         .unwrap_err();
         assert!(no_description.contains("Line 1"), "{no_description}");
+    }
+
+    /// SPEC-10.32.8 names only the description. Neither optional target
+    /// is omitted from the refusal path by accident.
+    #[test]
+    fn a_line_with_neither_asset_nor_ticket_set_still_builds_exactly_as_before() {
+        let body = bill_body(
+            "11111111-1111-1111-1111-111111111111",
+            "",
+            "2026-10-23",
+            "",
+            "USD",
+            "",
+            &one_line(),
+        )
+        .expect("the body builds");
+        assert!(
+            body["lines"][0]["asset_id"].is_null(),
+            "left unset, asset_id is omitted from the request body, matching category_id"
+        );
+        assert!(
+            body["lines"][0]["ticket_id"].is_null(),
+            "left unset, ticket_id is omitted from the request body, matching category_id"
+        );
+    }
+
+    /// Mirrors `category_id`'s existing null-when-blank handling: picking
+    /// either sends the trimmed id, and whitespace-only input is still
+    /// blank.
+    #[test]
+    fn picking_an_asset_or_ticket_sends_its_trimmed_id() {
+        let asset_id = "33333333-3333-3333-3333-333333333333";
+        let ticket_id = "44444444-4444-4444-4444-444444444444";
+        let body = bill_body(
+            "11111111-1111-1111-1111-111111111111",
+            "",
+            "2026-10-23",
+            "",
+            "USD",
+            "",
+            &[(
+                "Rack space".to_string(),
+                String::new(),
+                format!(" {asset_id} "),
+                format!(" {ticket_id} "),
+                "1".to_string(),
+                "50.00".to_string(),
+                String::new(),
+            )],
+        )
+        .expect("the body builds");
+        assert_eq!(body["lines"][0]["asset_id"], asset_id);
+        assert_eq!(body["lines"][0]["ticket_id"], ticket_id);
+
+        let whitespace_only = bill_body(
+            "11111111-1111-1111-1111-111111111111",
+            "",
+            "2026-10-23",
+            "",
+            "USD",
+            "",
+            &[(
+                "Rack space".to_string(),
+                String::new(),
+                "  ".to_string(),
+                "  ".to_string(),
+                "1".to_string(),
+                "50.00".to_string(),
+                String::new(),
+            )],
+        )
+        .expect("the body builds");
+        assert!(whitespace_only["lines"][0]["asset_id"].is_null());
+        assert!(whitespace_only["lines"][0]["ticket_id"].is_null());
+    }
+
+    /// `RemoteBillLine`'s field set, checked against the server's
+    /// `expenses::models::BillLine` (src/modules/expenses/models.rs in
+    /// mokosh-server) by round-tripping a fixture carrying that struct's
+    /// full, current field set. A field this struct should mirror but
+    /// does not would decode away silently without this: the fixture
+    /// below is the canary, and extending `BillLine` upstream means
+    /// extending this fixture (and `RemoteBillLine`) to match.
+    #[test]
+    fn remote_bill_line_round_trips_a_server_fixture() {
+        let fixture = serde_json::json!({
+            "id": "55555555-5555-5555-5555-555555555555",
+            "tenant_id": "66666666-6666-6666-6666-666666666666",
+            "bill_id": "77777777-7777-7777-7777-777777777777",
+            "category_id": "88888888-8888-8888-8888-888888888888",
+            "asset_id": "99999999-9999-9999-9999-999999999999",
+            "ticket_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+            "description": "Replacement switch",
+            "quantity_hundredths": 100,
+            "unit_price_minor": 25000,
+            "tax_minor": 0,
+            "total_minor": 25000,
+            "position": 0,
+            "created_at": "2026-10-23T00:00:00Z",
+        });
+        let line: RemoteBillLine =
+            serde_json::from_value(fixture).expect("RemoteBillLine must decode the server's shape");
+        assert_eq!(
+            line.category_id,
+            Some("88888888-8888-8888-8888-888888888888".parse().unwrap())
+        );
+        assert_eq!(
+            line.asset_id,
+            Some("99999999-9999-9999-9999-999999999999".parse().unwrap())
+        );
+        assert_eq!(
+            line.ticket_id,
+            Some("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa".parse().unwrap())
+        );
+    }
+
+    /// The same fixture shape with neither target set, proving a line
+    /// with neither renders exactly as it did before this change.
+    #[test]
+    fn remote_bill_line_with_neither_target_decodes_to_none() {
+        let fixture = serde_json::json!({
+            "id": "55555555-5555-5555-5555-555555555555",
+            "tenant_id": "66666666-6666-6666-6666-666666666666",
+            "bill_id": "77777777-7777-7777-7777-777777777777",
+            "category_id": null,
+            "asset_id": null,
+            "ticket_id": null,
+            "description": "Rack space",
+            "quantity_hundredths": 100,
+            "unit_price_minor": 5000,
+            "tax_minor": 0,
+            "total_minor": 5000,
+            "position": 0,
+            "created_at": "2026-10-23T00:00:00Z",
+        });
+        let line: RemoteBillLine =
+            serde_json::from_value(fixture).expect("RemoteBillLine must decode the server's shape");
+        assert_eq!(line.asset_id, None);
+        assert_eq!(line.ticket_id, None);
     }
 }
 

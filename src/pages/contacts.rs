@@ -1150,9 +1150,8 @@ struct CompanySubmitSignals {
 
 /// Sends the create/update request and routes the outcome: a success toast
 /// and navigation, or a server-side field error (including the name-conflict
-/// 409) onto its inline slot. Shared by the form's normal submit and the
-/// duplicate-save prompt's "Create anyway" button, both of which already
-/// have a fully-validated body in hand by the time they call this.
+/// 409) onto its inline slot. The duplicate-save dialog no longer offers a
+/// bypass, so the caller is the form's normal submit path.
 #[cfg(feature = "app")]
 async fn submit_company_mutation(
     body: CompanyFormBody,
@@ -1324,8 +1323,8 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
     let mut error = use_signal(String::new);
     // Duplicate-save guard (Create only): the matched existing company's
     // `(id, name)`, shown as a "Use existing" prompt before the POST
-    // fires, and the drafted body a "Create anyway" click resubmits
-    // unchecked.
+    // fires. pending_create holds the drafted body while the modal is
+    // open; dismissing with Cancel clears both.
     let mut duplicate_match = use_signal(|| None::<(String, String)>);
     let mut pending_create = use_signal(|| None::<CompanyFormBody>);
     // Per-field inline validation errors.
@@ -1701,37 +1700,6 @@ fn CompanyForm(props: CompanyFormProps) -> Element {
                             pending_create.set(None);
                         },
                         "Cancel"
-                    }
-                    Button {
-                        variant: ButtonVariant::Secondary,
-                        onclick: move |_| {
-                            duplicate_match.set(None);
-                            let taken = pending_create.write().take();
-                            if let Some(body) = taken {
-                                is_submitting.set(true);
-                                let signals = CompanySubmitSignals {
-                                    error,
-                                    name_err,
-                                    website_err,
-                                    phone_err,
-                                    fax_err,
-                                    postal_err,
-                                };
-                                spawn(async move {
-                                    #[cfg(feature = "app")]
-                                    submit_company_mutation(
-                                        body,
-                                        CompanyFormMode::Create,
-                                        navigator,
-                                        is_submitting,
-                                        signals,
-                                    )
-                                    .await;
-                                    is_submitting.set(false);
-                                });
-                            }
-                        },
-                        "Create anyway"
                     }
                     Button {
                         variant: ButtonVariant::Primary,
@@ -3840,13 +3808,10 @@ fn CompanyPortalAccessCard(
     // contact_routes nested at `/api/v1/contacts`).
     let all_roles = use_resource(|| async {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::list_or_empty(
-            "portal role",
-            crate::hooks::fetch::api::get_authed::<Vec<PortalRoleSummaryWire>>(
-                "/contacts/contacts/portal-roles",
-            )
-            .await,
+        crate::hooks::fetch::api::get_authed::<Vec<PortalRoleSummaryWire>>(
+            "/contacts/contacts/portal-roles",
         )
+        .await
     });
     let can_mutate = crate::hooks::use_can_mutate();
     // ReadOnly staff: hide the enable toggle, per-row Invite/Revoke, and Edit roles.
@@ -3856,8 +3821,18 @@ fn CompanyPortalAccessCard(
     let mut toggling: Signal<std::collections::HashSet<uuid::Uuid>> =
         use_signal(std::collections::HashSet::new);
     let snap = roster.read_unchecked();
-    let all_roles_snap: Vec<PortalRoleSummaryWire> =
-        all_roles.read_unchecked().clone().unwrap_or_default();
+    // Keep the raw resource around so the EditPortalRolesButton can tell an
+    // empty catalog ("No portal roles configured yet") from a failed load
+    // ("couldn't load the role list").
+    let all_roles_raw = all_roles.read_unchecked().clone();
+    let all_roles_snap: Vec<PortalRoleSummaryWire> = match &all_roles_raw {
+        Some(Ok(v)) => v.clone(),
+        _ => Vec::new(),
+    };
+    let all_roles_error: Option<String> = match &all_roles_raw {
+        Some(Err(e)) => Some(e.to_string()),
+        _ => None,
+    };
     let count = match &*snap {
         Some(Some(rows)) => Some(rows.len() as u64),
         _ => None,
@@ -4075,6 +4050,7 @@ fn CompanyPortalAccessCard(
                                                             EditPortalRolesButton {
                                                                 contact_id: contact_id_str.clone(),
                                                                 all_roles: all_roles_snap.clone(),
+                                                                all_roles_error: all_roles_error.clone(),
                                                                 disabled: is_toggling || !can_mutate,
                                                                 on_saved: move |_| {
                                                                     crate::hooks::fetch::bump_portal_roles_generation();
@@ -4178,6 +4154,7 @@ fn CompanyPortalAccessCard(
 fn EditPortalRolesButton(
     contact_id: String,
     all_roles: Vec<PortalRoleSummaryWire>,
+    all_roles_error: Option<String>,
     disabled: bool,
     on_saved: EventHandler<()>,
 ) -> Element {
@@ -4286,8 +4263,14 @@ fn EditPortalRolesButton(
                         "Pick every role this contact should hold. Effective capabilities are the union across all picked roles."
                     }
                     if all_roles.is_empty() {
-                        p { class: "text-sm text-muted",
-                            "No portal roles configured yet. Open Settings, then Service & Asset Types, then Contact Roles to create one."
+                        if let Some(err) = all_roles_error.as_deref() {
+                            p { class: "text-sm text-red-600 dark:text-red-400",
+                                "Couldn't load the portal roles: {err}"
+                            }
+                        } else {
+                            p { class: "text-sm text-muted",
+                                "No portal roles configured yet. Open Settings, then Service & Asset Types, then Contact Roles to create one."
+                            }
                         }
                     } else {
                         div { class: "space-y-2 max-h-64 overflow-y-auto",
@@ -7875,8 +7858,8 @@ fn ContactForm(props: ContactFormProps) -> Element {
     let mut error = use_signal(String::new);
     // Duplicate-save guard (Create only): the matched existing contact's
     // `(id, display name)`, shown as a "Use existing" prompt before the
-    // POST fires, and the drafted body a "Create anyway" click resubmits
-    // unchecked.
+    // POST fires. pending_create holds the drafted body + phone-row
+    // indexes while the modal is open; dismissing with Cancel clears both.
     let mut duplicate_match = use_signal(|| None::<(String, String)>);
     let mut pending_create = use_signal(|| None::<(ContactFormBody, Vec<usize>)>);
     // Per-field inline validation errors. Phone errors
@@ -8109,38 +8092,6 @@ fn ContactForm(props: ContactFormProps) -> Element {
                             pending_create.set(None);
                         },
                         "Cancel"
-                    }
-                    Button {
-                        variant: ButtonVariant::Secondary,
-                        onclick: move |_| {
-                            duplicate_match.set(None);
-                            let taken = pending_create.write().take();
-                            if let Some((body, phone_row_indexes)) = taken {
-                                is_submitting.set(true);
-                                spawn(async move {
-                                    #[cfg(feature = "app")]
-                                    submit_contact_mutation(
-                                        body,
-                                        ContactFormMode::Create,
-                                        navigator,
-                                        phone_row_indexes,
-                                        ContactSubmitSignals {
-                                            phones,
-                                            first_name_err,
-                                            last_name_err,
-                                            email_err,
-                                            error,
-                                            duplicate_match,
-                                            pending_create,
-                                        },
-                                        None,
-                                    )
-                                    .await;
-                                    is_submitting.set(false);
-                                });
-                            }
-                        },
-                        "Create anyway"
                     }
                     Button {
                         variant: ButtonVariant::Primary,

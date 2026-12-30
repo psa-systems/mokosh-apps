@@ -1147,6 +1147,43 @@ pub fn AssetListPage() -> Element {
             crate::hooks::fetch::api::get_all_authed::<CompanyOpt>("/contacts/companies").await,
         )
     });
+
+    // Promote `?company_id=<uuid>` into a visible pill the first time the
+    // companies list resolves. The structured `POST /assets/search` ignores
+    // query-string fields, so without this the "View All" link from a
+    // company's assets card lands on the unfiltered tenant-wide list even
+    // though the URL names the company. Seeded once (guarded by
+    // `seeded_url_company`) so clicking the pill's X does not instantly
+    // re-add it.
+    // SPEC-13.1.1: URL-derived company scope rides as a pill.
+    let mut seeded_url_company = use_signal(|| false);
+    use_effect(move || {
+        if *seeded_url_company.read() {
+            return;
+        }
+        let Some(companies) = companies_resource.read_unchecked().clone() else {
+            return;
+        };
+        seeded_url_company.set(true);
+        let Some(cid_str) = crate::utils::url::current_query_param("company_id") else {
+            return;
+        };
+        let Ok(cid) = uuid::Uuid::parse_str(&cid_str) else {
+            return;
+        };
+        if pills.read().iter().any(|p| p.field == "company_id") {
+            return;
+        }
+        let label = companies
+            .iter()
+            .find(|c| c.id == cid)
+            .map(|c| c.name.clone())
+            .unwrap_or_else(|| cid_str.clone());
+        pills
+            .write()
+            .push(FilterPill::eq("company_id", label, serde_json::json!(cid)));
+    });
+
     // SPEC-13.1.1, SPEC-13.7.1: primary search resource, structured
     // `POST /assets/search` with a legacy `GET /assets` fallback on 404.
     let mut assets_resource = use_resource(move || {
@@ -2078,6 +2115,14 @@ fn validate_asset_optional(raw: &str, label: &str, max: usize) -> Result<Option<
     Ok(Some(t.to_string()))
 }
 
+/// Is the New Asset page's `company` field a user edit, relative to
+/// the `company_id` seed the URL supplied at mount? A whitespace-only
+/// typed value against an empty seed stays clean, matching the
+/// trimmed-pair convention in `use_form_dirty_guard`.
+fn asset_new_company_is_dirty(current: &str, initial_seed: &str) -> bool {
+    current.trim() != initial_seed.trim()
+}
+
 /// New asset page
 #[component]
 pub fn AssetNewPage() -> Element {
@@ -2085,8 +2130,9 @@ pub fn AssetNewPage() -> Element {
     let mut asset_type = use_signal(String::new);
     // Pre-fill `company` from the URL so the Company detail
     // "New Asset" CTA lands on a form already scoped to that company.
-    let mut company =
-        use_signal(|| crate::utils::url::current_query_param("company_id").unwrap_or_default());
+    let initial_company_seed =
+        crate::utils::url::current_query_param("company_id").unwrap_or_default();
+    let mut company = use_signal(|| initial_company_seed.clone());
     // `company` holds the selected company UUID; CompanyPicker
     // reports the display name back here so the picker can render the chosen
     // company and a tenant with no companies can create one inline.
@@ -2147,11 +2193,14 @@ pub fn AssetNewPage() -> Element {
 
     use_page_title("New Asset");
 
-    // Any non-empty field on a create form is a user edit; the
-    // `company` seed from the URL is a seed, not an edit, so it is not
-    // included. SPEC-4.46 OS-level unsaved-changes guard only; the
-    // in-app router-transition arm is
-    // out of scope here (SPEC-4.46.7).
+    // Any non-empty field on a create form is a user edit. The URL's
+    // `company_id` seed is a seed, not an edit, so a page that only
+    // reflects it back stays clean; a user-made pick that differs
+    // from the seed (including picking a company on a page with no
+    // seed) marks the form dirty, the same as any other field edit.
+    // SPEC-4.46 OS-level unsaved-changes guard only; the in-app
+    // router-transition arm is out of scope here (SPEC-4.46.7).
+    let initial_company_seed_for_dirty = initial_company_seed.clone();
     let dirty = use_memo(move || {
         !name.read().is_empty()
             || !asset_type.read().is_empty()
@@ -2159,6 +2208,7 @@ pub fn AssetNewPage() -> Element {
             || !manufacturer.read().is_empty()
             || !model.read().is_empty()
             || !warranty.read().is_empty()
+            || asset_new_company_is_dirty(&company.read(), &initial_company_seed_for_dirty)
     });
     crate::hooks::use_unsaved_guard(dirty.into());
 
@@ -2633,9 +2683,15 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
         }
     });
 
-    // On-demand audited reveals, keyed by item id.
+    // On-demand audited reveals, keyed by item id. A per-id error map
+    // sits beside each store so a refused reveal (403 after an audit
+    // deny, 404 on a deleted row, network drop) surfaces its reason
+    // inline instead of being swallowed.
+    // SPEC-13.4.7: reveal failures and Hide are surfaced in the card.
     let revealed_creds = use_signal(HashMap::<uuid::Uuid, RevealedCred>::new);
+    let reveal_cred_errors = use_signal(HashMap::<uuid::Uuid, String>::new);
     let revealed_cfgs = use_signal(HashMap::<uuid::Uuid, String>::new);
+    let reveal_cfg_errors = use_signal(HashMap::<uuid::Uuid, String>::new);
 
     // Edit state. `editing` drives the modal; the field signals are
     // populated from the loaded asset when the user opens it.
@@ -3283,11 +3339,14 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                 let cid = ci.id;
                                                 let category = ci.category.clone().unwrap_or_default();
                                                 let revealed = revealed_cfgs.read().get(&cid).cloned();
+                                                let reveal_error = reveal_cfg_errors.read().get(&cid).cloned();
                                                 // SPEC-13.4.7, SPEC-13.7.1: the audited
                                                 // configuration-item reveal endpoint,
                                                 // fetched only on explicit reveal click.
                                                 let path = format!("/configuration-items/{cid}");
                                                 let mut store = revealed_cfgs;
+                                                let mut err_store = reveal_cfg_errors;
+                                                let is_revealed = revealed.is_some();
                                                 rsx! {
                                                     div { class: "flex items-center justify-between p-2 bg-surface-2 rounded gap-3",
                                                         div { class: "min-w-0",
@@ -3298,19 +3357,43 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                             if let Some(val) = revealed {
                                                                 p { class: "font-mono text-sm text-content break-all mt-1", "{val}" }
                                                             }
+                                                            if let Some(err) = reveal_error {
+                                                                p { class: "mt-1 text-xs text-red-600 dark:text-red-400", "Reveal failed: {err}" }
+                                                            }
                                                         }
-                                                        Button {
-                                                            variant: ButtonVariant::Secondary,
-                                                            onclick: move |_| {
-                                                                let path = path.clone();
-                                                                spawn(async move {
-                                                                    #[cfg(feature = "app")]
-                                                                    if let Ok(c) = crate::hooks::fetch::api::get_authed::<RevealedConfig>(&path).await {
-                                                                        store.write().insert(cid, c.value);
-                                                                    }
-                                                                });
-                                                            },
-                                                            "Reveal"
+                                                        if is_revealed {
+                                                            Button {
+                                                                variant: ButtonVariant::Secondary,
+                                                                // Clear the plaintext from memory
+                                                                // so an open tab left on an idle
+                                                                // workstation does not keep the
+                                                                // secret in reach.
+                                                                onclick: move |_| {
+                                                                    store.write().remove(&cid);
+                                                                    err_store.write().remove(&cid);
+                                                                },
+                                                                "Hide"
+                                                            }
+                                                        } else {
+                                                            Button {
+                                                                variant: ButtonVariant::Secondary,
+                                                                onclick: move |_| {
+                                                                    let path = path.clone();
+                                                                    spawn(async move {
+                                                                        #[cfg(feature = "app")]
+                                                                        match crate::hooks::fetch::api::get_authed_any_typed::<RevealedConfig>(&path).await {
+                                                                            Ok(c) => {
+                                                                                store.write().insert(cid, c.value);
+                                                                                err_store.write().remove(&cid);
+                                                                            }
+                                                                            Err(e) => {
+                                                                                err_store.write().insert(cid, e.user_message());
+                                                                            }
+                                                                        }
+                                                                    });
+                                                                },
+                                                                "Reveal"
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -3355,11 +3438,14 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                 let crid = cr.id;
                                                 let url = cr.url.clone().unwrap_or_default();
                                                 let revealed = revealed_creds.read().get(&crid).cloned();
+                                                let reveal_error = reveal_cred_errors.read().get(&crid).cloned();
                                                 // SPEC-13.4.7, SPEC-13.7.1: the audited
                                                 // credential reveal endpoint, fetched
                                                 // only on explicit reveal click.
                                                 let path = format!("/credentials/{crid}");
                                                 let mut store = revealed_creds;
+                                                let mut err_store = reveal_cred_errors;
+                                                let is_revealed = revealed.is_some();
                                                 rsx! {
                                                     div { class: "p-2 bg-surface-2 rounded",
                                                         div { class: "flex items-center justify-between gap-3",
@@ -3371,18 +3457,39 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                                 }
                                                             }
                                                             div { class: "flex items-center gap-2 shrink-0",
-                                                                Button {
-                                                                    variant: ButtonVariant::Secondary,
-                                                                    onclick: move |_| {
-                                                                        let path = path.clone();
-                                                                        spawn(async move {
-                                                                            #[cfg(feature = "app")]
-                                                                            if let Ok(c) = crate::hooks::fetch::api::get_authed::<RevealedCred>(&path).await {
-                                                                                store.write().insert(crid, c);
-                                                                            }
-                                                                        });
-                                                                    },
-                                                                    "Reveal"
+                                                                if is_revealed {
+                                                                    Button {
+                                                                        variant: ButtonVariant::Secondary,
+                                                                        // Clear the plaintext from
+                                                                        // memory so an idle tab
+                                                                        // does not keep the secret
+                                                                        // in reach.
+                                                                        onclick: move |_| {
+                                                                            store.write().remove(&crid);
+                                                                            err_store.write().remove(&crid);
+                                                                        },
+                                                                        "Hide"
+                                                                    }
+                                                                } else {
+                                                                    Button {
+                                                                        variant: ButtonVariant::Secondary,
+                                                                        onclick: move |_| {
+                                                                            let path = path.clone();
+                                                                            spawn(async move {
+                                                                                #[cfg(feature = "app")]
+                                                                                match crate::hooks::fetch::api::get_authed_any_typed::<RevealedCred>(&path).await {
+                                                                                    Ok(c) => {
+                                                                                        store.write().insert(crid, c);
+                                                                                        err_store.write().remove(&crid);
+                                                                                    }
+                                                                                    Err(e) => {
+                                                                                        err_store.write().insert(crid, e.user_message());
+                                                                                    }
+                                                                                }
+                                                                            });
+                                                                        },
+                                                                        "Reveal"
+                                                                    }
                                                                 }
                                                                 if can_write() {
                                                                     Button {
@@ -3404,6 +3511,9 @@ pub fn AssetDetailPage(props: AssetDetailPageProps) -> Element {
                                                                     p { class: "text-muted", "notes: {n}" }
                                                                 }
                                                             }
+                                                        }
+                                                        if let Some(err) = reveal_error {
+                                                            p { class: "mt-1 text-xs text-red-600 dark:text-red-400", "Reveal failed: {err}" }
                                                         }
                                                     }
                                                 }
@@ -4626,6 +4736,35 @@ mod validation_tests {
             ASSET_SERIAL_MAX
         )
         .is_err());
+    }
+}
+
+#[cfg(test)]
+mod asset_new_dirty_tests {
+    use super::asset_new_company_is_dirty;
+
+    #[test]
+    fn user_picks_company_with_no_seed_is_dirty() {
+        let picked = "4f8c3f7a-1234-5678-9abc-0123456789ab";
+        assert!(asset_new_company_is_dirty(picked, ""));
+    }
+
+    #[test]
+    fn url_seed_untouched_stays_clean() {
+        let seed = "4f8c3f7a-1234-5678-9abc-0123456789ab";
+        assert!(!asset_new_company_is_dirty(seed, seed));
+    }
+
+    #[test]
+    fn user_picks_a_different_company_than_the_seed_is_dirty() {
+        let seed = "4f8c3f7a-1234-5678-9abc-0123456789ab";
+        let picked = "99999999-1234-5678-9abc-0123456789ab";
+        assert!(asset_new_company_is_dirty(picked, seed));
+    }
+
+    #[test]
+    fn whitespace_only_against_empty_seed_stays_clean() {
+        assert!(!asset_new_company_is_dirty("   ", ""));
     }
 }
 

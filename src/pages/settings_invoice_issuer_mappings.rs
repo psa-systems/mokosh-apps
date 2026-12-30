@@ -89,6 +89,11 @@ struct VendorMapping {
     vendor_id: Uuid,
     #[serde(default)]
     external_vendor_id: String,
+    // The list endpoint returns mappings for every connected provider in one
+    // response; the client filters on this so the Xero page never shows a
+    // QuickBooks id (or vice versa).
+    #[serde(default)]
+    provider: String,
 }
 
 #[derive(Clone, PartialEq, Deserialize)]
@@ -96,6 +101,8 @@ struct ExpenseAccountMapping {
     category_id: Uuid,
     #[serde(default)]
     external_account_id: String,
+    #[serde(default)]
+    provider: String,
 }
 
 #[derive(Deserialize)]
@@ -116,6 +123,8 @@ struct UserMapping {
     user_id: Uuid,
     #[serde(default)]
     external_contact_id: String,
+    #[serde(default)]
+    provider: String,
 }
 
 #[derive(Deserialize)]
@@ -129,6 +138,8 @@ struct CompanyMapping {
     company_id: Uuid,
     #[serde(default)]
     external_customer_id: String,
+    #[serde(default)]
+    provider: String,
 }
 
 #[derive(Clone, PartialEq, Deserialize)]
@@ -136,6 +147,8 @@ struct ProductMapping {
     product_id: Uuid,
     #[serde(default)]
     external_item_id: String,
+    #[serde(default)]
+    provider: String,
 }
 
 #[derive(Deserialize)]
@@ -266,6 +279,7 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
         let mapped: HashMap<Uuid, String> = mapped
             .mappings
             .into_iter()
+            .filter(|m| m.provider == issuer.provider)
             .map(|m| (m.company_id, m.external_customer_id))
             .collect();
         Some(rows_from(
@@ -297,6 +311,7 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
         let mapped: HashMap<Uuid, String> = mapped
             .mappings
             .into_iter()
+            .filter(|m| m.provider == issuer.provider)
             .map(|m| (m.product_id, m.external_item_id))
             .collect();
         Some(rows_from(
@@ -324,6 +339,7 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
         let mapped: HashMap<Uuid, String> = mapped
             .mappings
             .into_iter()
+            .filter(|m| m.provider == issuer.provider)
             .map(|m| (m.vendor_id, m.external_vendor_id))
             .collect();
         Some(rows_from(
@@ -357,6 +373,7 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
         let mapped: HashMap<Uuid, String> = mapped
             .mappings
             .into_iter()
+            .filter(|m| m.provider == issuer.provider)
             .map(|m| (m.category_id, m.external_account_id))
             .collect();
         Some(rows_from(
@@ -386,6 +403,7 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
         let mapped: HashMap<Uuid, String> = mapped
             .mappings
             .into_iter()
+            .filter(|m| m.provider == issuer.provider)
             .map(|m| (m.user_id, m.external_contact_id))
             .collect();
         let mut named: Vec<(Uuid, String)> = names
@@ -722,6 +740,59 @@ mod tests {
 
     fn id(n: u8) -> Uuid {
         Uuid::from_bytes([n; 16])
+    }
+
+    /// Every mapping loader now filters by the viewing issuer's provider.
+    /// A Xero mapping must never land in the hashmap the QuickBooks page
+    /// renders from (and vice versa), or the "QuickBooks customer" column
+    /// on the Xero page shows a QuickBooks id.
+    #[test]
+    fn mapping_rows_carry_their_provider_so_the_page_can_filter() {
+        let json = serde_json::json!({
+            "mappings": [
+                {
+                    "company_id": "00000000-0000-0000-0000-000000000001",
+                    "external_customer_id": "xero-contact-1",
+                    "provider": "xero",
+                },
+                {
+                    "company_id": "00000000-0000-0000-0000-000000000002",
+                    "external_customer_id": "qbo-9999",
+                    "provider": "quickbooks",
+                },
+            ]
+        });
+        let parsed: CompanyMappings = serde_json::from_value(json).unwrap();
+        let xero_only: Vec<&CompanyMapping> = parsed
+            .mappings
+            .iter()
+            .filter(|m| m.provider == "xero")
+            .collect();
+        assert_eq!(xero_only.len(), 1);
+        assert_eq!(xero_only[0].external_customer_id, "xero-contact-1");
+    }
+
+    /// Older servers answered without the `provider` field; serde default
+    /// keeps the row deserialising (empty string), and the client's filter
+    /// drops it on either page rather than mis-attributing it.
+    #[test]
+    fn an_older_server_response_without_provider_is_filtered_out() {
+        let json = serde_json::json!({
+            "mappings": [
+                {
+                    "company_id": "00000000-0000-0000-0000-000000000001",
+                    "external_customer_id": "legacy-id",
+                },
+            ]
+        });
+        let parsed: CompanyMappings = serde_json::from_value(json).unwrap();
+        assert_eq!(parsed.mappings[0].provider, "");
+        let xero_only: Vec<&CompanyMapping> = parsed
+            .mappings
+            .iter()
+            .filter(|m| m.provider == "xero")
+            .collect();
+        assert!(xero_only.is_empty());
     }
 
     /// The list is every record this tenant has, mapped or not.

@@ -35,6 +35,24 @@ pub struct SettingFormModalProps {
     pub children: Element,
 }
 
+/// Tooltip explaining why Save/Delete are disabled, or `None` when
+/// they are not. A server-unreachable condition wins over a
+/// read-only role (the server-unreachable state blocks both roles
+/// equally, so naming it first matches what the user can actually
+/// act on).
+pub(super) fn disabled_reason(can_mutate: bool, can_write: bool) -> Option<String> {
+    if !can_mutate {
+        Some("Can't save while the server is unreachable".to_string())
+    } else if !can_write {
+        Some(
+            "Your account is read only, so this change is not available. Ask an admin for the permission that covers this setting."
+                .to_string(),
+        )
+    } else {
+        None
+    }
+}
+
 #[component]
 pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
     let onclose = props.onclose;
@@ -43,6 +61,10 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
     let is_edit = props.is_edit;
     let deletable = props.deletable;
     let deleting = props.deleting;
+    // SPEC-5.57.8: no dismiss path fires while the shared footer's save
+    // or delete is in flight so the form cannot be torn down under the
+    // POST/PUT/DELETE and leave the user guessing what landed.
+    let busy = props.saving || deleting;
     // Save and Delete are blocked while the server is
     // unreachable, as the list pages' create buttons are; they
     // used to stay live and fail with a banner.
@@ -51,8 +73,12 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
     // `require_write_for_mutations` middleware also refuses.
     let can_write = crate::hooks::use_auth().read().can_write();
     let disabled = !can_mutate || !can_write;
-    let unreachable =
-        (!can_mutate).then(|| "Can't save while the server is unreachable".to_string());
+    // Name the actual reason the button is disabled. Server
+    // unreachability wins when both conditions hit, matching the
+    // list pages' Create button: a ReadOnly user on a reachable
+    // server sees the permission reason, and anyone on an
+    // unreachable server sees the existing unreachable text.
+    let disabled_reason = disabled_reason(can_mutate, can_write);
 
     // Destructive deletes confirm through the styled, themed,
     // focus-trapped ConfirmDialog instead of the native window.confirm().
@@ -67,7 +93,7 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
                 variant: ButtonVariant::Danger,
                 loading: props.deleting,
                 disabled,
-                title: unreachable.clone(),
+                title: disabled_reason.clone(),
                 onclick: move |_| confirming.set(true),
                 "Delete"
             }
@@ -75,14 +101,19 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
         div { class: "flex-1" }
         Button {
             variant: ButtonVariant::Secondary,
-            onclick: move |_| onclose.call(()),
+            onclick: move |_| {
+                if !busy {
+                    onclose.call(());
+                }
+            },
+            disabled: busy,
             "Cancel"
         }
         Button {
             variant: ButtonVariant::Primary,
             loading: props.saving,
             disabled,
-            title: unreachable.clone(),
+            title: disabled_reason.clone(),
             onclick: move |e| onsave.call(e),
             // SPEC-5.57.3: label depends on is_edit.
             if is_edit { "Save Changes" } else { "{props.create_label}" }
@@ -94,8 +125,14 @@ pub fn SettingFormModal(props: SettingFormModalProps) -> Element {
             open: true,
             title: props.title.clone(),
             size: crate::components::ModalSize::Medium,
-            // SPEC-5.57.8: every modal close path reports onclose.
-            onclose: move |_| onclose.call(()),
+            // SPEC-5.57.8: every modal close path reports onclose, except
+            // while a save or delete is running so the form cannot vanish
+            // mid-write.
+            onclose: move |_| {
+                if !busy {
+                    onclose.call(());
+                }
+            },
             footer,
             // SPEC-5.57.1: error banner above the children.
             div { class: "space-y-4",
@@ -198,6 +235,41 @@ mod tests {
         assert!(
             html[save_tag_start..save].contains("disabled"),
             "the Save button must be disabled for a ReadOnly caller; got: {html}"
+        );
+    }
+
+    #[test]
+    fn disabled_reason_names_unreachable_server_first() {
+        // Both conditions true: the server-unreachable text wins, because
+        // a reconnect also lifts the read-only case for anyone whose
+        // role is Editor+ on the reconnected server.
+        let msg = disabled_reason(false, false).expect("some reason");
+        assert!(
+            msg.contains("unreachable"),
+            "server-unreachable wins over read-only: {msg}"
+        );
+    }
+
+    #[test]
+    fn disabled_reason_names_read_only_role_on_reachable_server() {
+        let msg = disabled_reason(true, false).expect("some reason");
+        assert!(
+            msg.to_lowercase().contains("read only"),
+            "ReadOnly caller sees a permission-reason tooltip: {msg}"
+        );
+    }
+
+    #[test]
+    fn disabled_reason_none_when_both_allow() {
+        assert_eq!(disabled_reason(true, true), None);
+    }
+
+    #[test]
+    fn disabled_reason_names_unreachable_server_when_only_connectivity_blocks() {
+        let msg = disabled_reason(false, true).expect("some reason");
+        assert!(
+            msg.contains("unreachable"),
+            "server-unreachable reason stays available for a writer role: {msg}"
         );
     }
 }

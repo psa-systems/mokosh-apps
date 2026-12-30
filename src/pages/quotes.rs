@@ -33,10 +33,10 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::components::{
-    use_page_title, Badge, BadgeVariant, Button, ButtonVariant, Card, ConfirmDialog, DataTable,
-    ErrorBanner, IconSize, Input, LinkButton, MailIcon, Modal, ModalSize, PageHeader, PlusIcon,
-    SearchInput, Select, SelectOption, Table, TableBody, TableCell, TableEmpty, TableHead,
-    TableHeader, TableLoading, TableRow, Textarea,
+    use_page_title, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, ConfirmDialog,
+    DataTable, ErrorBanner, IconSize, Input, LinkButton, MailIcon, Modal, ModalSize, PageHeader,
+    PlusIcon, SearchInput, Select, SelectOption, Table, TableBody, TableCell, TableEmpty,
+    TableHead, TableHeader, TableLoading, TableRow, Textarea,
 };
 use crate::hooks::use_can_mutate;
 use crate::modules::quotes::{
@@ -1228,7 +1228,9 @@ fn QuoteDetailBody(id: String) -> Element {
                                                 None => "Mokosh emails the sign-off link to the billing contact.".to_string(),
                                             };
                                             let other_invalid = method == "other" && note.is_empty();
-                                            let pdf_path = format!("/api/v1/quotes/{}/pdf", q.id);
+                                            // /api/v1-relative, so DownloadButton attaches the bearer.
+                                            let pdf_api_path = format!("/quotes/{}/pdf", q.id);
+                                            let pdf_fallback = format!("quote-{}.pdf", q.id);
                                             let qid = quote_id.clone();
                                             // SPEC-13.1.12: the send dialog.
                                             rsx! {
@@ -1274,11 +1276,14 @@ fn QuoteDetailBody(id: String) -> Element {
                                                                     span { class: "font-medium", "Postal mail" }
                                                                     span { class: "block text-xs text-muted",
                                                                         "Print the PDF and mail it. "
-                                                                        a {
-                                                                            href: "{pdf_path}",
-                                                                            target: "_blank",
-                                                                            class: "text-accent hover:underline",
-                                                                            "Open PDF"
+                                                                        crate::components::DownloadButton {
+                                                                            path: pdf_api_path.clone(),
+                                                                            fallback_name: pdf_fallback.clone(),
+                                                                            what: "the quote PDF".to_string(),
+                                                                            label: "Open PDF".to_string(),
+                                                                            variant: ButtonVariant::Link,
+                                                                            size: ButtonSize::Small,
+                                                                            preview: true,
                                                                         }
                                                                     }
                                                                 }
@@ -1903,7 +1908,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
                         summary: Some(summary_text),
                         description: Some(description_text),
                         valid_until: valid_text.parse().ok(),
-                        tax_amount: (!tax_text.is_empty()).then_some(tax_text),
+                        tax_amount: Some(quote_tax_for_save(&tax_text)),
                         lines: Some(payload_lines),
                         ..Default::default()
                     };
@@ -1926,7 +1931,7 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
                         summary: (!summary_text.is_empty()).then_some(summary_text),
                         description: (!description_text.is_empty()).then_some(description_text),
                         valid_until: valid_text.parse().ok(),
-                        tax_amount: (!tax_text.is_empty()).then_some(tax_text),
+                        tax_amount: Some(quote_tax_for_save(&tax_text)),
                         lines: payload_lines,
                     };
                     crate::hooks::fetch::api::post_authed::<QuoteResponse, _>("/quotes", &body)
@@ -2244,9 +2249,34 @@ fn QuoteEditor(props: QuoteEditorProps) -> Element {
     }
 }
 
+// An empty Tax input previews as 0, so the save stores 0, not None (which
+// the server treats as "no change" on update and as the issuer default on
+// create). Any typed value stays as-is for the server to parse.
+pub(super) fn quote_tax_for_save(input: &str) -> String {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        "0".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quote_tax_for_save_empties_to_zero() {
+        assert_eq!(quote_tax_for_save(""), "0");
+        assert_eq!(quote_tax_for_save("   "), "0");
+    }
+
+    #[test]
+    fn quote_tax_for_save_passes_typed_value_through_trimmed() {
+        assert_eq!(quote_tax_for_save("12.50"), "12.50");
+        assert_eq!(quote_tax_for_save("  12.50 "), "12.50");
+        assert_eq!(quote_tax_for_save("0"), "0");
+    }
 
     #[test]
     fn status_variants_are_distinct_for_internal_and_client_outcomes() {

@@ -150,6 +150,13 @@ pub fn ContractListPage() -> Element {
 
 #[component]
 fn ContractListBody() -> Element {
+    // Rate Cards and New Contract are staff workflows (the portal user
+    // reads their own contracts, they do not author them). Hide those
+    // actions from a contact session so the page header does not offer
+    // routes the server would refuse anyway.
+    // SPEC-13.4.1: portal customers see no staff-only authoring actions.
+    let staff_only =
+        crate::hooks::capabilities::use_capability(crate::hooks::capabilities::STAFF_ONLY);
     // Seed the company filter from `?company_id=<uuid>` so a context
     // card's "View All" lands here scoped to that company (the dropdown also
     // reflects the selection once its options load).
@@ -301,14 +308,16 @@ fn ContractListBody() -> Element {
             title: "Contracts",
             subtitle: "Manage customer contracts and agreements",
             actions: rsx! {
-                LinkButton {
-                    to: Route::RateCardList {}, variant: ButtonVariant::Secondary, "Rate Cards" }
-                LinkButton {
-                    to: Route::ContractNew {},
-                        variant: ButtonVariant::Primary,
-                        PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
-                        "New Contract"
-                    }
+                if staff_only {
+                    LinkButton {
+                        to: Route::RateCardList {}, variant: ButtonVariant::Secondary, "Rate Cards" }
+                    LinkButton {
+                        to: Route::ContractNew {},
+                            variant: ButtonVariant::Primary,
+                            PlusIcon { size: IconSize::Small, class: "mr-2".to_string() }
+                            "New Contract"
+                        }
+                }
             },
         }
 
@@ -1372,12 +1381,21 @@ fn ContractForm(props: ContractFormProps) -> Element {
                                 // endpoint. A failed item does not unwind
                                 // the contract; surface it and still land
                                 // on the detail page so the user can fix
-                                // it there.
+                                // it there. Every non-blank line is tried;
+                                // failures are listed in a toast that
+                                // outlives the navigation so the names
+                                // remain visible on the detail page.
                                 // SPEC-13.5.9: no rollback on a failed initial
                                 // item; still navigates to the new contract.
                                 let new_id = created.id.to_string();
-                                if let Err(err) = create_items(&new_id, &items_snapshot).await {
-                                    error.set(format!("Contract saved, but an item failed: {err}"));
+                                if let Err(failed) = create_items(&new_id, &items_snapshot).await {
+                                    let joined = failed.join("; ");
+                                    crate::hooks::toast::push_toast(
+                                        crate::components::AlertType::Error,
+                                        format!(
+                                            "Contract saved, but these lines did not: {joined}"
+                                        ),
+                                    );
                                 }
                                 Ok(new_id)
                             }
@@ -1783,18 +1801,45 @@ fn ContractForm(props: ContractFormProps) -> Element {
 // SPEC-13.8.1: `app`-feature gate, compiles to a no-op (not an error) when
 // that feature is disabled.
 #[cfg(feature = "app")]
-async fn create_items(contract_id: &str, items: &[ItemFormValues]) -> Result<(), String> {
+// Every non-blank line is attempted so a single server refusal cannot
+// swallow the others; failures are collected with a readable label (the
+// line's name, or its 1-based position if the name is blank) so the caller
+// can report exactly which ones need re-entering.
+// SPEC-13.5.9: each item is tried; failures are reported by name.
+async fn create_items(contract_id: &str, items: &[ItemFormValues]) -> Result<(), Vec<String>> {
+    let mut failures: Vec<String> = Vec::new();
     for (idx, item) in items.iter().enumerate() {
         if item.name.trim().is_empty() {
             continue;
         }
-        let body = build_item_create_body(item, idx)?;
+        let label = {
+            let trimmed = item.name.trim();
+            if trimmed.is_empty() {
+                format!("line {}", idx + 1)
+            } else {
+                trimmed.to_string()
+            }
+        };
+        let body = match build_item_create_body(item, idx) {
+            Ok(b) => b,
+            Err(err) => {
+                failures.push(format!("{label}: {err}"));
+                continue;
+            }
+        };
         let path = format!("/contracts/{contract_id}/items");
-        crate::hooks::fetch::api::post_authed_typed::<ContractItemResponse, _>(&path, &body)
-            .await
-            .map_err(|e| e.user_message())?;
+        if let Err(err) =
+            crate::hooks::fetch::api::post_authed_typed::<ContractItemResponse, _>(&path, &body)
+                .await
+        {
+            failures.push(format!("{label}: {}", err.user_message()));
+        }
     }
-    Ok(())
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(failures)
+    }
 }
 
 // ============================================================================
