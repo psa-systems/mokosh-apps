@@ -367,17 +367,29 @@ fn KbExecutionCard(props: KbExecutionCardProps) -> Element {
     let execution_id = summary.id;
     let reload_tick = props.reload_tick;
     let can_write = props.can_write;
-    let detail_resource = use_resource(use_reactive!(|execution_id, reload_tick| async move {
-        let _tick = reload_tick.read();
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        let token = crate::hooks::fetch::api::current_access_token()?;
-        let path = format!("/kb-executions/{execution_id}");
-        Some(
-            crate::hooks::fetch::api::get_with_auth::<KbExecutionResponse>(&path, &token)
-                .await
-                .inspect_err(|e| tracing::error!("kb execution detail load failed: {e}")),
-        )
-    }));
+    // KbExecutionSummary already carries everything the collapsed
+    // header renders. The per-execution detail is only fetched when
+    // a user expands the card, so a ticket with N prior executions
+    // issues zero detail GETs until someone opens one. `expanded`
+    // joins reload_tick in the reactive-dep list so a collapse goes
+    // back to the no-fetch state, and `reload_tick` still rebumps
+    // every open card when a sibling step toggle bumps it.
+    let detail_resource = use_resource(use_reactive!(
+        |execution_id, reload_tick, expanded| async move {
+            if !expanded() {
+                return None;
+            }
+            let _tick = reload_tick.read();
+            let _gen = crate::hooks::fetch::active_tenant_generation();
+            let token = crate::hooks::fetch::api::current_access_token()?;
+            let path = format!("/kb-executions/{execution_id}");
+            Some(
+                crate::hooks::fetch::api::get_with_auth::<KbExecutionResponse>(&path, &token)
+                    .await
+                    .inspect_err(|e| tracing::error!("kb execution detail load failed: {e}")),
+            )
+        }
+    ));
 
     let tz = crate::utils::datetime::user_timezone();
     let pref = crate::utils::datetime::user_format_pref();

@@ -306,7 +306,17 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                                         }
                                     },
                                     onblur: move |_| commit.call(draft.read().clone()),
+                                    // `autofocus` names the initial focus for assistive tech,
+                                    // but browsers ignore it on an element inserted after load;
+                                    // the `onmounted` focus is what actually moves the caret.
                                     autofocus: true,
+                                    onmounted: move |e: MountedEvent| {
+                                        spawn(async move {
+                                            if let Err(err) = e.set_focus(true).await {
+                                                tracing::warn!("inline text editor could not take focus: {err:?}");
+                                            }
+                                        });
+                                    },
                                 }
                             },
                             // SPEC-5.30.3: textarea; Enter inserts a newline, only blur commits.
@@ -328,6 +338,13 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                                     },
                                     onblur: move |_| commit.call(draft.read().clone()),
                                     autofocus: true,
+                                    onmounted: move |e: MountedEvent| {
+                                        spawn(async move {
+                                            if let Err(err) = e.set_focus(true).await {
+                                                tracing::warn!("inline textarea editor could not take focus: {err:?}");
+                                            }
+                                        });
+                                    },
                                 }
                             },
                             // SPEC-5.30.3
@@ -350,6 +367,13 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                                     },
                                     onblur: move |_| commit.call(draft.read().clone()),
                                     autofocus: true,
+                                    onmounted: move |e: MountedEvent| {
+                                        spawn(async move {
+                                            if let Err(err) = e.set_focus(true).await {
+                                                tracing::warn!("inline date editor could not take focus: {err:?}");
+                                            }
+                                        });
+                                    },
                                 }
                             },
                             // SPEC-5.30.3: select commits on change (SPEC-5.30.5).
@@ -371,6 +395,13 @@ pub fn InlineFieldEditor(props: InlineFieldEditorProps) -> Element {
                                         }
                                     },
                                     autofocus: true,
+                                    onmounted: move |e: MountedEvent| {
+                                        spawn(async move {
+                                            if let Err(err) = e.set_focus(true).await {
+                                                tracing::warn!("inline select editor could not take focus: {err:?}");
+                                            }
+                                        });
+                                    },
                                     // SPEC-5.30.9
                                     if optional {
                                         option { value: "", "-" }
@@ -471,6 +502,56 @@ mod draft_cleaning_tests {
         let start = src.find("pub enum InlineFieldKind {").unwrap();
         let end = start + src[start..].find("\n}").unwrap();
         assert!(!src[start..end].contains("required: bool"));
+    }
+
+    /// `autofocus` names the initial focus for assistive tech, but browsers
+    /// ignore it on an element inserted after load, which is every inline
+    /// field here: the parent `is_editing_now` guard means each editor
+    /// mounts the moment the user clicks to edit. The `onmounted` focus
+    /// is what actually moves the caret, so every kind must carry one
+    /// that calls `e.set_focus(true).await`; without it the user sees an
+    /// inline field appear and has to click it a second time to type.
+    #[test]
+    fn every_inline_field_kind_calls_set_focus_on_mount() {
+        fn block_body<'a>(src: &'a str, open: &str) -> &'a str {
+            let at = src.find(open).unwrap_or_else(|| panic!("{open} exists"));
+            let after = &src[at..];
+            let brace_at = open.len() - 1;
+            let mut depth = 0i32;
+            let mut end = None;
+            for (i, ch) in after[brace_at..].char_indices() {
+                match ch {
+                    '{' => depth += 1,
+                    '}' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = Some(brace_at + i + 1);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            &after[..end.expect("the block closes")]
+        }
+
+        let src = include_str!("inline_field_editor.rs");
+        for kind in ["Text", "TextArea", "Date", "Select"] {
+            let needle = format!("InlineFieldKind::{kind}");
+            let arm_at = src
+                .find(&needle)
+                .unwrap_or_else(|| panic!("the match arm for {kind} exists"));
+            let rsx_at = src[arm_at..]
+                .find("rsx! {")
+                .unwrap_or_else(|| panic!("{kind} opens an rsx! block"))
+                + arm_at;
+            let block = block_body(&src[rsx_at..], "rsx! {");
+            assert!(
+                block.contains("onmounted:") && block.contains("e.set_focus(true).await"),
+                "{kind} must install an onmounted handler that calls e.set_focus(true).await, \
+                 or the caret does not land in the field on mount"
+            );
+        }
     }
 }
 

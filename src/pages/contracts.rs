@@ -1381,12 +1381,21 @@ fn ContractForm(props: ContractFormProps) -> Element {
                                 // endpoint. A failed item does not unwind
                                 // the contract; surface it and still land
                                 // on the detail page so the user can fix
-                                // it there.
+                                // it there. Every non-blank line is tried;
+                                // failures are listed in a toast that
+                                // outlives the navigation so the names
+                                // remain visible on the detail page.
                                 // SPEC-13.5.9: no rollback on a failed initial
                                 // item; still navigates to the new contract.
                                 let new_id = created.id.to_string();
-                                if let Err(err) = create_items(&new_id, &items_snapshot).await {
-                                    error.set(format!("Contract saved, but an item failed: {err}"));
+                                if let Err(failed) = create_items(&new_id, &items_snapshot).await {
+                                    let joined = failed.join("; ");
+                                    crate::hooks::toast::push_toast(
+                                        crate::components::AlertType::Error,
+                                        format!(
+                                            "Contract saved, but these lines did not: {joined}"
+                                        ),
+                                    );
                                 }
                                 Ok(new_id)
                             }
@@ -1792,18 +1801,45 @@ fn ContractForm(props: ContractFormProps) -> Element {
 // SPEC-13.8.1: `app`-feature gate, compiles to a no-op (not an error) when
 // that feature is disabled.
 #[cfg(feature = "app")]
-async fn create_items(contract_id: &str, items: &[ItemFormValues]) -> Result<(), String> {
+// Every non-blank line is attempted so a single server refusal cannot
+// swallow the others; failures are collected with a readable label (the
+// line's name, or its 1-based position if the name is blank) so the caller
+// can report exactly which ones need re-entering.
+// SPEC-13.5.9: each item is tried; failures are reported by name.
+async fn create_items(contract_id: &str, items: &[ItemFormValues]) -> Result<(), Vec<String>> {
+    let mut failures: Vec<String> = Vec::new();
     for (idx, item) in items.iter().enumerate() {
         if item.name.trim().is_empty() {
             continue;
         }
-        let body = build_item_create_body(item, idx)?;
+        let label = {
+            let trimmed = item.name.trim();
+            if trimmed.is_empty() {
+                format!("line {}", idx + 1)
+            } else {
+                trimmed.to_string()
+            }
+        };
+        let body = match build_item_create_body(item, idx) {
+            Ok(b) => b,
+            Err(err) => {
+                failures.push(format!("{label}: {err}"));
+                continue;
+            }
+        };
         let path = format!("/contracts/{contract_id}/items");
-        crate::hooks::fetch::api::post_authed_typed::<ContractItemResponse, _>(&path, &body)
-            .await
-            .map_err(|e| e.user_message())?;
+        if let Err(err) =
+            crate::hooks::fetch::api::post_authed_typed::<ContractItemResponse, _>(&path, &body)
+                .await
+        {
+            failures.push(format!("{label}: {}", err.user_message()));
+        }
     }
-    Ok(())
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(failures)
+    }
 }
 
 // ============================================================================
