@@ -174,31 +174,11 @@ fn SlaTabButton(props: SlaTabButtonProps) -> Element {
 
 #[component]
 fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
-    // The policies list is this tab's PRIMARY resource. Pattern B:
-    // it stays a hand-rolled `use_resource` (the create/edit flow calls
-    // `policies.restart()`) and keeps `.ok()` - NOT `.unwrap_or_default()` -
-    // so a failed load stays distinguishable from an empty policy set and can
-    // render `ContentUnavailable`. The `_reachable` read subscribes it so the
-    // list auto-refetches on reconnect.
-    // SPEC-9.37.6: tenant generation and reachability reads re-run the load
-    let mut policies = use_resource(|| async {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        let _reachable = crate::hooks::use_server_reachable();
-        // SPEC-9.5.8: this tab logs its own distinct failure message.
-        #[cfg(feature = "app")]
-        {
-            let _token = crate::hooks::fetch::api::current_access_token()?;
-            // SPEC-9.38.1, SPEC-9.37.5, SPEC-9.37.7
-            crate::hooks::fetch::api::get_all_authed::<SlaPolicy>("/sla/policies")
-                .await
-                .inspect_err(|e| tracing::error!("SLA policy load failed: {e}"))
-                .ok()
-        }
-        #[cfg(not(feature = "app"))]
-        {
-            None::<Vec<SlaPolicy>>
-        }
-    });
+    // The policies list is this tab's PRIMARY resource, and the canonical
+    // consumer of the shared SLA-policies cache (see `crate::hooks::sla_policies`):
+    // the detail-page policy editor in `tickets.rs` reads the same cache.
+    let policies = crate::hooks::use_sla_policies(true);
+    let mut bump_policies = crate::hooks::sla_policies::use_sla_policies_bump();
 
     // Editing state: Some(None-id) => create, Some(Some(id)) => edit.
     let mut editing = use_signal(|| None::<PolicyFormState>);
@@ -207,25 +187,25 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
 
     let snap = policies.read_unchecked();
     let is_loading = snap.is_none();
-    let fetch_failed = matches!(*snap, Some(None));
-    let rows: Vec<SlaPolicy> = match &*snap {
-        Some(Some(rows)) => rows.clone(),
-        _ => Vec::new(),
-    };
+    let rows: Vec<SlaPolicy> = snap.clone().unwrap_or_default();
     // Every page was read, so the row count IS the total.
     let total = rows.len();
 
-    // A failed load while the server is flagged down is an outage,
-    // not an empty policy set - render the honest unavailable page (which keeps
-    // the nav + banner) instead of an empty table. A fetch that fails while the
-    // server is still reachable (a 4xx) keeps the inline banner below. Writes
-    // are blocked while down; `can_mutate` disables the create control.
+    // The shared cache has no distinct failed state of its own (a failed
+    // fetch logs, toasts, and resolves to an empty list, same as every other
+    // shared list), so a completed load with nothing in it stands in for
+    // "the fetch did not come back with data." Combined with the server
+    // being flagged down, that is an outage, not an empty policy set -
+    // render the honest unavailable page (which keeps the nav + banner)
+    // instead of an empty table. Writes are blocked while down; `can_mutate`
+    // disables the create control.
     // SPEC-9.5.8: unreachable server renders the shared unavailable state here.
     let reachable = crate::hooks::use_server_reachable();
+    let fetch_failed = !is_loading && rows.is_empty() && !reachable;
     // SPEC-9.4.11: disables every SLA-mutating control below while unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
     // SPEC-9.37.8
-    if fetch_failed && !reachable {
+    if fetch_failed {
         return rsx! {
             crate::components::ContentUnavailable { title: "SLA Management".to_string() }
         };
@@ -244,11 +224,6 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
                     "New Policy"
                 }
             },
-
-        // SPEC-9.38.3
-        if fetch_failed {
-            ErrorBanner { class: "mb-3", "Could not load SLA policies. Refresh the page to retry." }
-        }
 
         DataTable {
             loading: is_loading,
@@ -330,7 +305,7 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
                 // SPEC-9.38.7
                 onsaved: move |_| {
                     editing.set(None);
-                    policies.restart();
+                    bump_policies();
                 },
             }
         }
