@@ -154,6 +154,9 @@ pub fn TeamsTab() -> Element {
     // (not captured by value) so a page change actually subscribes the
     // resource and re-fetches, matching the tenant / invitation rosters.
     let mut page = use_signal(|| 1usize);
+    // Keep the shared /teams cache (ticket detail, Members, Invite) in
+    // step with this tab's own create/edit writes.
+    let mut bump_shared_teams = crate::hooks::teams::use_teams_bump();
     let mut teams_resource = use_resource(move || {
         let current_page = (*page.read()).max(1);
         async move {
@@ -250,6 +253,7 @@ pub fn TeamsTab() -> Element {
                 onsaved: move |_| {
                     show_create.set(false);
                     teams_resource.restart();
+                    bump_shared_teams();
                 },
             }
         }
@@ -260,6 +264,7 @@ pub fn TeamsTab() -> Element {
                 onsaved: move |_| {
                     edit_target.set(None);
                     teams_resource.restart();
+                    bump_shared_teams();
                 },
             }
         }
@@ -383,8 +388,11 @@ fn CreateTeamModal(onclose: EventHandler<()>, onsaved: EventHandler<()>) -> Elem
                     id: uuid::Uuid,
                 }
                 // SPEC-6.7.11: create the team.
-                match crate::hooks::fetch::api::post_authed_typed::<TeamId, _>("/teams", &body)
-                    .await
+                match crate::hooks::fetch::api::post_authed_typed::<TeamId, _>(
+                    crate::hooks::teams::ENDPOINT,
+                    &body,
+                )
+                .await
                 {
                     Ok(_) => {
                         crate::hooks::toast::push_toast(AlertType::Success, "Team created.");

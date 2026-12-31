@@ -28,6 +28,25 @@ impl<T> Clone for Wanted<T> {
 
 impl<T> Copy for Wanted<T> {}
 
+// SPEC-9.37.7: a separate per-row-type flag, so a consumer that needs the
+// `.ok()`-style failure distinction (a tab that must tell a failed load from
+// a legitimately empty one) can read it without changing the `Vec<T>` shape
+// every other shared-list consumer already depends on.
+/// "The most recent fetch for the `T` list failed" (a genuine error, not a
+/// 403 refusal and not the empty result of asking before sign-in).
+pub struct FetchFailed<T: 'static> {
+    flag: Signal<bool>,
+    _rows: PhantomData<fn() -> T>,
+}
+
+impl<T> Clone for FetchFailed<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for FetchFailed<T> {}
+
 /// Provide the shared `T` list at the App root. `what` names the list in the
 /// log and the error toast, plural and lowercase: `"work types"`.
 pub fn use_shared_list_provider<T>(what: &'static str, endpoint: &'static str)
@@ -35,6 +54,47 @@ where
     T: serde::de::DeserializeOwned + Clone + 'static,
 {
     use_list_provider_with::<T, _, _>(move || fetch_list::<T>(what, endpoint));
+}
+
+/// [`use_shared_list_provider`], but also tracks whether the most recent
+/// fetch failed in a signal [`use_shared_list_failed`] can read. Use this
+/// instead of [`use_shared_list_provider`] only when a consumer needs to
+/// render a failed load differently from an empty one; every other shared
+/// list has no reason to pay for the extra signal.
+pub fn use_shared_list_provider_tracking_failure<T>(what: &'static str, endpoint: &'static str)
+where
+    T: serde::de::DeserializeOwned + Clone + 'static,
+{
+    use_list_provider_with_failure_tracking::<T, _, _>(move || {
+        fetch_list_reporting_failure::<T>(what, endpoint)
+    });
+}
+
+/// [`use_shared_list_provider_tracking_failure`] with the fetch passed in,
+/// so a test can simulate a failed fetch without a server.
+pub(crate) fn use_list_provider_with_failure_tracking<T, F, Fut>(fetch: F)
+where
+    T: Clone + 'static,
+    F: Fn() -> Fut + Copy + 'static,
+    Fut: Future<Output = (Vec<T>, bool)> + 'static,
+{
+    let mut failed = use_signal(|| false);
+    use_context_provider(|| FetchFailed::<T> {
+        flag: failed,
+        _rows: PhantomData,
+    });
+    use_list_provider_with::<T, _, _>(move || async move {
+        let (rows, did_fail) = fetch().await;
+        failed.set(did_fail);
+        rows
+    });
+}
+
+/// Whether the shared `T` list's most recent fetch failed. Only meaningful
+/// for a list provided with [`use_shared_list_provider_tracking_failure`];
+/// starts `false` and stays `false` until that list's first fetch resolves.
+pub fn use_shared_list_failed<T: 'static>() -> bool {
+    *use_context::<FetchFailed<T>>().flag.read()
 }
 
 /// [`use_shared_list_provider`] with the fetch passed in, so a test can count
@@ -110,6 +170,22 @@ pub(crate) async fn fetch_list<T: serde::de::DeserializeOwned>(
     what: &'static str,
     endpoint: &str,
 ) -> Vec<T> {
+    fetch_list_reporting_failure::<T>(what, endpoint).await.0
+}
+
+#[cfg(not(feature = "app"))]
+pub(crate) async fn fetch_list<T>(_what: &'static str, _endpoint: &str) -> Vec<T> {
+    // SPEC-4.38.11: a non-app build never fetches.
+    Vec::new()
+}
+
+/// [`fetch_list`], plus whether this fetch is a genuine failure (not a 403
+/// refusal and not the "no request made" empty result): `(rows, did_fail)`.
+#[cfg(feature = "app")]
+pub(crate) async fn fetch_list_reporting_failure<T: serde::de::DeserializeOwned>(
+    what: &'static str,
+    endpoint: &str,
+) -> (Vec<T>, bool) {
     // SPEC-4.38.7: all pages, typed error so a 403 is told apart.
     match crate::hooks::fetch::api::get_all_authed_typed::<T>(endpoint).await {
         Ok(rows) => {
@@ -117,7 +193,7 @@ pub(crate) async fn fetch_list<T: serde::de::DeserializeOwned>(
             if rows.is_empty() {
                 tracing::info!("{what} load succeeded and this tenant has none");
             }
-            rows
+            (rows, false)
         }
         // The endpoint refusing this role (a technician on `/auth/users`) is
         // an answer, not a fault: its pickers stay empty without a toast on
@@ -125,24 +201,28 @@ pub(crate) async fn fetch_list<T: serde::de::DeserializeOwned>(
         // SPEC-4.38.9: a refused role is logged, with no toast.
         Err(e) if e.status_code() == Some(403) => {
             tracing::warn!("{what} load refused for this role, its pickers stay empty: {e}");
-            Vec::new()
+            (Vec::new(), false)
         }
-        // SPEC-4.38.10: any other failure is logged and toasted.
+        // SPEC-4.38.10, SPEC-9.37.7: any other failure is logged, toasted,
+        // and reported as a genuine failure.
         Err(e) => {
             tracing::error!("{what} load failed, its pickers are empty: {e}");
             crate::hooks::push_toast(
                 crate::components::AlertType::Error,
                 format!("Could not load {what}: {}", e.user_message()),
             );
-            Vec::new()
+            (Vec::new(), true)
         }
     }
 }
 
 #[cfg(not(feature = "app"))]
-pub(crate) async fn fetch_list<T>(_what: &'static str, _endpoint: &str) -> Vec<T> {
+pub(crate) async fn fetch_list_reporting_failure<T>(
+    _what: &'static str,
+    _endpoint: &str,
+) -> (Vec<T>, bool) {
     // SPEC-4.38.11: a non-app build never fetches.
-    Vec::new()
+    (Vec::new(), false)
 }
 
 // Native only: `tokio` drives the VirtualDom here and has no wasm32 build.
@@ -353,6 +433,44 @@ mod tests {
         );
         assert_eq!(FETCHES.with(Cell::get), 1, "one fetch once signed in");
         assert_eq!(rows_seen.get(), 3);
+        crate::hooks::fetch::api::set_access_token_for_test(None);
+    }
+
+    /// [`use_shared_list_failed`] reports a genuine fetch failure (SLA
+    /// policies' Policies tab relies on this to tell a failed load from a
+    /// legitimately empty one, which the shared `Vec<T>` result alone
+    /// cannot: both resolve to an empty `Vec`).
+    #[tokio::test]
+    async fn a_failed_fetch_is_reported_distinctly_from_an_empty_success() {
+        crate::hooks::fetch::api::set_access_token_for_test(Some("signed-in".into()));
+        let failed_seen: Rc<Cell<bool>> = Rc::default();
+        let rows_seen: Rc<Cell<usize>> = Rc::default();
+
+        let mut dom = VirtualDom::new_with_props(
+            |(failed_seen, rows_seen): (Rc<Cell<bool>>, Rc<Cell<usize>>)| {
+                use_list_provider_with_failure_tracking::<u8, _, _>(|| async {
+                    (Vec::new(), true)
+                });
+                let list = use_shared_list::<u8>(true);
+                rows_seen.set(list.read().as_ref().map_or(0, Vec::len));
+                failed_seen.set(use_shared_list_failed::<u8>());
+                rsx! {}
+            },
+            (failed_seen.clone(), rows_seen.clone()),
+        );
+        dom.rebuild_in_place();
+        settle(&mut dom).await;
+
+        assert!(
+            failed_seen.get(),
+            "a genuine fetch error must set the failed flag"
+        );
+        assert_eq!(
+            rows_seen.get(),
+            0,
+            "a failed fetch still resolves to an empty Vec"
+        );
+
         crate::hooks::fetch::api::set_access_token_for_test(None);
     }
 }
