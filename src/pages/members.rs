@@ -70,15 +70,6 @@ fn role_picker_label(role: &str) -> String {
 /// below, so it is never sent as an explicit value.
 const KIND_PICKER: &[(&str, &str)] = &[("user", "Users"), ("guest", "Guests")];
 
-/// Team filter options, from `GET /teams`. Mirrors `invitations.rs`'s
-/// `TeamOption` (id + name + is_active).
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-struct TeamOption {
-    id: uuid::Uuid,
-    name: String,
-    is_active: bool,
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
     People,
@@ -792,26 +783,12 @@ fn PeoplePane(can_mutate: bool) -> Element {
     let mut current_page = use_signal(|| 1usize);
 
     // Team filter options, mirroring the invite modal's team picker
-    // (`invitations.rs`): every active team, fetched once via the paging
-    // helper so a tenant with more teams than one page still lists them all.
-    let teams_resource = use_resource(move || async move {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        #[cfg(feature = "app")]
-        {
-            // SPEC-6.7.10: load the team filter options.
-            crate::hooks::fetch::api::get_all_authed::<TeamOption>("/teams")
-                .await
-                .inspect_err(|e| tracing::warn!("team filter load failed: {e}"))
-                .ok()
-        }
-        #[cfg(not(feature = "app"))]
-        {
-            Some(Vec::<TeamOption>::new())
-        }
-    });
+    // (`invitations.rs`): every active team, off the shared teams cache
+    // rather than a page-local fetch.
+    let teams_resource = crate::hooks::use_teams(true);
     let team_options: Vec<SelectOption> = {
         let mut opts = vec![SelectOption::new("", "All teams")];
-        if let Some(Some(teams)) = teams_resource.read_unchecked().as_ref() {
+        if let Some(teams) = teams_resource.read_unchecked().as_ref() {
             opts.extend(
                 teams
                     .iter()
