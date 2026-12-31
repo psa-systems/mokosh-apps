@@ -390,15 +390,8 @@ fn BillListBody() -> Element {
 
     // The list serves `vendor_id`, and a column of uuids answers nothing.
     // SPEC-10.30.6
-    let vendors = use_resource(move || async move {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::api::get_all_authed::<NamedRow>("/vendors")
-            .await
-            .inspect_err(|e| tracing::error!("vendor list load failed: {e}"))
-            .ok()
-    });
+    let vendors = crate::hooks::use_vendors(true);
 
-    let vendors_failed = matches!(*vendors.read_unchecked(), Some(None));
     let snap = resource.read_unchecked();
     let is_loading = snap.is_none();
     let fetch_failed = matches!(*snap, Some(None));
@@ -409,7 +402,6 @@ fn BillListBody() -> Element {
     let vendor_names: HashMap<Uuid, String> = vendors
         .read_unchecked()
         .clone()
-        .flatten()
         .unwrap_or_default()
         .into_iter()
         .map(|v| (v.id, v.name))
@@ -535,9 +527,14 @@ fn BillListBody() -> Element {
                             {
                                 let key = row.id.to_string();
                                 let id = row.id;
-                                // SPEC-10.30.6
+                                // SPEC-10.30.6. The shared vendors cache has
+                                // no distinct failed state (see
+                                // `crate::hooks::vendors`), so an unresolved
+                                // id always falls back to the generic
+                                // "unknown" reason rather than a
+                                // list-load-specific one.
                                 let (vendor, vendor_why) =
-                                    vendor_label(&vendor_names, row.vendor_id, vendors_failed);
+                                    vendor_label(&vendor_names, row.vendor_id, false);
                                 let number = row.bill_number.clone().unwrap_or_default();
                                 let issued = row.issue_date.clone();
                                 let due = row.due_date.clone().unwrap_or_default();
@@ -766,12 +763,7 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
     let onclose = props.onclose;
     let onsaved = props.onsaved;
 
-    let vendors = use_resource(move || async move {
-        crate::hooks::fetch::api::get_all_authed::<NamedRow>("/vendors")
-            .await
-            .inspect_err(|e| tracing::error!("vendor list load failed: {e}"))
-            .ok()
-    });
+    let vendors = crate::hooks::use_vendors(true);
     let categories = use_resource(move || async move {
         crate::hooks::fetch::api::get_all_authed::<NamedRow>("/expense-categories")
             .await
@@ -791,11 +783,7 @@ fn NewBillModal(props: NewBillModalProps) -> Element {
             .ok()
     });
 
-    let vendor_rows = vendors
-        .read_unchecked()
-        .clone()
-        .flatten()
-        .unwrap_or_default();
+    let vendor_rows = vendors.read_unchecked().clone().unwrap_or_default();
     let category_rows = categories
         .read_unchecked()
         .clone()
@@ -1213,13 +1201,7 @@ fn BillDetailBody(id: String) -> Element {
         .ok()
     }));
 
-    let vendors = use_resource(move || async move {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::api::get_all_authed::<NamedRow>("/vendors")
-            .await
-            .inspect_err(|e| tracing::error!("vendor list load failed: {e}"))
-            .ok()
-    });
+    let vendors = crate::hooks::use_vendors(true);
     let categories = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
         crate::hooks::fetch::api::get_all_authed::<NamedRow>("/expense-categories")
@@ -1247,11 +1229,9 @@ fn BillDetailBody(id: String) -> Element {
     // the page on the skeleton for good.
     let load_failed = matches!(snap, Some(None));
     let data = snap.as_ref().and_then(|o| o.as_ref()).cloned();
-    let vendors_failed = matches!(*vendors.read_unchecked(), Some(None));
     let vendor_names: HashMap<Uuid, String> = vendors
         .read_unchecked()
         .clone()
-        .flatten()
         .unwrap_or_default()
         .into_iter()
         .map(|v| (v.id, v.name))
@@ -1307,9 +1287,12 @@ fn BillDetailBody(id: String) -> Element {
             Some(loaded) => {
                 let bill = loaded.bill.clone();
                 let (label, tone) = status_badge(&bill.status);
-                // SPEC-10.33.4
+                // SPEC-10.33.4. The shared vendors cache has no distinct
+                // failed state (see `crate::hooks::vendors`), so an
+                // unresolved id always falls back to the generic "unknown"
+                // reason rather than a list-load-specific one.
                 let (vendor, vendor_why) =
-                    vendor_label(&vendor_names, bill.vendor_id, vendors_failed);
+                    vendor_label(&vendor_names, bill.vendor_id, false);
                 let number = bill.bill_number.clone().unwrap_or_default();
                 let due = bill.due_date.clone().unwrap_or_default();
                 let notes = bill.notes.clone().unwrap_or_default();
@@ -2429,6 +2412,7 @@ mod readonly_gate_tests {
                 })
             });
             crate::components::use_page_title_provider();
+            crate::hooks::use_vendors_provider();
             rsx! { BillListBody {} }
         }
 
