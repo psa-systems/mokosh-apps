@@ -191,21 +191,21 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
     // Every page was read, so the row count IS the total.
     let total = rows.len();
 
-    // The shared cache has no distinct failed state of its own (a failed
-    // fetch logs, toasts, and resolves to an empty list, same as every other
-    // shared list), so a completed load with nothing in it stands in for
-    // "the fetch did not come back with data." Combined with the server
-    // being flagged down, that is an outage, not an empty policy set -
-    // render the honest unavailable page (which keeps the nav + banner)
-    // instead of an empty table. Writes are blocked while down; `can_mutate`
-    // disables the create control.
+    // `use_sla_policies_failed` tracks the shared cache's last fetch outcome
+    // directly (see `crate::hooks::sla_policies`), so a genuine failure
+    // stays distinguishable from a tenant with no policies even though both
+    // resolve the `Vec<SlaPolicy>` itself to empty.
+    // SPEC-9.37.7: a failed load stays distinct from an empty set.
+    let fetch_failed = !is_loading && crate::hooks::sla_policies::use_sla_policies_failed();
+    // Outage (failed load while flagged down) -> honest unavailable page,
+    // not an empty set. A reachable failure keeps the inline banner below.
+    // Writes are blocked while down; `can_mutate` disables the create control.
     // SPEC-9.5.8: unreachable server renders the shared unavailable state here.
     let reachable = crate::hooks::use_server_reachable();
-    let fetch_failed = !is_loading && rows.is_empty() && !reachable;
     // SPEC-9.4.11: disables every SLA-mutating control below while unreachable.
     let can_mutate = crate::hooks::use_can_mutate();
     // SPEC-9.37.8
-    if fetch_failed {
+    if fetch_failed && !reachable {
         return rsx! {
             crate::components::ContentUnavailable { title: "SLA Management".to_string() }
         };
@@ -224,6 +224,13 @@ fn SlaPoliciesTab(tab: Signal<SlaTab>) -> Element {
                     "New Policy"
                 }
             },
+
+        // SPEC-9.37.8, SPEC-9.38.3
+        if fetch_failed {
+            ErrorBanner { class: "mb-3",
+                "Could not load SLA policies. Refresh the page to retry."
+            }
+        }
 
         DataTable {
             loading: is_loading,
