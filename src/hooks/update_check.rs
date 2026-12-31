@@ -416,13 +416,20 @@ pub fn use_update_check() {
 /// has no tab to background and no bundle to swap.
 #[cfg(all(feature = "app", target_arch = "wasm32"))]
 fn subscribe_to_visibility_change() {
+    use dioxus::core::{Runtime, RuntimeGuard};
     use wasm_bindgen::closure::Closure;
     use wasm_bindgen::JsCast;
 
     let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
         return;
     };
+    // Raw JS callbacks run with no dioxus scope on the stack; every signal
+    // access panics in release (abort), leaking a borrow that kills every
+    // later render. Capture the runtime at install time (we are inside a
+    // dioxus hook here) and enter it as the first statement of the callback.
+    let runtime = Runtime::current();
     let cb = Closure::wrap(Box::new(move |_: web_sys::Event| {
+        let _guard = RuntimeGuard::new(runtime.clone());
         let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
             return;
         };

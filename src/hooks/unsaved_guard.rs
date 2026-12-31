@@ -159,8 +159,13 @@ fn use_beforeunload(shared: Signal<bool>) {
             tracing::warn!("use_unsaved_guard: no window to install the beforeunload prompt on");
             return;
         };
+        // `Signal::try_read` needs the dioxus runtime on the stack to resolve
+        // the signal's storage; a raw JS callback has none. Capture the
+        // runtime here (inside `use_effect`) and enter it in the callback.
+        let runtime = dioxus::core::Runtime::current();
         let cb: BeforeUnloadClosure =
             Closure::wrap(Box::new(move |e: web_sys::BeforeUnloadEvent| {
+                let _guard = dioxus::core::RuntimeGuard::new(runtime.clone());
                 // The `beforeunload` listener stays installed
                 // until wasm is replaced, which can outlive the signal
                 // it reads (e.g. a sibling crash tears the component
