@@ -7,10 +7,11 @@ use mokosh_apps::hooks::{
     use_auth_heartbeat, use_auth_provider, use_bfcache_invalidator, use_current_user_loader,
     use_kb_categories_provider, use_mention_directory_provider, use_payment_terms_provider,
     use_server_status_monitor, use_session_end_watch, use_sidebar_collapsed_provider,
-    use_sidebar_provider, use_sidebar_scroll_provider, use_standalone_token_refresh,
-    use_task_statuses_provider, use_tax_rates_provider, use_theme_sync,
-    use_ticket_lookups_provider, use_ticket_saved_views_provider, use_token_refresh,
-    use_update_check, use_user_roster_provider, use_version_cache_provider,
+    use_sidebar_provider, use_sidebar_scroll_provider, use_sla_policies_provider,
+    use_standalone_token_refresh, use_task_statuses_provider, use_tax_rates_provider,
+    use_teams_provider, use_theme_sync, use_ticket_lookups_provider,
+    use_ticket_saved_views_provider, use_token_refresh, use_update_check,
+    use_user_roster_provider, use_vendors_provider, use_version_cache_provider,
     use_work_types_provider,
 };
 use mokosh_apps::Route;
@@ -167,6 +168,11 @@ fn App() -> Element {
     use_kb_categories_provider();
     use_payment_terms_provider();
     use_tax_rates_provider();
+    // Same shared-cache pattern for teams, SLA policies, and vendors,
+    // previously each fetched independently by two to four page mounts.
+    use_teams_provider();
+    use_sla_policies_provider();
+    use_vendors_provider();
     // Per-user ticket saved views, same shared-cache pattern.
     use_ticket_saved_views_provider();
     // Ticket lookups (types, categories, priorities, statuses, queues).

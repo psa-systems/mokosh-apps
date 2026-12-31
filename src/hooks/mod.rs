@@ -34,8 +34,10 @@ pub mod remote_data;
 pub mod server_status;
 pub mod shared_list;
 mod sidebar;
+pub mod sla_policies;
 pub mod task_statuses;
 pub mod tax_rates;
+pub mod teams;
 pub mod theme;
 pub mod theme_sync;
 pub mod ticket_lookups;
@@ -46,6 +48,7 @@ pub mod unsaved_guard;
 pub mod update_check;
 pub mod url_filter_state;
 pub mod user_roster;
+pub mod vendors;
 pub mod version_cache;
 pub mod work_types;
 
@@ -68,8 +71,10 @@ pub use server_status::{
     use_can_mutate, use_server_reachable, use_server_status_monitor, use_update_pending,
 };
 pub use sidebar::*;
+pub use sla_policies::{use_sla_policies, use_sla_policies_provider};
 pub use task_statuses::{use_task_statuses, use_task_statuses_provider, TaskStatusRow};
 pub use tax_rates::{use_tax_rates, use_tax_rates_provider, TaxRateRow};
+pub use teams::{use_teams, use_teams_provider, TeamRow};
 pub use theme::use_apply_theme;
 pub use theme_sync::use_theme_sync;
 pub use ticket_lookups::{
@@ -83,5 +88,6 @@ pub use unsaved_guard::use_unsaved_guard;
 pub use update_check::use_update_check;
 pub use url_filter_state::use_url_filter_state;
 pub use user_roster::{use_user_roster, use_user_roster_provider, UserRow};
+pub use vendors::{use_vendors, use_vendors_provider, VendorRow};
 pub use version_cache::{use_version_cache, use_version_cache_provider, CachedVersion};
 pub use work_types::{use_work_types, use_work_types_provider, WorkTypeRow};
