@@ -383,8 +383,11 @@ fn CreateTeamModal(onclose: EventHandler<()>, onsaved: EventHandler<()>) -> Elem
                     id: uuid::Uuid,
                 }
                 // SPEC-6.7.11: create the team.
-                match crate::hooks::fetch::api::post_authed_typed::<TeamId, _>("/teams", &body)
-                    .await
+                match crate::hooks::fetch::api::post_authed_typed::<TeamId, _>(
+                    crate::hooks::teams::ENDPOINT,
+                    &body,
+                )
+                .await
                 {
                     Ok(_) => {
                         crate::hooks::toast::push_toast(AlertType::Success, "Team created.");

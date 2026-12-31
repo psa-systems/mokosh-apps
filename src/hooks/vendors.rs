@@ -5,9 +5,15 @@
 //! each ran their own `use_resource` fetching the same list on mount.
 //!
 //! The vendors admin page (`src/pages/vendors.rs`) keeps its own
-//! paginated `use_resource` for the vendor-management table itself.
+//! paginated `use_resource` for the vendor-management table itself; its
+//! create/update/delete calls reference [`ENDPOINT`] rather than
+//! duplicating the literal path.
 
 use dioxus::prelude::*;
+
+/// `GET /vendors` and the admin page's create/update/delete calls all
+/// target this path.
+pub const ENDPOINT: &str = "/vendors";
 
 /// A vendor row as returned by `GET /vendors`, matching the former
 /// `NamedRow` / `VendorRow` `{id, name}` projections.
@@ -21,7 +27,7 @@ pub struct VendorRow {
 /// Provide the shared vendors list at the App root (see
 /// [`crate::hooks::shared_list`]).
 pub fn use_vendors_provider() {
-    crate::hooks::shared_list::use_shared_list_provider::<VendorRow>("vendors", "/vendors");
+    crate::hooks::shared_list::use_shared_list_provider::<VendorRow>("vendors", ENDPOINT);
 }
 
 /// Ask for the cached vendors list. `enabled` is each caller's own gate;

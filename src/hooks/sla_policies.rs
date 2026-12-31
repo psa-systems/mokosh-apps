@@ -4,19 +4,22 @@
 //! `tickets.rs`'s detail-page SLA policy editor used to run its own
 //! `use_resource` fetching a `{id, name}` projection of this same list;
 //! `sla.rs`'s own Policies tab is this list's canonical, full-shape
-//! consumer and is now the first (and usual) one to ask for it.
+//! consumer and is now the first (and usual) one to ask for it; its
+//! create/edit calls reference [`ENDPOINT`] rather than duplicating the
+//! literal path.
 
 use dioxus::prelude::*;
 
 use crate::modules::sla::SlaPolicy;
 
+/// `GET /sla/policies` and the Policies tab's create/edit calls all
+/// target this path.
+pub const ENDPOINT: &str = "/sla/policies";
+
 /// Provide the shared SLA-policies list at the App root (see
 /// [`crate::hooks::shared_list`]).
 pub fn use_sla_policies_provider() {
-    crate::hooks::shared_list::use_shared_list_provider::<SlaPolicy>(
-        "SLA policies",
-        "/sla/policies",
-    );
+    crate::hooks::shared_list::use_shared_list_provider::<SlaPolicy>("SLA policies", ENDPOINT);
 }
 
 /// Ask for the cached SLA-policies list. `enabled` is each caller's own

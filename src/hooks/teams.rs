@@ -5,9 +5,15 @@
 //! `use_resource` fetching the same list on mount.
 //!
 //! The Members/Teams admin tab (`src/pages/members_teams_tab.rs`) keeps its
-//! own paginated `use_resource` for the team-management table itself.
+//! own paginated `use_resource` for the team-management table itself; its
+//! create/update/delete calls reference [`ENDPOINT`] rather than
+//! duplicating the literal path.
 
 use dioxus::prelude::*;
+
+/// `GET /teams` and the admin tab's create/update/delete calls all target
+/// this path.
+pub const ENDPOINT: &str = "/teams";
 
 /// A team row as returned by `GET /teams`, matching the former
 /// `TeamOption` / `RemoteTeamOption` projections. No `#[serde(default)]`
@@ -26,7 +32,7 @@ pub struct TeamRow {
 /// Provide the shared teams list at the App root (see
 /// [`crate::hooks::shared_list`]).
 pub fn use_teams_provider() {
-    crate::hooks::shared_list::use_shared_list_provider::<TeamRow>("teams", "/teams");
+    crate::hooks::shared_list::use_shared_list_provider::<TeamRow>("teams", ENDPOINT);
 }
 
 /// Ask for the cached teams list. `enabled` is each caller's own gate;

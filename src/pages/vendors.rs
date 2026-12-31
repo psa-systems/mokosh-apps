@@ -376,7 +376,8 @@ fn VendorFormModal(props: VendorFormModalProps) -> Element {
                 // SPEC-10.53.3
                 let result = match id {
                     None => crate::hooks::fetch::api::post_authed::<serde_json::Value, _>(
-                        "/vendors", &body,
+                        crate::hooks::vendors::ENDPOINT,
+                        &body,
                     )
                     .await
                     .map(|_| ()),

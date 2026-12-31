@@ -456,7 +456,7 @@ fn PolicyFormModal(props: PolicyFormModalProps) -> Element {
             {
                 let result = match id {
                     None => crate::hooks::fetch::api::post_authed_typed::<SlaPolicy, _>(
-                        "/sla/policies",
+                        crate::hooks::sla_policies::ENDPOINT,
                         &req,
                     )
                     .await
