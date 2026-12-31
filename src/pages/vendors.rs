@@ -92,6 +92,9 @@ pub fn VendorsSettingsPage() -> Element {
 fn VendorsSettingsBody() -> Element {
     let mut page = use_signal(|| 1usize);
     let mut editing = use_signal(|| None::<VendorFormState>);
+    // Keep the shared /vendors cache (bills, invoice-issuer mappings) in
+    // step with this page's own create/update/delete writes.
+    let mut bump_shared_vendors = crate::hooks::vendors::use_vendors_bump();
 
     let current_page = (*page.read()).max(1);
     let mut resource = use_resource(move || {
@@ -245,6 +248,7 @@ fn VendorsSettingsBody() -> Element {
                     // SPEC-10.52.8
                     editing.set(None);
                     resource.restart();
+                    bump_shared_vendors();
                 },
             }
         }
@@ -624,6 +628,10 @@ mod readonly_gate_tests {
                 })
             });
             crate::components::use_page_title_provider();
+            // VendorsSettingsBody now bumps the shared /vendors cache on
+            // write, which needs that cache's provider mounted (main.rs
+            // does this at the App root outside this harness).
+            crate::hooks::vendors::use_vendors_provider();
             rsx! {
                 VendorsSettingsBody {}
             }
