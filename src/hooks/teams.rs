@@ -10,13 +10,16 @@
 use dioxus::prelude::*;
 
 /// A team row as returned by `GET /teams`, matching the former
-/// `TeamOption` / `RemoteTeamOption` projections.
+/// `TeamOption` / `RemoteTeamOption` projections. No `#[serde(default)]`
+/// on `name` or `is_active`: mokosh-types' `Team` always sends both, and
+/// a defaulted `is_active: false` emptied a team editor without a trace
+/// the last time this was tried (see the former `RemoteTeamOption` in
+/// `tickets.rs`). A body missing either now fails to decode, logged by
+/// [`crate::hooks::shared_list::fetch_list`] under this list's name.
 #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize)]
 pub struct TeamRow {
     pub id: uuid::Uuid,
-    #[serde(default)]
     pub name: String,
-    #[serde(default)]
     pub is_active: bool,
 }
 
@@ -37,4 +40,20 @@ pub fn use_teams(enabled: bool) -> Resource<Vec<TeamRow>> {
 /// retires a team.
 pub fn use_teams_bump() -> impl FnMut() + Copy {
     crate::hooks::shared_list::use_shared_list_bump::<TeamRow>()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TeamRow;
+
+    #[test]
+    fn a_team_row_without_is_active_fails_to_decode() {
+        let id = "00000000-0000-0000-0000-000000000001";
+        assert!(serde_json::from_str::<TeamRow>(&format!(
+            r#"{{"id":"{id}","name":"Ops","is_active":true}}"#
+        ))
+        .is_ok());
+        assert!(serde_json::from_str::<TeamRow>(&format!(r#"{{"id":"{id}","name":"Ops"}}"#))
+            .is_err());
+    }
 }

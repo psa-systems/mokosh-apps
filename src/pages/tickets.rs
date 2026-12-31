@@ -317,24 +317,6 @@ struct RemoteTicketLookup {
     name: String,
 }
 
-/// a row from `GET /teams`, same shape `members.rs` /
-/// `invitations.rs` each already fetch independently (this page is a third
-/// private copy, matching the convention described in `UpdateTicketBody`'s
-/// own doc comment: no shared crate dependency between these DTOs). Carries
-/// `is_active` so a disabled team can be filtered out of the inline editor's
-/// options the same way the team-filter dropdowns do.
-#[derive(Clone, Debug, Deserialize)]
-///
-/// no `#[serde(default)]`. mokosh-types' `Team` always sends
-/// `name` and `is_active`, and a defaulted `is_active: false` emptied the
-/// Team editor without a trace. A body missing either now fails to decode,
-/// which `list_or_empty` logs with this editor's name.
-struct RemoteTeamOption {
-    id: uuid::Uuid,
-    name: String,
-    is_active: bool,
-}
-
 /// User option for resolving history actor ids to names (`/auth/users`).
 /// the shared roster row, not a page-local fetch shape.
 type UserOpt = crate::hooks::UserRow;
@@ -1453,19 +1435,6 @@ mod load_failure_tests {
         assert_eq!(inline_select_id("x"), None);
         let id = uuid::Uuid::from_u128(8);
         assert_eq!(inline_select_id(&id.to_string()), Some(id));
-    }
-
-    #[test]
-    fn a_team_row_without_is_active_fails_to_decode() {
-        let id = "00000000-0000-0000-0000-000000000001";
-        assert!(serde_json::from_str::<RemoteTeamOption>(&format!(
-            r#"{{"id":"{id}","name":"Ops","is_active":true}}"#
-        ))
-        .is_ok());
-        assert!(serde_json::from_str::<RemoteTeamOption>(&format!(
-            r#"{{"id":"{id}","name":"Ops"}}"#
-        ))
-        .is_err());
     }
 
     #[test]
@@ -4315,21 +4284,9 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
     // same shared-cache pattern as the statuses / priorities lookups above.
     let types_resource = crate::hooks::use_ticket_types(true);
     let categories_resource = crate::hooks::use_ticket_categories(true);
-    let teams_resource = use_resource(|| async {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::list_or_empty(
-            "ticket team editor option",
-            crate::hooks::fetch::api::get_all_authed_any::<RemoteTeamOption>("/teams").await,
-        )
-    });
-    let sla_policies_resource = use_resource(|| async {
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        crate::hooks::fetch::list_or_empty(
-            "ticket sla policy editor option",
-            crate::hooks::fetch::api::get_all_authed_any::<RemoteTicketLookup>("/sla/policies")
-                .await,
-        )
-    });
+    // shared teams / SLA policies caches, not page-local fetches.
+    let teams_resource = crate::hooks::use_teams(true);
+    let sla_policies_resource = crate::hooks::use_sla_policies(true);
     // Site and Contract are company-scoped, so these two track
     // `ticket_resource` for the company id the same way `family_resource`
     // above tracks it for `parent_ticket_id` - `None` (loading / no company
@@ -4599,7 +4556,7 @@ fn TicketDetailBody(props: TicketDetailPageProps) -> Element {
         .read_unchecked()
         .clone()
         .unwrap_or_default();
-    let teams: Vec<RemoteTeamOption> = teams_resource
+    let teams: Vec<crate::hooks::TeamRow> = teams_resource
         .read_unchecked()
         .clone()
         .unwrap_or_default()
