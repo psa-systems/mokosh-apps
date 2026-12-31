@@ -68,14 +68,6 @@ struct ProductRow {
     name: String,
 }
 
-/// One vendor, as the picker list serves it.
-#[derive(Clone, PartialEq, Deserialize)]
-struct VendorRow {
-    id: Uuid,
-    #[serde(default)]
-    name: String,
-}
-
 /// One expense category, same shape.
 #[derive(Clone, PartialEq, Deserialize)]
 struct ExpenseCategoryRow {
@@ -323,32 +315,27 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
         ))
     });
 
-    // A bill names a vendor over there, on both providers. SPEC-10.57.3
-    let vendors = use_resource(move || async move {
+    // A bill names a vendor over there, on both providers. SPEC-10.57.3.
+    // The names come off the shared vendors cache, not a page-local fetch;
+    // only the mapping half still needs its own `use_resource`, since that
+    // is the part this page actually owns a failure state for.
+    let shared_vendors = crate::hooks::use_vendors(true);
+    let vendor_mappings = use_resource(move || async move {
         let _gen = crate::hooks::fetch::active_tenant_generation();
-        let names = crate::hooks::fetch::api::get_all_authed::<VendorRow>("/vendors")
-            .await
-            .inspect_err(|e| tracing::error!("vendor list load failed: {e}"))
-            .ok()?;
         let mapped = crate::hooks::fetch::api::get_authed::<VendorMappings>(
             "/invoice-issuer-mappings/vendors",
         )
         .await
         .inspect_err(|e| tracing::error!("vendor mapping load failed: {e}"))
         .ok()?;
-        let mapped: HashMap<Uuid, String> = mapped
-            .mappings
-            .into_iter()
-            .filter(|m| m.provider == issuer.provider)
-            .map(|m| (m.vendor_id, m.external_vendor_id))
-            .collect();
-        Some(rows_from(
-            &names
+        Some(
+            mapped
+                .mappings
                 .into_iter()
-                .map(|v| (v.id, v.name))
-                .collect::<Vec<_>>(),
-            &mapped,
-        ))
+                .filter(|m| m.provider == issuer.provider)
+                .map(|m| (m.vendor_id, m.external_vendor_id))
+                .collect::<HashMap<Uuid, String>>(),
+        )
     });
 
     // SPEC-10.57.5
@@ -425,7 +412,21 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
     // `.flatten()` folded into the loading skeleton for good.
     let company_rows = companies.read_unchecked().clone();
     let product_rows = products.read_unchecked().clone();
-    let vendor_rows = vendors.read_unchecked().clone();
+    // Combine the shared vendor names with this page's own mapping fetch,
+    // keeping the same `None` (loading) / `Some(None)` (failed) /
+    // `Some(Some(rows))` (ready) shape the other tables use: a missing name
+    // list (still loading, off the shared cache) counts as loading here
+    // too, so the table does not flash "failed" while another mounted page
+    // is what is still fetching it.
+    let vendor_rows: Option<Option<Vec<MappingRow>>> =
+        match (shared_vendors.read_unchecked().clone(), vendor_mappings.read_unchecked().clone()) {
+            (None, _) | (_, None) => None,
+            (Some(_), Some(None)) => Some(None),
+            (Some(names), Some(Some(mapped))) => Some(Some(rows_from(
+                &names.into_iter().map(|v| (v.id, v.name)).collect::<Vec<_>>(),
+                &mapped,
+            ))),
+        };
     let people_snap = people.read_unchecked().clone();
     let people_note = people_snap
         .clone()
