@@ -10,9 +10,8 @@ use mokosh_apps::hooks::{
     use_sidebar_provider, use_sidebar_scroll_provider, use_sla_policies_provider,
     use_standalone_token_refresh, use_task_statuses_provider, use_tax_rates_provider,
     use_teams_provider, use_theme_sync, use_ticket_lookups_provider,
-    use_ticket_saved_views_provider, use_token_refresh, use_update_check,
-    use_user_roster_provider, use_vendors_provider, use_version_cache_provider,
-    use_work_types_provider,
+    use_ticket_saved_views_provider, use_token_refresh, use_update_check, use_user_roster_provider,
+    use_vendors_provider, use_version_cache_provider, use_work_types_provider,
 };
 use mokosh_apps::Route;
 

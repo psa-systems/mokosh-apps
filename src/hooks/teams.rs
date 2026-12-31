@@ -59,7 +59,8 @@ mod tests {
             r#"{{"id":"{id}","name":"Ops","is_active":true}}"#
         ))
         .is_ok());
-        assert!(serde_json::from_str::<TeamRow>(&format!(r#"{{"id":"{id}","name":"Ops"}}"#))
-            .is_err());
+        assert!(
+            serde_json::from_str::<TeamRow>(&format!(r#"{{"id":"{id}","name":"Ops"}}"#)).is_err()
+        );
     }
 }

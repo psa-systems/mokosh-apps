@@ -418,15 +418,20 @@ fn IssuerMappingsBody(issuer: Issuer) -> Element {
     // list (still loading, off the shared cache) counts as loading here
     // too, so the table does not flash "failed" while another mounted page
     // is what is still fetching it.
-    let vendor_rows: Option<Option<Vec<MappingRow>>> =
-        match (shared_vendors.read_unchecked().clone(), vendor_mappings.read_unchecked().clone()) {
-            (None, _) | (_, None) => None,
-            (Some(_), Some(None)) => Some(None),
-            (Some(names), Some(Some(mapped))) => Some(Some(rows_from(
-                &names.into_iter().map(|v| (v.id, v.name)).collect::<Vec<_>>(),
-                &mapped,
-            ))),
-        };
+    let vendor_rows: Option<Option<Vec<MappingRow>>> = match (
+        shared_vendors.read_unchecked().clone(),
+        vendor_mappings.read_unchecked().clone(),
+    ) {
+        (None, _) | (_, None) => None,
+        (Some(_), Some(None)) => Some(None),
+        (Some(names), Some(Some(mapped))) => Some(Some(rows_from(
+            &names
+                .into_iter()
+                .map(|v| (v.id, v.name))
+                .collect::<Vec<_>>(),
+            &mapped,
+        ))),
+    };
     let people_snap = people.read_unchecked().clone();
     let people_note = people_snap
         .clone()
