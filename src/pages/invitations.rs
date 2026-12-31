@@ -26,16 +26,6 @@ struct RemoteInvitation {
     expires_at: chrono::DateTime<chrono::Utc>,
 }
 
-/// Just what the team-picker needs off the `Team` shape. Kept as a
-/// slim projection so we do not pull the whole `RemoteTeam` from
-/// `src/pages/teams.rs` into this module.
-#[derive(Clone, Debug, serde::Deserialize)]
-struct TeamOption {
-    id: uuid::Uuid,
-    name: String,
-    is_active: bool,
-}
-
 #[derive(Clone, Debug, serde::Deserialize)]
 struct PaginatedInvitations {
     data: Vec<RemoteInvitation>,
@@ -151,31 +141,14 @@ pub fn InvitationsPage() -> Element {
     // set. A team-scoped invite from a personal tenant is a nonsense shape
     // the server would 422 on `team_id`, and gating on tenant_kind here
     // means the operator never even sees the picker.
-    let teams_resource = use_resource(move || async move {
-        if !is_org_tenant {
-            return Some(Vec::<TeamOption>::new());
-        }
-        let _gen = crate::hooks::fetch::active_tenant_generation();
-        #[cfg(feature = "app")]
-        {
-            // The picker wants every active team, so read the whole list
-            // through the paging helper: it walks page after page until a
-            // short one, so a tenant with more teams than `MAX_PER_PAGE`
-            // still fills the dropdown without silently truncating.
-            // SPEC-6.7.12: team picker, organization tenant only.
-            crate::hooks::fetch::api::get_all_authed::<TeamOption>("/teams")
-                .await
-                .inspect_err(|e| tracing::warn!("team picker load failed: {e}"))
-                .ok()
-        }
-        #[cfg(not(feature = "app"))]
-        {
-            Some(Vec::<TeamOption>::new())
-        }
-    });
+    // SPEC-6.7.12: team picker, organization tenant only. `is_org_tenant`
+    // gates this page's own ask, not the shared cache: a personal tenant
+    // still sees the list filled in if another mounted page already wants
+    // it, since `enabled` only ever raises the shared flag.
+    let teams_resource = crate::hooks::use_teams(is_org_tenant);
     let team_options: Vec<SelectOption> = {
         let mut opts = vec![SelectOption::new("", "No team")];
-        if let Some(Some(teams)) = teams_resource.read_unchecked().as_ref() {
+        if let Some(teams) = teams_resource.read_unchecked().as_ref() {
             opts.extend(
                 teams
                     .iter()
